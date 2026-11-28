@@ -9,7 +9,7 @@ session becomes Laima. You tell her what you want; she hands it to worker sessio
 task until it is delivered, comes back to you only for decisions, and keeps what she learns about you and your
 projects in a private vault on your machine. Most of that work is code; research and a knowledge base run the
 same way. The harnesses she works with are Claude Code, Codex CLI and Antigravity CLI, and the multiplexers
-Herdr, Rex and cmux; Requirements, below, says what each has run as.
+Herdr, Rex, cmux and Orca; Requirements, below, says what each has run as.
 
 The name is the Baltic goddess of fate and good fortune; in Lithuanian it is kin to *laimė*: luck, happiness.
 
@@ -78,6 +78,7 @@ She is built on four goals:
 | [Herdr](https://github.com/herdrdev/herdr-app) and [herdr-core](https://github.com/herdrdev/herdr-core) · [adapter](adapters/multiplexers/herdr.md) | The suggested starting point and the host for the workweek. Earlier request-to-finish and dialog fixtures. | A clear prompt can receive a report during work. Check actual receipt, especially with Codex Side chat or a picker. |
 | Rex · [macOS beta access](https://www.superlogical.com/rex/docs/installation) · [adapter](adapters/multiplexers/rex.md) | Earlier task and adapter smoke tests, including a request-to-finish fixture with a Claude Code lead. | Sends type into the prompt. A picker can take the submit key. Codex can leave sent text in its input, so check the screen before another Enter. |
 | [cmux](https://github.com/manaflow-ai/cmux) · [adapter](adapters/multiplexers/cmux.md) | Earlier task and adapter smoke tests, including a request-to-finish fixture with a Claude Code lead. | Start inside a cmux terminal under its default policy. A message can queue at a dialog or leave an idle Codex waiting. |
+| [Orca](https://github.com/stablyai/orca) · [adapter](adapters/multiplexers/orca.md) | Live terminal, dialog-guard, Codex submit and orchestration-mail probes from outside Orca; full lead session inside Orca not yet run. | Terminal layer only (native chats have no CLI close). Every terminal needs a registered workspace; orchestration wakes submit any draft at a terminal prompt. |
 
 Those checks cover the named paths. Combined harness and multiplexer behavior, lead recovery and prompt handling
 have narrower coverage. Each adapter gives its `Version checked:` pin and notes for its tool.

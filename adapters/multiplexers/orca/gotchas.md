@@ -1,0 +1,73 @@
+# Orca gotchas
+
+Facts about Orca that both Laima's task steps and a session working with Orca on its own have to know. Each has its
+own heading, so that the Orca adapter can point to it where it applies. Orca's own guides (`orca skills get orca-cli`,
+`orca skills get orchestration` and `orca agent-context --json`) hold the general use, and this file only what they
+leave out or what behaves otherwise in practice. Orca has no companion skill in Laima, since it bundles and installs
+its own skills (`orca skills list`).
+
+## Every terminal belongs to a registered workspace
+
+`orca terminal create --worktree path:<dir>` fails with `selector_not_found` for any folder that is not registered as
+an Orca repository, worktree or folder workspace. Register a repository with `orca repo add --path <dir>` (or `--kind
+folder` for a plain directory), enable `orca repo set --repo <selector> --external-worktree-visibility show` when
+worktrees made outside Orca should appear as workspaces of their own *(read, not run)*, or create the terminal in an
+existing workspace and `cd` into the target folder inside `--command`.
+
+## `paneTitle` set right after `terminal create` can be lost
+
+`orca terminal set-pane-title` returns `ok: true` even when called before the desktop renderer has finished mounting
+the new pane, and the title does not stick: `orca terminal show` then omits `paneTitle`. After setting `paneTitle`,
+read it back with `orca terminal show --terminal <handle> --json` and retry once a second later until it matches.
+`terminal set-pane-title` also requires the desktop app to be running; headless pane title changes are unsupported
+*(read, not run)*.
+
+## `exec` in `--command` drops the tab and loses non-zero exit codes
+
+When `--command` replaces the login shell with `exec <program>`, the tab disappears from `orca terminal list` as soon
+as the program exits, `orca terminal read --screen` returns `source: "screen-unavailable"` with an empty tail, and
+`orca terminal wait --for exit` can report `exitCode: 0` with `exitCause.reason: "host_status_unavailable"` even for a
+non-zero exit. Leave the login shell alive (`cd <dir> && <program>`) so that an exited program drops back to the shell
+prompt and its final output stays readable on screen.
+
+## An orchestration wake submits a draft at a terminal prompt
+
+When `orca orchestration send` wakes a terminal agent, Orca pastes a wake line (`You have 1 orchestration message. Run
+orca orchestration check --terminal <handle>.`) into the PTY and presses Enter. Any unsent text sitting at the agent's
+prompt is submitted in front of that wake line as one turn, and `orca terminal read --screen --json` still reports
+`draft: null` for TUI prompt text (the `draft` field tracks Orca's own UI composer only). Read the target's rendered
+screen first and send only when its prompt is empty; if user text still lands ahead of a wake line, return that text
+to the user.
+
+## Held orchestration mail flushes into the shell if the agent exits
+
+While a terminal agent is blocked on a dialog, `orca orchestration send` queues the message and holds the wake note.
+If the agent exits before the dialog is resolved (for example on `Ctrl+C`), the blocked state clears and Orca can
+flush the queued wake line into the underlying login shell, where the shell tries to run it as a command. Close or
+drain a terminal after ending its agent rather than leaving held mail on an idle shell.
+
+## `terminal close --tab` tears down the PTY asynchronously
+
+`orca terminal close --terminal <handle> --tab` closes the tab in the UI and returns `ptyKilled: false`; the
+underlying PTY exits a moment later. An immediate `orca terminal list --json` can still show the handle briefly with
+`orphaned: true` before it disappears. Wait a second before verifying the handle is gone.
+
+## Native chat tabs have no CLI close command
+
+`orca agent launch --surface chat` opens a structured chat tab, which has no terminal handle and no `chat close` or
+`agent close` CLI command (only `orca orchestration worker-release` closes chats started through `worker-start`).
+Neither `agent launch` nor `worker-start` accepts arbitrary harness flags (such as `--add-dir`, `--resume` or
+per-launch bypass overrides). Use `orca terminal create` whenever you need custom harness arguments or explicit
+lifecycle control.
+
+## A subagent inside your harness acts as you
+
+A subagent or teammate inside your own harness inherits `$ORCA_TERMINAL_HANDLE`, `$ORCA_PANE_KEY` and
+`$ORCA_WORKTREE_ID`: its `orca` commands act from your terminal and mailbox *(read, not run)*.
+
+## Managed agent status hooks
+
+Opening Orca installs status hooks for detected harnesses (`~/.claude/settings.json`, `~/.codex/hooks.json`,
+`~/.gemini/config/hooks.json`, `~/.copilot/hooks/orca.json`). Each hook checks for `$ORCA_PANE_KEY` or
+`$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. Inspect them with `orca agent hooks status --json` and
+remove them with `orca agent hooks off` *(removal read, not run)*.
