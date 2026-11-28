@@ -57,10 +57,12 @@ kills the PTY synchronously (`ptyKilled: true`) and removes a single-pane tab im
 ## Native chat tabs have no CLI close command
 
 `orca agent launch --surface chat` opens a structured chat tab, which has no terminal handle and no `chat close` or
-`agent close` CLI command (only `orca orchestration worker-release` closes chats started through `worker-start`).
-Neither `agent launch` nor `worker-start` accepts arbitrary harness flags (such as `--add-dir`, `--resume` or
-per-launch bypass overrides). Use `orca terminal create` whenever you need custom harness arguments or explicit
-lifecycle control.
+`agent close` CLI command, and accepts no arbitrary harness flags (such as `--add-dir`, `--resume` or per-launch
+bypass overrides). Supervised chats started through `orca orchestration worker-start` do close via `orca orchestration
+worker-release --dispatch <dispatchId>`, with two custody rules: sending a follow-up to `dispatch:<old>` creates a new
+`dispatchId` that takes ownership (releasing the old id returns `ownership_transferred`), and `worker-release` on an
+externally created `--terminal` leaves that terminal open (`retained`, `reason: "user_requested"`). Use
+`orca terminal create` whenever you need custom harness arguments, an unregistered folder or direct tab/pane close.
 
 ## A subagent inside your harness acts as you
 
