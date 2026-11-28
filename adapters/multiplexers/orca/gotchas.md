@@ -14,13 +14,14 @@ folder` for a plain directory), enable `orca repo set --repo <selector> --extern
 worktrees made outside Orca should appear as workspaces of their own *(read, not run)*, or create the terminal in an
 existing workspace and `cd` into the target folder inside `--command`.
 
-## `paneTitle` set right after `terminal create` can be lost
+## `paneTitle` can be lost at creation or cleared by an agent turn
 
 `orca terminal set-pane-title` returns `ok: true` even when called before the desktop renderer has finished mounting
-the new pane, and the title does not stick: `orca terminal show` then omits `paneTitle`. After setting `paneTitle`,
-read it back with `orca terminal show --terminal <handle> --json` and retry once a second later until it matches.
-`terminal set-pane-title` also requires the desktop app to be running; headless pane title changes are unsupported
-*(read, not run)*.
+the new pane, and the title does not stick: `orca terminal show` then omits `paneTitle`. In addition, on Codex
+(0.172.0), a `paneTitle` that stuck while idle is cleared back to `null` as soon as a turn finishes. Use the tab title
+(`orca terminal create --title` or `orca terminal rename`, read via `visualLayouts`) for durable labels rather than
+`paneTitle`. `terminal set-pane-title` also requires the desktop app to be running; headless pane title changes are
+unsupported *(read, not run)*.
 
 ## `exec` in `--command` drops the tab and loses non-zero exit codes
 
@@ -49,8 +50,9 @@ drain a terminal after ending its agent rather than leaving held mail on an idle
 ## `terminal close --tab` tears down the PTY asynchronously
 
 `orca terminal close --terminal <handle> --tab` closes the tab in the UI and returns `ptyKilled: false`; the
-underlying PTY exits a moment later. An immediate `orca terminal list --json` can still show the handle briefly with
-`orphaned: true` before it disappears. Wait a second before verifying the handle is gone.
+underlying PTY exits asynchronously and can still appear in `orca terminal list --json` with `orphaned: true` for a
+second or two before disappearing. Closing a single pane without `--tab` (`orca terminal close --terminal <handle>`)
+kills the PTY synchronously (`ptyKilled: true`) and removes a single-pane tab immediately with no orphan window.
 
 ## Native chat tabs have no CLI close command
 
@@ -63,11 +65,13 @@ lifecycle control.
 ## A subagent inside your harness acts as you
 
 A subagent or teammate inside your own harness inherits `$ORCA_TERMINAL_HANDLE`, `$ORCA_PANE_KEY` and
-`$ORCA_WORKTREE_ID`: its `orca` commands act from your terminal and mailbox *(read, not run)*.
+`$ORCA_WORKTREE_ID` (or `$ORCA_AGENT_SESSION_ID` in a native chat): its `orca` commands act from your session and
+mailbox *(read, not run)*.
 
 ## Managed agent status hooks
 
 Opening Orca installs status hooks for detected harnesses (`~/.claude/settings.json`, `~/.codex/hooks.json`,
-`~/.gemini/config/hooks.json`, `~/.copilot/hooks/orca.json`). Each hook checks for `$ORCA_PANE_KEY` or
-`$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. Inspect them with `orca agent hooks status --json` and
-remove them with `orca agent hooks off` *(removal read, not run)*.
+`~/.gemini/config/hooks.json`, `~/.copilot/hooks/orca.json`), and Orca's terminal shell integration defines `codex`
+and `claude` shell functions that pass Orca's environment and hook plugin into those harnesses. Each hook checks for
+`$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. Inspect hooks with
+`orca agent hooks status --json` and remove them with `orca agent hooks off` *(removal read, not run)*.
