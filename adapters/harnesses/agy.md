@@ -31,8 +31,9 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
 - `--model` and `--effort` come from the role's row in `local/Laima/setup.md`, each optional. `agy models` lists the
   model ids, most with an effort in the name (`gemini-4-neon-high`). Write the id without the effort in the row
   and pass the effort as `--effort`: `--model gemini-4-neon --effort xhigh` selects that model at xhigh, and the
-  footer shows both (`Gemini 4 Neon · xhigh`). What an id with an effort in it does with another `--effort` is not
-  verified.
+  footer shows both (`Gemini 4 Neon · xhigh`). Supported efforts are capped per model even though the CLI flag accepts
+  up to `max` (some models top out at `xhigh`, `high` or `medium`); match `--effort` to what `agy models` lists for
+  that model. What an id with an effort in it does with another `--effort` is not verified.
   Without `--model` the session takes the user's default from `~/.gemini/antigravity-cli/settings.json`.
 - The brief travels as a file: give its absolute path in the prompt. `@file` is not expanded; the agent gets the
   path as text *(read, not run)*.

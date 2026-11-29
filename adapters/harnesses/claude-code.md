@@ -20,7 +20,8 @@ claude --dangerously-skip-permissions --session-id <uuid> --model <model> --effo
 - Bypass mode is the default for a worker, so that it does not stop for a permission on every command. When the
   role's row in `local/Laima/setup.md` names another mode, pass `--permission-mode <mode>` in its place. Under bypass
   the limits in the brief are instructions, and nothing enforces them.
-- `--model` and `--effort` come from the same row, each optional. `<uuid>` is the id you choose (§ Session id).
+- `--model` and `--effort` come from the same row, each optional. Valid `--effort` levels are `low`, `medium`, `high`,
+  `xhigh` and `max` (`claude --help`). `<uuid>` is the id you choose (§ Session id).
 - The brief travels as a file: give its absolute path in a one-line prompt, as above.
 - Keep it interactive. Print mode (`-p`) ends after one answer: nothing to watch, message or ask again.
 - An added flag goes right after `claude`. `--add-dir <directories...>` takes several values, so placed just before
@@ -91,8 +92,9 @@ claude -p "/usage"
 
 On a subscription account it prints the share used of the current five-hour session, of the week across all
 models and of the week for the top model, each with its reset time. A section on what contributes to the usage
-follows the three readings. It takes about six seconds and can run from any folder. An account billed by API key
-has no such windows, and what it prints then is not verified: ask the user for the figure.
+follows the three readings. An account can also hit an extra-usage spend limit separate from the two time windows;
+treat a hit spend cap as running short. It takes about six seconds and can run from any folder. An account billed by
+API key has no such windows, and what it prints then is not verified: ask the user for the figure.
 
 ## Gotchas
 

@@ -23,7 +23,9 @@ codex --no-daemon --dangerously-bypass-approvals-and-sandbox -m <model> -c model
   `HC_TERMINAL_ID`. What a launch that starts the daemon itself does is not verified.
 - Bypass mode is the default, so that a worker does not stop for an approval on every command; when the role's
   row in `local/Laima/setup.md` names another mode, pass `-s <sandbox> -a <approval>` instead. Under bypass the brief's
-  limits are instructions that nothing enforces. Model and effort come from the same row, each optional.
+  limits are instructions that nothing enforces. Model and effort come from the same row, each optional; current Codex
+  models accept `low`, `medium`, `high`, `xhigh`, `max` and `ultra` for `model_reasoning_effort` (check
+  `~/.codex/models_cache.json` for a specific model's `supported_reasoning_levels`).
 - The brief travels as a file: give its absolute path in a one-line prompt, as above. `@file` is not expanded.
 - Keep it interactive. `codex exec` ends after one answer: nothing to watch, message or ask again.
 - Add `-c mcp_servers.<name>.enabled=false` for each stdio MCP server that `local/Laima/setup.md` lists as unused

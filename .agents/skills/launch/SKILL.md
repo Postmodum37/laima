@@ -99,17 +99,23 @@ How each action is done with the tools on this machine is in two adapters, named
 ## Which harness, model and effort
 
 `local/Laima/setup.md` § Roles is the one place that says: a usual row per role, a raised row with the condition for
-it, a row for when a provider is running short of usage, and the user's rule for today when they gave one.
+it, a fallback for when a quota pool (or provider) is running short, and the user's rule for today when they gave one.
 
-1. Take the role's usual row, or its raised row when this step meets the condition written there. A project
-   note's pin and the user's rule for today come before both; the user's pick for this launch comes first.
-2. Use the latest `usage` line in today's log for the row's provider. Take a new reading of that provider alone
-   (its harness adapter § Remaining usage) and log it when today's log has none for it, when the line is hours
-   old, or when a session has stopped on a limit since; read the fallback's provider too before you move a step
-   there. One reading serves every launch until then.
-3. When the reading shows the row's provider running short, by the guidance in that section, use the row's
-   entry for that case and tell the user once in this session, with the reading. Usage moves a step to another
-   provider; it never picks a weaker model than the row names. When no entry fits, ask the user.
+1. Pick the row in this precedence order (first match wins): the user's pick for this launch, `Today's rule`, a project
+   note's pin, the raised row (when this step meets `Raise when`), and the usual row. When the user names a harness or
+   model without an effort, keep the step's usual or raised effort (capped at what that model supports). Respect
+   `roles/<role>.md` § Suited to constraints too: a reviewer uses a different model family from the builder even after
+   a builder fallback, and an investigator uses a harness whose tools reach the target system.
+2. Use the latest `usage` line in today's log for the chosen pool. Take a new reading — using the multiplexer's native
+   account-usage command where its adapter names one, otherwise the harness adapter's § Remaining usage — and log it
+   when today's log has none for that pool, when the line is hours old, after launching several concurrent high-effort
+   sessions since the last read, or when a session has stopped on a limit since; read a fallback pool before moving a
+   step there. One reading serves every launch until then.
+3. When the reading shows the chosen pool running short (including a spend limit), take the first available entry in
+   the row's fallback (ordered `a -> b` when several pools exist) and tell the user once in this session, with the
+   reading. A fallback preserves the step's effort tier (usual or raised), capped at the fallback model's maximum
+   effort. Usage fallback moves a step to another pool without downgrading capability below the row, while a role's
+   usual row may deliberately assign a faster model for routine or parallel work. When no entry fits, ask the user.
 4. Say the row and its reason where the user sees it: in a plan's approval question, and in the `launched` log
    line. When you see a reason for a stronger or cheaper row than the table gives, recommend it; their pick wins.
 
@@ -166,10 +172,11 @@ the subagents of your own harness, such as a review skill's, are not sessions.
 
 Use the harness adapter § Resume from a session id as the argv in step 4, in the folder the session first ran in (the
 launch's Timeline line names it). Run step 1's search for rules again for that folder and add the flags it gives,
-together with any the Timeline recorded; where they differ, the current rules win. Give a first message saying what
-changed and what is wanted now. Add a Timeline line and a `launched` log line saying "resumed". When the session's
-folder went with the workspace and the adapter has you recreate it, write it into the record's `worktree` field, so that
-`finish` removes it again.
+together with any the Timeline recorded; where they differ, the current rules win. Refresh the session's pool usage
+first when today's reading is missing, stale or post-limit, so a resume does not hit a wall mid-turn. Give a first
+message saying what changed and what is wanted now. Add a Timeline line and a `launched` log line saying "resumed".
+When the session's folder went with the workspace and the adapter has you recreate it, write it into the record's
+`worktree` field, so that `finish` removes it again.
 
 ## Adopt a session the user started
 
@@ -182,4 +189,4 @@ folder went with the workspace and the adapter has you recreate it, write it int
 
 An adopted session is the user's conversation: read it freely, and message or close it only when they ask.
 
-Verified: 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (subject-role name, brief observed, report-file fallback and worktree recorded); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.327 to 2.1.330 (earlier). Not yet run: using the moved setup, registry and private roles in a launch; a worktree the project keeps; a worker whose send is refused; a worker's question dialog answered from the record; a worker's wait for Laima's dialog in a real brief, on any multiplexer; the final Herdr send block without an added prompt-read instruction and the cmux send block in a real brief; the report block's line on subagents, as now worded; a numbered second brief; the message file and its `[report …]` first line in a real brief on Herdr and cmux; an agy launch without its brief in an untrusted folder, from this skill; a usage reading for one provider; a recreated worktree recorded at resume; a fresh session that takes today's usage line without a reading of its own; a typed command as the first prompt with the brief as the next message, as now worded; a launch flag taken from the project's or the user's rules; a brief re-sent after a refused or deferred first send; flags added on resume from the rule search; typed-first brief receipt and required flags checked together at readiness; a late tagged copy after file recovery; scoped authority across handoffs.
+Verified: 2026-11-29, Antigravity CLI 1.5.20 lead with Codex 0.172.0 and Claude Code 2.1.332 workers on Orca 1.4.282 (zero-token multiplexer usage check, partial user-pick effort inheritance); 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (subject-role name, brief observed, report-file fallback and worktree recorded); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.327 to 2.1.330 (earlier). Not yet run: ordered multi-pool fallback keeping raised effort; cross-family reviewer after builder fallback; Today's rule overriding a project pin; resume usage refresh; using the moved setup, registry and private roles in a launch; a worktree the project keeps; a worker whose send is refused; a worker's question dialog answered from the record; a worker's wait for Laima's dialog in a real brief, on any multiplexer; the final Herdr send block without an added prompt-read instruction and the cmux send block in a real brief; the report block's line on subagents, as now worded; a numbered second brief; the message file and its `[report …]` first line in a real brief on Herdr and cmux; an agy launch without its brief in an untrusted folder, from this skill; a usage reading for one provider; a recreated worktree recorded at resume; a fresh session that takes today's usage line without a reading of its own; a typed command as the first prompt with the brief as the next message, as now worded; a launch flag taken from the project's or the user's rules; a brief re-sent after a refused or deferred first send; flags added on resume from the rule search; typed-first brief receipt and required flags checked together at readiness; a late tagged copy after file recovery; scoped authority across handoffs.
