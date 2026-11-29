@@ -158,17 +158,11 @@ Under cmux, the multiplexer adapter § Start a task session says when the comman
   its question dialog and permission prompts look like is not known: read the screen when it shows `blocked`.
 - Under `--dangerously-skip-permissions` the footer and the prompt still read `auto`, and nothing stops for a
   permission, the multiplexer's send command included, under Rex, Herdr and cmux alike.
-- **As Laima's own session, it follows its own instructions before hers.** The root `AGENTS.md` reaches it as a
-  workspace file and `persona.md` as a file it reads, below agy's own system prompt. Start with
-  [`bin/laima agy`](../../bin/laima). It writes the git-ignored `.agents/agents/laima.md` from `persona.md` on each
-  start and selects it as a custom primary agent so her text goes into the system-prompt slot.
-  Without `tools` the agent gets none and without `commandExecutionPolicy` its commands run sandboxed
-  (https://antigravity.google/docs/subagents); a tool name agy does not know may hang it *(read, not run)*.
-  The launcher uses agy's tool names as its transcripts show them. What the agent does without `manage_task`,
-  `schedule` and `invoke_subagent` is unknown. With bypass enabled, it runs the startup order from the vault,
-  speaks in the persona's voice and opens its question dialog for a decision with named answers, the recommendation
-  first and a cost on each option. Its behavior with the default permission policy and its use of the `launch` and
-  `finish` skills are unverified.
+- **As Laima's own session, plain `agy` needs no wrapper or custom agent.** `agy` loads the root `AGENTS.md` inside
+  `<user_rules>` above its defaults, with full access to its built-in tools (`manage_task`, `schedule`,
+  `invoke_subagent` included). Start `agy` directly from the Laima folder (in a terminal or Orca Chat). A custom
+  primary agent with a fixed `tools` list is avoided because omitted tools are stripped and an unknown tool name may
+  hang `agy` *(read, not run)*.
 - On a consumer Google AI plan, Google's FAQ says that wrapping `agy`, headless mode included, inside a
   third-party coding agent is not supported, and its terms allow suspension for third-party access
   (https://antigravity.google/docs/faq). Laima runs agy as its own interactive session in a terminal, as she runs

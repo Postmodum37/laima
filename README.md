@@ -74,7 +74,7 @@ She is built on four goals:
 |---|---|---|
 | [Claude Code](https://claude.com/product/claude-code) · [adapter](adapters/harnesses/claude-code.md) | The main lead during the week on Herdr, with Claude Code and Codex workers. Earlier request-to-finish fixtures on all three multiplexers. | Project-specific skills and permission choices follow your setup. |
 | [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | Workers and scoped live lead use on Herdr, including receipt of a Claude Code worker's report after a lead switch. Earlier lead fixtures exercised a full task. | One early lead fixture duplicated worker steps. Vault-first startup was checked with memories off. Chooser and delivery behavior vary with the prompt and multiplexer. |
-| [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker launches and reports, and earlier lead smoke tests. | The current launcher-based lead has an observed startup and question dialog in bypass mode. Its default-permission path and use of the Launch and Finish skills remain unverified. Read the adapter's consumer-plan note. |
+| [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker launches and reports, and plain-`agy` lead sessions in Orca Chat (startup orientation, authoring, worker launches and `finish`). | Default-permission path remains unverified. Read the adapter's consumer-plan note. |
 | [Herdr](https://github.com/herdrdev/herdr-app) and [herdr-core](https://github.com/herdrdev/herdr-core) · [adapter](adapters/multiplexers/herdr.md) | The suggested starting point and the host for the workweek. Earlier request-to-finish and dialog fixtures. | A clear prompt can receive a report during work. Check actual receipt, especially with Codex Side chat or a picker. |
 | Rex · [macOS beta access](https://www.superlogical.com/rex/docs/installation) · [adapter](adapters/multiplexers/rex.md) | Earlier task and adapter smoke tests, including a request-to-finish fixture with a Claude Code lead. | Sends type into the prompt. A picker can take the submit key. Codex can leave sent text in its input, so check the screen before another Enter. |
 | [cmux](https://github.com/manaflow-ai/cmux) · [adapter](adapters/multiplexers/cmux.md) | Earlier task and adapter smoke tests, including a request-to-finish fixture with a Claude Code lead. | Start inside a cmux terminal under its default policy. A message can queue at a dialog or leave an idle Codex waiting. |
@@ -96,11 +96,10 @@ Other harnesses and multiplexers can be added with an adapter. [Authoring guide]
      [ -f "$d/$f" ] && [ "$d/$f" != "$HOME/.claude/CLAUDE.md" ] && echo "$d/$f"; done
      [ "$d" = / ] && break; d=$(dirname "$d"); done
    ```
-2. Open a tab in your multiplexer and run [`bin/laima`](bin/laima) from the clone. The launcher uses
-   Claude Code by default on a fresh clone. For a shell alias, use the script's absolute path.
-   When changing harnesses, pass a model and effort for that harness. For example, if your Codex account
-   offers this model, `bin/laima codex -m gpt-6.2-sol -e high`. Use `bin/laima -h` for options and `-n`
-   to preview the exact arguments. Some harnesses ask you to trust the folder on first launch.
+2. Open your harness (`claude`, `codex` or `agy`) from the clone, in a multiplexer terminal or an Orca Chat tab.
+   Each harness loads `AGENTS.md` directly; Codex also reads `.codex/config.toml` automatically once the clone is
+   trusted (under Herdr, start Codex with `codex --no-daemon`). Some harnesses ask you to trust the folder on first
+   launch.
 3. Say hello. She answers as Laima, and on the first run she runs set-up: she finds your harnesses and tools, and
    the folders you work in from your harnesses' session history (folders and times only, never what you typed),
    asks a few questions, and writes `local/`. A plain answer means the root `AGENTS.md` did not load: in Claude

@@ -152,20 +152,17 @@ once after every launch, and whenever a Codex session is `done` or `idle` withou
 - **As Laima's own session, it follows its own instructions before hers.** Codex's built-in instructions are developer
   messages; the root `AGENTS.md` reaches it as a user message and `persona.md` as a file it reads, so on a conflict
   Codex's own text wins. That text asks for a plain professional tone, no unsolicited recommendation, no contrasts and
-  a final answer complete in itself, and pushes it to carry a task through without stopping. Started plainly, its
-  replies come as dense lists with a link on each item and no recommendation, and it finishes a task and closes its
-  worker as soon as the report arrives, before the user has seen the result. It also launches a worker and then runs
-  its own reads and tests of the same question, waiting in its turn until the report comes. Where the user keeps
-  Codex memories, it searches that store before the vault and quotes it in its replies. Start Laima's own session with
-  [`bin/laima`](../../bin/laima). When changing harnesses, pass the model and effort for this Codex session
-  from `local/Laima/setup.md`, for example `bin/laima codex -m '<Codex model>' -e '<effort>'`. Put any extra
-  harness flags called for by setup after `--`. The launcher sets `personality="none"` and supplies startup
-  guidance and `persona.md` as `developer_instructions`. That guidance puts the shared vault first. Inspect
-  the input without a turn with `bin/laima codex -m '<Codex model>' -e '<effort>' -- debug prompt-input x`.
-  It includes the persona and omits the `# Personality` heading. With memories off, the lead can follow
-  startup order, recommend an action, deliver before closing and look facts up in the vault. Vault-first
-  lookup with memories on remains unverified. Codex can still use bold-led lists or ask a decision in prose.
-  Use the native picker when available and prose when it is unavailable.
+  a final answer complete in itself, and pushes it to carry a task through without stopping. Started without project
+  config, its replies come as dense lists with a link on each item and no recommendation, and it finishes a task and
+  closes its worker as soon as the report arrives, before the user has seen the result. It also launches a worker and
+  then runs its own reads and tests of the same question, waiting in its turn until the report comes. Where the user
+  keeps Codex memories, it searches that store before the vault and quotes it in its replies. The repository ships
+  [`.codex/config.toml`](../../.codex/config.toml) with `personality = "none"` and a short `developer_instructions`
+  bootstrap pointing to `AGENTS.md`, `persona.md` and the vault. Once the clone is trusted, plain `codex` (in a
+  terminal, Orca Chat or an Orca automation; add `--no-daemon` under Herdr) loads it automatically with no extra flags.
+  Inspect the input without a turn with `codex debug prompt-input x`: it omits the `# Personality` heading and places
+  the Laima bootstrap in the developer prompt. Vault-first lookup with memories on remains unverified. Codex can still
+  use bold-led lists or ask a decision in prose; use the native picker when available and prose when it is unavailable.
 - **A text typed and submitted at once can stay in the input.** Under Rex, `rex send` with `send-key enter` right after
   it leaves a text over about 80 characters in a Codex lead's input, unsent, at its prompt and in a turn; a short one
   goes in. Each line of the text shows as typed, or, from about 1,000 characters, as `[Pasted Content <n> chars]` with
