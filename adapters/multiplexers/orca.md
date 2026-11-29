@@ -42,6 +42,8 @@ orca orchestration worker-start --environment local --worktree <workspace-select
 ```
 
 - `--environment local` pins the start to this machine; use `--on <server>` for a paired server *(read, not run)*.
+- `--agent` takes Orca's agent ID (`claude` for Claude Code, `codex` for Codex, `antigravity` for Antigravity CLI).
+  `--effort` requires `--model`.
 - `--worktree` accepts `current`, an existing selector (`id:<repoId>::<path>`, `path:<dir>`), `new-child` or
   `new-top-level` (with `--name` / `--repo`).
 - `--keep-open` prevents Orca's 2-minute auto-close from closing the worker before Laima verifies its outcome and
@@ -158,6 +160,11 @@ hooks and program-status protocol (and lists native chats by `orca_session_id:<i
 | `agentIdentity: null` on a live terminal | Plain shell or an unrecognized program: the harness exited back to the shell or never started. Read the screen |
 | `orphaned: true` | Tab closed via `--tab` and PTY tearing down, or a detached PTY; recheck after a second or two |
 | Handle absent from `terminal list` | Closed, exited cleanly via `exec`, or put to sleep (`agent list` can still list sleeping done agents *(read, not run)*) |
+
+For a zero-token live usage check across connected accounts before a launch (`launch` § Which harness, model and
+effort), run `orca account list --json`: `.result.rateLimits.claude` (5-hour, weekly and `extraUsage` spend cap) and
+`.result.rateLimits.codex` (5-hour, weekly and `rateLimitResetCredits`) return immediately without spawning a harness.
+Antigravity CLI usage still comes from its own adapter (`agy -p "/usage" --output-format json`).
 
 ## Waiting on the user
 

@@ -11,8 +11,8 @@ its own skills (`orca skills list`).
 `orca terminal create --worktree path:<dir>` fails with `selector_not_found` for any folder that is not registered as
 an Orca repository, worktree or folder workspace. Register a repository with `orca repo add --path <dir>` (or `--kind
 folder` for a plain directory), enable `orca repo set --repo <selector> --external-worktree-visibility show` when
-worktrees made outside Orca should appear as workspaces of their own *(read, not run)*, or create the terminal in an
-existing workspace and `cd` into the target folder inside `--command`.
+worktrees made outside Orca should appear as workspaces of their own, or create the terminal in an existing workspace
+and `cd` into the target folder inside `--command`.
 
 ## `paneTitle` can be lost at creation or cleared by an agent turn
 
