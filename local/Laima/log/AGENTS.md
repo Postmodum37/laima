@@ -15,7 +15,7 @@ One file per day, `YYYY-MM-DD.md`, append-only. One line per write moment, added
 |-|-|
 | `opened` | A task record is created |
 | `launched` | A session starts for a step, or one the user started is adopted |
-| `handed-off` | A session's report is checked and written into its record (root § A task, start to finish, step 3), and its result passes on: to the next step, or in a further brief to the same session; the detail says what it found or did and what you checked |
+| `handed-off` | A session's report is checked and written into its record (root § A task, start to finish, step 3), and its result passes on: to the next step, or in a further brief to the same session; the detail says what it found or did and what you checked. For each affected owned worker, end the line with its disposition from finish step 4: `released <address>` or `held <address> until <specific event>`. Record a changed disposition on the line for the event that releases the hold. |
 | `asked` | A question is sent to the user. For a task question, record the question and cue before sending as `local/work/AGENTS.md` describes. |
 | `answered` | The user answers and the task is updated. Also log when you answer a session's dialog under the root's § Authority, with the session and where the answer came from. |
 | `failed` | A session or a step fails; the task stays open |
@@ -26,7 +26,7 @@ One file per day, `YYYY-MM-DD.md`, append-only. One line per write moment, added
 | `set-up` | Set-up changed the vault; say what |
 | `usage` | You read the remaining usage for a launch: the provider's figures, and whether it is running short |
 
-Example: `- 16:20 [[2026-01-31-fix-login]] handed-off — build verified, review requested (builder claude:3f2a) → commit 9c1e2d4`
+Example: `- 16:20 [[2026-01-31-fix-login]] handed-off — build verified, review requested (builder claude:3f2a) → commit 9c1e2d4; held t42 until the reviewer reports on that commit`
 
 Other events stay out of the log. The multiplexer answers what is running now, and decision-relevant details go
 in the task record. When a worker's report and its verified handoff record the same change, one `handed-off` line
