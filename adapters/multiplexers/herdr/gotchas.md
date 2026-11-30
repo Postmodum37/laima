@@ -11,6 +11,9 @@ it starts becomes your child.
 
 A draft the user left unsent in a terminal's input is submitted in front of a message sent there, as
 `draft<hc from=…>`. Text before the tag is theirs: give it back to them, and take the message from the tag.
+hc holds a send while the input holds an unfinished draft, by default until 60 seconds after the person's last
+key (`draft_wait` in `hc --skill`) *(read, not run)*, then submits the draft in front of it. Text typed with
+`hc keys` gets no hold: the send goes in at once. So a sender that sees a draft sends nothing while it is there.
 
 ## A send to a session still starting can fail
 

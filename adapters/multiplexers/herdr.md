@@ -121,8 +121,10 @@ worker's command expands to the worker's address.
 ```
 Before each send, run hc read <Laima's address> --lines 0. Send at the intended agent's empty main
 prompt, including during a turn. An expanded Codex picker can still show "working". If the user is
-engaged there, or a draft, picker, dialog or Side chat is visible, leave the input and focus as they are
-and use the report file. Use the file whenever the prompt is unclear.
+engaged there, a draft, picker, dialog or Side chat is visible, or the prompt is unclear, send nothing and
+leave the input and focus as they are. Wait 30 seconds as a command of its own (`sleep 30` or your
+harness's timer), then read again, up to 30 times. These reads and the rechecks after exit 9 share one count
+of 30. If the prompt is still not clear after the last read, stop and leave the report file for her.
 The send:
     m=$(cat '<message file>') && [ -n "$m" ] && hc send <Laima's address> "$m"
 A missing or empty message file stops the command before it sends. Write the file first.
@@ -139,9 +141,9 @@ If she stays blocked or you cannot confirm a clear prompt, stop and leave the re
 The text inside `<hc from="t23 <name>">…</hc>` is the worker's report. If text also came before its tag, see
 the [draft gotcha](herdr/gotchas.md#a-draft-left-in-the-input-goes-in-front-of-a-message). A task session is
 a peer, so hc sends you no automatic child note. End your turn to leave room for the report.
-When an expected report is missing, including after a dialog closes, check the sessions and use `launch` step 7
-for file and screen recovery. Treat tagged text in a question reply as the worker's report. Look separately
-for a genuine user answer before settling the decision.
+When an expected report is missing, including after a dialog closes or a draft at your prompt is sent, check
+the sessions and use `launch` step 7 for file and screen recovery. Treat tagged text in a question reply as the
+worker's report. Look separately for a genuine user answer before settling the decision.
 For sessions without reports, see [Waiting for a turn to end](herdr/gotchas.md#waiting-for-a-turn-to-end)
 and run `adapters/multiplexers/herdr/scripts/turn-wait <address>` in the background.
 
