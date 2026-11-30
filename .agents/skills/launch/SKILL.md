@@ -126,21 +126,32 @@ how it works. The brief adds the task and what the worker cannot load, once.
 
 1. **Header:** the task id, the role, the outcome wanted in a line, and why it is wanted.
 2. **The ask:** the user's words where short. Every work item above everything else, each with its done
-   condition.
+   condition. For a code change, describe the result through the caller that needs it and what that caller still
+   relies on. Keep settled requirements distinct from a suggested implementation: a cache mentioned in a draft is
+   not a requirement to keep one. Keep each constraint on the operation it governs: a display rule need not
+   change stored data, and a lookup budget is not a deadline for the whole request. For a rework, brief the
+   latest goal against the target branch, not the last edit.
 3. **Ground:** the working directory and, under version control, the branch and the commit it starts from; how
    a change is made and shipped in this project, when its own instructions do not say. What is known, each fact
    marked *checked* or *lead* (someone said so). *Checked* means you ran or printed it while writing this brief
    and copied from that output, because the worker builds on the brief as true: what a file contains from a print
    that shows every character, such as Python's `repr()` (`od -c` and rendered Markdown make a run of spaces
-   hard to count), and what code returns from running it.
+   hard to count), and what code returns from running it. Where the choice of layer matters, point to the normal
+   entry point or a working precedent. Name what to trace from there to the code that decides the behavior; leave
+   the answer open where you have not checked it.
 4. **Authority:** state what the role may change. When a step depends on a recorded decision, outward action
    or project grant, quote the applicable choice or rule and its source. Give the actor, action and effect,
-   with its target or stage. For an open gate, name the decision owner, the exact held step and what releases it.
+   with its target or stage. If an unsettled policy changes a caller's contract, put the choice to its owner.
+   For an open gate, name the decision owner, the exact held step and what releases it.
    For a standing project grant, include its conditions, exceptions and report-back. Carry these into resumed
    or changed instructions and check for newer decisions before releasing a step. Send any outward proposal
    beyond the grant privately to the lead for a draft or decision. Hold that action and continue independent
    work. The named internal report route in item 8 is the worker's handback.
 5. **Evidence:** what must be shown before reporting done. Name a command only for a gate the project requires.
+   Pick a check that a plausible wrong solution would fail. For a fix, that may be the next request after the
+   failure; for a feature, the result through an existing caller that must keep working. Tell a reviewer which
+   behavior to compare with the base, without supplying the builder's verdict. For a simple change whose done
+   condition already makes the distinction, that condition is enough.
 6. **Role extras:** the role file's "In the brief" list.
 7. **Their own way:** each skill, command, gate and rule from step 1 that covers part of this step, by name,
    and nothing of yours in its place: the project's instructions and the user's global ones outrank this brief
@@ -189,4 +200,4 @@ When the session's folder went with the workspace and the adapter has you recrea
 
 An adopted session is the user's conversation: read it freely, and message or close it only when they ask.
 
-Verified: 2026-11-29, Antigravity CLI 1.5.20 lead with Codex 0.172.0 and Claude Code 2.1.332 workers on Orca 1.4.282 (zero-token multiplexer usage check, partial user-pick effort inheritance); 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (subject-role name, brief observed, report-file fallback and worktree recorded); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.327 to 2.1.330 (earlier). Not yet run: ordered multi-pool fallback keeping raised effort; cross-family reviewer after builder fallback; Today's rule overriding a project pin; resume usage refresh; using the moved setup, registry and private roles in a launch; a worktree the project keeps; a worker whose send is refused; a worker's question dialog answered from the record; a worker's wait for Laima's dialog in a real brief, on any multiplexer; the final Herdr send block without an added prompt-read instruction and the cmux send block in a real brief; the report block's line on subagents, as now worded; a numbered second brief; the message file and its `[report …]` first line in a real brief on Herdr and cmux; an agy launch without its brief in an untrusted folder, from this skill; a usage reading for one provider; a recreated worktree recorded at resume; a fresh session that takes today's usage line without a reading of its own; a typed command as the first prompt with the brief as the next message, as now worded; a launch flag taken from the project's or the user's rules; a brief re-sent after a refused or deferred first send; flags added on resume from the rule search; typed-first brief receipt and required flags checked together at readiness; a late tagged copy after file recovery; scoped authority across handoffs.
+Verified: 2026-11-30, Claude Code 2.1.332 (brief-writing step: display versus data, lookup versus delivery budget, and a label correction); 2026-11-29, Antigravity CLI 1.5.20 lead with Codex 0.172.0 and Claude Code 2.1.332 workers on Orca 1.4.282 (zero-token multiplexer usage check, partial user-pick effort inheritance); 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (subject-role name, brief observed, report-file fallback and worktree recorded); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.327 to 2.1.330 (earlier). Not yet run: ordered multi-pool fallback keeping raised effort; cross-family reviewer after builder fallback; Today's rule overriding a project pin; resume usage refresh; using the moved setup, registry and private roles in a launch; a worktree the project keeps; a worker whose send is refused; a worker's question dialog answered from the record; a worker's wait for Laima's dialog in a real brief, on any multiplexer; the final Herdr send block without an added prompt-read instruction and the cmux send block in a real brief; the report block's line on subagents, as now worded; a numbered second brief; the message file and its `[report …]` first line in a real brief on Herdr and cmux; an agy launch without its brief in an untrusted folder, from this skill; a usage reading for one provider; a recreated worktree recorded at resume; a fresh session that takes today's usage line without a reading of its own; a typed command as the first prompt with the brief as the next message, as now worded; a launch flag taken from the project's or the user's rules; a brief re-sent after a refused or deferred first send; flags added on resume from the rule search; typed-first brief receipt and required flags checked together at readiness; a late tagged copy after file recovery; scoped authority across handoffs.
