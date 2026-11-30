@@ -83,6 +83,25 @@ when its parent ends *(read, not run)*.
 To adopt a session the user started, find it in plain `hc ls` and tag it with
 `hc label <address> laima=1 laima.task=<task-id> laima.adopted=1`.
 
+## Show a design or decision beside the conversation
+
+Keep the conversation full width unless there is something useful to keep in sight. For a design interview,
+show the alternatives before asking the question; revise the same visual as the answer changes the plan.
+Use a short sketch in chat for a simple fork. For a complex flow, use the split command above on the chat pane
+to put a rendered diagram on its right. A terminal viewer can draw a PNG with Kitty graphics and redraw on file
+or size changes. Give the image link in chat too: a never-shown tab may not answer a graphics probe.
+
+For a pending decision, release blocker or test result, use a small evidence pane instead. Show the question,
+its source and when it was checked; refresh from the source and mark old results stale. The pane mirrors the
+record: the user answers in the conversation. Use a second split **below the diagram** only when the decision
+and the picture need to be visible together. A disposable viewer needs no mod or permanent layout.
+
+Keep the user's typing focus in the chat. Check the active space, tab and pane before and after splitting:
+if focus moved to the new viewer and the same tab is still active, focus the original chat pane again.
+For a background worker check, use `hc read <address> --lines 20`; `terminal.show` can switch the user's view.
+When the evidence is no longer needed, exit the viewer. Check that its pane closed and the chat or worker
+is still there; closing a whole tab to dismiss one viewer also ends the other terminals in it.
+
 ## See all sessions
 
 ```sh
