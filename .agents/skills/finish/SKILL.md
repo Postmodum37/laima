@@ -49,6 +49,18 @@ user or on other people; the task then stays open and you return here later.
    intermediate result, preserve it and hand it to the verified next owner first. Preserve the evidence
    needed after the terminal closes. If a required artifact is missing, use `launch` step 7 and hold the
    handoff until it is recovered or replaced with a verified durable source.
+   - When delivery is still incomplete (an approval not yet given, an authorized merge not yet made, a release
+     blocked by a check or an owner's answer), give it an owner in the same turn, before the release, because a
+     released worker no longer brings it back. Where every remaining gate is one the project's own mechanism
+     enforces, take the next authorized step and read back what it did: on GitHub, `gh pr merge <pr> --auto
+     <the project's merge method flag> --match-head-commit <reviewed sha>`, then `gh pr view <pr> --json
+     state,mergeCommit,autoMergeRequest,headRefOid`. It can merge at once or queue. The head is checked when the
+     command runs, not on later pushes, so a queued merge goes in `waiting_on` with a `not_before`, and the
+     recheck compares `headRefOid` with the reviewed sha; queued is not shipped. Where a gate lives outside that
+     mechanism (a person's answer, a condition in the pull request's text, the user's word not to ship yet), or
+     the readback shows neither a merge nor a queued request, queue nothing, since a queue would carry the change
+     past that gate, and record its owner as `local/work/AGENTS.md` describes. A delivery already shown complete
+     needs neither.
    - Confirm ownership from the record and live listing. Read the screen, last task or user action and any
      downstream references. If the user is reading or discussing, there is text in the live input, this tab holds
      a decision or next action, or the user asked you to keep it, record the tab or address, its use and its
@@ -64,7 +76,8 @@ user or on other people; the task then stays open and you return here later.
      its screen shows and any live user hold has released. An adopted session is the user's and stays. Tell them
      when the task closes. A session tagged with the task id that the record does not name is not one you can show
      is yours: leave it and tell the user it is there.
-   Done when the listing confirms each eligible session closed and the Timeline shows any hold and its recheck.
+   Done when the listing confirms each eligible session closed, the Timeline shows any hold and its recheck, and
+   the record shows each incomplete delivery's readback or owner.
    At final cleanup, wait for any held owned sessions to release before step 5.
 5. **Remove the workspace:** whatever the record says was made for the task alone (a worktree, a branch, a
    reviewer's copy) and the task folder. First show that nothing would be lost.
@@ -109,4 +122,4 @@ user or on other people; the task then stays open and you return here later.
    the reason, and the evidence.
 8. **Tell the user** in a line or two: what was delivered, where it is, and what follows.
 
-Verified: 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (verified local merge and cue, hold and release, orderly terminal exit, report retained while referenced and retired on reference release); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.330 (earlier). Not yet run: remote-free cleanup of a standalone reviewer copy; review findings copied in step 3; the target branch's checks read before a merge, as now worded; delivery by a push without a pull request; a worktree the project keeps; step 6 with linked open obligations; the note's duties at delivery; a tagged session the record does not name; a working session of a dropped task closed by step 4; a task whose only open item is a message drafted for the user, delivered by step 2; a reviewer kept open for posting, closed by step 4 only after its outcome; a held descendant; receipt of a durable replacement path by an active referring worker.
+Verified: 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (verified local merge and cue, hold and release, orderly terminal exit, report retained while referenced and retired on reference release); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.330 (earlier). Not yet run: remote-free cleanup of a standalone reviewer copy; review findings copied in step 3; the target branch's checks read before a merge, as now worded; delivery by a push without a pull request; a worktree the project keeps; step 6 with linked open obligations; the note's duties at delivery; a tagged session the record does not name; a working session of a dropped task closed by step 4; a task whose only open item is a message drafted for the user, delivered by step 2; a reviewer kept open for posting, closed by step 4 only after its outcome; a held descendant; receipt of a durable replacement path by an active referring worker; an incomplete delivery given an owner before release (a merge queued or made and read back, an outside gate recorded with its owner), on a real task.
