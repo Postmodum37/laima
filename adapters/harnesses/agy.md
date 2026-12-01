@@ -1,6 +1,6 @@
 # Antigravity CLI adapter
 
-Version checked: Antigravity CLI (agy) 1.5.16
+Version checked: Antigravity CLI (agy) 1.5.21
 
 Release notes: `agy changelog`, which runs ahead of the online page (https://antigravity.google/docs/changelog)
 
@@ -146,7 +146,8 @@ Under cmux, the multiplexer adapter § Start a task session says when the comman
 
 - **Do you trust the contents of this project?** opens at start in a folder missing from `trustedWorkspaces` in
   `~/.gemini/antigravity-cli/settings.json`, in bypass mode too, and a trusted folder above it does not count.
-  Rex and Herdr show `blocked`, kind `permission`, message `Trust this folder?`; cmux, its adapter § See all sessions.
+  Rex and Herdr show `blocked`, kind `permission`, message `Trust this folder?`; Orca reports `state: waiting` with
+  `agentWait.reason: "agent-trust-workspace"`; cmux, its adapter § See all sessions.
   `Yes, I trust this folder` is selected first, then `No, exit`, and a yes adds the folder to the list. A first
   turn given with `-i` does not wait for it: a turn of seconds can end, its files written, while the prompt is
   still on screen, and a longer turn runs its commands behind it. That is why a launch in such a folder carries
@@ -154,11 +155,11 @@ Under cmux, the multiplexer adapter § Start a task session says when the comman
   the list after the folder is gone. The root `AGENTS.md` § Authority says when it is yours; the multiplexer
   adapter § Waiting on the user, how to answer it.
 - Its start screen shows the signed-in account's address and plan. Leave them out of what you copy into records.
-- Under Rex and Herdr its status comes from agy itself (app `antigravity`): `working` in a turn, `done` at its end
-  (Rex with the last reply as the message). agy also reports state to terminals by OSC 7501 *(read, not run)*. What
+- Under Rex, Herdr and Orca its status comes from agy itself (app `antigravity`): `working` in a turn, `done` at its
+  end (Rex with the last reply as the message). agy also reports state to terminals by OSC 7501 *(read, not run)*. What
   its question dialog and permission prompts look like is not known: read the screen when it shows `blocked`.
 - Under `--dangerously-skip-permissions` the footer and the prompt still read `auto`, and nothing stops for a
-  permission, the multiplexer's send command included, under Rex, Herdr and cmux alike.
+  permission, the multiplexer's send command included, under Rex, Herdr, cmux and Orca alike.
 - **As Laima's own session, plain `agy` needs no wrapper or custom agent.** `agy` loads the root `AGENTS.md` inside
   `<user_rules>` above its defaults, with full access to its built-in tools (`manage_task`, `schedule`,
   `invoke_subagent` included). Start `agy` directly from the Laima folder (in a terminal or Orca Chat). A custom
