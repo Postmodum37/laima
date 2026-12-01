@@ -183,6 +183,14 @@ once after every launch, and whenever a Codex session is `done` or `idle` withou
   Inspect the input without a turn with `codex debug prompt-input x`: it omits the `# Personality` heading and places
   the Laima bootstrap in the developer prompt. Vault-first lookup with memories on remains unverified. Codex can still
   use bold-led lists or ask a decision in prose; use the native picker when available and prose when it is unavailable.
+- **Own session's window.** A profile applies only when the session starts with `-p <name>`: Codex CLI 0.172.0
+  has no setting that selects one by default and refuses the old `profile = "<name>"` key
+  (`core/src/config/mod.rs`) *(read, not run)*. A plain `codex` in a shell therefore runs on the base config and
+  the model's default window, even when its model is the one the profile sets. A command in the session finds its
+  own transcript by `CODEX_THREAD_ID`, and each turn's `task_started` event there holds the usable window it got:
+  `find ~/.codex/sessions -name "rollout-*-$CODEX_THREAD_ID.jsonl" -exec jq -r 'select(.payload.type == "task_started") | .payload.model_context_window' {} + | tail -n1`.
+  When `local/Laima/setup.md` names a launch or window for your model, compare the two at your first turn and
+  follow setup.md on a mismatch.
 - **A text typed and submitted at once can stay in the input.** Under Rex, `rex send` with `send-key enter` right after
   it leaves a text over about 80 characters in a Codex lead's input, unsent, at its prompt and in a turn; a short one
   goes in. Each line of the text shows as typed, or, from about 1,000 characters, as `[Pasted Content <n> chars]` with
