@@ -18,7 +18,13 @@ reviewer session.
    answers are applied, and each decision still open names who decides it and the step it holds. After an
    interview, copy its questions and answers from the plan into the record. Send the plan back with specific gaps
    when it is not ready. For a risky or revised design, check the shape and proof called for by
-   `roles/planner.md`. For a risky plan, launch a reviewer on the plan first. A finding names a broken
+   `roles/planner.md`. For a risky plan, launch a reviewer on the plan first. When the fix is built on a
+   framework or platform, that first review's brief asks it to check the plan against the framework's own
+   primitive or documented pattern for the job, from its first-party source, and to mark each of its demands as
+   code or tests the change ships, sized to the regressions the risk calls for (the check `roles/planner.md`
+   names), or as evidence measured once for the rollout, kept outside the change. The builder's brief carries
+   that split, because a one-time rollout measurement written as product code grows the change without
+   protecting it. A finding names a broken
    requirement or operation and the smallest correction that preserves the existing protections. Tie a
    further pass to a substantive risk or a change in behavior or evidence. Use a fresh reviewer context
    for a materially revised design and follow the project's review rules.
