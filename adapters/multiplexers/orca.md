@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.281
+Version checked: Orca 1.4.285
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -189,7 +189,7 @@ From the worker's own report via Orca mail.
 - **Supervised workers (`worker-start`)**: Orca injects the worker's `ask` and `worker_done` commands automatically; no
   report block is needed in the brief beyond telling the worker to write its report file and finish with `worker_done`
   (`--outcome succeeded` or `failed`). When `worker_done` arrives, consume it with `orca orchestration check --json`
-  (or act on the inline wake message in a native chat *(idle push wake read, not run)*).
+  (or act on the inline wake message in a native chat).
 - **Plain terminal workers (`terminal create`)**: copy the block that matches your own Orca surface, substituting your
   literal address (a variable in the worker's command would expand to the worker's own session).
 
@@ -223,11 +223,12 @@ When a report arrives in an Orca terminal, Orca wakes it with `You have 1 orches
 check --terminal <handle>.` Run that `check` command (which marks the batch handled) and read the report body and the
 report file. If user text landed in front of the wake line, return that text to the user
 ([draft gotcha](orca/gotchas.md#an-orchestration-wake-submits-a-draft-at-a-terminal-prompt)). In a native chat, mail
-lands in the chat's durable mailbox without a terminal-only warning; Orca delivers an incoming message whole (or posts
-a `check` note if too large) *(idle push wake read, not run)*, and `orca orchestration check --json` consumes unread
-mail at any time. End your turn to leave room for incoming reports; a foreground wait keeps both the user and reports
-out of your session. When an expected report is missing, check `orca orchestration check --peek --json`, the report
-file (`launch` step 7), and `worker-read` or the worker's screen.
+lands in the chat's durable mailbox without a terminal-only warning; when the chat is idle, Orca delivers an incoming
+message whole inline (and marks it consumed, so a follow-up `orca orchestration check --json` returns empty), and
+`orca orchestration check --json` consumes any unread mail at any time. End your turn to leave room for incoming
+reports; a foreground wait keeps both the user and reports out of your session. When an expected report is missing,
+check `orca orchestration check --peek --json`, the report file (`launch` step 7), and `worker-read` or the worker's
+screen.
 
 For a session that will not report, wait in the background with `orca terminal wait --terminal <handle> --for tui-idle
 --timeout-ms <ms> --json` (or `--for exit` for a non-interactive command).
@@ -277,7 +278,9 @@ not run)*, while dialogs and stalls still need inspection. Check `worker-list`, 
   Orca bracketed-pastes the text, waits for render quiet before pressing Enter (preventing Codex from leaving text
   unsent in its input), refuses with `agent_prompt_blocked` if a permission or trust prompt is open, and returns
   `result.send.prompt.stages` (`["input_accepted", "turn_started"]` proves the turn began) plus a `requestId` for
-  `--retry-request <id>` after an ambiguous transport error. Pass long content as a file path.
+  `--retry-request <id>` after an ambiguous transport error. Immediately after confirming a trust prompt on `agy`,
+  `--wait-submit` can still report `observation: "permission"` while the prompt state clears even though the turn has
+  started: read `--screen` before reissuing with `--retry-request`. Pass long content as a file path.
 - **Structured mail (peer terminal, native chat, or Orca bot):** works from any live Orca terminal or native chat and
   delivers through the target's mailbox:
 
@@ -362,3 +365,5 @@ Shared Orca facts live in `orca/gotchas.md`, each under its own heading. Those t
 - § Native chat tabs have no CLI close command.
 - § A subagent inside your harness acts as you.
 - § Managed agent status hooks.
+- § Bot automations with `--runs-in new` do not post into Home Chat.
+- § Central MCP servers inject into native chats and reload their server.

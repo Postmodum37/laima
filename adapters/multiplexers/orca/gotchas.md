@@ -77,3 +77,19 @@ Opening Orca installs status hooks for detected harnesses (`~/.claude/settings.j
 and `claude` shell functions that pass Orca's environment and hook plugin into those harnesses. Each hook checks for
 `$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. Inspect hooks with
 `orca agent hooks status --json` and remove them with `orca agent hooks off` *(removal read, not run)*.
+
+## Bot automations with `--runs-in new` do not post into Home Chat
+
+A scheduled bot automation configured with `--runs-in new` and `--results-to chat` starts a separate conversation per
+run under Orca's Automations view and does not copy the output into the bot's Home Chat, leaving the Bots sidebar
+showing the older Home Chat preview. Switch the automation to `--runs-in chat --agent bot` when scheduled output
+should land directly in Home Chat (`--runs-in chat` inherits that chat's agent and model, so any per-automation
+`--agent`/`--model`/`--effort` override must be cleared with `--agent bot`).
+
+## Central MCP servers inject into native chats and reload their server
+
+Enabling or importing an MCP server in Orca Settings injects its tools directly into Orca native chats (including
+Antigravity chats without editing `~/.gemini/config/mcp_config.json`) and restarts the chat's harness server, which
+stops in-chat subagents and background tasks while leaving separate Orca terminal tabs untouched. Importing a server
+from Claude Code moves it out of `~/.claude.json` top-level `mcpServers`, so standalone `claude` terminal sessions no
+longer load it unless configured separately. Orca bots keep `hostMcpServers: false` unless explicitly granted.
