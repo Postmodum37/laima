@@ -1,6 +1,6 @@
 # Herdr adapter
 
-Version checked: herdr-app 0.1.18, hc 0.1.22
+Version checked: herdr-app 0.1.18, hc 0.1.23
 
 Release notes: `CHANGELOG.md` in each repository, https://github.com/herdrdev/herdr-app/blob/main/CHANGELOG.md and https://github.com/herdrdev/herdr-core/blob/main/CHANGELOG.md
 
@@ -212,8 +212,10 @@ and tell the user when their input is needed.
 
 ## After a reboot
 
-A closed window leaves the core running. Kept terminals can return as replacement shells at the same address
-after loss. The details are in `hc --skill` § Status, recovery, and cleanup *(read, not run)*.
+A closed window leaves the core running. A kept terminal returns at the same address after loss, running its
+program again when that program reported a resume command (OSC 7577), and as a shell otherwise *(read, not run)*.
+The Claude Code and Codex adapters say under § Resume from a session id that neither reports one. The details
+are in `hc --skill` § Status, recovery, and cleanup.
 
 After a reboot, logout or core crash, check the listing and each open task's record. Restart only steps that
 still need a session and whose agent is gone. Close any leftover shell you launched, then resume it by `launch`

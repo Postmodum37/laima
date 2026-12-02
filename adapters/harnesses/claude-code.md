@@ -62,6 +62,9 @@ A copy made at a commit, or a branch already deleted (`finish` removes a merged 
 record's Timeline names (`git -C <repo> worktree add --detach <path> <commit>`). Resume while the transcript still
 exists. The id stays the same; give the mode, model and effort flags again *(read, not run)*.
 
+Claude Code reports no resume command to its terminal (OSC 7577), so Herdr's recovery of a lost kept terminal
+brings back a shell, not the session (Herdr adapter § After a reboot): resume it as above *(read, not run)*.
+
 ## Transcripts
 
 `~/.claude/projects/<folder>/<session-id>.jsonl`, where `<folder>` is the session's working directory with every

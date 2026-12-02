@@ -85,6 +85,9 @@ the folder it is started in (not verified), recreated first when it went with th
 Resume from a session id says how). When two sessions ran in one folder, pick the id from the task record and never
 `--last`.
 
+Codex reports no resume command to its terminal (OSC 7577), so Herdr's recovery of a lost kept terminal brings back
+a shell, not the session (Herdr adapter § After a reboot): resume it as above *(read, not run)*.
+
 ## End a session
 
 Before the multiplexer adapter's § Close a session, end Codex itself: `hc keys <address> ctrl+c`, then check that
