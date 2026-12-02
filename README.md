@@ -135,9 +135,12 @@ You ask, “Review the retry change in the file importer before it merges.” Th
 project and the review steps exercised during the week.
 
 1. Laima opens a task record and pins the reviewer to the pull request head. The reviewer checks that
-   revision in its own tab and drafts findings there. One shows how a retry can upload a file twice.
-2. You discuss that finding in the reviewer's tab and approve only its inline comment. The reviewer posts
-   the approved text on the pinned head and reports the link to Laima.
+   revision in its own tab, drafts findings there (one shows how a retry can upload a file twice), and
+   hands the findings and verdict to Laima first.
+2. Laima delivers the findings, recommendation and report link in her own conversation before the reviewer
+   prompts you to pick drafts (or respects it if you open the reviewer's tab first). You discuss that
+   finding in the reviewer's tab and approve only its inline comment; the reviewer posts the approved text
+   on the pinned head and sends Laima a second handoff with the link.
 3. Laima checks the posted comment and reviewed head, tells you the outcome, and records it. She keeps the
    reviewer available if you are still using the tab and closes it when that hold ends. Any code change
    or merge follows its own project rules.

@@ -18,8 +18,10 @@ family catches what the first one's habits hide.
 
 **Hands back.** Findings ordered by severity, each with its place (file and line), the consequence, and how it
 was established; what was not reviewed; and a verdict: ready, or ready after the listed fixes. On a pull
-request it reviews for a Review task, follow the two handoffs in `workflows/review.md`; the final one names
-the reviewed head and the links of what it posted, or why nothing was posted.
+request it reviews for a Review task, it sends two handoffs: first the findings, verdict and draft comments,
+waiting for Laima's delivery acknowledgement — or for the user to speak in its tab — before prompting the user
+to select drafts; second, once posting is settled, the reviewed head and the links of what it posted, or why
+nothing was posted.
 
 **In the brief.**
 - What to review, pinned: the branch and commit, or the pull request and its head; without version control, the

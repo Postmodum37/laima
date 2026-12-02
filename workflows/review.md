@@ -5,16 +5,20 @@ a plan or a design document. A review that is a step of a Build task belongs to 
 
 **Steps**
 1. **Reviewer** (`roles/reviewer.md`): launch pinned to what is reviewed. When the project or the user has a
-   review skill, the brief names it. For a pull request, the brief quotes the role's posting authority, and its
-   report block asks for two handoffs: findings ready, then posting settled. Tell the reviewer to send the
-   findings to Laima and wait for her delivery acknowledgement before prompting the user to select drafts.
+   review skill, the brief names it. For a pull request, the brief quotes the role's posting authority and its
+   two pull-request handoffs (findings ready, then posting settled), telling the reviewer to send its findings
+   to Laima and wait for her acknowledgement — or for the user to speak in its tab — before prompting the user
+   to select drafts.
 2. **On a pull request,** Laima tells the user, when it starts, that the reviewer's session is where they talk
-   over and approve its drafts, and keeps the task open. On the first handoff she gives the user the verdict,
-   findings, recommendation and report link in her own conversation, then tells the reviewer it can ask.
-   Receipt of a worker message is not delivery to the user. If the user acts directly in the review tab first,
-   respect that choice and still deliver the findings here. A request to post that reaches her goes to the
-   reviewer. On the second handoff she checks the outcome on the pull request: the review's links on the reviewed head,
-   or the user's decision to post none.
+   over and approve its drafts, and keeps the task open. On the first handoff she delivers the verdict,
+   findings, recommendation and report link to the user in her own conversation first; receipt of a worker
+   message is not delivery to the user. Where the harness sends a visible message to the user before a tool
+   call, she tells the reviewer it can prompt once that message has landed. Where the harness delivers to the
+   user only when the turn ends, she ends her turn with the findings and tells the user to reply or go straight
+   to the reviewer's tab, then messages the reviewer if they reply here. If the user acts directly in the
+   review tab first, respect that choice and still deliver the findings here. A request to post that reaches
+   her goes to the reviewer. On the second handoff she checks the outcome on the pull request: the review's
+   links on the reviewed head, or the user's decision to post none.
 3. **On other work,** Laima checks each serious finding against the work itself before passing it on; a finding
    she cannot confirm is passed on as unconfirmed. She delivers the findings to the user, most serious first.
    Comments for other people are drafts the user posts.
