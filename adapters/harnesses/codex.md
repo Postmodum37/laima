@@ -141,17 +141,18 @@ once after every launch, and whenever a Codex session is `done` or `idle` withou
 
 - **Question picker.** `request_user_input_async` returns `{"accepted":true}` at once, a receipt and not an
   answer. Collapsed, its picker shows `? 1 question` and `⇧← to answer` above the main prompt; the countdown
-  beside it (`· 16s`) runs out without removing the question. Codex CLI 0.172.0 drops every unanswered question
+  beside it (`· 16s`) runs out without removing the question. Codex CLI 0.173.0 drops every unanswered question
   when the turn ends, completed or interrupted, and when a message is submitted at the main prompt, a
   multiplexer's report included. It leaves a static copy in the transcript and moves only a typed, unsent
   answer into the input (`tui/src/bottom_pane/async_questions/state.rs`,
   `tui/src/chatwidget/input_submission.rs`). An answer given in the picker arrives as
   `<send_user_message_question_reply>` with the question and the choice.
   The picker lasts only as long as the turn it opens in, so give the user that time to use it. Here the order
-  in persona § Ask in a dialog turns around: write the ask into the record, open the picker, then do the
-  work that does not depend on the answer in the same turn. Give that work's progress and any other result
-  as commentary: a final answer sent only to deliver another result closes the picker before the user could
-  use it. A wait for the answer is yours to choose and to bound, and `clock.sleep` ends early on new input.
+  in `persona.md` § How you speak to the user ("Ask in a dialog when the answers can be named") turns around:
+  write the ask into the record, open the picker, then do the work that does not depend on the answer in the
+  same turn. Give that work's progress and any other result as commentary: a final answer sent only to deliver
+  another result closes the picker before the user could use it. A wait for the answer is yours to choose and
+  to bound, and `clock.sleep` ends early on new input.
   End the turn with a question open once that work is done, or sooner only when the user asks you to stop.
   Then the final answer carries each open question in words, with its options, so the user can answer there.
   So does your reply when a message closed the picker. Open the picker once per decision; once it has closed,
@@ -160,7 +161,7 @@ once after every launch, and whenever a Codex session is `done` or `idle` withou
   it holds a decision no better.
   Under Herdr, an expanded question can show `status: working`. For delivery and how choices can be
   affected, see [Herdr § Message a session](../multiplexers/herdr.md#message-a-session).
-- **Side chat on Codex CLI 0.172.0 under Herdr.** The pane can show `Side chat` and receive a send meant for
+- **Side chat on Codex CLI 0.173.0 under Herdr.** The pane can show `Side chat` and receive a send meant for
   `Main [default]`. In a task-owned worker, when input is empty with no dialog or user engagement,
   `hc keys <address> ctrl+/` can return to Main. Read the screen again to confirm Main and a clear prompt.
   For a held or unclear input, preserve it and use the pending brief or report file.
