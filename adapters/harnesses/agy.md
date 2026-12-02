@@ -1,6 +1,6 @@
 # Antigravity CLI adapter
 
-Version checked: Antigravity CLI (agy) 1.5.21
+Version checked: Antigravity CLI (agy) 1.5.22
 
 Release notes: `agy changelog`, which runs ahead of the online page (https://antigravity.google/docs/changelog)
 
@@ -93,7 +93,8 @@ folder's entry in `last_conversations.json` names at that moment, which another 
 ## Transcripts
 
 `~/.gemini/antigravity-cli/brain/<session-id>/.system_generated/logs/transcript.jsonl`, one JSON line per step,
-with its kind in `type` (`USER_INPUT`, `PLANNER_RESPONSE` and others), and `transcript_full.jsonl` beside it.
+with its kind in `type` (`USER_INPUT`, `PLANNER_RESPONSE` and others), and `transcript_full.jsonl` beside it;
+canceled and interrupted steps are recorded there alongside completed ones *(read, not run)*.
 No retention setting is documented, and conversations over a month old stay. Copy what a task needs later into
 its record.
 
@@ -116,16 +117,17 @@ such a command may wait for a person (not verified).
 ## Remaining usage
 
 ```sh
-agy -p "/usage" --output-format json | jq -c '.command.data.groups[]
+agy usage --json | jq -c '.command.data.groups[]
   | {name, buckets: [.buckets[] | {window, remaining_fraction, reset_time}]}'
 ```
 
-It answers in about four seconds, starts no turn and spends no quota. Models share limits by group; on a Google AI
-Pro plan, one group holds the Gemini models, the Orchestrator's included, one the other providers' models agy offers,
-each with a weekly and a five-hour window, and one model has a weekly group of its own. Quota is spent in proportion
-to the list-price cost of the tokens, so a higher effort uses it faster. Read the JSON: the text form
-rounds 99.5% to 100%. When it prints no groups (an account billed by API key, for one), ask the user for the figure.
-Under cmux, the multiplexer adapter § Start a task session says when the command takes a prefix.
+It starts no conversation and spends no quota (`agy -p "/usage" --output-format json` returns the same JSON shape).
+Models share limits by group; on a Google AI Pro plan, one group holds the Gemini models, the Orchestrator's
+included, one the other providers' models agy offers, each with a weekly and a five-hour window, and one model has
+a weekly group of its own. Quota is spent in proportion to the list-price cost of the tokens, so a higher effort
+uses it faster. Read the JSON: the text form rounds 99.5% to 100%. When it prints no groups (an account billed by
+API key, for one), ask the user for the figure. Under cmux, prefix with `CMUX_ANTIGRAVITY_HOOKS_DISABLED=1` when
+cmux's agy hooks are off (`adapters/multiplexers/cmux.md` § Start a task session).
 
 - A reading covers the whole account, the user's own agy use included, and can be minutes old: for some minutes
   after use, readings a few seconds apart alternate between an older and a newer value. Take two or three and
@@ -170,8 +172,8 @@ Under cmux, the multiplexer adapter § Start a task session says when the comman
 - On a consumer Google AI plan, Google's FAQ says that wrapping `agy`, headless mode included, inside a
   third-party coding agent is not supported, and its terms allow suspension for third-party access
   (https://antigravity.google/docs/faq). Laima runs agy as its own interactive session in a terminal, as she runs
-  the other harnesses, and the one headless call she makes is `/usage`, which starts no model turn; whether to use
-  agy on such a plan is the user's decision.
+  the other harnesses, and the one non-interactive call she makes is `agy usage`, which starts no conversation or
+  model turn; whether to use agy on such a plan is the user's decision.
 - `/exit` ends a session *(read, not run)*; closing its block ends it too.
 - Its shell tool waits at most 10 s for a command (`WaitMsBeforeAsync`, 500 to 10000 ms), then makes it a background
   task and ends the call; the task's result comes later as a message. Esc during the call, and `manage_task kill` on a
