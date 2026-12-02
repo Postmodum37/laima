@@ -8,8 +8,8 @@ Tool guide: `agy --help`, and the built-in skills `antigravity-guide` for the pr
 
 How a session runs on Google's Antigravity CLI, the command `agy`: its argv, what it loads, where its history
 lives. The multiplexer adapter covers the terminal it runs in. Everything below holds under Rex; launch, the trust
-prompt, the session id and the report back hold under Herdr and cmux as well. *(read, not run)* marks a fact read in
-Google's documentation or `agy --help` and not run.
+prompt, the session id and the report back hold under Herdr, cmux and Orca as well. *(read, not run)* marks a fact
+read in Google's documentation or `agy --help` and not run.
 
 ## Launch with a brief
 
@@ -155,9 +155,11 @@ Under cmux, the multiplexer adapter § Start a task session says when the comman
   the list after the folder is gone. The root `AGENTS.md` § Authority says when it is yours; the multiplexer
   adapter § Waiting on the user, how to answer it.
 - Its start screen shows the signed-in account's address and plan. Leave them out of what you copy into records.
-- Under Rex, Herdr and Orca its status comes from agy itself (app `antigravity`): `working` in a turn, `done` at its
-  end (Rex with the last reply as the message). agy also reports state to terminals by OSC 7501 *(read, not run)*. What
-  its question dialog and permission prompts look like is not known: read the screen when it shows `blocked`.
+- Under Rex and Herdr its status comes from agy itself (app `antigravity`): `working` in a turn, `done` at its
+  end (Rex with the last reply as the message). Under Orca, status comes from Orca's managed hooks as `agentType` and
+  `programStatus` ([Orca § See all sessions](../multiplexers/orca.md#see-all-sessions)). agy also reports state to
+  terminals by OSC 7501 *(read, not run)*. What its question dialog and permission prompts look like is not known:
+  read the screen when it shows `blocked`.
 - Under `--dangerously-skip-permissions` the footer and the prompt still read `auto`, and nothing stops for a
   permission, the multiplexer's send command included, under Rex, Herdr, cmux and Orca alike.
 - **As Laima's own session, plain `agy` needs no wrapper or custom agent.** `agy` loads the root `AGENTS.md` inside
