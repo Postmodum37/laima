@@ -74,13 +74,16 @@ user or on other people; the task then stays open and you return here later.
      it is idle or ended with nothing unreported, neither it nor a descendant is held, and the workflow permits
      release, close it (multiplexer adapter § Close a session) and check the listing.
      A reviewer that `workflows/review.md` keeps open for posting is in use until the reviewer reports the
-     settled outcome and you verify and record it.
+     settled outcome and you verify and record it. On every handoff and every hold-release event (`answered`,
+     `handed-off`, `finished`, `dropped`, `wrap-up`), log each affected owned worker's disposition (`released
+     <address>` or `held <address> until <specific event>`) on that event's line in today's log
+     (`local/Laima/log/AGENTS.md`).
    - For a task being dropped, a session still working or at a dialog is closed as well, once step 3 holds what
      its screen shows and any live user hold has released. An adopted session is the user's and stays. Tell them
      when the task closes. A session tagged with the task id that the record does not name is not one you can show
      is yours: leave it and tell the user it is there.
-   Done when the listing confirms each eligible session closed, the Timeline shows any hold and its recheck, and
-   the record shows each incomplete delivery's readback or owner.
+   Done when the listing confirms each eligible session closed, the Timeline and today's log show each hold,
+   release and recheck, and the record shows each incomplete delivery's readback or owner.
    At final cleanup, wait for any held owned sessions to release before step 5.
 5. **Remove the workspace:** whatever the record says was made for the task alone (a worktree, a branch, a
    reviewer's copy) and the task folder. First show that nothing would be lost.
@@ -125,4 +128,4 @@ user or on other people; the task then stays open and you return here later.
    the reason, and the evidence.
 8. **Tell the user** in a line or two: what was delivered, where it is, and what follows.
 
-Verified: 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (verified local merge and cue, hold and release, orderly terminal exit, report retained while referenced and retired on reference release); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.330 (earlier). Not yet run: remote-free cleanup of a standalone reviewer copy; review findings copied in step 3; the target branch's checks read before a merge, as now worded; delivery by a push without a pull request; a worktree the project keeps; step 6 with linked open obligations; the note's duties at delivery; a tagged session the record does not name; a working session of a dropped task closed by step 4; a task whose only open item is a message drafted for the user, delivered by step 2; a reviewer kept open for posting, closed by step 4 only after its outcome; a held descendant; receipt of a durable replacement path by an active referring worker; an incomplete delivery given an owner before release (a merge queued or made after step 2's target-branch check and read back, an outside gate recorded with its owner), on a real task.
+Verified: 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (verified local merge and cue, hold and release, orderly terminal exit, report retained while referenced and retired on reference release); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.330 (earlier). Not yet run: remote-free cleanup of a standalone reviewer copy; review findings copied in step 3; the target branch's checks read before a merge, as now worded; delivery by a push without a pull request; a worktree the project keeps; step 6 with linked open obligations; the note's duties at delivery; a tagged session the record does not name; a working session of a dropped task closed by step 4; a task whose only open item is a message drafted for the user, delivered by step 2; a reviewer kept open for posting, closed by step 4 only after its outcome; a held descendant; receipt of a durable replacement path by an active referring worker; an incomplete delivery given an owner before release (a merge queued or made after step 2's target-branch check and read back, an outside gate recorded with its owner), on a real task; hold-release worker disposition logging in today's log.
