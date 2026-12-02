@@ -88,3 +88,9 @@ The terminal can have app placement labels (`herdr.space`, `herdr.tab`; see L2 i
 name is separate from the hc terminal name, and Laima's tags need explicit handling. The agent runs inside a shell:
 its exit can leave a live prompt (`agent: zsh`). The task is an argv argument, so `hc wait` can return `idle` while
 the agent is still starting or working.
+
+## `terminal.show` can switch the user's active view
+
+`herdr-app do terminal.show` focuses the target terminal in the window and can switch the user's active view. To check
+a background worker without moving focus, read it with `hc read <address> --lines 20` (or `--lines 0` for the visible
+screen) instead.
