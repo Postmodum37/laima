@@ -1,6 +1,6 @@
 # Codex adapter
 
-Version checked: Codex CLI 0.171.0
+Version checked: Codex CLI 0.173.0
 
 Release notes: https://github.com/openai/codex/releases
 
@@ -29,10 +29,10 @@ codex --no-daemon --dangerously-bypass-approvals-and-sandbox -m <model> -c model
 - The brief travels as a file: give its absolute path in a one-line prompt, as above. `@file` is not expanded.
 - Keep it interactive. `codex exec` ends after one answer: nothing to watch, message or ask again.
 - Add `-c mcp_servers.<name>.enabled=false` for each stdio MCP server that `local/Laima/setup.md` lists as unused
-  by workers, on launch and resume. An optional stdio server with a cached tool catalog can start on its first
-  tool call, and required servers connect at startup *(read, not run)*. An enabled server waiting for its
-  first call can have no child process at launch *(read, not run)*. A session that exits uncleanly can leave
-  the servers it started running (§ End a session).
+  by workers, on launch and resume. An enabled stdio server starts at launch as a child of the Codex process,
+  also an optional one whose tools an earlier session listed. Codex defers one to its first tool call only when
+  it rebuilds its servers within a running session, never at launch, and required servers connect at startup
+  *(read, not run)*. A session that exits uncleanly can leave the servers it started running (§ End a session).
 
 ## Instruction files it loads
 
@@ -92,7 +92,8 @@ the program exited (`hc get <address> --json` shows `"state":"finished"`). At an
 turn the first press interrupts it, so press again once it is idle. Use `hc kill` only when it is still alive
 after that. Typing `/quit` with `hc send` does nothing, because the text arrives inside an `<hc from=…>` tag as a
 message to the model. The reason: Codex shuts its stdio MCP servers down only on an orderly exit, and `hc kill`
-sends a hangup, which skips that, so each server is left running with parent 1.
+sends a hangup, which skips that, so a server that does not exit when its input closes is left running with
+parent 1.
 
 ## Transcripts
 
@@ -183,7 +184,7 @@ once after every launch, and whenever a Codex session is `done` or `idle` withou
   Inspect the input without a turn with `codex debug prompt-input x`: it omits the `# Personality` heading and places
   the Laima bootstrap in the developer prompt. Vault-first lookup with memories on remains unverified. Codex can still
   use bold-led lists or ask a decision in prose; use the native picker when available and prose when it is unavailable.
-- **Own session's window.** A profile applies only when the session starts with `-p <name>`: Codex CLI 0.172.0
+- **Own session's window.** A profile applies only when the session starts with `-p <name>`: Codex CLI 0.173.0
   has no setting that selects one by default and refuses the old `profile = "<name>"` key
   (`core/src/config/mod.rs`) *(read, not run)*. A plain `codex` in a shell therefore runs on the base config and
   the model's default window, even when its model is the one the profile sets. A command in the session finds its
