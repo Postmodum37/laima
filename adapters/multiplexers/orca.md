@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.285
+Version checked: Orca 1.4.287
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -164,7 +164,9 @@ hooks and program-status protocol (and lists native chats by `orca_session_id:<i
 For a zero-token live usage check across connected accounts before a launch (`launch` § Which harness, model and
 effort), run `orca account list --json`: `.result.rateLimits.claude` (5-hour, weekly and `extraUsage` spend cap) and
 `.result.rateLimits.codex` (5-hour, weekly and `rateLimitResetCredits`) return immediately without spawning a harness.
-Antigravity CLI usage still comes from its own adapter (`agy -p "/usage" --output-format json`).
+When the user enables Orca's opt-in Antigravity usage meter (Settings -> Accounts -> Antigravity, off by default),
+`.result.rateLimits.antigravity` also returns `session`, `weekly` and per-group `buckets`; when off or absent, read
+Antigravity CLI usage from its own adapter (`adapters/harnesses/agy.md` § Remaining usage).
 
 ## Waiting on the user
 
