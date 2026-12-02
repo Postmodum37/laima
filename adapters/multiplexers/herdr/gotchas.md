@@ -48,11 +48,12 @@ launch output's `template` field shows a match. Whether a launch with `--` befor
 
 ## `hc run` finds a program on the server's PATH, not yours
 
-`hc run -- <program>` looks the program up on the PATH of the hc server, which started with the app, and not on the
-PATH of the shell that runs `hc run`. A program your shell finds only through a version manager's shims or a PATH set
-in a shell profile fails with `spawn_failed`, `cannot start "<program>": No such file or directory`, and nothing
-starts. Hand your PATH to it: `hc run ... -- /usr/bin/env PATH="$PATH" <program> <args>`. A program in a folder the
-server's PATH holds starts as given.
+`hc run -- <program>` looks the program up on the PATH the hc server started with, and not on the PATH of the shell
+that runs `hc run`. A server started by the app or at login has the login shell's PATH (`.zprofile` on macOS),
+without what an interactive profile such as `.zshrc` adds *(read, not run)*. A program your shell finds only through
+a version manager's shims or a PATH set there fails with `spawn_failed`, `cannot start "<program>": No such file or
+directory`, and nothing starts. Hand your PATH to it: `hc run ... -- /usr/bin/env PATH="$PATH" <program> <args>`.
+A program in a folder the server's PATH holds starts as given.
 
 ## A space closes with its last tab, and one without a name renames itself
 
