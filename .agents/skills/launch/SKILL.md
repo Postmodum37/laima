@@ -13,19 +13,15 @@ How each action is done with the tools on this machine is in two adapters, named
 ## Steps
 
 1. **Read the ground:** the role file `roles/<role>.md` (`local/Laima/roles/<role>.md` for a role of the user's
-   own); the project's line in `local/Laima/projects/registry.md` and its note when one exists (a task that belongs
-   to no project, such as research on an outside question, has neither: its record says `project: none` and
-   its worker starts in its task folder); the row for this
-   session (§ Which harness, model and effort). Then find what the project and the user already have for this
-   step, because theirs comes before anything of yours: the project's instruction file, the skills in its own
-   skill folders, the user's global skills for the worker's harness (harness adapter § Instruction files it
-   loads names the folders), the user's global instruction files, the files that section says load from the folders
-   above the session's folder and above the project's checkout, `local/Laima/user.md` § Their rules, and the
-   tools in `local/Laima/setup.md` § Tools found. Note each skill, command, gate
-   and rule of theirs that covers part of the step: making and shipping a change, tests, review, commits, pull
-   requests, the issue tracker. Check that the project's folder exists. Done when you can name the folder, the
-   harness, model and effort with the reason for them, where and how the change is made, and what of the
-   project's and the user's own the brief will name.
+   own); the project's line in `local/Laima/projects/registry.md` and its note when one exists (with `project: none`,
+   there is neither and the worker starts in its task folder); and the row for this session (§ Which harness, model
+   and effort). Then find what the project and the user already have for this step, because theirs comes first: the
+   project's instructions and skills, the user's global instructions and skills for that harness (harness adapter
+   § Instruction files it loads), any files loaded from folders above the session folder or project checkout,
+   `local/Laima/user.md` § Their rules, and `local/Laima/setup.md` § Tools found. Note each skill, command, gate and
+   rule covering part of the step (making and shipping a change, tests, review, commits, pull requests, issue
+   tracker). Check that the project's folder exists. Done when you can name the folder, the harness, model and effort
+   with their reason, where and how the change is made, and what of the project's and user's own the brief will name.
 2. **Prepare the workspace.**
    - **The task folder,** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces), holds the briefs,
      reports with their messages, and plans, and nothing else.
@@ -51,28 +47,23 @@ How each action is done with the tools on this machine is in two adapters, named
    printable ASCII, and you can say why each is there. One gets in when an escape sequence you typed is
    written as the character it names, which the worker then cannot see. The Rex send block carries the prompt
    glyphs `❯` and `›` on purpose; its lines are expected in that list.
-4. **Start the session:** multiplexer adapter § Start a task session, with the argv from the harness adapter § Launch
-   with a brief and each launch flag that the rules found in step 1 give for a session in that folder, such as a
-   second folder to add, on resume as well, written for this harness and placed where its adapter says (right after
-   the program's name where it says nothing). A flag the adapter's argv already carries (mode, model, effort) keeps
-   the value § Which harness, model and effort gives. Name it `<subject>-<name word>`: the subject is the task id
-   without its date, the name word is the role file's. A second session of the role in the task adds its harness when
-   that differs from the first one's (`-review-codex`), otherwise `-2`; a name a live session already holds then adds
-   `-2` at the end, or the next free number. When the name would pass the adapter's limit, drop words from the end of
-   the subject until it fits (an id opened before this rule can be long). The name is the user's handle on the session
-   in the multiplexer's list, so it carries no date (the tag holds the id) and it stays as set; the adapter's § Start
-   a task session gives its limits and any prefix. Tag it with the task id, and start it in the place for the change,
-   in the project's folder, or, for a task of no project, in its task folder; when a task spans several, in the one
-   holding most of the work, with the others listed in the brief. Two cases start without the brief, which you send as
-   the next message (multiplexer adapter § Message a session): where the harness adapter § Launch with a brief says a
-   first turn there would run before the trust prompt is answered, send it once the prompt is answered and the session
-   is at its prompt (step 6); and where the step begins with a command that only a typed prompt starts, such as a
-   skill the project closes to the model, that command is the first prompt in the argv, and you send the brief, report
-   block included, in the same turn as the launch: record the session first (step 5), with "brief pending" on its
-   Timeline line, then send the brief once its input is free, at its prompt with no dialog open, whether the command
-   is still running or has finished (a running turn counts where the harness takes typed input while it works).
-   While "brief pending" stands, check for receipt at the next look and retry a failed send using the adapter's
-   message guidance. Clear the entry only when step 6 verifies the intended brief reached the worker.
+4. **Start the session:** multiplexer adapter § Start a task session, with the argv from harness adapter § Launch
+   with a brief and each launch flag from step 1's rules (such as a second folder to add, on resume as well), written
+   for this harness and placed where its adapter says (right after the program's name where it says nothing). Flags
+   the adapter's argv already carries (mode, model, effort) keep § Which harness, model and effort's values. Name it
+   `<subject>-<name word>` (task id without date, plus the role's name word); a second session of the role adds its
+   harness when it differs (`-review-codex`), else `-2`, and any live collision adds `-2` (or next free number). Drop
+   words from the end of `<subject>` to fit the adapter's limit. The name carries no date (the tag holds the task id)
+   and stays as set; the adapter's § Start a task session gives its limits and any prefix. Tag it with the task id and
+   start it in the place for the change or project folder (or the task folder for `project: none`; across several, the
+   main one with the rest listed in the brief). Two cases start without the brief, sent as the next message
+   (multiplexer adapter § Message a session): where harness adapter § Launch with a brief says a first turn would run
+   behind an unanswered trust prompt, send it once the prompt is answered and the session is idle (step 6); and where
+   the step begins with a typed-only command (such as a skill closed to the model), pass that command as the first
+   prompt and send the brief, report block included, in the same turn — record the session first (step 5) with "brief
+   pending" on its Timeline line, then send once input is free at its prompt with no dialog open, whether the command
+   is still running or finished (where the harness accepts typed input mid-turn). While "brief pending" stands, check
+   receipt at the next look, retry failed sends per the adapter, and clear the entry only when step 6 verifies receipt.
 5. **Record it** as soon as the start command returns, before anything else can go wrong: a Timeline line with the role,
    address, harness, model, effort, mode, each flag step 4 added and the folder it started in; the `worktree` field once
    a place was made for this task alone (at once when you made it, from the builder's report when it did), and `branch`
@@ -200,4 +191,4 @@ When the session's folder went with the workspace and the adapter has you recrea
 
 An adopted session is the user's conversation: read it freely, and message or close it only when they ask.
 
-Verified: 2026-11-30, Claude Code 2.1.332 (brief-writing step: display versus data, lookup versus delivery budget, and a label correction); 2026-11-29, Antigravity CLI 1.5.20 lead with Codex 0.172.0 and Claude Code 2.1.332 workers on Orca 1.4.282 (zero-token multiplexer usage check, partial user-pick effort inheritance); 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr (subject-role name, brief observed, report-file fallback and worktree recorded); 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.327 to 2.1.330 (earlier). Not yet run: ordered multi-pool fallback keeping raised effort; cross-family reviewer after builder fallback; Today's rule overriding a project pin; resume usage refresh; using the moved setup, registry and private roles in a launch; a worktree the project keeps; a worker whose send is refused; a worker's question dialog answered from the record; a worker's wait for Laima's dialog in a real brief, on any multiplexer; the final Herdr send block without an added prompt-read instruction and the cmux send block in a real brief; the report block's line on subagents, as now worded; a numbered second brief; the message file and its `[report …]` first line in a real brief on Herdr and cmux; an agy launch without its brief in an untrusted folder, from this skill; a usage reading for one provider; a recreated worktree recorded at resume; a fresh session that takes today's usage line without a reading of its own; a typed command as the first prompt with the brief as the next message, as now worded; a launch flag taken from the project's or the user's rules; a brief re-sent after a refused or deferred first send; flags added on resume from the rule search; typed-first brief receipt and required flags checked together at readiness; a late tagged copy after file recovery; scoped authority across handoffs.
+Verified: 2026-11-30, Claude Code 2.1.332, Codex 0.172.0 and Antigravity CLI 1.5.20 on Herdr and Orca. Not yet run: ordered multi-pool fallback keeping raised effort; cross-family reviewer after builder fallback; Today's rule overriding a project pin; resume usage refresh; moved setup, registry and private roles; project-kept worktree; refused worker send; worker question dialog answered from the record; worker wait for Laima's dialog in a real brief; final Herdr send block without extra prompt-read and cmux send block; report block's subagents line; numbered second brief; message file and `[report …]` first line on Herdr and cmux; untrusted-folder agy launch without brief; single-provider usage read and fresh-session reuse of today's usage line; recreated worktree at resume; typed-first command with follow-up brief, rule-derived launch/resume flags, deferred-send retry and combined readiness check; late tagged copy after file recovery; scoped authority across handoffs; prospective build comparison for caller-grounded briefs.
