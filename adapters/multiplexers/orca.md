@@ -189,7 +189,7 @@ From the worker's own report via Orca mail.
 - **Supervised workers (`worker-start`)**: Orca injects the worker's `ask` and `worker_done` commands automatically; no
   report block is needed in the brief beyond telling the worker to write its report file and finish with `worker_done`
   (`--outcome succeeded` or `failed`). When `worker_done` arrives, consume it with `orca orchestration check --json`
-  (or act on the inline wake message in a native chat).
+  (or act on the inline wake message in a native chat *(idle push wake read, not run)*).
 - **Plain terminal workers (`terminal create`)**: copy the block that matches your own Orca surface, substituting your
   literal address (a variable in the worker's command would expand to the worker's own session).
 
@@ -365,5 +365,4 @@ Shared Orca facts live in `orca/gotchas.md`, each under its own heading. Those t
 - § Native chat tabs have no CLI close command.
 - § A subagent inside your harness acts as you.
 - § Managed agent status hooks.
-- § Bot automations with `--runs-in new` do not post into Home Chat.
 - § Central MCP servers inject into native chats and reload their server.
