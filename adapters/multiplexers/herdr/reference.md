@@ -1,8 +1,10 @@
 # Herdr reference: orchestration API and window behaviour
 
-For the advanced cases linked from [the skill](SKILL.md). Source pins are herdr-core v0.1.21 (`1b0393f`) and
-herdr-app v0.1.16 (`034f8b8`) unless stated otherwise. *Source* means read in that code and *live* means reproduced
-on a Mac running those versions. The skill's `Verified:` line covers newer installed versions.
+For the advanced cases linked from [the skill](SKILL.md) and `adapters/multiplexers/herdr.md`. For the companion-skill
+API sections below (`Watching many terminals` through `From cmux`), source pins are herdr-core v0.1.21 (`1b0393f`)
+and herdr-app v0.1.16 (`034f8b8`) unless stated otherwise (*Source* = read in that code, *live* = reproduced there;
+the skill's `Verified:` line covers newer installed versions). The trailing adapter sections (`Helper panes…`,
+`Free-text…`, `After a reboot`) follow `adapters/multiplexers/herdr.md`'s `Version checked:` line.
 
 ## Watching many terminals: `hc events`
 
@@ -106,3 +108,63 @@ leaves the space closed and the checkout in place. *Source*, herdr-app v0.1.18.
 - `agent inbox` queues a message for reading. Here `hc send` pastes into the live input. Reply to the `reach=` address.
 - `rpc terminal.replay` returns cursor and style data. Here `hc read` returns text.
 - For `notify`, see [the skill](SKILL.md) § Reaching the user. The app exposes notification calls only to mods.
+
+## Helper panes, watching worker helpers and adoption
+
+### Split helper pane beside a session
+
+A program that a step runs for the user to watch beside its session, such as a dev server, a demo's terminal UI or a
+log, goes in a pane of that session's tab so the two are seen together:
+
+```sh
+herdr-app do pane.split '{"direction":"right","pane":"<session-pane-id>","argv":["/bin/sh","-c","cd <folder> && exec <program>"]}'
+```
+
+The session's pane id is listed beside its terminal in `herdr-app ls`. `pane.split` takes no folder, so the argv
+changes into it, and a split in a tab out of view leaves the user's view where it is. It prints the new `pane` and
+`terminal`. The terminal carries no tag of yours, so tag it with `hc label <terminal> laima=1 laima.task=<task-id>`,
+name the pane with `herdr-app do pane.rename '{"pane":"<pane>","name":"<name>"}'`, record its address, and close it
+with its session. A task session keeps a tab of its own: a pane narrows its screen, and closing a tab ends every
+terminal in it.
+
+### Watching a worker's hidden helper
+
+When the user asks to watch a helper that a worker runs without a pane (`hc ls --json` shows the worker as its
+`parent`), focus the worker's pane with `herdr-app do pane.focus '{"pane":"<pane>"}'`, then give the helper a pane
+beside it with `herdr-app do terminal.keep --terminal <helper> --place right`. Both move the user's view, which is
+what they asked for. Close the helper yourself once the worker is done, because a terminal with a pane can be spared
+when its parent ends *(read, not run)*.
+
+### Adopting a user-started session
+
+To adopt a session the user started, find it in plain `hc ls` and tag it with:
+
+```sh
+hc label <address> laima=1 laima.task=<task-id> laima.adopted=1
+```
+
+## Free-text dialog answers
+
+For a free-text option inside a dialog within your authority, select `Type something.` and send one key name per
+character:
+
+```sh
+hc keys <address> shift+z e t a space t w o
+```
+
+That types `Zeta two`. Read the screen to verify the text, then press `hc keys <address> enter`.
+
+## After a reboot
+
+A closed window leaves the core running. A kept terminal returns at the same address after loss, running its program
+again when that program reported a resume command (OSC 7577), and as a shell otherwise *(read, not run)*. The Claude
+Code and Codex adapters note under § Resume from a session id that neither reports one. Details live in `hc --skill`
+§ Status, recovery, and cleanup.
+
+After a reboot, logout or core crash:
+1. Check `hc ls --all --json --label laima=1` and each open task's record.
+2. Restart only steps that still need a session and whose agent is gone.
+3. Close any leftover shell you launched, then resume the step via `launch` § Resume a closed session in the folder
+   it first ran in, with its recorded flags, the space a launch would take, and your current reply address in the
+   brief. Use a fresh brief from the record if resume fails, and record the new address.
+4. Adopted sessions are the user's to restart.
