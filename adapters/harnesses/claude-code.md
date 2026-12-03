@@ -39,6 +39,9 @@ only when none of them holds one of the three `CLAUDE.md` files. A subfolder's f
 
 It loads nothing of yours while the workspace sits outside your folder, so the brief carries all the role and
 the task need. Keep the folder holding the workspaces free of instruction files: they would load into every worker.
+Because of that upward walk, a worktree nested inside the main checkout (such as `<repo>/.worktrees/<name>`) also
+loads instruction files from the main checkout's branch and can trigger ancestor `@import` warnings when branches
+diverge (Claude Code `#16600`) *(read, not run)*; external worktrees outside the main checkout avoid both.
 
 ## Session id
 
