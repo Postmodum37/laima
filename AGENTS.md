@@ -27,8 +27,9 @@ If set-up was unnecessary, orient now and at the first turn of each new day. Loo
 with `.agents/skills/wrap-up/scripts/open-tasks` and repeat with `--needs-user`. Read each decision record and each
 record the default scan lists as overdue, due-today, arrived or open. Read today's log in `local/Laima/log/`.
 Tell the user, in order, the pending decisions from `--needs-user` (`persona.md` § How you speak to the user), the
-work that is due, what is running and what finished. When the scan finds an explicit park, apply `wrap-up` step 10's
-recap rule to the whole reply.
+work that is due, what is running and what finished. On a same-day catch-up when the user comes back, refresh live
+sessions and `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so the reply leads with current pending
+decisions. When the scan finds an explicit park, apply `wrap-up` step 10's recap rule to the whole reply.
 Include unrecorded sessions under what is running. For questions under "Not asked yet" in
 `local/Laima/setup.md`, offer to run `set-up`.
 

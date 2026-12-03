@@ -8,13 +8,15 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
 1. **Look at every session**: the ones you tagged, finished ones included, and the plain listing for agent
    sessions without your tag (multiplexer adapter § See all sessions). Look also at every record in
    `local/work/` outside `archive/`. Run `scripts/open-tasks` in this skill's folder in both default and
-   `--needs-user` modes. Read each pending decision record and each record listed as overdue, due-today, arrived
-   or open. Pair sessions to tasks by the ids the records hold (`sessions`, and the addresses on their Timeline), not
-   by the tag alone. Done when each session and each record is in one of the cases of step 2.
+   `--needs-user` modes. Read each pending decision record, each record listed as overdue, due-today, arrived or
+   open, and any waiting or later record whose frontmatter still holds a non-empty `needs_user` field. Pair sessions
+   to tasks by the ids the records hold (`sessions`, and the addresses on their Timeline), not by the tag alone. Done
+   when each session and each record is in one of the cases of step 2.
 2. **Settle each one:** reconcile each record you read in step 1 against current state and recorded
    decisions. Clear stale dependencies and cues, including on deferred or parked records. Restore missing cues for
-   questions actually asked and still unanswered, with the full question as `local/work/AGENTS.md` describes. Use
-   `finish` step 4 to recheck idle workers, delivered drafts and holds whose release event has arrived.
+   questions actually asked and still unanswered — excluding deferred or parked decisions not yet re-asked — with the
+   full question as `local/work/AGENTS.md` describes. Use `finish` step 4 to recheck idle workers, delivered drafts
+   and holds whose release event has arrived.
    - An open record with a `parked:` line in Follow-ups: resume its workflow once evidence shows the named
      trigger fired, and clear the line when it resumes. Until then, leave it open and skip stalled classification.
    - A task whose work is done but which is not closed: run `finish`.
@@ -22,8 +24,8 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
    - A task waiting on other people (an open pull request): look at its state now. Merged: run `finish`.
      Changes requested or checks failed: take the workflow's next step.
    - A task listed as overdue, due today or arrived: take its workflow's next step, or look at what it waits on
-     and set the next `not_before`. One listed as waiting or later: leave it until its date. One that comes due
-     tomorrow: keep it for the report in step 10.
+     and set the next `not_before`. One listed as waiting or later: after clearing any stale cue on a recorded
+     deferral or park, leave it until its date. One that comes due tomorrow: keep it for the report in step 10.
    - A task with a session that is working: leave it; note it as running on.
    - A task whose session is blocked, in error, ended, or idle without a report: recover its report or read
      its screen as `launch` step 7 directs.

@@ -52,11 +52,14 @@ What happened, with evidence: commands and their results, and where the change i
   outstanding decisions in that section. Record each answer verbatim — including one given in another tab — and
   remove only the settled choice, keeping the cue current until the last answer on that task (then clear it to
   `needs_user:`) without touching unrelated tasks. A closed or displaced question dialog is not an answer and leaves
-  `needs_user` set. When the user defers or parks a decision (`not_before` or a `parked:` line in Follow-ups),
-  record the deferral and clear `needs_user:` in the same edit, setting it again only when re-asked after its date
-  or trigger arrives (`open-tasks --needs-user` also skips future `not_before` and `parked:` records). A missing
-  field also means no pending decision. Use an open follow-up record when the parent has closed or the decision
-  needs to outlast its closure.
+  `needs_user` set. When the user defers or parks a task's remaining decision (`not_before` or a `parked:` line in
+  Follow-ups), record the deferral and clear `needs_user:` in the same edit, setting it again only when re-asked
+  after its date or trigger arrives (`open-tasks --needs-user` also skips future `not_before` and `parked:` records).
+  When the user defers or parks one choice in a batch while another choice on the same record stays actionable, move
+  the deferred choice to a linked open follow-up record (with its `not_before` or `parked:` line and empty
+  `needs_user:`) and keep only the still-actionable choices in the original record's cue without adding the deferral
+  marker there, so the active sibling stays visible. A missing field also means no pending decision. Use an open
+  follow-up record when the parent has closed or the decision needs to outlast its closure.
 - **A date or a wait is a field,** so that it can be listed: `.agents/skills/wrap-up/scripts/open-tasks` prints
   the open records as overdue, due today, arrived, open, waiting or later, and no written list of them is kept.
   Use `waiting_on` for a real dependency outside the user's decisions. A wait gets a `not_before` for the next

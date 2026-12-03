@@ -153,12 +153,10 @@ once after every launch, and whenever a Codex session is `done` or `idle` withou
   same turn. Give that work's progress and any other result as commentary: a final answer sent only to deliver
   another result closes the picker before the user could use it. A wait for the answer is yours to choose and
   to bound, and `clock.sleep` ends early on new input.
-  End the turn with a question open once that work is done, or sooner only when the user asks you to stop.
-  Then the final answer carries each open question in words, with its options, so the user can answer there.
-  So does your reply when a message closed the picker. Open the picker once per decision; once it has closed,
-  keep the question in words, since a new picker for the same decision reads as a second question. The synchronous
-  `request_user_input` resolves itself with no answer after a countdown in Default mode *(read, not run)*, so
-  it holds a decision no better.
+  End the turn with a question open once that work is done, or sooner only when the user asks you to stop; once the
+  picker closes at turn end or on an incoming message, carry the question on as `persona.md` § How you speak to the
+  user ("Ask in a dialog when the answers can be named") says. The synchronous `request_user_input` resolves itself
+  with no answer after a countdown in Default mode *(read, not run)*, so it holds a decision no better.
   Under Herdr, an expanded question can show `status: working`. For delivery and how choices can be
   affected, see [Herdr § Message a session](../multiplexers/herdr.md#message-a-session).
 - **Side chat on Codex CLI 0.173.0 under Herdr.** The pane can show `Side chat` and receive a send meant for
