@@ -12,3 +12,27 @@ Near misses, with what handles each:
 - "What is the builder doing?" → look at the sessions; multiplexer adapter § Read a session.
 - "What does the registry say about the web app?" → Answer workflow.
 - "The builder says it's done." → check the report, then the workflow's next step or `finish`.
+
+## Not yet run
+
+- Ordered multi-pool fallback keeping raised effort.
+- Cross-family reviewer after builder fallback.
+- `Today's rule` overriding a project pin.
+- Resume usage refresh.
+- Moved setup, registry and private roles.
+- Project-kept worktree.
+- Refused worker send.
+- Worker question dialog answered from the record.
+- Worker wait for Laima's dialog in a real brief.
+- Final Herdr send block without extra prompt-read and cmux send block.
+- Report block's subagents line.
+- Numbered second brief.
+- Message file and `[report …]` first line on Herdr and cmux.
+- Untrusted-folder `agy` launch without brief.
+- Single-provider usage read and fresh-session reuse of today's usage line.
+- Recreated worktree at resume.
+- Typed-first command with follow-up brief, rule-derived launch/resume flags, deferred-send retry and combined
+  readiness check.
+- Late tagged copy after file recovery.
+- Scoped authority across handoffs.
+- Prospective build comparison for caller-grounded briefs.

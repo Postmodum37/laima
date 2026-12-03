@@ -5,153 +5,117 @@ description: Use when a workflow step needs a worker session started, when a clo
 
 # Launch
 
-Starts one session for one step of one task. The task record exists first (`local/work/AGENTS.md`).
-
-How each action is done with the tools on this machine is in two adapters, named in `local/Laima/setup.md`:
-`adapters/multiplexers/<multiplexer>.md` and `adapters/harnesses/<harness>.md`. Their section names are used below.
+Starts one session for one step of one task. The task record exists first (`local/work/AGENTS.md`). Tool actions live
+in `adapters/multiplexers/<multiplexer>.md` and `adapters/harnesses/<harness>.md` (`local/Laima/setup.md`); their
+section names are used below.
 
 ## Steps
 
-1. **Read the ground:** the role file `roles/<role>.md` (`local/Laima/roles/<role>.md` for a role of the user's
-   own); the project's line in `local/Laima/projects/registry.md` and its note when one exists (with `project: none`,
-   there is neither and the worker starts in its task folder); and the row for this session (§ Which harness, model
-   and effort). Then find what the project and the user already have for this step, because theirs comes first: the
-   project's instructions and skills, the user's global instructions and skills for that harness (harness adapter
-   § Instruction files it loads), any files loaded from folders above the session folder or project checkout,
-   `local/Laima/user.md` § Their rules, and `local/Laima/setup.md` § Tools found. Note each skill, command, gate and
-   rule covering part of the step (making and shipping a change, tests, review, commits, pull requests, issue
-   tracker). Check that the project's folder exists. Done when you can name the folder, the harness, model and effort
-   with their reason, where and how the change is made, and what of the project's and user's own the brief will name.
+1. **Read the ground:** read `roles/<role>.md` (`local/Laima/roles/<role>.md` for user roles), the project's row in
+   `local/Laima/projects/registry.md` and its note (`project: none` has neither and starts in its task folder), and
+   the session row (§ Which harness, model and effort). Check what the project and user already provide: project
+   instructions/skills, user global instructions/skills for that harness (harness adapter § Instruction files it
+   loads), ancestor files above the session folder or checkout, `local/Laima/user.md` § Their rules and
+   `local/Laima/setup.md` § Tools found. Note every skill, command, gate and rule for making/shipping changes, tests,
+   review, commits, PRs or issues, and confirm the project folder exists. Done when you can name the folder, harness,
+   model and effort with reason, where and how changes happen, and which project/user rules the brief will name.
 2. **Prepare the workspace.**
-   - **The task folder,** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces), holds the briefs,
-     reports with their messages, and plans, and nothing else.
-   - **Where a builder makes its change is the project's:** its own instructions, the user's global ones and
-     the note's § Workspaces say whether work happens in the folder itself, on a branch or in a worktree, and
-     how many tasks may change it at once. The builder sets that place up itself, by those rules: the brief
-     says so and asks it to report what it made. Prepare the place yourself only where the note puts that on
-     you. When none of them says, ask the user once with your recommendation, and write the answer into the
-     project note. "In place" means edits in the project's folder as it stands, with no branch and no commit
-     unless its rules ask for one. Until a rule gives tasks separate places, one task changes a folder at a
-     time; when no place is free, the task waits and you tell the user.
-   - **Every other role changes nothing in the project:** it works in the project's folder, or where the work
-     under review is, and writes its notes and report in the task folder. When the work to review is checked
-     out nowhere, give the reviewer its own copy by the project's means and note its path in the task record for
-     `finish`. Under git, make a detached worktree at the review pin and record the pin too.
+   - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports with
+     their messages, and plans — nothing else.
+   - **Builder's place for the change:** follows project instructions, user global rules and project note's
+     § Workspaces (in place, branch or worktree, and concurrency). The builder sets it up itself and reports what it
+     made; prepare it yourself only when the project note puts that on you. If none says, ask once with a
+     recommendation and record the answer in the project note. "In place" means editing the folder as it stands, with
+     no branch/commit unless project rules ask. Until a rule gives tasks separate places, one task changes a folder at
+     a time; when no place is free, the task waits and you tell the user.
+   - **Other roles change nothing in the project:** they work in the project folder or worktree under review and write
+     notes/reports in the task folder. If work under review is checked out nowhere, make a copy by project means
+     (under git, a detached worktree at the review pin) and record its path and pin for `finish`.
 
-   Done when the task folder exists, the brief says where the change is made or that the builder sets the place
-   up, and any detached reviewer copy has its path and pin in the task record.
-3. **Write the brief** to `<task folder>/brief-<role>.md` (§ The brief); when the task folder already holds a brief for
-   that role, number the new one and its report file: `brief-<role>-2.md`, `report-<role>-2.md`. Done when every check
-   there holds or plainly does not apply, and the file on disk holds no character you did not mean:
-   `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` lists each line with a character outside
-   printable ASCII, and you can say why each is there. One gets in when an escape sequence you typed is
-   written as the character it names, which the worker then cannot see. The Rex send block carries the prompt
-   glyphs `❯` and `›` on purpose; its lines are expected in that list.
-4. **Start the session:** multiplexer adapter § Start a task session, with the argv from harness adapter § Launch
-   with a brief and each launch flag from step 1's rules (such as a second folder to add, on resume as well), written
-   for this harness and placed where its adapter says (right after the program's name where it says nothing). Flags
-   the adapter's argv already carries (mode, model, effort) keep § Which harness, model and effort's values. Name it
-   `<subject>-<name word>` (task id without date, plus the role's name word); a second session of the role adds its
-   harness when it differs (`-review-codex`), else `-2`, and any live collision adds `-2` (or next free number). Drop
-   words from the end of `<subject>` to fit the adapter's limit. The name carries no date (the tag holds the task id)
-   and stays as set; the adapter's § Start a task session gives its limits and any prefix. Tag it with the task id and
-   start it in the place for the change or project folder (or the task folder for `project: none`; across several, the
-   main one with the rest listed in the brief). Two cases start without the brief, sent as the next message
-   (multiplexer adapter § Message a session): where harness adapter § Launch with a brief says a first turn would run
-   behind an unanswered trust prompt, send it once the prompt is answered and the session is idle (step 6); and where
-   the step begins with a typed-only command (such as a skill closed to the model), pass that command as the first
-   prompt and send the brief, report block included, in the same turn — record the session first (step 5) with "brief
-   pending" on its Timeline line, then send once input is free at its prompt with no dialog open, whether the command
-   is still running or finished (where the harness accepts typed input mid-turn). While "brief pending" stands, check
-   receipt at the next look, retry failed sends per the adapter, and clear the entry only when step 6 verifies receipt.
-5. **Record it** as soon as the start command returns, before anything else can go wrong: a Timeline line with the role,
-   address, harness, model, effort, mode, each flag step 4 added and the folder it started in; the `worktree` field once
-   a place was made for this task alone (at once when you made it, from the builder's report when it did), and `branch`
-   when there is one; a `launched` line in today's log that names the model, the effort and why that row. Add the
-   session id (harness adapter § Session id) to `sessions` and to that Timeline line once you have it. Done when the
-   record and the log both show the session.
-6. **See it working:** check its folder and actual placement against the chosen space or tab where applicable.
-   For project-required flags, read the live process arguments using the multiplexer adapter or check the
-   effective behavior in the worker. Verify the intended brief in the worker's conversation or from its
-   acknowledgement, including after a typed first command. A session in a folder the harness has not seen
-   can stop at a trust prompt (harness adapter § Gotchas). Use `AGENTS.md` § Authority for trust and other dialogs.
-   Record a failed start in the log and task record with a `failed` line. The worker is ready when the intended
-   folder, placement, required flags and brief all match. When a required check fails or remains unverified,
-   record what is missing and keep the step that depends on it pending.
-7. **Go on.** The worker reports by message; how it reaches you is in the multiplexer adapter § How you learn
-   a session finished. End your turn or take up other work; a foreground wait would keep the user, and the
-   report, out of your session.
-   For a missing report, check its report file in the task folder and read the screen for anything the file
-   leaves unresolved. On arrival or recovery, verify the worker and compare the report with the record:
-   its brief or report number where applicable, status and what it reports. Record a new report before
-   advancing. If it is the same report already applied from the file or message, record receipt and leave
-   the workflow at its current step. A later question or result from the same worker can be new work.
+   Done when the task folder exists, the brief says where changes happen (or that the builder sets it up), and any
+   detached reviewer copy has its path and pin in the task record.
+3. **Write the brief** to `<task folder>/brief-<role>.md` (§ The brief); number repeat briefs/reports
+   (`brief-<role>-2.md`, `report-<role>-2.md`). Done when § The brief checks hold and
+   `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII characters (Rex's `❯`/`›`
+   glyphs are expected).
+4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with
+   a brief plus step 1 launch flags written for this harness (e.g. adding a second folder, on resume too), placed where
+   the harness adapter says (after the binary if unspecified). Keep § Which harness, model and effort's
+   mode/model/effort. Name it `<subject>-<name word>` (task id without date + role's name word; second session adds
+   harness when different, e.g. `-review-codex`, else `-2`; live collisions add `-2` or next free number; drop trailing
+   `<subject>` words to fit adapter limits/prefixes; no date, stays as set, since the tag carries the task id). Tag
+   with task id and start in the place for the change or project folder (task folder for `project: none`; primary
+   folder with others listed in the brief for multi-repo). If harness adapter § Launch with a brief says an initial
+   prompt would run behind an unanswered trust prompt, or the step starts with a typed-only command, follow
+   [`.agents/skills/launch/reference.md`](reference.md#deferred-brief-and-typed-first-launches).
+5. **Record it** as soon as the start command returns: add a Timeline line with role, address, harness, model, effort,
+   mode, added flags and starting folder; set `worktree` once a task-only place exists (now if you made it, from the
+   builder's report if it did) and `branch` when applicable; log `launched` in today's log with model, effort and why
+   that row. Add session id (harness adapter § Session id) to `sessions` and that Timeline line once known. Done when
+   both record and log show the session.
+6. **See it working:** verify folder and placement against the chosen space/tab where applicable. For project-required
+   flags, check live process argv via the multiplexer adapter or effective behavior in the worker. Confirm the brief
+   in the worker's conversation or acknowledgement (including after a typed first command). Apply `AGENTS.md`
+   § Authority to trust prompts (harness adapter § Gotchas) and other dialogs. Log a failed start with `failed` in log
+   and record. Done when folder, placement, required flags and brief match; record any unverified/failed check and
+   keep dependent steps pending.
+7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished). End your turn or
+   continue other work; never foreground-wait. For a missing report, check the task folder's report file and read the
+   screen for unresolved details. On arrival or recovery, verify the worker and compare report number, status and
+   content with the record. Record new reports before advancing; if already applied from file/message, record receipt
+   and stay at the current step. A later question or result from the same worker can be new work.
 
 ## Which harness, model and effort
 
-`local/Laima/setup.md` § Roles is the one place that says: a usual row per role, a raised row with the condition for
-it, a fallback for when a quota pool (or provider) is running short, and the user's rule for today when they gave one.
+`local/Laima/setup.md` § Roles defines each role's usual row, raised row (`Raise when`), fallback order and `Today's
+rule`.
 
-1. Pick the row in this precedence order (first match wins): the user's pick for this launch, `Today's rule`, a project
-   note's pin, the raised row (when this step meets `Raise when`), and the usual row. When the user names a harness or
-   model without an effort, keep the step's usual or raised effort (capped at what that model supports). Respect
-   `roles/<role>.md` § Suited to constraints too: a reviewer uses a different model family from the builder even after
-   a builder fallback, and an investigator uses a harness whose tools reach the target system.
-2. Use the latest `usage` line in today's log for the chosen pool. Take a new reading — using the multiplexer's native
-   account-usage command where its adapter names one, otherwise the harness adapter's § Remaining usage — and log it
-   when today's log has none for that pool, when the line is hours old, after launching several concurrent high-effort
-   sessions since the last read, or when a session has stopped on a limit since; read a fallback pool before moving a
-   step there. One reading serves every launch until then.
-3. When the reading shows the chosen pool running short (including a spend limit), take the first available entry in
-   the row's fallback (ordered `a -> b` when several pools exist) and tell the user once in this session, with the
-   reading. A fallback preserves the step's effort tier (usual or raised), capped at the fallback model's maximum
-   effort. Usage fallback moves a step to another pool without downgrading capability below the row, while a role's
-   usual row may deliberately assign a faster model for routine or parallel work. When no entry fits, ask the user.
-4. Say the row and its reason where the user sees it: in a plan's approval question, and in the `launched` log
-   line. When you see a reason for a stronger or cheaper row than the table gives, recommend it; their pick wins.
+1. **Precedence (first match wins):** user pick for this launch, `Today's rule`, project note pin, raised row (when
+   `Raise when` applies), usual row. If the user names a harness/model without an effort, keep the step's usual or
+   raised effort (capped at model max). Honor `roles/<role>.md` § Suited to (cross-family reviewer even after builder
+   fallback; investigator with tools reaching the target).
+2. **Usage check:** reuse today's latest `usage` line for that pool. Take and log a fresh reading (multiplexer native
+   account-usage command if available, else harness adapter § Remaining usage) only when none exists today, it is
+   hours old, several concurrent high-effort sessions launched since, or a session hit a limit; read a fallback pool
+   before moving there.
+3. **Fallback:** when a pool runs short (spend limit included), take the first available entry in the row's fallback
+   (`a -> b`) and tell the user once this session with the reading. Preserve effort tier (capped at fallback model
+   max) without downgrading capability below the row (usual rows may still pick a faster model for routine/parallel
+   work). If none fits, ask the user.
+4. **Visibility:** state the row and reason in plan approvals and the `launched` log line. Recommend a stronger or
+   cheaper row when warranted; the user's pick wins.
 
 ## The brief
 
-The worker loads its project's instructions and the user's global ones, and nothing of Laima's. Those govern
-how it works. The brief adds the task and what the worker cannot load, once.
+The worker loads project and global rules and nothing of Laima's; the brief adds the task and what it cannot load,
+once. For extended examples (character-exact checks, requirement vs suggestion framing, multi-step grant scoping), see
+[`.agents/skills/launch/reference.md`](reference.md#brief-writing-craft-and-verification-details).
 
-1. **Header:** the task id, the role, the outcome wanted in a line, and why it is wanted.
-2. **The ask:** the user's words where short. Every work item above everything else, each with its done
-   condition. For a code change, describe the result through the caller that needs it and what that caller still
-   relies on. Keep settled requirements distinct from a suggested implementation: a cache mentioned in a draft is
-   not a requirement to keep one. Keep each constraint on the operation it governs: a display rule need not
-   change stored data, and a lookup budget is not a deadline for the whole request. For a rework, brief the
-   latest goal against the target branch, not the last edit.
-3. **Ground:** the working directory and, under version control, the branch and the commit it starts from; how
-   a change is made and shipped in this project, when its own instructions do not say. What is known, each fact
-   marked *checked* or *lead* (someone said so). *Checked* means you ran or printed it while writing this brief
-   and copied from that output, because the worker builds on the brief as true: what a file contains from a print
-   that shows every character, such as Python's `repr()` (`od -c` and rendered Markdown make a run of spaces
-   hard to count), and what code returns from running it. Where the choice of layer matters, point to the normal
-   entry point or a working precedent. Name what to trace from there to the code that decides the behavior; leave
-   the answer open where you have not checked it.
-4. **Authority:** state what the role may change. When a step depends on a recorded decision, outward action
-   or project grant, quote the applicable choice or rule and its source. Give the actor, action and effect,
-   with its target or stage. If an unsettled policy changes a caller's contract, put the choice to its owner.
-   For an open gate, name the decision owner, the exact held step and what releases it.
-   For a standing project grant, include its conditions, exceptions and report-back. Carry these into resumed
-   or changed instructions and check for newer decisions before releasing a step. Send any outward proposal
-   beyond the grant privately to the lead for a draft or decision. Hold that action and continue independent
-   work. The named internal report route in item 8 is the worker's handback.
-5. **Evidence:** what must be shown before reporting done. Name a command only for a gate the project requires.
-   Pick a check that a plausible wrong solution would fail. For a fix, that may be the next request after the
-   failure; for a feature, the result through an existing caller that must keep working. Tell a reviewer which
-   behavior to compare with the base, without supplying the builder's verdict. For a simple change whose done
-   condition already makes the distinction, that condition is enough.
+1. **Header:** task id, role, one-line outcome wanted, and why.
+2. **The ask:** user's words where short, work items first, each with its done condition. For code changes, describe
+   the result through the caller that needs it and what that caller still relies on. Separate settled requirements
+   from suggested implementations, scope constraints to the operation they govern, and for rework brief the latest
+   goal against the target branch rather than the last edit.
+3. **Ground:** working directory, VCS branch and starting commit; how changes are made/shipped if project docs omit
+   it; known facts marked *checked* (ran or printed while writing this brief, copied from output) or *lead* (unverified
+   report). Where layer choice matters, point to the entry point or working precedent and what to trace; leave
+   unchecked answers open.
+4. **Authority:** what the role may change. Quote any applicable recorded decision, rule or standing project grant
+   with source (actor, action, effect, target/stage). Put unsettled caller-contract policy to its owner; for open
+   gates, name owner, held step and release condition. For standing grants, include conditions, exceptions and
+   report-back, carry across resumes/updates, and check newer decisions before releasing. Hold outward proposals
+   beyond the grant, send privately to the lead via item 8, and continue independent work.
+5. **Evidence:** what must be shown before reporting done. Name a command only for required project gates. Pick a
+   check a plausible wrong solution fails (e.g. next request after a fix, existing caller for a feature). Tell a
+   reviewer which behavior to compare with base without supplying the builder's verdict; for simple changes, the done
+   condition suffices.
 6. **Role extras:** the role file's "In the brief" list.
-7. **Their own way:** each skill, command, gate and rule from step 1 that covers part of this step, by name,
-   and nothing of yours in its place: the project's instructions and the user's global ones outrank this brief
-   where they differ. Name a skill only when this harness can load it; otherwise give the path of its file to
-   read.
-8. **Report:** the block below. Its `<report file>` is `<task folder>/report-<role>.md` and its `<message file>` `<task
-   folder>/message-<role>.md`, numbered with the brief (step 3). Its send slot takes the worker's send from the
-   multiplexer adapter § How you learn a session finished, copied whole, with your address and the task's tag written
-   out. The harness adapter § How a worker reports back says when the worker's mode can stop that command.
+7. **Their own way:** every skill, command, gate and rule from step 1 by name (project and global rules outrank this
+   brief). Name a skill only if this harness can load it; else give its file path.
+8. **Report:** copy the block below with `<report file>` (`<task folder>/report-<role>.md`), `<message file>`
+   (`<task folder>/message-<role>.md`, numbered per step 3), and the multiplexer adapter's § How you learn a session
+   finished send block with your literal address and task tag. Check harness adapter § How a worker reports back for
+   mode limits.
 
 ```
 When you are done, blocked, or need a decision: first write your full report to <report file>
@@ -172,23 +136,12 @@ the subagents of your own harness, such as a review skill's, are not sessions.
 
 ## Resume a closed session
 
-Use the harness adapter § Resume from a session id as the argv in step 4, in the folder the session first ran in (the
-launch's Timeline line names it). Run step 1's search for rules again for that folder and add the flags it gives,
-together with any the Timeline recorded; where they differ, the current rules win. Refresh the session's pool usage
-first when today's reading is missing, stale or post-limit, so a resume does not hit a wall mid-turn. Give a first
-message saying what changed and what is wanted now. Add a Timeline line and a `launched` log line saying "resumed".
-When the session's folder went with the workspace and the adapter has you recreate it, write it into the record's
-`worktree` field, so that `finish` removes it again.
+To resume a closed session from its recorded id, follow
+[`.agents/skills/launch/reference.md`](reference.md#resume-a-closed-session).
 
 ## Adopt a session the user started
 
-1. Find it in the full listing (the user's sessions carry no tag of yours) and read its screen to learn what
-   it is working on.
-2. Find or open its task record. Add its session id (harness adapter § Session id says how for a session the
-   user started) to `sessions` and a Timeline line saying "adopted"; tag the session with the task id when the
-   multiplexer adapter allows it.
-3. Log `launched` with "adopted" in the detail.
+To track a session the user started themselves, follow
+[`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-An adopted session is the user's conversation: read it freely, and message or close it only when they ask.
-
-Verified: 2026-11-30, Claude Code 2.1.332, Codex 0.172.0 and Antigravity CLI 1.5.20 on Herdr and Orca. Not yet run: ordered multi-pool fallback keeping raised effort; cross-family reviewer after builder fallback; Today's rule overriding a project pin; resume usage refresh; moved setup, registry and private roles; project-kept worktree; refused worker send; worker question dialog answered from the record; worker wait for Laima's dialog in a real brief; final Herdr send block without extra prompt-read and cmux send block; report block's subagents line; numbered second brief; message file and `[report …]` first line on Herdr and cmux; untrusted-folder agy launch without brief; single-provider usage read and fresh-session reuse of today's usage line; recreated worktree at resume; typed-first command with follow-up brief, rule-derived launch/resume flags, deferred-send retry and combined readiness check; late tagged copy after file recovery; scoped authority across handoffs; prospective build comparison for caller-grounded briefs.
+Verified: 2026-11-30, Claude Code 2.1.332, Codex 0.172.0 and Antigravity CLI 1.5.20 on Herdr and Orca. Not yet run: unrun cases in cases.md.
