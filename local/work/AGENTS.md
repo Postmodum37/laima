@@ -58,8 +58,11 @@ What happened, with evidence: commands and their results, and where the change i
   When the user defers or parks one choice in a batch while another choice on the same record stays actionable, move
   the deferred choice to a linked open follow-up record (with its `not_before` or `parked:` line and empty
   `needs_user:`) and keep only the still-actionable choices in the original record's cue without adding the deferral
-  marker there, so the active sibling stays visible. A missing field also means no pending decision. Use an open
-  follow-up record when the parent has closed or the decision needs to outlast its closure.
+  marker there, so the active sibling stays visible. When a choice with its own deadline in `due` is answered or
+  moved to a linked follow-up, carry any choice-specific `due` to the follow-up and recompute `due` on the original
+  record from any task-wide deadline or remaining choice (clearing `due:` if none remains). A missing field also
+  means no pending decision. Use an open follow-up record when the parent has closed or the decision needs to outlast
+  its closure.
 - **A date or a wait is a field,** so that it can be listed: `.agents/skills/wrap-up/scripts/open-tasks` prints
   the open records as overdue, due today, arrived, open, waiting or later, and no written list of them is kept.
   Use `waiting_on` for a real dependency outside the user's decisions. A wait gets a `not_before` for the next

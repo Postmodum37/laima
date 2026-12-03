@@ -40,17 +40,16 @@ paths=$(
 now=$(date '+%Y-%m-%d %H:%M') || exit 1
 records=$(printf '%s\n' "$paths" | OPEN_TASKS_DIR="$dir" \
   awk -v needs_user_only="$needs_user_only" -v now="$now" -v today="${now%% *}" '
-function norm_dt(val) {
+function parse_datetime(val) {
   if (val ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]/) {
     return substr(val, 1, 16)
   }
   return ""
 }
 
-function norm_ts(val) {
-  if (val ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]/) {
-    return substr(val, 1, 16)
-  }
+function parse_date_or_datetime(val, dt) {
+  dt = parse_datetime(val)
+  if (dt != "") return dt
   if (val ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) {
     return substr(val, 1, 10) " 99:99"
   }
@@ -59,8 +58,8 @@ function norm_ts(val) {
 
 function fence_open(line, s, ch, n) {
   s = line
-  if (s !~ /^ ? ? ?(```|~~~)/) return 0
-  sub(/^ ? ? ?/, "", s)
+  if (s !~ /^[ ]*(```|~~~)/) return 0
+  sub(/^[ ]*/, "", s)
   ch = substr(s, 1, 1)
   n = 0
   while (substr(s, n + 1, 1) == ch) n++
@@ -70,7 +69,7 @@ function fence_open(line, s, ch, n) {
 
 function fence_close(line, ch, n, s, m) {
   s = line
-  sub(/^ ? ? ?/, "", s)
+  sub(/^[ ]*/, "", s)
   if (substr(s, 1, 1) != ch) return 0
   m = 0
   while (substr(s, m + 1, 1) == ch) m++
@@ -85,10 +84,10 @@ function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_
   if (needs_user_only) {
     if (f["needs_user"] == "" || parked || (nb != "" && nb > now)) return
     grp = (due != "" ? "1" : "2")
-    due_key = norm_ts(due)
+    due_key = parse_date_or_datetime(due)
     if (due_key == "" && due != "") { due_key = due; gsub(/\t/, " ", due_key) }
-    ask_key = norm_dt(f["needs_user"])
-    if (ask_key == "") ask_key = norm_ts(f["opened"])
+    ask_key = parse_datetime(f["needs_user"])
+    if (ask_key == "") ask_key = parse_date_or_datetime(f["opened"])
     if (ask_key == "" && name ~ /^[0-9][0-9][0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(-|$)/) {
       ask_key = substr(name, 1, 10) " 99:99"
     }
@@ -114,7 +113,7 @@ function read_error(file) {
   failed = 1
 }
 
-function read_record(path, name, file, line, result, seen, key, val, quoted, f, parked, in_followups, in_fence, fch, flen, n) {
+function read_record(path, name, file, line, result, seen, key, val, quoted, f, parked, in_followups, in_fence, in_comment, fch, flen, n, cpos, cend, crest) {
   name = path; sub(/^.*\//, "", name)
   file = ENVIRON["OPEN_TASKS_DIR"] "/" name
   if (path ~ /^!/) {
@@ -149,24 +148,42 @@ function read_record(path, name, file, line, result, seen, key, val, quoted, f, 
   if (needs_user_only && seen == 2 && result > 0 && f["closed"] == "" && f["needs_user"] != "" && (f["not_before"] == "" || f["not_before"] <= now)) {
     in_followups = 0
     in_fence = 0
+    in_comment = 0
     while ((result = (getline line < file)) > 0) {
       sub(/\r$/, "", line)
       if (in_fence) {
         if (fence_close(line, fch, flen)) in_fence = 0
         continue
       }
+      if (in_comment) {
+        cend = index(line, "-->")
+        if (cend == 0) continue
+        line = substr(line, cend + 3)
+        in_comment = 0
+      }
       n = fence_open(line)
       if (n > 0) {
         in_fence = 1
         flen = n
-        fch = line; sub(/^ ? ? ?/, "", fch); fch = substr(fch, 1, 1)
+        fch = line; sub(/^[ ]*/, "", fch); fch = substr(fch, 1, 1)
         continue
+      }
+      while ((cpos = index(line, "<!--")) > 0) {
+        crest = substr(line, cpos + 4)
+        cend = index(crest, "-->")
+        if (cend > 0) {
+          line = substr(line, 1, cpos - 1) substr(crest, cend + 3)
+        } else {
+          line = substr(line, 1, cpos - 1)
+          in_comment = 1
+          break
+        }
       }
       if (line ~ /^##[ \t]+Follow-ups[ \t]*$/) {
         in_followups = 1
       } else if (line ~ /^##[ \t]+/) {
         in_followups = 0
-      } else if (in_followups && line ~ /^[ \t]*([-*][ \t]+)?parked:/) {
+      } else if (in_followups && line ~ /^ ? ? ?([-*][ \t]+)?parked:/) {
         parked = 1
         break
       }
