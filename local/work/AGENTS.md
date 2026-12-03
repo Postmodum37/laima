@@ -45,12 +45,18 @@ What happened, with evidence: commands and their results, and where the change i
   `.agents/skills/wrap-up/scripts/open-tasks --needs-user`. What a session is doing comes from the multiplexer.
 - **Ask and answer in the record.** Before sending, write the full question verbatim in "Questions and answers"
   and, in the same edit, set a scalar such as `needs_user: "2026-01-31 15:02 — Approve login fallback for review"`.
-  The cue belongs to an outstanding question you asked. Clear it if the question was never sent. A voluntary
-  tab hold stays in the Timeline (`finish` step 4). If the user must answer or act in another tab, name that
-  tab as they see it and who acts, in the cue and the prompt. For a batch,
-  use one cue for the outstanding decisions in that section. Record each answer verbatim and keep the cue current
-  until the last answer, then clear it to `needs_user:`. A missing field also means no pending decision. Use
-  an open follow-up record when the parent has closed or the decision needs to outlast its closure.
+  When a decision has an expiry or deadline, put it in `due` when it applies and in the cue. The cue belongs to an
+  outstanding question you asked. Clear it if the question was never sent. A voluntary tab hold stays in the
+  Timeline (`finish` step 4) and is not a `needs_user` decision. If the user must answer or act in another tab,
+  name that tab as they see it and who acts, in the cue and the prompt. For a batch, use one cue for the
+  outstanding decisions in that section. Record each answer verbatim — including one given in another tab — and
+  remove only the settled choice, keeping the cue current until the last answer on that task (then clear it to
+  `needs_user:`) without touching unrelated tasks. A closed or displaced question dialog is not an answer and leaves
+  `needs_user` set. When the user defers or parks a decision (`not_before` or a `parked:` line in Follow-ups),
+  record the deferral and clear `needs_user:` in the same edit, setting it again only when re-asked after its date
+  or trigger arrives (`open-tasks --needs-user` also skips future `not_before` and `parked:` records). A missing
+  field also means no pending decision. Use an open follow-up record when the parent has closed or the decision
+  needs to outlast its closure.
 - **A date or a wait is a field,** so that it can be listed: `.agents/skills/wrap-up/scripts/open-tasks` prints
   the open records as overdue, due today, arrived, open, waiting or later, and no written list of them is kept.
   Use `waiting_on` for a real dependency outside the user's decisions. A wait gets a `not_before` for the next

@@ -12,9 +12,9 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
    or open. Pair sessions to tasks by the ids the records hold (`sessions`, and the addresses on their Timeline), not
    by the tag alone. Done when each session and each record is in one of the cases of step 2.
 2. **Settle each one:** reconcile each record you read in step 1 against current state and recorded
-   decisions. Clear stale dependencies and cues. Restore missing cues for questions actually asked and still
-   unanswered, with the full question as `local/work/AGENTS.md` describes. Use `finish` step 4 to recheck idle
-   workers, delivered drafts and holds whose release event has arrived.
+   decisions. Clear stale dependencies and cues, including on deferred or parked records. Restore missing cues for
+   questions actually asked and still unanswered, with the full question as `local/work/AGENTS.md` describes. Use
+   `finish` step 4 to recheck idle workers, delivered drafts and holds whose release event has arrived.
    - An open record with a `parked:` line in Follow-ups: resume its workflow once evidence shows the named
      trigger fired, and clear the line when it resumes. Until then, leave it open and skip stalled classification.
    - A task whose work is done but which is not closed: run `finish`.
@@ -59,8 +59,9 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
 9. **Commit the vault,** its undo, from the Laima folder: `git -C local add -A && git -C local commit -qm "wrap-up
    $(date '+%F %H:%M')"`; a day without writes prints `nothing to commit`. Where `local/.git` is missing, run
    `set-up`, which makes it. Done when `git -C local status --short` prints nothing.
-10. **Tell the user**, in this order: what needs them, what comes due tomorrow, what runs on without them,
-    and the IDs and outcomes collected in step 4. Apply step 2's park check. Omit unfired parks from the
-    whole reply, including counts and side notes, unless the user asks about parked work. Then sign off.
+10. **Tell the user**, in this order: what needs them (`persona.md` § How you speak to the user), what comes due
+    tomorrow, what runs on without them, and the IDs and outcomes collected in step 4. Apply step 2's park check.
+    Omit unfired parks from the whole reply, including counts and side notes, unless the user asks about parked work.
+    Then sign off.
 
-Verified: 2026-11-27, Claude Code 2.1.332 on Herdr (fired and unfired parks, unmarked stall and archive destination readback); 2026-11-23, Claude Code 2.1.330 (step 3's time search); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: the archive-to-report flow beyond the park and stall fixture; the retargeted time search in a session; with workers still running; step 8 with commits ahead; step 9 on a vault that already has its repository; a tagged session no record names; a record listed as unreadable; the quiet recap for unfired parks; reconciling older missing or stale decision cues in a session.
+Verified: 2026-11-27, Claude Code 2.1.332 on Herdr (fired and unfired parks, unmarked stall and archive destination readback); 2026-11-23, Claude Code 2.1.330 (step 3's time search); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: the archive-to-report flow beyond the park and stall fixture; the retargeted time search in a session; with workers still running; step 8 with commits ahead; step 9 on a vault that already has its repository; a tagged session no record names; a record listed as unreadable; the quiet recap for unfired parks; reconciling older missing or stale decision cues in a session (including deferred or parked records and the Waiting on you lead/empty-state format).

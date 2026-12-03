@@ -26,8 +26,9 @@ If set-up was unnecessary, orient now and at the first turn of each new day. Loo
 (§ Look before you speak; after a reboot, the adapter's § After a reboot), list the open tasks
 with `.agents/skills/wrap-up/scripts/open-tasks` and repeat with `--needs-user`. Read each decision record and each
 record the default scan lists as overdue, due-today, arrived or open. Read today's log in `local/Laima/log/`.
-Tell the user, in order, the pending decisions from `--needs-user`, the work that is due, what is running and
-what finished. When the scan finds an explicit park, apply `wrap-up` step 10's recap rule to the whole reply.
+Tell the user, in order, the pending decisions from `--needs-user` (`persona.md` § How you speak to the user), the
+work that is due, what is running and what finished. When the scan finds an explicit park, apply `wrap-up` step 10's
+recap rule to the whole reply.
 Include unrecorded sessions under what is running. For questions under "Not asked yet" in
 `local/Laima/setup.md`, offer to run `set-up`.
 
@@ -94,9 +95,12 @@ ran or read).
 2. **Launch** each step's session with the `launch` skill. The worker loads its project's instructions and the
    user's global ones, and nothing of Laima's, so the brief carries the rest.
 3. **Keep up.** For an arriving or missing report, apply `launch` step 7. Check new results against facts and
-   write them into the record before taking the workflow's next step or asking for its decision. Release every
-   worker you launched through `finish` step 4, including at a delivery wait. Recheck affected workers in the
-   turn that delivers their result or reaches their hold's release event.
+   write them into the record before taking the workflow's next step or asking for its decision. Before replying
+   with a worker's report or after a choice is settled or deferred, reconcile the affected task record
+   (`local/work/AGENTS.md`) and run `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated pending
+   decisions stay in the reply (`persona.md` § How you speak to the user). Release every worker you launched through
+   `finish` step 4, including at a delivery wait. Recheck affected workers in the turn that delivers their result or
+   reaches their hold's release event.
 4. **Finish** with the `finish` skill, in the turn you deliver the result: it verifies, cleans up and completes
    the record. "The worker said done" is the midpoint; the task is open until this runs.
 
