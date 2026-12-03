@@ -23,6 +23,22 @@ waiting for Laima's delivery acknowledgement — or for the user to speak in its
 to select drafts; second, once posting is settled, the reviewed head and the links of what it posted, or why
 nothing was posted.
 
+The posting prompt follows one rule, which Laima applies too, because the user may have settled the question
+since the review began. Right before each prompt to select drafts, the reviewer reads the pull request's current
+head, its state and the user's latest review in one look, and decides:
+- **Settled, no prompt:** the pull request is merged or closed; or its current head is still the reviewed head
+  and the user's latest review there is an approval, or the brief or Laima's message quotes the user's posting
+  answer for that head. Settled means the prompt is moot, not that posting is allowed: nothing is posted, and the
+  second handoff says what it read.
+- **Open, prompt:** every other case. A comment or a request for changes is not an approval. When the head has
+  moved, an approval or answer at an older head settles nothing for the current one and does not make the drafts
+  current: the prompt says the drafts are for the reviewed head and asks only about posting them there. A review
+  of the new head is a separate step, which Laima starts on the user's word.
+
+Laima's message after the first handoff names the disposition, settled or open. When the reviewer's own read
+right before the prompt shows a different case, it follows its read and says so in its next handoff. Nothing
+is posted without the user's yes.
+
 **In the brief.**
 - What to review, pinned: the branch and commit, or the pull request and its head; without version control, the
   files and when each was last changed. Before running anything it confirms it is looking at that state (under
