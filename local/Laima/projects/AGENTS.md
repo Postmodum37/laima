@@ -18,7 +18,7 @@ is such a fact, with only the headings that have content:
 project: <name>
 updated: YYYY-MM-DD
 ---
-## Relates to          other projects, and how
+## Relates to          other projects or single-project knowledge notes, and when to read them
 ## Issues              where work comes from and how it is tracked
 ## Done means          the definition of done; who reviews; how a change ships (in place, a commit, a pull request)
 ## Workflow and harness   which workflow, harness or model its work needs, and why
@@ -33,3 +33,6 @@ updated: YYYY-MM-DD
   How a change is made and shipped goes in the note only where those files and the user's global rules are silent.
 - Dormant folders get no line and no note. Add one through the `set-up` skill when work starts there.
 - Existing memory is pointed to, never copied in.
+- Single-project notes in `local/Laima/knowledge/` link from `## Relates to` per `local/Laima/knowledge/AGENTS.md`; a
+  tracked project with no other local facts can hold a `## Relates to`-only note for that link. Whenever a project note
+  is created, add `[[<project>]]` to `local/Laima/index.md` § Projects.

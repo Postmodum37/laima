@@ -22,5 +22,11 @@ The fact or lesson in a sentence or two, then the detail.
   (`projects/`); the story of one task (its record); a preference of the user (`user.md`).
 - A note enters through the `consolidate` skill, at the delivery of a Research task (`workflows/research.md`), or
   when the user says "remember this". Log `promoted`.
-- Every note is linked from the map in `local/Laima/index.md`; a note nobody can find is lost.
+- **Linking (supersedes any generic comment in `local/Laima/index.md`):** every note needs a link or it is lost. Link a
+  cross-project note from `local/Laima/index.md` § Knowledge. Link a single-project note (such as research only one
+  tracked project uses) from `local/Laima/projects/<project>.md` § Relates to instead of `index.md`, so `index.md`
+  stays cross-project while `launch` step 1 still reads it. If that tracked project has no note yet (even with no other
+  local facts), create a `## Relates to`-only project note and add `[[<project>]]` to `index.md` § Projects. When
+  moving an existing link out of `index.md`, delete the old `index.md` line only after the replacement link and project
+  entry are written.
 - Delete a note that turned out wrong, and correct one that went stale when you notice it.
