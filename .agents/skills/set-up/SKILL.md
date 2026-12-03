@@ -74,7 +74,11 @@ nothing else. A project's files, the harnesses' global settings and the core are
     `Running short` and any costliest-model guard confirmed with the user), taken from the user's choices or, without
     one, from the guidance in the role file matched to the models installed — splitting roles across pools when
     several harnesses or multi-pool harnesses exist, and keeping `reviewer` on a different model family from
-    `builder`; the task folders' location (create the folder); tools a brief can rely on. A multiplexer or harness
+    `builder`; the task folders' location (create the folder); tools a brief can rely on. Suggest an out-of-the-way
+    path outside the Laima folder and outside any project repository for task folders (for example
+    `~/.local/state/laima/tasks/`): placing them under `local/` puts `project: none` workers (which start in their
+    task folder) under this folder's `AGENTS.md`, and placing them inside a project repository adds repository
+    footprint that `git clean` can wipe and does not fit multi-repo or no-project tasks. A multiplexer or harness
     without an adapter is listed as found and unusable until one is written (`authoring`). When more than one
     multiplexer found has an adapter, recommend the one this session runs in. When cmux and agy are both found, ask the
     user once whether cmux may keep the hooks its `agy` wrapper adds to their agy configuration (cmux adapter
@@ -110,4 +114,4 @@ Run steps 1 and 12, and compare the versions found with the "Version checked" li
 version than the adapter was checked against is reported to the user as a reason to re-check the adapter
 (`docs/authoring.md` § Adapter document says how).
 
-Verified: 2026-11-29, Antigravity CLI 1.5.20 on Orca 1.4.282 (tool-version refresh, multiplexer switch, confirming Not asked yet lines, one-line Set-up runs); 2026-11-24, Claude Code 2.1.331 (unchanged rerun in the Laima/ layout); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: seeding set-up in the Laima/ layout; first-run multi-pool role split and Raise-when/Running-short confirmation; re-making the links to the user's own skills; step 12's line on Laima's own row; the tools without an adapter; a version read from a tool that refuses `--version`; the vault's repository made by step 3; step 12's question on cmux's agy hooks; step 9 by the memory folders the harness adapters now name.
+Verified: 2026-11-29, Antigravity CLI 1.5.20 on Orca 1.4.282 (tool-version refresh, multiplexer switch, confirming Not asked yet lines, one-line Set-up runs); 2026-11-24, Claude Code 2.1.331 (unchanged rerun in the Laima/ layout); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: seeding set-up in the Laima/ layout; first-run multi-pool role split and Raise-when/Running-short confirmation; re-making the links to the user's own skills; step 12's line on Laima's own row; step 12's task-folder placement guidance; the tools without an adapter; a version read from a tool that refuses `--version`; the vault's repository made by step 3; step 12's question on cmux's agy hooks; step 9 by the memory folders the harness adapters now name.

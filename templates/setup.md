@@ -35,8 +35,9 @@ usual or raised, capped at the fallback model's max). A project note may pin a r
 One line per file in `local/Laima/workflows/`: its name and when to use it.
 
 ## Workspaces
-- Task folders: `<folder>/<task-id>/`, one per task, for its briefs, reports and plans only. Where a task
-  makes its change is the project's to say: its own instructions, or its note's § Workspaces.
+- Task folders: `<folder>/<task-id>/` (e.g. `~/.local/state/laima/tasks/<task-id>/`), one per task, for its
+  briefs, reports and plans only; `set-up` step 12 says where to place `<folder>`. Where a task makes its
+  change is the project's to say: its own instructions, or its note's § Workspaces.
 
 ## Tools found
 Search tools, issue trackers and command-line tools a brief can rely on.
