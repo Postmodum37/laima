@@ -76,3 +76,9 @@ What happened, with evidence: commands and their results, and where the change i
   `closed` by the `finish` skill.
 - Session ids are kept because they resume a session and find its transcript. Paths are leads that break.
 - `wrap-up` moves a closed record to `archive/<YYYY-MM>/` by its `closed` month. Records are kept for good.
+- **Reading `archive/`:** leave `archive/` unread at session start so startup stays fast. When opening or launching
+  work that continues, repeats or investigates prior work for a project, follow `[[task-id]]` links from its project
+  note or `source:` first; if more recent context is needed, treat an absent `local/work/archive/` as no archived
+  records, otherwise list candidates newest archive months first with
+  `if [ -d local/work/archive ]; then grep -rlFx 'project: <name>' local/work/archive/ | sort -r; fi`, verify each
+  chosen record's frontmatter `project:` line, and read only the 1–3 records whose slug or follow-ups match the ask.
