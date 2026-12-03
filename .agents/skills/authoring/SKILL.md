@@ -69,15 +69,17 @@ said it should. A check you could not run, because it needs the user or costs mo
 ## 6. Add or bump the `Verified:` line
 
 A skill ends with a `Verified:` line and an adapter has a `Version checked:` line under its title, in the formats
-`docs/authoring.md` gives. Other files carry neither, and an adapter's line holds only a version: the record of what was run is the commit
-message, and the task record when the change has a task. For a skill, write the date from the clock and the harness
-versions you tested on; take what step 5 ran off "Not yet run" and add what this change left unrun. For an adapter,
-move the line to a newer version only once step 5 has checked what that version changed. The case you ran goes in the
-commit message.
+`docs/authoring.md` gives. Other files carry neither, and an adapter's line holds only a version: the record of what
+was run is the commit message, and the task record when the change has a task. For a skill, write the date from the
+clock and the harness versions you tested on; keep the `Verified:` line concise (latest date, versions, and at most
+two or three hot-path risks, or `Not yet run: unrun cases in cases.md.`) and track the granular edge-case backlog in
+`cases.md` § Not yet run, taking what step 5 ran off whichever holds it and adding what this change left unrun. For an
+adapter, move the line to a newer version only once step 5 has checked what that version changed. The case you ran
+goes in the commit message.
 
 Done when: an adapter's line names a version whose changes step 5 checked, with no date or account of a run, and a
-skill's "Not yet run" holds none of what step 5 ran and all that this change left unrun. A skill that has not yet run
-on a real case says so on this line.
+skill's `Verified:` line and `cases.md` § Not yet run hold none of what step 5 ran and together cover all that this
+change left unrun without duplicating entries. A skill that has not yet run on a real case says so on `Verified:`.
 
 ## 7. Commit the core change
 

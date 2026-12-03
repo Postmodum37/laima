@@ -153,8 +153,9 @@ project and the review steps exercised during the week.
 - `persona.md`, `roles/`, `workflows/`, `.agents/skills/`, `adapters/`, `docs/`, `templates/`: the core, generic and
   tracked in git.
 - `adapters/harnesses/`, `adapters/multiplexers/`: how Laima does each session action with one harness or
-  multiplexer, one file per tool. Beside a multiplexer's file, a folder holds its `gotchas.md`, which sessions outside
-  Laima need as well, and for Herdr and cmux a companion skill.
+  multiplexer, one file per tool, with optional cold-path `reference.md` detail beside it in `<tool>/`. Beside a
+  multiplexer's file, that folder also holds its `gotchas.md`, which sessions outside Laima need as well, and for
+  Herdr and cmux a companion skill.
 - `docs/testing.md`: how to test the core by hand after a change, in a throwaway copy. Each scenario costs a model
   session.
 - `CONTRIBUTING.md`: what a contribution needs before its pull request.

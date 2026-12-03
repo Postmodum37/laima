@@ -135,14 +135,17 @@ Owns the procedure for one kind of step.
   stays under 1,024 characters: Codex shows you only that much of it. It says when to use the skill and leaves out how
   the skill works, because a summary there gets followed in place of the body.
 - Every step ends on a completion criterion you can check.
-- Reference that only some runs need sits in a file beside it, linked with its trigger. After a compaction Claude Code
-  keeps the first 5,000 tokens of a skill's body (about 20,000 characters), so a step past that point is lost in the
-  middle of a task.
-- `cases.md` beside it holds at least three requests that should start the skill and three near misses that should not.
-  The description alone sorts every one correctly.
+- Reference that only some runs need sits in `reference.md` beside `SKILL.md`, linked with its trigger and heading
+  anchor. Keep `SKILL.md` comfortably around 12,000 bytes or less: after a compaction Claude Code keeps the first
+  5,000 tokens of a skill's body (about 20,000 characters), so a step past that point is lost in the middle of a task.
+- `cases.md` beside it holds at least three requests that should start the skill and three near misses that should not
+  (the description alone sorts every one correctly), plus `## Not yet run` for the full granular edge-case backlog.
+  Live sessions do not load `cases.md`, and `docs/testing/make-fixture` excludes it from test copies.
 - The last line is `Verified: YYYY-MM-DD, <harness> <version>. Not yet run: <what>`. Until the skill has run on a real
-  case, the line says so. It names only what a session should not yet rely on: a run takes its case off the line and
-  puts it in the commit message.
+  case, the line says so. Keep it concise (about 120–220 bytes): the latest date, verified harness and multiplexer
+  versions, and at most two or three hot-path unverified risks (or `Not yet run: unrun cases in cases.md.`). Move
+  granular edge cases to `cases.md` § Not yet run so `SKILL.md` stays lean; together the two locations cover the unrun
+  backlog without duplicating entries, and a run takes its case off them and records it in the commit message.
 
 ### Adapter document
 
@@ -178,7 +181,13 @@ Owns how one multiplexer or harness does what the core describes in general. A h
 - A multiplexer fact that a session outside Laima needs as well (how the tool misbehaves, not Laima's tags,
   authority, report block or records) lives once, in `adapters/multiplexers/<multiplexer>/gotchas.md`, under a
   heading that states it. The adapter points to that heading at the step where it applies, and the companion skill
-  points to it too, so that one change reaches both readers. A fact only Laima needs stays in the adapter.
+  points to it too, so that one change reaches both readers. A fact only Laima needs stays in the adapter. Under
+  `## Gotchas`, point to `<multiplexer>/gotchas.md` rather than mirroring every heading as a duplicate bullet list.
+- Keep `<tool>.md` comfortably around 15,000 bytes or less so it stays well under agy's 24,000-byte per-file cutoff.
+  Move cold-path detail (reboot walkthroughs, helper panes, rare edge cases, background internals) into
+  `<tool>/reference.md` beside `<tool>.md`, linked with a trigger and heading anchor. Keep every fixed H2 heading in
+  `<tool>.md` in exact order (as a short summary plus pointer when its detail lives in `reference.md`) so `§`
+  references across the core stay valid.
 - A multiplexer that installs no skill of its own can have a companion skill beside its adapter,
   `adapters/multiplexers/<multiplexer>/SKILL.md`, for sessions outside Laima. It holds what neither the tool's guide
   nor `gotchas.md` holds, its description says it is not for Laima's own task steps, and it reaches its files by
