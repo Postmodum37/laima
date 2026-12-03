@@ -33,6 +33,12 @@ live. Orca bundles its own skills (`orca skills list`), so there is no companion
 
 ## Start a task session
 
+Where a project works in a new git worktree, Orca creates external managed worktrees under
+`~/orca/workspaces/<repo>/<name>`, outside the main checkout and registered as their own Orca workspaces: run
+`orca worktree create --repo <selector> --name <name> --branch <branch> --base-branch <ref> --no-parent --json`
+before opening a terminal tab (omitting `--activate` keeps the user's view put), or pass `--worktree new-top-level`
+to `worker-start` below *(inline creation read, not run)*.
+
 ### Supervised worker (registered workspace, standard model/effort)
 
 ```sh
