@@ -33,7 +33,9 @@ the user's own words in a skill description where the skill would merge them.
 ## Checklists
 
 Each file type owns one kind of content. A rule goes in the file that owns it, and other files link to it. Check every
-item against the file before you save it.
+item against the file before you save it; `.agents/skills/authoring/scripts/check-core --files-only` checks the
+mechanical invariants across both the working tree and staged index (folder-map parity, `CLAUDE*.md`, size limits,
+symlinks, prose wrap, path leaks and vault isolation) before committing.
 
 ### Root `AGENTS.md`
 
@@ -44,17 +46,15 @@ Owns what every session needs, and the routing to everything else.
 - The folder map gives each folder's purpose and tells you to read a folder's `AGENTS.md` before working there. No
   harness loads that file when you create a new file in the folder, so this instruction is what makes folder files
   reliable.
-- One level of routing: the map marks every folder that has an `AGENTS.md`, and no folder file routes onward. `find .
-  -name AGENTS.md -not -path './.git/*'` lists the root and exactly those folders.
+- One level of routing: the map marks every folder that has an `AGENTS.md`, and no folder file routes onward.
 - Other files are reached by Markdown links or plain paths. An `@file` import reaches Codex as literal text, and Claude
   Code loads a symlinked instruction file twice.
-- No `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` sits here or in any folder above it: `find . -name
-  'CLAUDE*.md'` prints nothing, and the loop in README § Start prints nothing for the folders above. On a default
-  Claude Code setup such a file is read in place of every `AGENTS.md`, which switches this tree off without a
-  message; the user's own `~/.claude/CLAUDE.md` does not count.
+- No `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` sits here or in any folder above it (the loop in README §
+  Start checks the folders above). On a default Claude Code setup such a file is read in place of every `AGENTS.md`,
+  which switches this tree off without a message; the user's own `~/.claude/CLAUDE.md` does not count.
 - Holds no procedure, persona or user fact, and describes no folder beyond its one map line.
-- `wc -c AGENTS.md` stays well under 24,000: past that agy cuts the file, and past 32,768 Codex does, neither
-  telling you (each harness adapter § Instruction files it loads).
+- Stays well under 24,000 bytes: past that agy cuts the file, and past 32,768 Codex does, neither telling you (each
+  harness adapter § Instruction files it loads).
 
 ### Folder `AGENTS.md`
 
@@ -205,15 +205,15 @@ Everything tracked is core: every file outside `local/`, plus the five `AGENTS.m
 names. Core is written to be published; the rest of `local/` never leaves the machine. Before you save a core file:
 
 - It names no person, employer, project or repository of the user's, and no path that exists on one machine only, such
-  as a home directory or a workspace folder. Write "the user", and paths relative to the Laima folder. `grep -n -E
-  '/Users/|/home/' <file>` prints nothing.
+  as a home directory or a workspace folder. Write "the user", and paths relative to the Laima folder.
 - Every line would be true for a stranger who cloned the repository. A line true only for this user moves to `local/`,
   into the file that owns it.
 - Examples use invented names and IDs.
 - A workflow, role or skill that only this user needs is local. See `local/Laima/AGENTS.md` § The user's own
   workflows, roles and skills for where it goes. Its checklist here applies except for the lines that keep a core
   file generic, and a local skill needs no row in the root's Skills table.
-- `git status --short` lists nothing under `local/` except `AGENTS.md` files.
+- Nothing under `local/` outside its `AGENTS.md` files is tracked or staged
+  (`.agents/skills/authoring/scripts/check-core` checks both this and machine paths).
 - A change that alters what `README.md` states (the requirements, what is where, the status, what she is not) changes
   the README in the same commit. It is written for people and loads in no session, so nothing else brings a stale line
   there to light.

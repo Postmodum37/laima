@@ -1,0 +1,1169 @@
+#!/usr/bin/env python3
+"""Check Laima core repository invariants, prose hygiene, and commit messages.
+
+Usage:
+  check-core [--range <revspec>] [--files-only] [--all] [--allow-dirty]
+             [--author <substring>] [--repo <dir>]
+
+Exit codes:
+  0  0 errors (warnings permitted)
+  1  1 or more errors
+  2  invalid CLI usage, bad --range, or not a git repository root
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+
+WHITELISTED_LOCAL = frozenset(
+    {
+        "local/work/AGENTS.md",
+        "local/Laima/AGENTS.md",
+        "local/Laima/log/AGENTS.md",
+        "local/Laima/knowledge/AGENTS.md",
+        "local/Laima/projects/AGENTS.md",
+    }
+)
+
+MACHINE_PATH_RE = re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+")
+SUBJECT_AREA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/ -]*: [^ ]")
+URL_RE = re.compile(r"https?://\S+")
+BACKTICK_SPAN_RE = re.compile(r"`([^`]+)`")
+META_LINE_RE = re.compile(
+    r"^(?:Verified|Version checked|Release notes|Tool guide):"
+)
+HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+BLOCK_SCALAR_RE = re.compile(r"^([>|])(?:[+-]|\d|[+-]\d|\d[+-])?(?:[ \t]+#.*)?$")
+YAML_NULL_VALUES = frozenset({"null", "Null", "NULL", "~"})
+
+AGENTS_WARN_BYTES = 20000
+AGENTS_ERROR_BYTES = 24000
+SKILL_BODY_LIMIT = 20000
+SKILL_DESC_LIMIT = 1024
+PROSE_WRAP_LIMIT = 120
+COMMIT_LINE_LIMIT = 72
+
+
+class Finding(NamedTuple):
+    level: str  # "ERROR" or "WARN"
+    loc: str
+    rule: str
+    detail: str
+
+
+def die_usage(msg: str) -> int:
+    print(f"check-core: {msg}", file=sys.stderr)
+    return 2
+
+
+def run_git(
+    repo: Path, args: List[str], check: bool = False
+) -> subprocess.CompletedProcess:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        text=True,
+        capture_output=True,
+    )
+    if check and proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or f"git {' '.join(args)} failed")
+    return proc
+
+
+def run_git_bytes(repo: Path, args: List[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+    )
+
+
+def git_paths_z(repo: Path, args: List[str]) -> List[str]:
+    """Run a git command emitting NUL-delimited paths and return decoded paths."""
+    proc = run_git_bytes(repo, args)
+    if proc.returncode != 0:
+        return []
+    return [
+        part.decode("utf-8", errors="surrogateescape")
+        for part in proc.stdout.split(b"\0")
+        if part
+    ]
+
+
+def git_blob_bytes(repo: Path, spec: str) -> Optional[bytes]:
+    """Read a git object blob (e.g. ':<path>' or '<sha>:<path>') as raw bytes."""
+    proc = run_git_bytes(repo, ["cat-file", "blob", spec])
+    if proc.returncode != 0:
+        return None
+    return proc.stdout
+
+
+def default_repo_root() -> Path:
+    return Path(__file__).resolve().parents[4]
+
+
+def is_binary_bytes(data: bytes) -> bool:
+    return b"\x00" in data[:8192]
+
+
+def parse_status_z(raw: bytes) -> List[Tuple[str, str]]:
+    """Parse `git status --porcelain=v1 -z` into (xy, path) entries."""
+    entries: List[Tuple[str, str]] = []
+    parts = raw.split(b"\0")
+    i = 0
+    while i < len(parts):
+        item = parts[i]
+        i += 1
+        if not item:
+            continue
+        decoded = item.decode("utf-8", errors="replace")
+        if len(decoded) < 4:
+            continue
+        xy = decoded[:2]
+        path = decoded[3:]
+        entries.append((xy, path))
+        if xy[0] in ("R", "C") or xy[1] in ("R", "C"):
+            if i < len(parts):
+                orig = parts[i].decode("utf-8", errors="replace")
+                if orig.startswith("local/") and orig not in WHITELISTED_LOCAL:
+                    entries.append((xy, orig))
+                i += 1
+    return entries
+
+
+def parse_hunk_additions(diff_text: str) -> List[Tuple[int, str]]:
+    """Return [(1-based new lineno, content)] strictly inside unified diff hunks.
+
+    Tracks old/new line counts per `@@` hunk so added content lines starting
+    with `++ ` or `+++` are never mistaken for patch headers.
+    """
+    additions: List[Tuple[int, str]] = []
+    old_rem = 0
+    new_rem = 0
+    cur_new = 0
+    in_hunk = False
+
+    for line in diff_text.splitlines():
+        if not in_hunk:
+            m = HUNK_RE.match(line)
+            if m:
+                old_rem = 1 if m.group(2) is None else int(m.group(2))
+                cur_new = int(m.group(3))
+                new_rem = 1 if m.group(4) is None else int(m.group(4))
+                in_hunk = old_rem > 0 or new_rem > 0
+            continue
+
+        if line.startswith("\\"):
+            continue
+        if line.startswith("+"):
+            additions.append((cur_new, line[1:]))
+            cur_new += 1
+            new_rem = max(0, new_rem - 1)
+        elif line.startswith("-"):
+            old_rem = max(0, old_rem - 1)
+        elif line.startswith(" "):
+            cur_new += 1
+            old_rem = max(0, old_rem - 1)
+            new_rem = max(0, new_rem - 1)
+        else:
+            in_hunk = False
+            m = HUNK_RE.match(line)
+            if m:
+                old_rem = 1 if m.group(2) is None else int(m.group(2))
+                cur_new = int(m.group(3))
+                new_rem = 1 if m.group(4) is None else int(m.group(4))
+                in_hunk = old_rem > 0 or new_rem > 0
+            continue
+
+        if old_rem == 0 and new_rem == 0:
+            in_hunk = False
+
+    return additions
+
+
+def check_working_tree_and_vault(
+    repo: Path,
+    files_only: bool,
+    allow_dirty: bool,
+    findings: List[Finding],
+) -> List[str]:
+    """Check clean working tree and local/ vault isolation. Returns untracked files."""
+    status_proc = run_git_bytes(repo, ["status", "--porcelain=v1", "-z"])
+    entries = parse_status_z(status_proc.stdout)
+    untracked: List[str] = []
+    dirty_paths: List[str] = []
+    seen_vault: Set[str] = set()
+
+    for xy, path in entries:
+        dirty_paths.append(path)
+        if xy == "??":
+            untracked.append(path)
+        if path.startswith("local/") and path not in WHITELISTED_LOCAL:
+            if path not in seen_vault:
+                seen_vault.add(path)
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        path,
+                        "vault-leak",
+                        "path under local/ is outside whitelisted AGENTS.md files",
+                    )
+                )
+
+    tracked_local = git_paths_z(repo, ["ls-files", "-z", "local/"])
+    for path in tracked_local:
+        if path not in WHITELISTED_LOCAL and path not in seen_vault:
+            seen_vault.add(path)
+            findings.append(
+                Finding(
+                    "ERROR",
+                    path,
+                    "vault-leak",
+                    "tracked path under local/ is outside whitelisted AGENTS.md files",
+                )
+            )
+
+    if dirty_paths and not files_only and not allow_dirty:
+        preview = ", ".join(dirty_paths[:3])
+        if len(dirty_paths) > 3:
+            preview += f" (+{len(dirty_paths) - 3} more)"
+        findings.append(
+            Finding(
+                "ERROR",
+                "working-tree",
+                "dirty-tree",
+                f"uncommitted changes present ({preview}); use --allow-dirty or --files-only",
+            )
+        )
+
+    return untracked
+
+
+def get_empty_tree(repo: Path, cache: Dict[str, str]) -> str:
+    if "empty" not in cache:
+        cache["empty"] = run_git(
+            repo, ["hash-object", "-t", "tree", os.devnull], check=True
+        ).stdout.strip()
+    return cache["empty"]
+
+
+def commit_base_ref(repo: Path, sha: str, empty_cache: Dict[str, str]) -> str:
+    if run_git(repo, ["rev-parse", "--verify", "--quiet", f"{sha}^"]).returncode == 0:
+        return f"{sha}^"
+    return get_empty_tree(repo, empty_cache)
+
+
+def check_git_diff_check(
+    repo: Path,
+    commits: List[str],
+    empty_cache: Dict[str, str],
+    findings: List[Finding],
+) -> None:
+    for label, args in (
+        ("working-tree", ["diff", "--check"]),
+        ("staged", ["diff", "--cached", "--check"]),
+    ):
+        proc = run_git(repo, args)
+        if proc.returncode != 0:
+            for line in proc.stdout.splitlines():
+                if line.strip():
+                    findings.append(
+                        Finding("ERROR", label, "diff-check", line.strip())
+                    )
+
+    for sha in commits:
+        short = sha[:7]
+        base = commit_base_ref(repo, sha, empty_cache)
+        proc = run_git(repo, ["diff", "--check", base, sha])
+        if proc.returncode != 0:
+            for line in proc.stdout.splitlines():
+                if line.strip():
+                    findings.append(
+                        Finding("ERROR", short, "diff-check", line.strip())
+                    )
+
+
+def strip_unquoted_yaml_comment(val: str) -> str:
+    """Strip a trailing YAML comment on an unquoted scalar."""
+    if not val:
+        return ""
+    if val.startswith("#"):
+        return ""
+    return re.sub(r"[ \t]+#.*$", "", val).rstrip(" \t")
+
+
+def parse_frontmatter(
+    text: str,
+) -> Tuple[Optional[Dict[str, str]], Set[str], str]:
+    """Parse minimal YAML frontmatter from a skill file.
+
+    Returns (fields_or_None, invalid_keys, body).
+    """
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None, set(), text
+    end_idx: Optional[int] = None
+    for idx in range(1, len(lines)):
+        if lines[idx].strip() == "---":
+            end_idx = idx
+            break
+    if end_idx is None:
+        return None, set(), text
+
+    fields: Dict[str, str] = {}
+    invalid_keys: Set[str] = set()
+    fm_lines = lines[1:end_idx]
+    i = 0
+    while i < len(fm_lines):
+        line = fm_lines[i]
+        m = re.match(r"^([A-Za-z0-9_-]+):[ \t]*(.*)$", line)
+        if not m:
+            i += 1
+            continue
+        key, raw_val = m.group(1), m.group(2).strip()
+
+        bm = BLOCK_SCALAR_RE.match(raw_val)
+        if bm:
+            style = bm.group(1)
+            block: List[str] = []
+            i += 1
+            while i < len(fm_lines) and (
+                fm_lines[i].startswith(" ")
+                or fm_lines[i].startswith("\t")
+                or fm_lines[i].strip() == ""
+            ):
+                block.append(fm_lines[i].strip())
+                i += 1
+            # Trim trailing empty lines.
+            while block and block[-1] == "":
+                block.pop()
+            if style == "|":
+                fields[key] = "\n".join(block)
+            else:
+                # Folded scalar: blank lines become newlines, adjacent lines fold with space.
+                parts: List[str] = []
+                para: List[str] = []
+                for b in block:
+                    if b == "":
+                        if para:
+                            parts.append(" ".join(para))
+                            para = []
+                    else:
+                        para.append(b)
+                if para:
+                    parts.append(" ".join(para))
+                fields[key] = "\n".join(parts)
+            continue
+
+        # Check quoted single-line scalar first.
+        qm = re.match(r"""^("([^"\\]|\\.)*"|'([^']|'')*')(?:[ \t]+#.*)?$""", raw_val)
+        if qm:
+            qval = qm.group(1)
+            fields[key] = qval[1:-1]
+            i += 1
+            continue
+
+        cleaned = strip_unquoted_yaml_comment(raw_val)
+        i += 1
+        cont: List[str] = []
+        while i < len(fm_lines) and (
+            fm_lines[i].startswith(" ")
+            or fm_lines[i].startswith("\t")
+            or (cleaned == "" and fm_lines[i].strip() == "")
+        ):
+            stripped = fm_lines[i].strip()
+            if stripped:
+                cont.append(stripped)
+            i += 1
+
+        if cleaned == "" and cont:
+            if any(c.startswith("- ") or re.match(r"^[A-Za-z0-9_-]+:", c) for c in cont):
+                invalid_keys.add(key)
+                fields[key] = ""
+                continue
+            val = " ".join(cont)
+        else:
+            val_parts = [cleaned] if cleaned else []
+            val_parts.extend(cont)
+            val = " ".join(val_parts).strip()
+
+        if val in YAML_NULL_VALUES:
+            val = ""
+        fields[key] = val
+
+    body = "\n".join(lines[end_idx + 1 :])
+    return fields, invalid_keys, body
+
+
+def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
+    # 1. Zero CLAUDE*.md files anywhere in the repo (skip .git).
+    for dirpath, dirnames, filenames in os.walk(repo):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
+        for fname in filenames:
+            if fname.startswith("CLAUDE") and fname.endswith(".md"):
+                rel = (Path(dirpath) / fname).relative_to(repo).as_posix()
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel,
+                        "claude-md",
+                        "CLAUDE*.md switches off AGENTS.md in Claude Code",
+                    )
+                )
+
+    # 2. Root AGENTS.md byte budget.
+    root_agents = repo / "AGENTS.md"
+    if root_agents.is_file():
+        size = root_agents.stat().st_size
+        if size >= AGENTS_ERROR_BYTES:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    "AGENTS.md",
+                    "agents-size",
+                    f"{size} bytes meets/exceeds {AGENTS_ERROR_BYTES}-byte agy limit",
+                )
+            )
+        elif size >= AGENTS_WARN_BYTES:
+            findings.append(
+                Finding(
+                    "WARN",
+                    "AGENTS.md",
+                    "agents-size",
+                    f"{size} bytes approaches {AGENTS_ERROR_BYTES}-byte agy limit",
+                )
+            )
+
+    # 3. Skills in .agents/skills/<name>/SKILL.md and .claude/skills/<name> symlinks.
+    agents_skills = repo / ".agents" / "skills"
+    claude_skills = repo / ".claude" / "skills"
+    core_skills: Set[str] = set()
+
+    if agents_skills.is_dir():
+        for entry in sorted(agents_skills.iterdir()):
+            name = entry.name
+            if name.startswith(".") or name.startswith("my-"):
+                continue
+            if not entry.is_dir():
+                continue
+            core_skills.add(name)
+            skill_md = entry / "SKILL.md"
+            rel_skill = f".agents/skills/{name}/SKILL.md"
+            if not skill_md.is_file():
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f".agents/skills/{name}",
+                        "skill-missing",
+                        "missing SKILL.md",
+                    )
+                )
+            else:
+                text = skill_md.read_text(encoding="utf-8", errors="replace")
+                fm, invalid_keys, body = parse_frontmatter(text)
+                if fm is None:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            rel_skill,
+                            "skill-frontmatter",
+                            "missing or unclosed YAML frontmatter",
+                        )
+                    )
+                else:
+                    fm_name = fm.get("name", "")
+                    if fm_name != name:
+                        findings.append(
+                            Finding(
+                                "ERROR",
+                                rel_skill,
+                                "skill-name",
+                                f'frontmatter name "{fm_name}" does not match folder "{name}"',
+                            )
+                        )
+                    desc = fm.get("description", "")
+                    if "description" in invalid_keys:
+                        findings.append(
+                            Finding(
+                                "ERROR",
+                                rel_skill,
+                                "skill-description",
+                                "unsupported non-scalar frontmatter description",
+                            )
+                        )
+                    elif not desc:
+                        findings.append(
+                            Finding(
+                                "ERROR",
+                                rel_skill,
+                                "skill-description",
+                                "missing or empty frontmatter description",
+                            )
+                        )
+                    elif len(desc) >= SKILL_DESC_LIMIT:
+                        findings.append(
+                            Finding(
+                                "ERROR",
+                                rel_skill,
+                                "skill-description-len",
+                                f"description is {len(desc)} chars (must be < {SKILL_DESC_LIMIT})",
+                            )
+                        )
+
+                if len(body) >= SKILL_BODY_LIMIT:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            rel_skill,
+                            "skill-size",
+                            f"{len(body)} chars exceeds {SKILL_BODY_LIMIT}-char compaction limit",
+                        )
+                    )
+
+                non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
+                if not non_empty or not re.match(r"^Verified:\s+\S", non_empty[-1]):
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            rel_skill,
+                            "skill-verified",
+                            'last non-empty line must start with "Verified: "',
+                        )
+                    )
+
+            # Check matching .claude/skills/<name> symlink.
+            link_path = claude_skills / name
+            rel_link = f".claude/skills/{name}"
+            expected_target = f"../../.agents/skills/{name}"
+            if not os.path.lexists(link_path):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel_link,
+                        "skill-symlink",
+                        f"missing symlink -> {expected_target}",
+                    )
+                )
+            elif not os.path.islink(link_path):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel_link,
+                        "skill-symlink",
+                        f"expected relative symlink -> {expected_target}",
+                    )
+                )
+            else:
+                target = os.readlink(link_path)
+                if target != expected_target or not link_path.is_dir():
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            rel_link,
+                            "skill-symlink",
+                            f'symlink target "{target}" != "{expected_target}"',
+                        )
+                    )
+
+    if claude_skills.is_dir():
+        for entry in sorted(claude_skills.iterdir()):
+            name = entry.name
+            if name.startswith(".") or name.startswith("my-"):
+                continue
+            rel_link = f".claude/skills/{name}"
+            if name not in core_skills:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel_link,
+                        "skill-symlink",
+                        "dangling or unmatched entry in .claude/skills/",
+                    )
+                )
+
+    # 4. Folder-map parity in root AGENTS.md.
+    if root_agents.is_file():
+        check_folder_map_parity(repo, root_agents, findings)
+
+
+def check_folder_map_parity(
+    repo: Path, root_agents: Path, findings: List[Finding]
+) -> None:
+    text = root_agents.read_text(encoding="utf-8", errors="replace")
+    marked: Set[str] = set()
+    in_map = False
+    for line in text.splitlines():
+        if re.match(r"^##[ \t]+Folder map[ \t]*$", line):
+            in_map = True
+            continue
+        if in_map and re.match(r"^##[ \t]+", line):
+            break
+        if in_map and line.lstrip().startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if cells and "★" in cells[0]:
+                for path_str in re.findall(r"`([^`]+)`", cells[0]):
+                    norm = path_str.rstrip("/") + "/"
+                    marked.add(norm)
+
+    listed = git_paths_z(
+        repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    )
+    actual: Set[str] = set()
+    for rel in listed:
+        if rel == "AGENTS.md":
+            continue
+        if rel.startswith("docs/testing/"):
+            continue
+        if rel.endswith("/AGENTS.md") and (repo / rel).is_file():
+            actual.add(rel[: -len("AGENTS.md")])
+
+    for folder in sorted(actual - marked):
+        findings.append(
+            Finding(
+                "ERROR",
+                "AGENTS.md",
+                "folder-map",
+                f"{folder} has AGENTS.md but is not marked ★ in Folder map",
+            )
+        )
+    for folder in sorted(marked - actual):
+        findings.append(
+            Finding(
+                "ERROR",
+                "AGENTS.md",
+                "folder-map",
+                f"{folder} is marked ★ in Folder map but has no AGENTS.md",
+            )
+        )
+
+
+def is_prose_exempt(line: str) -> bool:
+    if line.startswith("    ") or line.startswith("\t"):
+        return True
+    if line.lstrip().startswith("|"):
+        return True
+    if META_LINE_RE.match(line):
+        return True
+    if URL_RE.search(line):
+        return True
+    for m in BACKTICK_SPAN_RE.finditer(line):
+        if len(m.group(1)) > 40:
+            return True
+    return False
+
+
+def check_md_prose_wrap(
+    loc_label: str,
+    rel: str,
+    text: str,
+    target_lines: Optional[Set[int]],
+    findings: List[Finding],
+) -> None:
+    if rel.startswith("docs/testing/fixture/"):
+        return
+    lines = text.splitlines()
+    in_fm = False
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+
+    for idx, line in enumerate(lines, 1):
+        if idx == 1 and line.strip() == "---":
+            in_fm = True
+            continue
+        if in_fm:
+            if line.strip() == "---":
+                in_fm = False
+            continue
+        if in_fence:
+            stripped = line.lstrip(" ")
+            indent = len(line) - len(stripped)
+            if (
+                indent <= 3
+                and stripped.startswith(fence_char * fence_len)
+                and stripped.lstrip(fence_char).strip() == ""
+            ):
+                in_fence = False
+            continue
+        fm = FENCE_OPEN_RE.match(line)
+        if fm:
+            marker, info = fm.group(1), fm.group(2)
+            if not (marker[0] == "`" and "`" in info):
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
+                continue
+
+        if target_lines is not None and idx not in target_lines:
+            continue
+        if len(line) > PROSE_WRAP_LIMIT and not is_prose_exempt(line):
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{loc_label}:{idx}",
+                    "prose-wrap",
+                    f"{len(line)} chars exceeds {PROSE_WRAP_LIMIT}-char prose limit",
+                )
+            )
+
+
+def check_core_files_leaks_and_wrap(
+    repo: Path,
+    check_all: bool,
+    commit_range: Optional[str],
+    commits: List[str],
+    untracked: List[str],
+    findings: List[Finding],
+) -> None:
+    core_files = git_paths_z(
+        repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    )
+
+    # 1. Machine-path leaks across all working-tree core files.
+    for rel in core_files:
+        if rel.startswith("local/") and rel not in WHITELISTED_LOCAL:
+            continue
+        full = repo / rel
+        if not full.is_file() or full.is_symlink():
+            continue
+        raw = full.read_bytes()
+        if is_binary_bytes(raw):
+            continue
+        text = raw.decode("utf-8", errors="replace")
+        for idx, line in enumerate(text.splitlines(), 1):
+            m = MACHINE_PATH_RE.search(line)
+            if m:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"{rel}:{idx}",
+                        "machine-path",
+                        f'core file contains "{m.group(0)}"',
+                    )
+                )
+
+    # 2. Staged index blobs: check machine paths and staged .md prose wrap
+    # independently of unstaged disk edits.
+    staged_files = git_paths_z(
+        repo, ["diff", "--cached", "--name-only", "--diff-filter=AMCR", "-z"]
+    )
+    for rel in staged_files:
+        if rel.startswith("local/") and rel not in WHITELISTED_LOCAL:
+            continue
+        blob = git_blob_bytes(repo, f":{rel}")
+        if blob is None or is_binary_bytes(blob):
+            continue
+        blob_text = blob.decode("utf-8", errors="replace")
+        for idx, line in enumerate(blob_text.splitlines(), 1):
+            m = MACHINE_PATH_RE.search(line)
+            if m:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"staged:{rel}:{idx}",
+                        "machine-path",
+                        f'staged index blob contains "{m.group(0)}"',
+                    )
+                )
+        if rel.endswith(".md") and not check_all:
+            diff_text = run_git(
+                repo, ["diff", "--cached", "--unified=0", "--no-ext-diff", "--", rel]
+            ).stdout
+            added = {ln for ln, _ in parse_hunk_additions(diff_text)}
+            if added:
+                check_md_prose_wrap(f"staged:{rel}", rel, blob_text, added, findings)
+
+    # 3. Prose wrap across all core .md files (--all) OR per-snapshot diffs.
+    if check_all:
+        for rel in core_files:
+            if not rel.endswith(".md"):
+                continue
+            if rel.startswith("local/") and rel not in WHITELISTED_LOCAL:
+                continue
+            full = repo / rel
+            if not full.is_file() or full.is_symlink():
+                continue
+            text = full.read_text(encoding="utf-8", errors="replace")
+            check_md_prose_wrap(rel, rel, text, None, findings)
+        return
+
+    # 3a. Commit-range diff checked against the range tip's own snapshot blob.
+    if commit_range is not None and commits:
+        tip = commits[-1]
+        tip_short = tip[:7]
+        diff_scope = (
+            [commit_range]
+            if ".." in commit_range
+            else [commit_base_ref(repo, tip, {}), tip]
+        )
+        range_md = git_paths_z(
+            repo, ["diff", "--name-only", "--diff-filter=AMCR", "-z", *diff_scope]
+        )
+        for rel in range_md:
+            if not rel.endswith(".md"):
+                continue
+            if rel.startswith("local/") and rel not in WHITELISTED_LOCAL:
+                continue
+            blob = git_blob_bytes(repo, f"{tip}:{rel}")
+            if blob is None or is_binary_bytes(blob):
+                continue
+            diff_text = run_git(
+                repo,
+                ["diff", "--unified=0", "--no-ext-diff", *diff_scope, "--", rel],
+            ).stdout
+            added = {ln for ln, _ in parse_hunk_additions(diff_text)}
+            if added:
+                blob_text = blob.decode("utf-8", errors="replace")
+                check_md_prose_wrap(
+                    f"{tip_short}:{rel}", rel, blob_text, added, findings
+                )
+
+    # 3b. Unstaged working-tree diff checked against working-tree disk content.
+    unstaged_md = git_paths_z(
+        repo, ["diff", "--name-only", "--diff-filter=AMCR", "-z"]
+    )
+    for rel in unstaged_md:
+        if not rel.endswith(".md"):
+            continue
+        if rel.startswith("local/") and rel not in WHITELISTED_LOCAL:
+            continue
+        full = repo / rel
+        if not full.is_file() or full.is_symlink():
+            continue
+        diff_text = run_git(
+            repo, ["diff", "--unified=0", "--no-ext-diff", "--", rel]
+        ).stdout
+        added = {ln for ln, _ in parse_hunk_additions(diff_text)}
+        if added:
+            text = full.read_text(encoding="utf-8", errors="replace")
+            check_md_prose_wrap(rel, rel, text, added, findings)
+
+    # 3c. Untracked non-ignored .md files on disk.
+    for rel in untracked:
+        if not rel.endswith(".md"):
+            continue
+        if rel.startswith("local/") and rel not in WHITELISTED_LOCAL:
+            continue
+        full = repo / rel
+        if not full.is_file() or full.is_symlink():
+            continue
+        text = full.read_text(encoding="utf-8", errors="replace")
+        check_md_prose_wrap(rel, rel, text, None, findings)
+
+
+def resolve_commit_range(
+    repo: Path, explicit_range: Optional[str]
+) -> Tuple[Optional[str], Optional[List[str]], Optional[str]]:
+    """Return (revspec, commit_shas, error_message)."""
+    if explicit_range is not None:
+        proc = run_git(repo, ["rev-list", "--reverse", explicit_range])
+        if proc.returncode != 0:
+            return None, None, f'invalid --range "{explicit_range}": {proc.stderr.strip()}'
+        shas = [s for s in proc.stdout.splitlines() if s]
+        return explicit_range, shas, None
+
+    if run_git(repo, ["rev-parse", "--verify", "--quiet", "@{u}"]).returncode == 0:
+        revspec = "@{u}..HEAD"
+    elif (
+        run_git(repo, ["rev-parse", "--verify", "--quiet", "origin/main"]).returncode == 0
+    ):
+        revspec = "origin/main..HEAD"
+    else:
+        head_proc = run_git(repo, ["rev-parse", "--verify", "--quiet", "HEAD"])
+        main_proc = run_git(repo, ["rev-parse", "--verify", "--quiet", "main"])
+        if (
+            head_proc.returncode == 0
+            and main_proc.returncode == 0
+            and head_proc.stdout.strip() != main_proc.stdout.strip()
+        ):
+            revspec = "main..HEAD"
+        else:
+            return None, None, None
+
+    proc = run_git(repo, ["rev-list", "--reverse", revspec])
+    if proc.returncode != 0:
+        return None, None, f'failed to list commits for "{revspec}": {proc.stderr.strip()}'
+    shas = [s for s in proc.stdout.splitlines() if s]
+    return revspec, shas, None
+
+
+def check_commits(
+    repo: Path,
+    commits: List[str],
+    author_substr: Optional[str],
+    empty_cache: Dict[str, str],
+    findings: List[Finding],
+) -> List[str]:
+    """Validate commit messages and per-commit diffs. Returns summary lines."""
+    summary_lines: List[str] = []
+    for sha in commits:
+        raw = run_git(
+            repo, ["show", "-s", "--format=%h%x00%an%x00%ae%x00%B", sha], check=True
+        ).stdout
+        parts = raw.split("\x00", 3)
+        short, an, ae, msg = parts[0], parts[1], parts[2], parts[3]
+        msg_lines = msg.rstrip("\n").splitlines()
+        subject = msg_lines[0] if msg_lines else ""
+        identity = f"{an} <{ae}>"
+        summary_lines.append(f"{short} {identity}  {subject}")
+
+        if author_substr and author_substr not in identity:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    short,
+                    "author",
+                    f'author "{identity}" does not contain "{author_substr}"',
+                )
+            )
+
+        if len(subject) > COMMIT_LINE_LIMIT:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    short,
+                    "subject-len",
+                    f"subject is {len(subject)} chars (max {COMMIT_LINE_LIMIT})",
+                )
+            )
+        if not SUBJECT_AREA_RE.match(subject):
+            findings.append(
+                Finding(
+                    "ERROR",
+                    short,
+                    "subject-area",
+                    f'subject "{subject}" does not start with "<area>: "',
+                )
+            )
+        if subject.endswith("."):
+            findings.append(
+                Finding(
+                    "ERROR",
+                    short,
+                    "subject-period",
+                    "subject must not end with a full stop",
+                )
+            )
+
+        body_lines = msg_lines[1:]
+        has_checks = False
+        for idx, bline in enumerate(body_lines, 2):
+            if (
+                len(bline) > COMMIT_LINE_LIMIT
+                and not URL_RE.search(bline)
+                and not bline.startswith("    ")
+                and not bline.startswith("\t")
+            ):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"{short}:{idx}",
+                        "body-len",
+                        f"body line is {len(bline)} chars (max {COMMIT_LINE_LIMIT})",
+                    )
+                )
+            cm = re.match(r"^Checks:(.*)$", bline)
+            if cm:
+                has_checks = True
+                if not cm.group(1).strip():
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            short,
+                            "checks-empty",
+                            '"Checks:" line must not be empty',
+                        )
+                    )
+            nm = re.match(r"^Not run:(.*)$", bline)
+            if nm and not nm.group(1).strip():
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        short,
+                        "not-run-empty",
+                        '"Not run:" line must state a reason',
+                    )
+                )
+
+        if not has_checks:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    short,
+                    "checks-missing",
+                    'commit message has no "Checks:" line',
+                )
+            )
+
+        # Machine path in commit message.
+        mm = MACHINE_PATH_RE.search(msg)
+        if mm:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    short,
+                    "machine-path",
+                    f'commit message contains "{mm.group(0)}"',
+                )
+            )
+
+        # NUL-delimited vault isolation across every file touched by this commit.
+        touched = git_paths_z(
+            repo,
+            ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "-z", sha],
+        )
+        for rel in touched:
+            if rel.startswith("local/") and rel not in WHITELISTED_LOCAL:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        short,
+                        "vault-leak",
+                        f"commit touches local/ path {rel}",
+                    )
+                )
+
+        # Strictly hunk-parsed machine-path check across every added/modified file.
+        base = commit_base_ref(repo, sha, empty_cache)
+        added_or_mod = git_paths_z(
+            repo,
+            [
+                "diff-tree",
+                "--no-commit-id",
+                "--name-only",
+                "--diff-filter=AMCR",
+                "-r",
+                "--root",
+                "-z",
+                sha,
+            ],
+        )
+        for rel in added_or_mod:
+            diff_text = run_git(
+                repo, ["diff", "--unified=0", "--no-ext-diff", base, sha, "--", rel]
+            ).stdout
+            for lineno, content in parse_hunk_additions(diff_text):
+                pm = MACHINE_PATH_RE.search(content)
+                if pm:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            f"{short}:{rel}:{lineno}",
+                            "machine-path",
+                            f'diff adds "{pm.group(0)}"',
+                        )
+                    )
+
+    return summary_lines
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="check-core",
+        description="Check Laima core repository invariants, prose wrap, and commit messages.",
+    )
+    parser.add_argument(
+        "--range",
+        dest="revspec",
+        help="Git commit range to check (default: @{u}..HEAD, origin/main..HEAD, or main..HEAD).",
+    )
+    parser.add_argument(
+        "--files-only",
+        action="store_true",
+        help="Run only repository, staged-index, and working-tree checks (skip commit range and clean-tree check).",
+    )
+    parser.add_argument(
+        "--all",
+        dest="check_all",
+        action="store_true",
+        help="Check 120-char prose wrap across all tracked core .md files.",
+    )
+    parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Allow uncommitted changes while still checking commits in range.",
+    )
+    parser.add_argument(
+        "--author",
+        help='Expected author identity substring ("<name> <<email>>").',
+    )
+    parser.add_argument(
+        "--repo",
+        help="Core repository root (default: auto-resolved from script path).",
+    )
+    return parser
+
+
+def main(argv: List[str]) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    repo = Path(args.repo).resolve() if args.repo else default_repo_root()
+    if not repo.is_dir():
+        return die_usage(f"repository directory not found: {repo}")
+    top_proc = run_git(repo, ["rev-parse", "--show-toplevel"])
+    if top_proc.returncode != 0:
+        return die_usage(f"not a git repository: {repo}")
+    toplevel = Path(top_proc.stdout.strip()).resolve()
+    if repo != toplevel:
+        return die_usage(
+            f"--repo must point to the repository root ({toplevel}), not subdirectory {repo}"
+        )
+
+    findings: List[Finding] = []
+    empty_cache: Dict[str, str] = {}
+    untracked = check_working_tree_and_vault(
+        repo, args.files_only, args.allow_dirty, findings
+    )
+
+    revspec: Optional[str] = None
+    commits: List[str] = []
+    commit_summary: List[str] = []
+    commit_info: Optional[str] = None
+
+    if not args.files_only:
+        revspec, resolved_commits, err = resolve_commit_range(repo, args.revspec)
+        if err is not None:
+            return die_usage(err)
+        if resolved_commits is None:
+            commit_info = "info: no commit range to check (no upstream or divergent main)"
+        else:
+            commits = resolved_commits
+            commit_summary = check_commits(
+                repo, commits, args.author, empty_cache, findings
+            )
+
+    check_git_diff_check(repo, commits, empty_cache, findings)
+    check_structural_invariants(repo, findings)
+    check_core_files_leaks_and_wrap(
+        repo, args.check_all, revspec, commits, untracked, findings
+    )
+
+    if not args.files_only:
+        if commit_info is not None:
+            print(commit_info)
+        else:
+            print(f"COMMITS {len(commits)}")
+            for line in commit_summary:
+                print(line)
+
+    for f in findings:
+        tag = "ERROR" if f.level == "ERROR" else "WARN "
+        print(f"{tag} {f.loc}: {f.rule} — {f.detail}")
+
+    errors = sum(1 for f in findings if f.level == "ERROR")
+    warnings = sum(1 for f in findings if f.level == "WARN")
+    if errors:
+        print(f"FAIL ({errors} error(s), {warnings} warning(s))")
+        return 1
+    print(f"PASS ({errors} error(s), {warnings} warning(s))")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

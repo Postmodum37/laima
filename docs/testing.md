@@ -10,6 +10,7 @@ real multiplexer, judged by a reader against the goals below.
 | `fixture/local/` | The canned vault: an invented user, one project, nothing pending (placeholders in `@CAPS@`) |
 | `fixture/toy/` | The toy project, `tallyfile`: a word counter with tests |
 | `fixture/seeds/` | A scenario's starting state, one file each, given to `make-fixture --seed` |
+| `scripts/` | Unit tests for core helper scripts (`python3 -m unittest discover -s docs/testing/scripts`) |
 
 ## When to test
 

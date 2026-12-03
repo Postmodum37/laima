@@ -15,4 +15,6 @@
 # that starts with "my-". The links are not tracked.
 /.agents/skills/my-*
 /.claude/skills/my-*
+__pycache__/
+*.py[cod]
 .DS_Store
