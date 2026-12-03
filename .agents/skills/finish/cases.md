@@ -14,3 +14,28 @@ Near misses, with what handles each:
   planned change) → that step, through `launch`.
 - "Close that tab." about a user's unrelated tab → multiplexer adapter § Close a session.
 - "Are we done for today?" → `wrap-up`.
+
+## Prior verified runs
+
+- 2026-11-27, Claude Code 2.1.332 lead and Codex 0.172.0 worker on Herdr: local merge and cue, hold and release,
+  orderly terminal exit, report retained while referenced and retired on reference release.
+- 2026-11-26, Codex 0.172.0 on Herdr (`herdr-app` 0.1.18, `hc` 0.1.22) and Claude Code 2.1.330 earlier.
+
+## Not yet run
+
+- Remote-free cleanup of a standalone reviewer copy.
+- Review findings copied in step 3.
+- Target branch's checks read before a merge, as now worded.
+- Delivery by a push without a pull request.
+- A worktree the project keeps.
+- Step 6 with linked open obligations (including keeping `needs_user` empty on deferred or parked follow-ups).
+- The project note's duties at delivery.
+- A tagged session the record does not name.
+- A working session of a dropped task closed by step 4.
+- A task whose only open item is a message drafted for the user, delivered by step 2.
+- A reviewer kept open for posting, closed by step 4 only after its outcome.
+- A held descendant.
+- Receipt of a durable replacement path by an active referring worker.
+- An incomplete delivery given an owner before release (a merge queued or made after step 2's target-branch check and
+  read back, an outside gate recorded with its owner), on a real task.
+- Hold-release worker disposition logging in today's log.
