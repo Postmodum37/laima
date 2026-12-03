@@ -68,8 +68,10 @@ What happened, with evidence: commands and their results, and where the change i
   Use `waiting_on` for a real dependency outside the user's decisions. A wait gets a `not_before` for the next
   look. Take a date from `date`. When the look or wait is over, clear the field or set the next one.
 - **Accepted follow-ups** name the next actor and observable trigger in Follow-ups. Add a date when agreed or
-  useful for the next check. For an explicit deferral, put one line there starting `parked:` with the actor and
-  resumption trigger. The scanner still lists it as open. Wrap-up uses that line to decide when to resume.
+  useful for the next check. For an explicit deferral, put one unindented line at column zero under `## Follow-ups`
+  starting `parked:` with the actor and resumption trigger (`open-tasks --needs-user` also recognizes column-zero
+  `- parked:` and `* parked:` aliases, and ignores top-level fenced code and HTML comment blocks). The default
+  scanner still lists it as open, while `--needs-user` skips it. Wrap-up uses that line to decide when to resume.
 - `outcome` is one of `delivered`, `answered`, `dropped`, `failed` (ended without its result), set with
   `closed` by the `finish` skill.
 - Session ids are kept because they resume a session and find its transcript. Paths are leads that break.
