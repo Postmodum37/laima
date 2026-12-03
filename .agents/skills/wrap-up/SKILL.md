@@ -40,14 +40,17 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
    Bring a rolled item back to the user when a relevant event, useful check or concrete decision makes it
    actionable. If several rolled records need the same review, check the evidence together and group the
    choices with each record's own next actor and trigger. Done when each record has a current disposition.
-3. **Check the writes** for each task touched since the last wrap-up. Every launch has a session id in the
-   record and a `launched` line in the log. Each closed task has an outcome with evidence. Add what is missing,
-   marked "(added at wrap-up)". Then search for times written
-   with a placeholder digit, such as `17:3x`, which `local/Laima/AGENTS.md` § Writing here, "Times", rules out:
-   `grep -n -E '[0-9]:[0-9xX][xX]' local/work/*.md local/Laima/index.md local/Laima/log/*.md`
-   Correct each one in place, with a time taken as that rule says, marked "(time set at wrap-up)". In the log this
-   is the one edit its append-only rule allows. Done when you have a count of the misses you repaired, zero
-   included, and the search shows no placeholder time.
+3. **Check the writes:** run `.agents/skills/wrap-up/scripts/check-vault` (flags placeholder times, frontmatter and
+   lifecycle errors, `needs_user`/Q&A alignment, misplaced `Q:` lines, empty `sessions` on non-pending launches, and
+   daily log format, order and disposition findings). Also reconcile each task touched since the last wrap-up by hand:
+   every launch has its own session id in `sessions` (once issued) and a `launched` line in the log, every affected
+   owned worker has a disposition on its handoff, and each closed task has an outcome with evidence. Repair authorized
+   in-place findings (task records, `index.md`, and placeholder times in daily logs—the one edit the log's append-only
+   rule allows), marking missing writes "(added at wrap-up)" and replaced times "(time set at wrap-up)", then rerun
+   `check-vault`. Leave `needs-archive` warnings for step 4, and report immutable daily-log findings (order, format or
+   disposition misses) to the user rather than editing historical log lines. Done when every authorized in-place repair
+   passes recheck (leaving at most `needs-archive` for step 4 and immutable log findings to report) and you have a count
+   of the misses repaired, zero included.
 4. **Archive** each direct closed record to `local/work/archive/<YYYY-MM>/`. Collect its ID and outcome before
    moving it. Check that the original is gone and the record is present in the folder for its `closed` month.
    Done when each destination is verified. Use that same set for what closed in step 10.
@@ -66,4 +69,4 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
     Omit unfired parks from the whole reply, including counts and side notes, unless the user asks about parked work.
     Then sign off.
 
-Verified: 2026-11-27, Claude Code 2.1.332 on Herdr (fired and unfired parks, unmarked stall and archive destination readback); 2026-11-23, Claude Code 2.1.330 (step 3's time search); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: the archive-to-report flow beyond the park and stall fixture; the retargeted time search in a session; with workers still running; step 8 with commits ahead; step 9 on a vault that already has its repository; a tagged session no record names; a record listed as unreadable; the quiet recap for unfired parks; reconciling older missing or stale decision cues in a session (including deferred or parked records and the Waiting on you lead/empty-state format).
+Verified: 2026-12-03, Codex 0.173.0 (skill listing; check-vault unit suite on Python 3.9.6 and 3.15.2 and read-only vault dry run); 2026-11-27, Claude Code 2.1.332 on Herdr (fired and unfired parks, unmarked stall and archive destination readback); 2026-11-23, Claude Code 2.1.330 (step 3's time search); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: step 3 check-vault inside a live wrap-up session; the archive-to-report flow beyond the park and stall fixture; with workers still running; step 8 with commits ahead; step 9 on a vault that already has its repository; a tagged session no record names; a record listed as unreadable; the quiet recap for unfired parks; reconciling older missing or stale decision cues in a session (including deferred or parked records and the Waiting on you lead/empty-state format).

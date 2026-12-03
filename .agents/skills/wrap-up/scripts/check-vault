@@ -1,0 +1,707 @@
+#!/usr/bin/env python3
+"""Lint Laima vault task records, index, and daily logs.
+
+Usage:
+  check-vault [--vault <dir>] [--record <path>] [--log-days <N>]
+              [--all-logs] [--include-archive] [--strict]
+
+Exit codes:
+  0  0 errors (and 0 warnings under --strict)
+  1  1 or more errors (or warnings under --strict)
+  2  invalid CLI usage, missing/invalid vault layout, or missing record path
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime
+import os
+import re
+import sys
+from pathlib import Path
+from typing import Dict, List, NamedTuple, Optional, Tuple
+
+VALID_OUTCOMES = frozenset({"delivered", "answered", "dropped", "failed"})
+VALID_EVENTS = frozenset(
+    {
+        "opened",
+        "launched",
+        "handed-off",
+        "asked",
+        "answered",
+        "failed",
+        "finished",
+        "dropped",
+        "promoted",
+        "wrap-up",
+        "set-up",
+        "usage",
+    }
+)
+DISPOSITION_EVENTS = frozenset(
+    {"handed-off", "answered", "finished", "dropped", "wrap-up"}
+)
+
+PLACEHOLDER_TIME_RE = re.compile(r"[0-9]:[0-9xX][xX]")
+DATE_KEY_SET = frozenset({"not_before", "due", "closed", "opened"})
+QUOTED_PREFIX_RE = re.compile(r"""^("([^"\\]|\\.)*"|'([^']|'')*')""")
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+Q_LINE_RE = re.compile(
+    r"^[-*][ \t]+(?:(?:\d{4}-\d{2}-\d{2}[ \t]+)?\d{2}:\d{2}[ \t]+)?"
+    r"(?:\([^)]*\)[ \t]+)?Q\d*(?:[ \t]*\([^)]*\))?:"
+)
+# Match documented inline answers ("  A (...):", "  A:", or " A (...):") without
+# matching mid-sentence option labels such as "option A: on Friday".
+INLINE_A_RE = re.compile(
+    r"(?:[ \t]{2,}A(?:[ \t]*\([^)]*\))?:|[ \t]+A[ \t]*\([^)]+\):)"
+)
+ANSWER_LINE_RE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?A(?:[ \t]*\([^)]*\))?:")
+TIMELINE_Q_RE = re.compile(
+    r"^- (?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2} Q(?:\s*\([^)]*\))?:"
+)
+TIMELINE_LAUNCHED_RE = re.compile(
+    r"^- (?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2} .*\blaunched\b"
+)
+NEGATIVE_LAUNCH_RE = re.compile(
+    r"\b(?:no|not|never|nothing|none|without)\b[^.;,]*\blaunched\b",
+    re.IGNORECASE,
+)
+PENDING_ID_RE = re.compile(
+    r"\b(?:brief pending|id pending|session id pending|pending id|pending session id)\b",
+    re.IGNORECASE,
+)
+
+DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
+LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
+WORKER_SESSION_RE = re.compile(r"\([a-z-]+ [a-z0-9-]+:[^)\s]+\)")
+HAS_DISPOSITION_RE = re.compile(r";\s*(?:released|held)\b")
+END_DISPOSITION_RE = re.compile(
+    r"(?:;\s*(?:released \S+|held \S+.*? until \S[^;→]*))+\s*$"
+)
+CLOCK_ENV_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+
+DISPOSITION_CUTOFF_DATE = "2026-12-01"
+
+
+class Finding(NamedTuple):
+    level: str  # "ERROR" or "WARN"
+    loc: str
+    rule: str
+    detail: str
+
+
+def die_usage(msg: str) -> int:
+    print(f"check-vault: {msg}", file=sys.stderr)
+    return 2
+
+
+def default_vault_root() -> Path:
+    return Path(__file__).resolve().parents[4] / "local"
+
+
+def get_clock_now() -> str:
+    override = os.environ.get("LAIMA_CLOCK_NOW")
+    if override and CLOCK_ENV_RE.match(override):
+        return override
+    return datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def parse_frontmatter(
+    lines: List[str],
+) -> Tuple[Optional[Dict[str, str]], bool, int]:
+    """Parse task record frontmatter matching open-tasks semantics.
+
+    Returns (fields_or_None, sessions_non_empty, body_start_index).
+    """
+    if not lines or not re.match(r"^---[ \t]*$", lines[0]):
+        return None, False, 0
+
+    end_idx: Optional[int] = None
+    for idx in range(1, len(lines)):
+        if re.match(r"^---[ \t]*$", lines[idx]):
+            end_idx = idx
+            break
+    if end_idx is None:
+        return None, False, 0
+
+    fields: Dict[str, str] = {}
+    sessions_items: List[str] = []
+    in_sessions_list = False
+
+    for line in lines[1:end_idx]:
+        if in_sessions_list:
+            m_item = re.match(r"^[ \t]+-[ \t]*(.+?)[ \t]*$", line)
+            if m_item:
+                val = m_item.group(1).strip().strip('"').strip("'")
+                if val:
+                    sessions_items.append(val)
+                continue
+            if line.strip() == "":
+                continue
+            in_sessions_list = False
+
+        if not re.match(r"^[a-z_]+:", line):
+            continue
+        key, rest = line.split(":", 1)
+        val = rest.lstrip(" \t")
+
+        quoted = ""
+        qm = QUOTED_PREFIX_RE.match(val)
+        if qm:
+            quoted = qm.group(0)
+            val = val[len(quoted) :]
+
+        val = re.sub(r"[ \t]{2,}#.*$", "", val)
+        if not quoted:
+            val = re.sub(r"^#.*$", "", val)
+        if key in DATE_KEY_SET:
+            val = re.sub(r"[ \t]#.*$", "", val)
+
+        val = (quoted + val).rstrip(" \t")
+        if len(val) >= 2 and (
+            (val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")
+        ):
+            val = val[1:-1]
+        if val in ("null", "Null", "NULL", "~"):
+            val = ""
+
+        fields[key] = val
+        if key == "sessions" and val == "":
+            in_sessions_list = True
+
+    sessions_raw = fields.get("sessions", "").strip()
+    sessions_non_empty = bool(sessions_items) or (
+        sessions_raw != "" and not re.match(r"^\[\s*\]$", sessions_raw)
+    )
+    return fields, sessions_non_empty, end_idx + 1
+
+
+def scan_placeholder_times(
+    rel: str, lines: List[str], findings: List[Finding]
+) -> None:
+    for idx, line in enumerate(lines, 1):
+        m = PLACEHOLDER_TIME_RE.search(line)
+        if m:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{rel}:{idx}",
+                    "placeholder-time",
+                    f'contains placeholder time "{m.group(0)}"',
+                )
+            )
+
+
+def is_fence_close(line: str, fch: str, flen: int) -> bool:
+    stripped = line.lstrip(" ")
+    if len(line) - len(stripped) > 3:
+        return False
+    if not stripped.startswith(fch * flen):
+        return False
+    return stripped.lstrip(fch).strip() == ""
+
+
+def check_record(
+    path: Path,
+    rel: str,
+    now: str,
+    is_archived: bool,
+    archive_month: Optional[str],
+    findings: List[Finding],
+) -> None:
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    lines = [ln.rstrip("\r") for ln in raw.splitlines()]
+
+    scan_placeholder_times(rel, lines, findings)
+
+    fields, sessions_non_empty, body_start = parse_frontmatter(lines)
+    if fields is None:
+        findings.append(
+            Finding(
+                "ERROR",
+                rel,
+                "frontmatter",
+                "missing or unclosed YAML frontmatter",
+            )
+        )
+        return
+
+    stem = path.stem
+    rec_id = fields.get("id", "")
+    if rec_id != stem:
+        findings.append(
+            Finding(
+                "ERROR",
+                rel,
+                "id-mismatch",
+                f'frontmatter id "{rec_id}" does not match filename "{stem}"',
+            )
+        )
+
+    closed = fields.get("closed", "")
+    outcome = fields.get("outcome", "")
+    worktree = fields.get("worktree", "")
+    needs_user = fields.get("needs_user", "")
+    not_before = fields.get("not_before", "")
+
+    if closed:
+        if not outcome:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    rel,
+                    "closed-outcome",
+                    "closed record is missing outcome",
+                )
+            )
+        elif outcome not in VALID_OUTCOMES:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    rel,
+                    "invalid-outcome",
+                    f'outcome "{outcome}" not in delivered|answered|dropped|failed',
+                )
+            )
+        if worktree:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    rel,
+                    "closed-worktree",
+                    f'closed record still lists worktree "{worktree}"',
+                )
+            )
+    elif outcome:
+        findings.append(
+            Finding(
+                "ERROR",
+                rel,
+                "outcome-unclosed",
+                f'outcome "{outcome}" is set without a closed timestamp',
+            )
+        )
+
+    if is_archived:
+        if not closed:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    rel,
+                    "archive-unclosed",
+                    "archived record has empty closed field",
+                )
+            )
+        else:
+            cm = re.match(r"^(\d{4}-\d{2})\b", closed)
+            closed_month = cm.group(1) if cm else ""
+            if archive_month is not None and closed_month != archive_month:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel,
+                        "archive-month",
+                        f'closed "{closed}" does not match archive folder "{archive_month}"',
+                    )
+                )
+    elif closed:
+        findings.append(
+            Finding(
+                "WARN",
+                rel,
+                "needs-archive",
+                "closed record is still in local/work/ instead of archive/<YYYY-MM>/",
+            )
+        )
+
+    # Walk body sections while ignoring fenced code blocks and HTML comments.
+    section = ""
+    in_fence = False
+    fch = ""
+    flen = 0
+    in_comment = False
+
+    parked = False
+    q_count = 0
+    trailing_q_open = False
+    has_non_pending_launch = False
+
+    for lineno in range(body_start + 1, len(lines) + 1):
+        line = lines[lineno - 1]
+        if in_fence:
+            if is_fence_close(line, fch, flen):
+                in_fence = False
+            continue
+        if in_comment:
+            if "-->" in line:
+                in_comment = False
+            continue
+        fm = FENCE_OPEN_RE.match(line)
+        if fm:
+            marker, info = fm.group(1), fm.group(2)
+            if not (marker[0] == "`" and "`" in info):
+                in_fence = True
+                fch = marker[0]
+                flen = len(marker)
+                continue
+        if re.match(r"^ {0,3}<!--", line):
+            if "-->" not in line:
+                in_comment = True
+            continue
+
+        if re.match(r"^##[ \t]+Follow-ups([ \t]+#+)?[ \t]*$", line):
+            section = "followups"
+            continue
+        if re.match(r"^##[ \t]+Questions and answers([ \t]+#+)?[ \t]*$", line):
+            section = "qa"
+            continue
+        if re.match(r"^##[ \t]+Timeline([ \t]+#+)?[ \t]*$", line):
+            section = "timeline"
+            continue
+        if re.match(r"^##?[ \t]+", line):
+            section = ""
+            continue
+
+        if section == "followups":
+            if re.match(r"^([-*][ \t]+)?parked:", line):
+                parked = True
+        elif section == "qa":
+            qm = Q_LINE_RE.match(line)
+            if qm:
+                q_count += 1
+                after_q = line[qm.end() :]
+                trailing_q_open = INLINE_A_RE.search(after_q) is None
+            elif ANSWER_LINE_RE.match(line):
+                trailing_q_open = False
+        elif section == "timeline":
+            if TIMELINE_Q_RE.match(line):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"{rel}:{lineno}",
+                        "misplaced-question",
+                        'Q entry written under "## Timeline" instead of "## Questions and answers"',
+                    )
+                )
+            if (
+                TIMELINE_LAUNCHED_RE.match(line)
+                and not NEGATIVE_LAUNCH_RE.search(line)
+                and not PENDING_ID_RE.search(line)
+            ):
+                has_non_pending_launch = True
+
+    future_nb = bool(not_before and not_before > now)
+
+    if needs_user:
+        if closed:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    rel,
+                    "stale-needs-user",
+                    "closed record still has needs_user set",
+                )
+            )
+        else:
+            if future_nb:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel,
+                        "stale-needs-user",
+                        f'open record with future not_before "{not_before}" still has needs_user set',
+                    )
+                )
+            if parked:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel,
+                        "stale-needs-user",
+                        "parked record still has needs_user set",
+                    )
+                )
+            if q_count == 0:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel,
+                        "needs-user-no-question",
+                        'needs_user is set but "## Questions and answers" has no Q entry',
+                    )
+                )
+    elif not closed and not parked and not future_nb and trailing_q_open:
+        findings.append(
+            Finding(
+                "WARN",
+                rel,
+                "unanswered-question",
+                'trailing Q in "## Questions and answers" has no A while needs_user is empty',
+            )
+        )
+
+    if not is_archived and has_non_pending_launch and not sessions_non_empty:
+        findings.append(
+            Finding(
+                "ERROR",
+                rel,
+                "missing-session-id",
+                '"## Timeline" records a non-pending launch but frontmatter sessions is empty',
+            )
+        )
+
+
+def check_daily_log(
+    path: Path,
+    rel: str,
+    log_date: str,
+    enforce_all_dispositions: bool,
+    findings: List[Finding],
+) -> None:
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    lines = [ln.rstrip("\r") for ln in raw.splitlines()]
+
+    scan_placeholder_times(rel, lines, findings)
+
+    prev_hhmm: Optional[str] = None
+    check_disposition = enforce_all_dispositions or (log_date >= DISPOSITION_CUTOFF_DATE)
+
+    for lineno, line in enumerate(lines, 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        m = LOG_LINE_RE.match(line)
+        if not m:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{rel}:{lineno}",
+                    "log-format",
+                    'line does not match "- HH:MM [[task-id]] <event> — <detail>"',
+                )
+            )
+            continue
+
+        hhmm, task_id, event, rest = m.group(1), m.group(2), m.group(3), m.group(4)
+        if "'" in task_id or '"' in task_id:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{rel}:{lineno}",
+                    "log-format",
+                    f'quoted task link "[[{task_id}]]"',
+                )
+            )
+            continue
+
+        hh, mm = int(hhmm[:2]), int(hhmm[3:])
+        if hh > 23 or mm > 59:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{rel}:{lineno}",
+                    "log-time",
+                    f'invalid clock time "{hhmm}"',
+                )
+            )
+        else:
+            if prev_hhmm is not None and hhmm < prev_hhmm:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"{rel}:{lineno}",
+                        "log-order",
+                        f'time "{hhmm}" precedes previous "{prev_hhmm}"',
+                    )
+                )
+            prev_hhmm = hhmm
+
+        if event not in VALID_EVENTS:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{rel}:{lineno}",
+                    "log-event",
+                    f'unknown event "{event}"',
+                )
+            )
+
+        if check_disposition and event in DISPOSITION_EVENTS:
+            has_disp = HAS_DISPOSITION_RE.search(rest) is not None
+            if has_disp:
+                if END_DISPOSITION_RE.search(rest) is None:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            f"{rel}:{lineno}",
+                            "bad-disposition",
+                            'worker disposition must end the line as "; released <addr>" or "; held <addr> until <event>"',
+                        )
+                    )
+            elif event == "handed-off" and WORKER_SESSION_RE.search(rest):
+                findings.append(
+                    Finding(
+                        "WARN",
+                        f"{rel}:{lineno}",
+                        "missing-disposition",
+                        "handed-off with session has no trailing disposition (check if owned vs adopted)",
+                    )
+                )
+
+
+def detect_archive_info(
+    path: Path, vault_root: Optional[Path]
+) -> Tuple[bool, Optional[str]]:
+    resolved = path.resolve()
+    if vault_root is not None:
+        try:
+            rel_parts = resolved.relative_to(vault_root.resolve()).parts
+        except ValueError:
+            rel_parts = ()
+        if rel_parts:
+            if len(rel_parts) >= 3 and rel_parts[0] == "work" and rel_parts[1] == "archive":
+                month = rel_parts[2] if len(rel_parts) >= 4 else None
+                return True, month
+            return False, None
+
+    parts = resolved.parts
+    if len(parts) >= 4 and parts[-4] == "work" and parts[-3] == "archive":
+        return True, parts[-2]
+    return False, None
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="check-vault",
+        description="Lint Laima vault task records, index, and daily logs.",
+    )
+    parser.add_argument(
+        "--vault",
+        help="Vault root directory (default: <repo>/local).",
+    )
+    parser.add_argument(
+        "--record",
+        help="Check a single task record file (skips log and index scan).",
+    )
+    parser.add_argument(
+        "--log-days",
+        type=int,
+        default=2,
+        help="Scan the most recent N daily logs in Laima/log/ (default: 2).",
+    )
+    parser.add_argument(
+        "--all-logs",
+        action="store_true",
+        help="Scan every unarchived daily log in Laima/log/.",
+    )
+    parser.add_argument(
+        "--include-archive",
+        action="store_true",
+        help="Also validate archived records under work/archive/*/*.md.",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat warnings as exit code 1.",
+    )
+    return parser
+
+
+def main(argv: List[str]) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.log_days < 0:
+        return die_usage("--log-days must be >= 0")
+
+    now = get_clock_now()
+    findings: List[Finding] = []
+
+    if args.record:
+        rec_path = Path(args.record)
+        if not rec_path.is_file():
+            return die_usage(f"record file not found: {rec_path}")
+        rel = rec_path.as_posix()
+        vault_root: Optional[Path] = (
+            Path(args.vault).resolve() if args.vault else None
+        )
+        if vault_root is not None:
+            try:
+                rel = rec_path.resolve().relative_to(vault_root).as_posix()
+            except ValueError:
+                pass
+        is_arch, arch_month = detect_archive_info(rec_path, vault_root)
+        check_record(rec_path, rel, now, is_arch, arch_month, findings)
+    else:
+        vault = Path(args.vault).resolve() if args.vault else default_vault_root()
+        if not vault.is_dir():
+            return die_usage(f"vault directory not found: {vault}")
+        work_dir = vault / "work"
+        laima_dir = vault / "Laima"
+        if not (work_dir.is_dir() and laima_dir.is_dir()):
+            return die_usage(
+                f"not a Laima vault (expected work/ and Laima/ under {vault})"
+            )
+
+        for entry in sorted(work_dir.iterdir()):
+            if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
+                rel = entry.relative_to(vault).as_posix()
+                check_record(entry, rel, now, False, None, findings)
+
+        if args.include_archive:
+            archive_dir = work_dir / "archive"
+            if archive_dir.is_dir():
+                for month_dir in sorted(archive_dir.iterdir()):
+                    if not month_dir.is_dir():
+                        continue
+                    for entry in sorted(month_dir.iterdir()):
+                        if entry.is_file() and re.match(
+                            r"^[0-9].*\.md$", entry.name
+                        ):
+                            rel = entry.relative_to(vault).as_posix()
+                            check_record(
+                                entry, rel, now, True, month_dir.name, findings
+                            )
+
+        index_md = laima_dir / "index.md"
+        if index_md.is_file():
+            idx_lines = [
+                ln.rstrip("\r")
+                for ln in index_md.read_text(encoding="utf-8", errors="replace").splitlines()
+            ]
+            scan_placeholder_times(
+                index_md.relative_to(vault).as_posix(), idx_lines, findings
+            )
+
+        log_dir = laima_dir / "log"
+        if log_dir.is_dir():
+            log_files: List[Tuple[str, Path]] = []
+            for entry in sorted(log_dir.iterdir()):
+                if not entry.is_file():
+                    continue
+                lm = DAILY_LOG_NAME_RE.match(entry.name)
+                if lm:
+                    log_files.append((lm.group(1), entry))
+            selected = (
+                log_files
+                if args.all_logs
+                else (log_files[-args.log_days :] if args.log_days > 0 else [])
+            )
+            for log_date, log_path in selected:
+                rel = log_path.relative_to(vault).as_posix()
+                check_daily_log(log_path, rel, log_date, args.all_logs, findings)
+
+    for f in findings:
+        tag = "ERROR" if f.level == "ERROR" else "WARN "
+        print(f"{tag} {f.loc}: {f.rule} — {f.detail}")
+
+    errors = sum(1 for f in findings if f.level == "ERROR")
+    warnings = sum(1 for f in findings if f.level == "WARN")
+    failed = errors > 0 or (args.strict and warnings > 0)
+    status = "FAIL" if failed else "OK"
+    print(f"{status} ({errors} errors, {warnings} warnings)")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

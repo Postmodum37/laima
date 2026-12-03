@@ -1,0 +1,735 @@
+"""Subprocess tests for .agents/skills/wrap-up/scripts/check-vault."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Dict, List, Optional
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "scripts" / "check-vault"
+FIXED_NOW = "2026-12-03 18:00"
+
+
+def _vault_env(clock_now: str = FIXED_NOW) -> Dict[str, str]:
+    env = os.environ.copy()
+    env["LAIMA_CLOCK_NOW"] = clock_now
+    return env
+
+
+def _run_vault(
+    vault: Optional[Path],
+    *args: str,
+    direct: bool = False,
+    clock_now: str = FIXED_NOW,
+) -> subprocess.CompletedProcess:
+    cmd: List[str] = [str(SCRIPT)] if direct else [sys.executable, str(SCRIPT)]
+    if vault is not None:
+        cmd.extend(["--vault", str(vault)])
+    cmd.extend(args)
+    return subprocess.run(cmd, env=_vault_env(clock_now), text=True, capture_output=True)
+
+
+def _make_clean_vault(root: Path) -> None:
+    (root / "work" / "archive" / "2026-11").mkdir(parents=True)
+    (root / "Laima" / "log").mkdir(parents=True)
+    (root / "Laima" / "index.md").write_text("# Index\n\nClean vault.\n", encoding="utf-8")
+
+    # 1. Open active task with answered multi-line Q&A and CRLF frontmatter.
+    (root / "work" / "2026-12-03-active.md").write_bytes(
+        (
+            "---\r\n"
+            "id: 2026-12-03-active\r\n"
+            "project: demo\r\n"
+            "workflow: build\r\n"
+            "opened: 2026-12-03 10:00\r\n"
+            "not_before:\r\n"
+            "due:\r\n"
+            "waiting_on:\r\n"
+            "needs_user:\r\n"
+            "closed:\r\n"
+            "outcome:\r\n"
+            "branch: feat/demo\r\n"
+            "pr:\r\n"
+            "worktree:\r\n"
+            'sessions: ["codex:abc123"]\r\n'
+            "source: the user\r\n"
+            "---\r\n"
+            "## Asked\r\n"
+            "Build it.\r\n"
+            "## Timeline\r\n"
+            "- 10:00 opened\r\n"
+            "- 10:05 builder launched (codex:abc123, address t1)\r\n"
+            "## Questions and answers\r\n"
+            "- 10:30 Q: Approve plan?\r\n"
+            '  A (10:35): "Yes"\r\n'
+            "## Follow-ups\r\n"
+        ).encode("utf-8")
+    )
+
+    # 2. Parked task with no needs_user.
+    (root / "work" / "2026-12-02-parked.md").write_text(
+        "---\n"
+        "id: 2026-12-02-parked\n"
+        "project: demo\n"
+        "workflow: investigate\n"
+        "opened: 2026-12-02 09:00\n"
+        "not_before:\n"
+        "due:\n"
+        "waiting_on:\n"
+        "needs_user:\n"
+        "closed:\n"
+        "outcome:\n"
+        "worktree:\n"
+        "sessions: []\n"
+        "---\n"
+        "## Timeline\n"
+        "- 09:00 opened\n"
+        "## Questions and answers\n"
+        "- 09:10 Q: Continue now?\n"
+        "## Follow-ups\n"
+        "parked: user resumes after release\n",
+        encoding="utf-8",
+    )
+
+    # 3. Future not_before task.
+    (root / "work" / "2026-12-01-later.md").write_text(
+        "---\n"
+        "id: 2026-12-01-later\n"
+        "project: demo\n"
+        "workflow: build\n"
+        "opened: 2026-12-01 09:00\n"
+        "not_before: 2026-12-10\n"
+        "needs_user:\n"
+        "closed:\n"
+        "outcome:\n"
+        "worktree:\n"
+        "sessions: []\n"
+        "---\n"
+        "## Timeline\n"
+        "- 09:00 opened\n"
+        "## Questions and answers\n"
+        "## Follow-ups\n",
+        encoding="utf-8",
+    )
+
+    # 4. Archived closed record in matching YYYY-MM folder.
+    (root / "work" / "archive" / "2026-11" / "2026-11-29-done.md").write_text(
+        "---\n"
+        "id: 2026-11-29-done\n"
+        "project: demo\n"
+        "workflow: build\n"
+        "opened: 2026-11-29 10:00\n"
+        "needs_user:\n"
+        "closed: 2026-11-29 12:00\n"
+        "outcome: delivered\n"
+        "worktree:\n"
+        'sessions: ["claude:999"]\n'
+        "---\n"
+        "## Timeline\n"
+        "- 10:00 opened\n"
+        "- 10:05 builder launched (claude:999)\n"
+        "## Questions and answers\n"
+        "## Follow-ups\n",
+        encoding="utf-8",
+    )
+
+    # 5. Clean daily log.
+    (root / "Laima" / "log" / "2026-12-03.md").write_text(
+        "- 10:00 [[2026-12-03-active]] opened — build task\n"
+        "- 10:05 [[2026-12-03-active]] launched — builder started (builder codex:abc123) → t1\n"
+        "- 10:25 [[2026-12-03-active]] handed-off — build verified (builder codex:abc123) → abcdef1; held t1 until review\n"
+        "- 10:30 [[2026-12-03-active]] asked — approve plan?\n"
+        "- 10:35 [[2026-12-03-active]] answered — approved; released t1\n",
+        encoding="utf-8",
+    )
+
+
+def _write_record(path: Path, body: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+
+
+class CheckVaultTests(unittest.TestCase):
+    def test_clean_vault_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            res = _run_vault(vault, "--include-archive", direct=True)
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+            self.assertIn("OK (0 errors, 0 warnings)", res.stdout)
+
+    def test_placeholder_times_in_record_index_and_log(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            rec = vault / "work" / "2026-12-03-active.md"
+            rec.write_text(
+                rec.read_text(encoding="utf-8") + "- 17:3x approximate step\n",
+                encoding="utf-8",
+            )
+            res1 = _run_vault(vault)
+            self.assertEqual(res1.returncode, 1)
+            self.assertIn("placeholder-time", res1.stdout)
+
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            (vault / "Laima" / "index.md").write_text(
+                "# Index\nUpdated 14:XX.\n", encoding="utf-8"
+            )
+            res2 = _run_vault(vault)
+            self.assertEqual(res2.returncode, 1)
+            self.assertIn("Laima/index.md:2: placeholder-time", res2.stdout)
+
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            log = vault / "Laima" / "log" / "2026-12-03.md"
+            log.write_text(
+                log.read_text(encoding="utf-8")
+                + "- 11:00 [[laima]] wrap-up — checked around 17:3x\n",
+                encoding="utf-8",
+            )
+            res3 = _run_vault(vault)
+            self.assertEqual(res3.returncode, 1)
+            self.assertIn("Laima/log/2026-12-03.md:6: placeholder-time", res3.stdout)
+
+    def test_stale_needs_user_on_closed_archived_record(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "archive" / "2026-11" / "2026-11-29-pilot.md",
+                "---\n"
+                "id: 2026-11-29-pilot\n"
+                "opened: 2026-11-29 10:00\n"
+                'needs_user: "2026-11-29 19:20 — Grade pilot"\n'
+                "closed: 2026-11-29 19:27\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                "## Follow-ups\n",
+            )
+            res = _run_vault(vault, "--include-archive")
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("stale-needs-user", res.stdout)
+
+    def test_stale_needs_user_on_parked_and_fence_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-parked-bad.md",
+                "---\n"
+                "id: 2026-12-03-parked-bad\n"
+                "opened: 2026-12-03 10:00\n"
+                'needs_user: "2026-12-03 10:05 — Pick option"\n'
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                "- 10:05 Q: Pick option?\n"
+                "## Follow-ups\n"
+                "- parked: user checks next week\n",
+            )
+            res = _run_vault(vault)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("stale-needs-user", res.stdout)
+
+            # parked: inside a fenced block or HTML comment must NOT trigger stale-needs-user.
+            _write_record(
+                vault / "work" / "2026-12-03-parked-bad.md",
+                "---\n"
+                "id: 2026-12-03-parked-bad\n"
+                "opened: 2026-12-03 10:00\n"
+                'needs_user: "2026-12-03 10:05 — Pick option"\n'
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                "- 10:05 Q: Pick option?\n"
+                "## Follow-ups\n"
+                "```markdown\n"
+                "parked: example only\n"
+                "```\n"
+                "<!--\n"
+                "parked: commented out\n"
+                "-->\n",
+            )
+            ok = _run_vault(vault)
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+
+    def test_stale_needs_user_on_future_not_before_and_empty_qa(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-future.md",
+                "---\n"
+                "id: 2026-12-03-future\n"
+                "opened: 2026-12-03 10:00\n"
+                "not_before: 2026-12-10\n"
+                'needs_user: "2026-12-03 10:05 — Revisit later"\n'
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                "- 10:05 Q: Revisit later?\n"
+                "## Follow-ups\n",
+            )
+            res = _run_vault(vault)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("stale-needs-user", res.stdout)
+
+            # Once clock passes not_before, it is arrived and valid.
+            arrived = _run_vault(vault, clock_now="2026-12-11 09:00")
+            self.assertEqual(arrived.returncode, 0, msg=arrived.stdout + arrived.stderr)
+
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-noq.md",
+                "---\n"
+                "id: 2026-12-03-noq\n"
+                "opened: 2026-12-03 10:00\n"
+                'needs_user: "2026-12-03 10:05 — Ghost question"\n'
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                "## Follow-ups\n",
+            )
+            res = _run_vault(vault)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("needs-user-no-question", res.stdout)
+
+    def test_unanswered_trailing_q_warns_and_multiline_shared_a_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-shared.md",
+                "---\n"
+                "id: 2026-12-03-shared\n"
+                "opened: 2026-12-03 10:00\n"
+                "needs_user:\n"
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                '- 10:05 Q: First?  A (10:06): "Yes"\n'
+                "- 10:10 Q1: Choice A?\n"
+                "- 10:10 Q2: Choice B?\n"
+                '  A (10:15): "A=1, B=2"\n'
+                "## Follow-ups\n",
+            )
+            ok = _run_vault(vault, "--strict")
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+
+            # Now append an unanswered Q with empty needs_user -> WARN.
+            rec = vault / "work" / "2026-12-03-shared.md"
+            rec.write_text(
+                rec.read_text(encoding="utf-8").replace(
+                    "## Follow-ups\n",
+                    "- 10:20 Q: Merge now?\n## Follow-ups\n",
+                ),
+                encoding="utf-8",
+            )
+            warn = _run_vault(vault)
+            self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
+            self.assertIn("WARN  work/2026-12-03-shared.md: unanswered-question", warn.stdout)
+
+            strict = _run_vault(vault, "--strict")
+            self.assertEqual(strict.returncode, 1)
+
+    def test_frontmatter_and_lifecycle_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            # 1. Missing frontmatter.
+            _write_record(vault / "work" / "2026-12-03-nofm.md", "# No frontmatter\n")
+            # 2. id != filename.
+            _write_record(
+                vault / "work" / "2026-12-03-wrongid.md",
+                "---\nid: 2026-12-03-other\nopened: 2026-12-03 10:00\nsessions: []\n---\n",
+            )
+            # 3. closed without outcome + worktree still set.
+            _write_record(
+                vault / "work" / "2026-12-03-noout.md",
+                "---\n"
+                "id: 2026-12-03-noout\n"
+                "closed: 2026-12-03 12:00\n"
+                "outcome:\n"
+                "worktree: /tmp/wt\n"
+                "sessions: []\n"
+                "---\n",
+            )
+            # 4. invalid outcome.
+            _write_record(
+                vault / "work" / "2026-12-03-badout.md",
+                "---\n"
+                "id: 2026-12-03-badout\n"
+                "closed: 2026-12-03 12:00\n"
+                "outcome: shipped\n"
+                "worktree:\n"
+                "sessions: []\n"
+                "---\n",
+            )
+            # 5. outcome without closed.
+            _write_record(
+                vault / "work" / "2026-12-03-outonly.md",
+                "---\n"
+                "id: 2026-12-03-outonly\n"
+                "closed:\n"
+                "outcome: delivered\n"
+                "sessions: []\n"
+                "---\n",
+            )
+            # 6. archived in wrong month.
+            _write_record(
+                vault / "work" / "archive" / "2026-11" / "2026-12-01-wrongmonth.md",
+                "---\n"
+                "id: 2026-12-01-wrongmonth\n"
+                "closed: 2026-12-01 12:00\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                "sessions: []\n"
+                "---\n",
+            )
+
+            res = _run_vault(vault, "--include-archive")
+            self.assertEqual(res.returncode, 1)
+            for rule in (
+                "frontmatter",
+                "id-mismatch",
+                "closed-outcome",
+                "closed-worktree",
+                "invalid-outcome",
+                "outcome-unclosed",
+                "archive-month",
+                "needs-archive",
+            ):
+                self.assertIn(rule, res.stdout, msg=f"missing rule {rule} in:\n{res.stdout}")
+
+    def test_misplaced_q_in_timeline_and_missing_session_id(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-misplaced.md",
+                "---\n"
+                "id: 2026-12-03-misplaced\n"
+                "opened: 2026-12-03 10:00\n"
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "- 10:05 builder launched (address t1)\n"
+                "- 12:11 Q: merge #287?\n"
+                "## Questions and answers\n"
+                "## Follow-ups\n",
+            )
+            res = _run_vault(vault)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("misplaced-question", res.stdout)
+            self.assertIn("missing-session-id", res.stdout)
+
+    def test_daily_log_format_order_event_and_disposition(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            (vault / "Laima" / "log" / "2026-12-03.md").write_text(
+                "- '22:06' [['2026-12-03-active']] opened — shell quoted\n"
+                "- 10:10 [[2026-12-03-active]] closed — invalid event\n"
+                "- 10:05 [[2026-12-03-active]] opened — out of order\n"
+                "- 10:20 [[2026-12-03-active]] handed-off — misplaced (builder claude:123); released t1 → abc1234\n"
+                "- 10:25 [[2026-12-03-active]] handed-off — report checked (builder claude:123) → abc1234\n",
+                encoding="utf-8",
+            )
+            res = _run_vault(vault)
+            self.assertEqual(res.returncode, 1)
+            for rule in (
+                "log-format",
+                "log-event",
+                "log-order",
+                "bad-disposition",
+                "missing-disposition",
+            ):
+                self.assertIn(rule, res.stdout, msg=f"missing rule {rule} in:\n{res.stdout}")
+
+    def test_log_days_and_pre_dec_disposition_cutoff(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            # Older pre-Dec log lacking disposition + another older log with bad format.
+            (vault / "Laima" / "log" / "2026-11-24.md").write_text(
+                "- '22:06' [['2026-11-24-old']] opened — shell quoted\n",
+                encoding="utf-8",
+            )
+            (vault / "Laima" / "log" / "2026-11-28.md").write_text(
+                "- 10:00 [[2026-11-28-old]] handed-off — done (builder claude:123) → abc\n",
+                encoding="utf-8",
+            )
+            (vault / "Laima" / "log" / "2026-12-02.md").write_text(
+                "- 09:00 [[laima]] wrap-up — clean\n",
+                encoding="utf-8",
+            )
+            # Default --log-days 2 scans only 2026-12-02 and 2026-12-03 -> clean!
+            ok = _run_vault(vault, "--log-days", "2")
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+
+            # --log-days 3 includes 2026-11-28 (pre-2026-12-01), so disposition rule stays off.
+            ok3 = _run_vault(vault, "--log-days", "3", "--strict")
+            self.assertEqual(ok3.returncode, 0, msg=ok3.stdout + ok3.stderr)
+
+            # --all-logs scans everything including pre-Dec dispositions (WARN) and 11-24 format error.
+            all_res = _run_vault(vault, "--all-logs")
+            self.assertEqual(all_res.returncode, 1)
+            self.assertIn("2026-11-24.md:1: log-format", all_res.stdout)
+            self.assertIn("WARN  Laima/log/2026-11-28.md:1: missing-disposition", all_res.stdout)
+
+    def test_record_flag_checks_single_file_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            # Break the daily log; --record on a clean record should still exit 0.
+            (vault / "Laima" / "log" / "2026-12-03.md").write_text(
+                "not a valid log line\n", encoding="utf-8"
+            )
+            rec = vault / "work" / "2026-12-03-active.md"
+            res = _run_vault(None, "--record", str(rec))
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+
+    def test_yaml_block_list_sessions_and_archived_unclosed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-blocklist.md",
+                "---\n"
+                "id: 2026-12-03-blocklist\n"
+                "opened: 2026-12-03 10:00\n"
+                "sessions:\n"
+                "  - codex:abc123\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:05 builder launched (codex:abc123)\n"
+                "## Questions and answers\n"
+                "## Follow-ups\n",
+            )
+            ok = _run_vault(vault)
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+
+            _write_record(
+                vault / "work" / "archive" / "2026-11" / "2026-11-28-open.md",
+                "---\n"
+                "id: 2026-11-28-open\n"
+                "opened: 2026-11-28 10:00\n"
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n",
+            )
+            bad = _run_vault(vault, "--include-archive")
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("archive-unclosed", bad.stdout)
+
+    def test_unarchived_closed_record_warns_and_fails_strict(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-closed.md",
+                "---\n"
+                "id: 2026-12-03-closed\n"
+                "opened: 2026-12-03 10:00\n"
+                "closed: 2026-12-03 12:00\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                "sessions: []\n"
+                "---\n",
+            )
+            warn = _run_vault(vault)
+            self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
+            self.assertIn("WARN  work/2026-12-03-closed.md: needs-archive", warn.stdout)
+
+            strict = _run_vault(vault, "--strict")
+            self.assertEqual(strict.returncode, 1)
+
+    def test_daily_log_invalid_clock_time_and_quoted_link(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            (vault / "Laima" / "log" / "2026-12-03.md").write_text(
+                "- 25:99 [[laima]] wrap-up — impossible clock\n"
+                "- 10:00 [['2026-12-03-active']] opened — quoted id\n",
+                encoding="utf-8",
+            )
+            res = _run_vault(vault)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("log-time", res.stdout)
+            self.assertIn("log-format", res.stdout)
+
+    def test_parked_asterisk_alias_and_frontmatter_comments(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-star.md",
+                "---\n"
+                "id: 2026-12-03-star\n"
+                "opened: 2026-12-03 10:00 # local\n"
+                "not_before: null  # none yet\n"
+                'waiting_on: "pull request #12"\n'
+                'needs_user: "2026-12-03 10:05 — Stale cue"\n'
+                "closed: ~\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                "- 10:05 Q: Decide?\n"
+                "## Follow-ups\n"
+                "* parked: user resumes after holiday\n",
+            )
+            res = _run_vault(vault)
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("stale-needs-user", res.stdout)
+
+    def test_negative_and_pending_launch_wording_do_not_false_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-pending.md",
+                "---\n"
+                "id: 2026-12-03-pending\n"
+                "opened: 2026-12-03 10:00\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened; no worker launched yet\n"
+                "- 10:05 builder launched (address t1, brief pending)\n"
+                "- 10:06 reviewer launched (address t2, session id pending)\n"
+                "## Questions and answers\n"
+                "## Follow-ups\n",
+            )
+            ok = _run_vault(vault, "--strict")
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+
+    def test_disposition_placement_error_and_adopted_session_warn(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            # Adopted/user-owned session handoff without disposition warns (not hard error).
+            (vault / "Laima" / "log" / "2026-12-03.md").write_text(
+                "- 10:20 [[2026-12-03-active]] handed-off — checked adopted user session (builder claude:123) → abc1234\n",
+                encoding="utf-8",
+            )
+            warn_res = _run_vault(vault)
+            self.assertEqual(warn_res.returncode, 0, msg=warn_res.stdout + warn_res.stderr)
+            self.assertIn("WARN  Laima/log/2026-12-03.md:1: missing-disposition", warn_res.stdout)
+            strict_res = _run_vault(vault, "--strict")
+            self.assertEqual(strict_res.returncode, 1)
+
+            # Misplaced disposition before `→ result` hard-fails as bad-disposition.
+            (vault / "Laima" / "log" / "2026-12-03.md").write_text(
+                "- 10:20 [[2026-12-03-active]] handed-off — verified (builder claude:123); released t1 → result\n",
+                encoding="utf-8",
+            )
+            bad_res = _run_vault(vault)
+            self.assertEqual(bad_res.returncode, 1)
+            self.assertIn("ERROR Laima/log/2026-12-03.md:1: bad-disposition", bad_res.stdout)
+
+    def test_option_label_a_colon_not_mistaken_for_inline_answer(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-option.md",
+                "---\n"
+                "id: 2026-12-03-option\n"
+                "opened: 2026-12-03 10:00\n"
+                "needs_user:\n"
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                "- 10:20 Q: Should we ship option A: on Friday?\n"
+                "## Follow-ups\n",
+            )
+            warn = _run_vault(vault)
+            self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
+            self.assertIn("WARN  work/2026-12-03-option.md: unanswered-question", warn.stdout)
+            strict = _run_vault(vault, "--strict")
+            self.assertEqual(strict.returncode, 1)
+
+    def test_empty_dir_rejected_and_unrelated_archive_ancestor_not_misclassified(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            # Existing empty dir without work/ and Laima/ -> exit 2.
+            empty_dir = Path(td) / "empty"
+            empty_dir.mkdir()
+            res_empty = _run_vault(empty_dir)
+            self.assertEqual(res_empty.returncode, 2, msg=res_empty.stdout + res_empty.stderr)
+            self.assertIn("check-vault:", res_empty.stderr)
+
+            # Vault stored under an unrelated ancestor folder named "archive".
+            nested_vault = Path(td) / "archive" / "my-vault"
+            _make_clean_vault(nested_vault)
+            ok_vault = _run_vault(nested_vault, "--strict")
+            self.assertEqual(ok_vault.returncode, 0, msg=ok_vault.stdout + ok_vault.stderr)
+
+            rec = nested_vault / "work" / "2026-12-03-active.md"
+            ok_rec = _run_vault(None, "--record", str(rec), "--strict")
+            self.assertEqual(ok_rec.returncode, 0, msg=ok_rec.stdout + ok_rec.stderr)
+
+    def test_usage_and_missing_paths_exit_2(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            r1 = _run_vault(Path(td) / "nonexistent")
+            self.assertEqual(r1.returncode, 2)
+            self.assertIn("check-vault:", r1.stderr)
+
+            r2 = _run_vault(None, "--record", str(Path(td) / "missing.md"))
+            self.assertEqual(r2.returncode, 2)
+            self.assertIn("check-vault:", r2.stderr)
+
+            vault = Path(td)
+            _make_clean_vault(vault)
+            r3 = _run_vault(vault, "--log-days", "-1")
+            self.assertEqual(r3.returncode, 2)
+            self.assertIn("check-vault:", r3.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
