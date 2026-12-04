@@ -98,7 +98,9 @@ others or a release; the task stays open until you return here.
    under Follow-ups for `consolidate`. Done when every owed action links to its open record and parent `closed` and
    `outcome` are set.
 7. **Log** `finished` with outcome (`delivered`, `answered`, or `failed` with reason), or `dropped` with reason, plus
-   evidence.
+   evidence. Then, where `local/.git` exists, commit the vault so a closed task is in its undo history without
+   waiting for a wrap-up: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without
+   `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
 8. **Tell the user** in a line or two: what was delivered, where it is, and what follows.
 
 Verified: 2026-11-27, Claude Code 2.1.332 and Codex 0.172.0 on Herdr. Not yet run: unrun cases in cases.md.
