@@ -13,10 +13,11 @@ Herdr, Rex, cmux and Orca; Requirements, below, says what each has run as.
 
 The name is the Baltic goddess of fate and good fortune; in Lithuanian it is kin to *laimė*: luck, happiness.
 
-**Status:** early, with a workweek of daily use on Herdr. Claude Code led most of the work, and Codex CLI ran
-workers and led some live tasks. That week exercised investigations with evidence read back, planned changes
-through review and deployment, pull request reviews with selected comments, and follow-ups carried between
-sessions in the same vault. See [Requirements](#requirements) for the scope of the tool checks.
+**Status:** early, with two weeks of daily use: the first on Herdr, with Claude Code leading and Codex CLI running
+workers and some live tasks; the second mostly in Orca, with Antigravity CLI and Claude Code leading. That use
+exercised investigations with evidence read back, planned changes through review and deployment, pull request
+reviews with selected comments, and follow-ups carried between sessions in the same vault. Rex and
+cmux have had smoke tests only. See [Requirements](#requirements) for the scope of the tool checks.
 
 ## Why
 
