@@ -61,7 +61,9 @@ passes or is reported to the user as failing.
 Run the checks from the table in `docs/authoring.md` that apply to the file: an instruction file must show as loaded, a
 skill as listed with its description. For a skill, also run it once on a real case. Use the miss from step 1 when it can
 be repeated, in a fresh session where you can, because you wrote the text and will read into it what you meant. When the
-case cannot be repeated now, the next real use is the run.
+case cannot be repeated now, the next real use is the run. For a rule in any other instruction file, test it as
+`docs/testing.md` § When to test says (a replay of the miss before and after the change, or a scenario): reading your
+own text tells you what you meant, and runs show what a session takes from it.
 
 Done when: each check you ran shows what its "Passes when" column says, and for a skill the real case came out as step 1
 said it should. A check you could not run, because it needs the user or costs model runs, is reported as not run.

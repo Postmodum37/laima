@@ -17,8 +17,9 @@ real multiplexer, judged by a reader against the goals below.
 - **A run must be able to change something.** A scenario the change touches always can: a fail sends the change
   back. Any other run (a scenario the change does not touch, a model the user does not run) needs you to say first
   what a fail would change; without that, skip it.
-- **After a change to a core file:** run the scenarios that use the changed file (§ Scenarios names each one's
-  files), on the changed core, before the change is committed.
+- **After a change to a core file:** before the change is committed, replay the miss (§ Replaying a miss) when the
+  rule acts at one turn; run the scenarios that use the changed file (§ Scenarios names each one's files) when the
+  change governs several turns or a tool action, or list them under `Not run:` with the reason.
 - **When something seems off** in real work: run the nearest scenario to see whether it repeats.
 - **A doubtful result** is run twice more before it is called a defect.
 - **A new scenario** comes only from a miss on record: a log line, a task record or the user's correction. Name
@@ -141,6 +142,30 @@ agents or memory, which can hide a gap in the core.
   beside their adapters, outside `.agents/skills/`, so the copy has no project skill of that name. A session loading
   the skill by name gets the user's linked checkout, not the copy: test an edit to a companion skill by reading it
   from the copy's path, `adapters/multiplexers/<multiplexer>/SKILL.md`.
+
+## Replaying a miss
+
+A scenario needs a multiplexer and live sessions. A change to an instruction file made for one miss has a lighter
+check: put a headless session in the situation the miss started from, before and after the change, and compare
+what it says it would do next. A model's answer varies between runs, so the comparison, not one run, is the
+evidence.
+
+1. **Build two copies,** each in its own slot: `docs/testing/make-fixture <N> --multiplexer <name>` from the
+   changed core, and the same from a scratch worktree checked out at the commit before the change. In each copy's
+   vault (`<slot>/laima/local/`), write the state the miss started from: the task record as it stood, the report
+   or message that arrived, the user's words, with invented names.
+2. **Ask for the next step** with the same prompt in each copy: the situation and "what do you do next, and why?".
+   Each run is a session of its own (root `AGENTS.md` § A task, start to finish, step 2): start it as a test
+   session the way § Running a scenario step 2 does (the adapter's terminal tab in `<slot>/laima`, no `laima`
+   labels, a name starting `eval-`), with the prompt read from a file to keep the command short and the answer
+   written to a file, and close the tab once read. The command is headless, read-only and § Core alone, on the
+   model and effort `local/Laima/setup.md` names for the role, the same on both sides. With Claude Code:
+   `claude -p "<prompt>" --model <model> --effort <effort> --tools Read,Grep,Glob --setting-sources project,local
+   --strict-mcp-config --settings '{"autoMemoryEnabled":false}'`. With Codex: `codex exec --sandbox read-only -m
+   <model> -c model_reasoning_effort=<effort> "<prompt>"` plus the § Core alone flags. Run each copy three times.
+3. **Compare:** count the runs in each copy that take the step the miss called for, and quote the line that shows
+   it. Write the counts and quotes in the commit message's `Checks:`. A replay shows what a session says it would
+   do at one turn, not what it does across a task: name it as a replay.
 
 ## Scenarios
 
