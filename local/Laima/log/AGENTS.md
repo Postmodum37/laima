@@ -8,6 +8,9 @@ One file per day, `YYYY-MM-DD.md`, append-only. One line per write moment, added
 
 Write each line with `.agents/skills/wrap-up/scripts/log-event`, which stamps the clock and checks the format.
 
+- `<detail>` is one short clause, about 100 characters: what happened. Every session reads today's log at the
+  start, so further counts, commands and reasons go in the task record the line links. What an event's own row
+  below asks for (a `usage` line's figures, a `launched` line's row and reason) stays on the line.
 - `(<role> <harness:id>)` names the session involved; leave it out when none is, and leave the id out of a
   `launched` line when the harness has not issued it yet: the record takes it once known.
 - `→ <evidence>` is a commit, pull request, command result or record section; leave it out when there is none.
