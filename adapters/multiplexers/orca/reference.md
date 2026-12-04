@@ -86,12 +86,12 @@ stop — do not resend or fall back to `orca terminal send`.
 
 ### Supervised worker reporting to an Orca terminal
 
-When Laima runs in an Orca terminal, a supervised worker's `worker_done` or `ask` wakes her with the same draft
-hazard. Put this ahead of the supervised send block in `orca.md` § How you learn a session finished, with her literal
-handle:
+When Laima runs in an Orca terminal, a supervised worker's `worker_done`, `ask` or `escalation` wakes her with the same
+draft hazard (`escalation`'s wake of a terminal *(read, not run)*). Put this ahead of the supervised send block in
+`orca.md` § How you learn a session finished, with her literal handle:
 
 ```
-Before `worker_done` or `ask`, run:
+Before `worker_done`, `ask` or `escalation`, run:
     orca terminal read --terminal <Laima's handle> --screen --json
 Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
 the prompt, no picker or dialog open, and no shell prompt showing. If a draft, picker, dialog or shell is visible,

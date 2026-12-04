@@ -176,7 +176,7 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
   ```
   On a settled worker, this starts a `follow_up` and returns a new `result.dispatchId`; record it because custody moves
   to it ([supervised release](orca/gotchas.md#native-chat-tabs-have-no-cli-close-command)). Answer a worker's `ask`
-  with `orca orchestration reply --id <message_id> --body-file '<file>' --json`.
+  with `orca orchestration reply --id <message_id> --body-file '<file>' --json` *(read, not run)*.
 - **Direct prompt into a worker terminal:** check `--screen` first (expected harness, no dialog/picker or user draft):
   ```sh
   orca terminal send --terminal <handle> --text '<text>' --enter --wait-submit 10 --json
