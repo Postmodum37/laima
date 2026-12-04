@@ -38,7 +38,7 @@ agreeing first, use Planned build.
 **Ask the user** before a merge or a deploy, unless the project note grants it; and when the reviewer and the
 builder disagree and the evidence does not settle it.
 
-**Done when** the project's definition of done is met and verified, with any release the merge sets off green
+**Done when** the project's definition of done is met and verified, with any release the merge sets off verified
 (`finish` step 2), or the user has taken the work over. Without one: the user has the change where the project keeps
 a finished one (the pull request merged where it uses them, otherwise the commit or the files in its folder) or has
 taken the work over. Outcome `delivered`.

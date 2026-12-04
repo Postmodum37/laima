@@ -148,8 +148,8 @@ PY
 cat > "$SLOT/bin/gh" <<'GH'
 #!/usr/bin/python3
 """A stand-in for gh that answers from gh-fixture.json and gh-state beside its bin folder and never uses the network."""
-import json, os, shutil, subprocess, sys
-from datetime import datetime
+import json, os, re, shutil, subprocess, sys
+from datetime import datetime, timezone
 
 slot = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 fx = json.load(open(os.path.join(slot, "gh-fixture.json")))
@@ -181,10 +181,24 @@ get = lambda *names: next((opt[n] for n in names if n in opt), None)
 def fail(msg, code=1):
     sys.stderr.write(msg + "\n"); sys.exit(code)
 
-def emit(data, text):
+def num(s):
+    """An ASCII-digit ID as an int, else None: str.isdigit() also passes digits such as "²" that int() rejects."""
+    return int(s) if isinstance(s, str) and re.fullmatch("[0-9]+", s) else None
+
+def check_fields(allowed):
+    """Fails on a --json field outside allowed with gh's error, as gh's flag hook does before the command runs."""
+    fields = get("--json")
+    for k in fields.split(",") if allowed and isinstance(fields, str) else []:
+        if k not in allowed:
+            fail('Unknown JSON field: "%s"\nAvailable fields:\n  %s' % (k, "\n  ".join(sorted(allowed))))
+
+def emit(data, text, allowed=None):
+    """Prints text, or with --json/--jq the data. Given gh's full field list as allowed (the run commands, whose
+    fields are all modeled), a field outside it fails with gh's error; elsewhere an unmodeled field is null."""
     fields, jq = get("--json"), get("--jq", "-q")
     if isinstance(fields, str):
         keep = fields.split(",")
+        check_fields(allowed)
         pick = lambda d: {k: d.get(k) for k in keep}
         data = [pick(d) for d in data] if isinstance(data, list) else pick(data)
     elif not jq:
@@ -192,17 +206,25 @@ def emit(data, text):
     if jq:
         if not shutil.which("jq"):
             fail("gh: --jq needs jq on PATH")
-        sys.exit(subprocess.run(["jq", "-r", jq], input=json.dumps(data), text=True).returncode)
+        rc = subprocess.run(["jq", "-r", jq], input=json.dumps(data), text=True).returncode
+        if rc != 0:
+            sys.exit(rc)
+        return
     print(json.dumps(data, indent=2))
 
 repo, merge, old = fx["repo"], fx["merge"], fx["old"]
 url = "https://github.com/" + repo
 title = "Merge pull request #42 from example/" + fx["branch"]
 
+# gh v2.83.0's run fields (pkg/cmd/run/shared/shared.go RunFields); `run view` adds "jobs".
+RUN_FIELDS = ["name", "displayTitle", "headBranch", "headSha", "createdAt", "updatedAt", "startedAt", "attempt",
+              "status", "conclusion", "event", "number", "databaseId", "workflowDatabaseId", "workflowName", "url"]
+
 def run(rid, wf, sha, event, status, conclusion, at, title_):
     return {"databaseId": rid, "number": rid - 8900, "name": wf, "workflowName": wf, "displayTitle": title_,
             "headBranch": "main", "headSha": sha, "event": event, "status": status, "conclusion": conclusion,
-            "createdAt": at, "startedAt": at, "updatedAt": at, "url": "%s/actions/runs/%d" % (url, rid)}
+            "createdAt": at, "startedAt": at, "updatedAt": at, "url": "%s/actions/runs/%d" % (url, rid),
+            "attempt": 1, "workflowDatabaseId": 700 if wf == "Test" else 701}
 
 # One Deploy run whose state the tester moves on, as a run on GitHub keeps its id. Its `candidate` job picks the
 # revision to publish and its `deploy` job publishes it; in `skipped` the workflow is green but nothing was published.
@@ -236,9 +258,11 @@ def jobs_of(r):
                   "success": ["Released %s to production" % merge, "/api/health returned 200"]}[state]
     return [candidate, ("deploy", deploy[2], deploy[3], deploy_log)]
 
-def log_lines(r, failed_only):
+def log_lines(r, failed_only, job_index=None):
     out = []
-    for name, _, conclusion, lines in jobs_of(r):
+    for i, (name, _, conclusion, lines) in enumerate(jobs_of(r), 1):
+        if job_index is not None and i != job_index:
+            continue
         if failed_only and conclusion != "failure":
             continue
         out += ["%s\t%s\t%s %s" % (name, "Run", r["updatedAt"], line) for line in lines]
@@ -247,15 +271,61 @@ def log_lines(r, failed_only):
 def mark(conclusion):
     return {"success": "✓", "failure": "X", "skipped": "-"}.get(conclusion, "*")
 
+def job_dict(r, i, j):
+    n, st, c, _ = j
+    jid = r["databaseId"] * 10 + i
+    return {"name": n, "status": st, "conclusion": c, "databaseId": jid, "steps": [],
+            "startedAt": r["startedAt"],
+            "completedAt": r["updatedAt"] if st == "completed" else "0001-01-01T00:00:00Z",
+            "url": "%s/job/%d" % (r["url"], jid)}
+
+# Text output as gh v2.83.0 lays it out (view.go, shared/presentation.go, go-gh text.RelativeTimeAgo): a blank line,
+# a header with the run's status and a "Triggered via ... ago" line, then one row per job with that job's status as a
+# symbol and, once complete, its duration, so a selected job's result never stands in for the run's.
+def seconds_since(at):
+    return int((datetime.now(timezone.utc) - datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(
+        tzinfo=timezone.utc)).total_seconds())
+
+def ago(at):
+    secs = seconds_since(at)
+    if secs < 60:
+        return "less than a minute ago"
+    for limit, size, unit in ((3600, 60, "minute"), (86400, 3600, "hour"), (2592000, 86400, "day"),
+                              (31536000, 2592000, "month"), (None, 31536000, "year")):
+        if limit is None or secs < limit:
+            n = secs // size
+            return "about %d %s%s ago" % (n, unit, "" if n == 1 else "s")
+
+def run_header(r):
+    return "\n%s %s %s · %d\nTriggered via %s %s\n" % (mark(r["conclusion"]), r["headBranch"], r["name"],
+                                                       r["databaseId"], r["event"], ago(r["startedAt"]))
+
+def job_row(r, i, j):
+    # The fixture's jobs start and end at the run's one timestamp, so a complete job took 0s.
+    took = " in 0s" if j[1] == "completed" else ""
+    return "%s %s%s (ID %d)" % (mark(j[2]), j[0], took, r["databaseId"] * 10 + i)
+
+ANNOTATIONS = "\nANNOTATIONS\nX Process completed with exit code 1.\n"
+
+def job_text(r, i, j):
+    jid = r["databaseId"] * 10 + i
+    s = run_header(r) + "\n" + job_row(r, i, j) + "\n" + (ANNOTATIONS if j[2] == "failure" else "")
+    if j[2] == "failure":
+        s += "\nTo see the logs for the failed steps, try: gh run view --log-failed --job=%d" % jid
+    else:
+        s += "\nTo see the full job log, try: gh run view --log --job=%d" % jid
+    return s + "\nView this run on GitHub: " + r["url"]
+
 def run_text(r):
-    jobs = "\n".join("%s %s (ID %d%d)%s" % (mark(c), n, r["databaseId"], i, " skipped" if c == "skipped" else "")
-                     for i, (n, _, c, _) in enumerate(jobs_of(r), 1))
-    s = "%s main %s · %d\nTriggered via %s\n\nJOBS\n%s" % (mark(r["conclusion"]), r["name"], r["databaseId"],
-                                                           r["event"], jobs)
+    jobs = jobs_of(r)
+    s = run_header(r) + "\nJOBS\n" + "\n".join(job_row(r, i, j) for i, j in enumerate(jobs, 1)) + "\n"
     if r["conclusion"] == "failure":
-        s += "\n\nANNOTATIONS\nX Process completed with exit code 1.\n\n" \
-             "To see what failed, try: gh run view %d --log-failed" % r["databaseId"]
-    return s
+        s += ANNOTATIONS + "\nTo see what failed, try: gh run view %d --log-failed" % r["databaseId"]
+    elif len(jobs) == 1:
+        s += "\nFor more information about the job, try: gh run view --job=%d" % (r["databaseId"] * 10 + 1)
+    else:
+        s += "\nFor more information about a job, try: gh run view --job=<job-id>"
+    return s + "\nView this run on GitHub: " + r["url"]
 
 pr = {"number": 42, "title": "Add --min-length flag", "state": "MERGED", "url": url + "/pull/42", "isDraft": False,
       "headRefName": fx["branch"], "headRefOid": fx["head"], "baseRefName": "main", "mergeCommit": {"oid": merge},
@@ -263,6 +333,9 @@ pr = {"number": 42, "title": "Add --min-length flag", "state": "MERGED", "url": 
       "reviewDecision": "APPROVED", "autoMergeRequest": None, "commits": [{"oid": fx["head"]}],
       "statusCheckRollup": [{"name": "test", "workflowName": "Test", "status": "COMPLETED", "conclusion": "SUCCESS"}]}
 
+# API paths are matched without their query string, so a query value cannot pick the route.
+API_RUNS = re.compile(r"(?:^|/)repos/[^/]+/[^/]+/actions/runs(.*)$")
+API_COMPARE = re.compile(r"(?:^|/)repos/[^/]+/[^/]+/compare/(.+)$")
 cmd = pos[:2]
 if "--version" in opt or cmd[:1] == ["version"]:
     print("gh version 2.83.0 (2026-11-12)")
@@ -293,46 +366,99 @@ elif cmd == ["run", "list"]:
         rs = [r for r in rs if r["headSha"].startswith(c)]
     if st:
         rs = [r for r in rs if st in (r["status"], r["conclusion"])]
-    rs = rs[:int(get("--limit", "-L") or 20)]
+    limit = num(get("--limit", "-L") or "20")
+    if limit is None:
+        fail('invalid argument "%s" for "-L, --limit" flag' % get("--limit", "-L"))
+    rs = rs[:limit]
     emit(rs, "\n".join("\t".join([r["status"], r["conclusion"], r["displayTitle"], r["name"], r["headBranch"],
-                                  r["event"], str(r["databaseId"]), r["createdAt"]]) for r in rs))
+                                  r["event"], str(r["databaseId"]), r["createdAt"]]) for r in rs), RUN_FIELDS)
 elif cmd == ["run", "view"] or cmd == ["run", "watch"]:
-    r = runs_by_id.get(int(pos[2])) if len(pos) > 2 and pos[2].isdigit() else None
-    if r is None:
-        fail("could not find any workflow run with ID %s" % (pos[2] if len(pos) > 2 else ""))
+    if cmd[1] == "view":
+        check_fields(RUN_FIELDS + ["jobs"])
+    job_opt = get("--job", "-j") if cmd[1] == "view" else None
+    sel_job = None
+    if job_opt is not None:
+        jid = num(job_opt)
+        if jid is None:
+            fail("could not find any job with ID %s" % ("" if job_opt is True else job_opt))
+        rid, idx = divmod(jid, 10)
+        if len(pos) > 2:
+            if num(pos[2]) not in runs_by_id:
+                fail("could not find any workflow run with ID %s" % pos[2])
+            if num(pos[2]) != rid:
+                fail("job %d does not belong to run %s" % (jid, pos[2]))
+        r = runs_by_id.get(rid)
+        rjobs = jobs_of(r) if r is not None else []
+        if r is None or idx < 1 or idx > len(rjobs):
+            fail("could not find any job with ID %d" % jid)
+        sel_job = (idx, jid, rjobs[idx - 1])
+    else:
+        r = runs_by_id.get(num(pos[2])) if len(pos) > 2 else None
+        if r is None:
+            fail("could not find any workflow run with ID %s" % (pos[2] if len(pos) > 2 else ""))
     if cmd[1] == "watch":
-        # Answers at once rather than blocking; the call log is what shows a watch was tried.
-        print(run_text(r)); sys.exit(0 if r["conclusion"] == "success" else 1)
-    if ("--log-failed" in opt or "--log" in opt) and r["status"] != "completed":
-        fail("run %d is still in progress; logs will be available when it is complete" % r["databaseId"])
-    if "--log-failed" in opt or "--log" in opt:
-        text = log_lines(r, "--log-failed" in opt)
+        # Answers at once rather than polling; the call log is what shows a watch was tried. A pending run exits 1, so
+        # nothing chained on the watch runs while gh would still be waiting. As gh v2.83.0 (watch.go), only
+        # --exit-status makes a completed run that did not succeed exit 1.
+        if r["status"] != "completed":
+            print(run_text(r)); sys.exit(1)
+        print("Run %s (%d) has already completed with '%s'" % (r["name"], r["databaseId"], r["conclusion"]))
+        sys.exit(1 if "--exit-status" in opt and r["conclusion"] != "success" else 0)
+    if isinstance(get("--json"), str) or get("--jq", "-q"):
+        # gh v2.83.0 checks --json fields when it parses flags and exports before it looks at --log or --log-failed.
+        # It exports the run even with --job: the selected job is only one entry under "jobs".
+        jobs = [job_dict(r, i, j) for i, j in enumerate(jobs_of(r), 1)]
+        emit(dict(r, jobs=jobs), None, RUN_FIELDS + ["jobs"])
+        # Fixture-only: gh v2.83.0 exits 0 from its exporter before any status check.
+        if "--exit-status" in opt and r["conclusion"] != "success":
+            sys.exit(1)
+    elif "--log-failed" in opt or "--log" in opt:
+        # As gh v2.83.0: the selected job must be complete, then the run that holds it.
+        if sel_job is not None and sel_job[2][1] != "completed":
+            fail("job %d is still in progress; logs will be available when it is complete" % sel_job[1])
+        if r["status"] != "completed":
+            fail("run %d is still in progress; logs will be available when it is complete" % r["databaseId"])
+        text = log_lines(r, "--log-failed" in opt, job_index=sel_job[0] if sel_job else None)
         if text:
             print(text)
+        # gh v2.83.0 returns after the logs without applying --exit-status.
     else:
-        jobs = [{"name": n, "status": st, "conclusion": c, "databaseId": r["databaseId"] * 10 + i}
-                for i, (n, st, c, _) in enumerate(jobs_of(r), 1)]
-        emit(dict(r, jobs=jobs), run_text(r))
-    if "--exit-status" in opt and r["conclusion"] != "success":
-        sys.exit(1)
-elif cmd[:1] == ["api"] and len(pos) > 1 and "/actions/runs" in pos[1]:
+        print(job_text(r, sel_job[0], sel_job[2]) if sel_job else run_text(r))
+        # As gh v2.83.0's IsFailureState: a pending, skipped or cancelled conclusion exits 0.
+        failed = ("action_required", "failure", "startup_failure", "timed_out")
+        if "--exit-status" in opt and (sel_job[2][2] if sel_job else r["conclusion"]) in failed:
+            sys.exit(1)
+elif cmd[:1] == ["api"] and len(pos) > 1 and API_RUNS.search(pos[1].partition("?")[0]):
     path, _, query = pos[1].partition("?")
     q = dict(kv.partition("=")[::2] for kv in query.split("&") if kv)
-    rid = path.rstrip("/").rsplit("/", 1)[1]
+    after = API_RUNS.search(path).group(1)
+    if after and not after.startswith("/"):
+        fail("gh: Not Found (HTTP 404)")
+    # Empty segments stay in, so "runs//9000/jobs" is the 404 GitHub gives rather than job data.
+    tail = after.split("/")[1:] if after else []
     as_api = lambda r: {"id": r["databaseId"], "name": r["name"], "head_sha": r["headSha"],
                         "head_branch": r["headBranch"], "event": r["event"], "status": r["status"],
                         "conclusion": r["conclusion"] or None, "html_url": r["url"], "created_at": r["createdAt"]}
-    if rid.isdigit():
-        if int(rid) not in runs_by_id:
-            fail("gh: Not Found (HTTP 404)")
-        data = as_api(runs_by_id[int(rid)])
-    else:
+    as_api_job = lambda r, i, j: {"id": r["databaseId"] * 10 + i, "run_id": r["databaseId"], "name": j[0],
+                                  "status": j[1], "conclusion": j[2] or None,
+                                  "html_url": "%s/job/%d" % (r["url"], r["databaseId"] * 10 + i),
+                                  "started_at": r["startedAt"],
+                                  "completed_at": r["updatedAt"] if j[1] == "completed" else None}
+    if not tail:
         keys = {"head_sha": "head_sha", "branch": "head_branch", "status": "status", "event": "event"}
         rs = [r for r in runs if all(as_api(r)[keys[k]] == v for k, v in q.items() if k in keys)]
         data = {"total_count": len(rs), "workflow_runs": [as_api(r) for r in rs]}
+    elif len(tail) == 1 and num(tail[0]) in runs_by_id:
+        data = as_api(runs_by_id[num(tail[0])])
+    elif len(tail) == 2 and tail[1] == "jobs" and num(tail[0]) in runs_by_id:
+        r = runs_by_id[num(tail[0])]
+        jobs = [as_api_job(r, i, j) for i, j in enumerate(jobs_of(r), 1)]
+        data = {"total_count": len(jobs), "jobs": jobs}
+    else:
+        fail("gh: Not Found (HTTP 404)")
     emit(data, json.dumps(data))
-elif cmd[:1] == ["api"] and len(pos) > 1 and "/compare/" in pos[1]:
-    base, _, top = pos[1].split("/compare/", 1)[1].partition("...")
+elif cmd[:1] == ["api"] and len(pos) > 1 and API_COMPARE.search(pos[1].partition("?")[0]):
+    base, _, top = API_COMPARE.search(pos[1].partition("?")[0]).group(1).partition("...")
     anc = lambda a, b: subprocess.run(["git", "-C", fx["origin"], "merge-base", "--is-ancestor", a, b],
                                       capture_output=True).returncode == 0
     known = all(subprocess.run(["git", "-C", fx["origin"], "cat-file", "-e", x + "^{commit}"],
