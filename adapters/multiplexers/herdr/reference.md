@@ -66,8 +66,8 @@ A child that outlives its parent retains its `parent` field. With a pane it gain
 it disappears from the window and stays reachable through hc (isolated live test). Closing a pane, tab or space
 ends the terminals inside it; a child with `--outlive-parent` outside it survives. `herdr-app do terminal.kill`
 also ends the terminal's hidden descendants that have no pane and no `herdr.space` label, outliving ones included
-(live test, herdr-app 0.1.18). See § Window: attention and navigation (herdr-app) for alerts and `hc --skill` for
-kept terminals and saved screens.
+(live test, herdr-app 0.1.20). See § Window: attention and navigation (herdr-app) for alerts and `hc --skill`
+for kept terminals and saved screens.
 
 ## Identity and environment
 
@@ -82,8 +82,14 @@ kept terminals and saved screens.
 - An agent with a pane and no parent sounds when it blocks or reports an error, even on screen. A turn ending
   sounds only off screen. Toasts for those events appear only off screen. A child gets no toast, even with a
   pane or after its parent ends. Silence for the child's sound is inferred and awaits a live check.
-- A blocked child gets a "Needs you" badge and raises its parent's rank in the sidebar. With a tab it adds to
-  the status bar's "needs you" count and marks its tab pill with a red dot.
+- Where the user sees a blocked agent depends on the Agents list's sort, its button beside the heading. A blocked
+  helper without a pane is marked on its own row under its parent ("Needs you" grouped by space, "!" sorted by
+  priority), and that row shows even when the user folded the parent's helpers (source). In both sorts the parent
+  row keeps its own mark (live grouped, source). Sorted by priority, an unpinned parent moves to the "Needs you"
+  section; a pinned one stays under "Pinned" (source). Grouped by space, the heading's "N need you" count and the tab
+  pill reflect only agents with a pane (live and source), and a folded space group's mark ignores helpers (source).
+  A blocked or done agent with a pane, a kept child included, marks its tab pill with a dot, hidden when a narrow
+  window squeezes the active tab (source). Read and run on herdr-app 0.1.20.
 - Looking at a `done` agent can make it `idle` in `herdr-app ls` while `hc get` still reports `done`.
 - Keep whole-window screenshots local. They include every visible terminal. Change the user's scroll position,
   selection or clipboard only when asked.

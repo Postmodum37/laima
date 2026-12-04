@@ -41,7 +41,8 @@ fresh `mkdir` under `/tmp`, or a folder Claude already trusts.
 2. Pass: `herdr-app ls` shows a tab named after the terminal; `hc get` shows `keep: true`, `parent` still you,
    `die_with_parent: true`; `herdr-app status` shows the new tab focused.
 3. `hc run --bg --no-parent --name adopt --cwd /tmp --label herdr.space=<sp> zsh` (no `herdr.tab`, the documented
-   form). Pass: a new tab (named by its number) holds it; `herdr-app status` keeps the previous tab.
+   form). Pass: a new tab holds it, which `herdr-app ls` lists with id `adopt:tb:<t>` and its position as `name`
+   (the tab bar shows the program, or an agent's live title); `herdr-app status` keeps the previous tab.
 4. `hc kill` both. Pass: both tabs close; `hc rm` both.
 
 ## L4 No notify command

@@ -21,3 +21,14 @@ Near misses, with what handles each (`$HC_TERMINAL_ID` unset in the first three)
   her task sessions follow them.
 - (A worker in a Herdr terminal whose brief ends with the report's `hc send`) "Send your report now." → the brief's
   report block, which holds the exact command.
+
+## Not yet run
+
+- On herdr-app 0.1.20 and hc 0.1.23: eval cases L1, L2, L5–L7 and L10–L12, and L3 steps 1, 2 and 4.
+- Laima's task-session and brief-report near misses, sorted by a live session rather than by the description alone.
+- Preset matching when `--` comes before the argv.
+- `scripts/child-run` cancellation from Codex.
+- Whether a blocked child plays a sound.
+- L3 step 3's tab-bar label and L9's pane exception on herdr-app 0.1.20.
+- In the sidebar, read in source only: a blocked helper under folded helpers, the priority sort's sections and "!"
+  mark, a folded space group's mark, the tab-pill dot for a kept child, and the dot hidden in a narrow window.

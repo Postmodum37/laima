@@ -1,6 +1,6 @@
 # Herdr adapter
 
-Version checked: herdr-app 0.1.18, hc 0.1.23
+Version checked: herdr-app 0.1.20, hc 0.1.23
 
 Release notes: `CHANGELOG.md` in each repository, https://github.com/herdrdev/herdr-app/blob/main/CHANGELOG.md and https://github.com/herdrdev/herdr-core/blob/main/CHANGELOG.md
 
@@ -73,6 +73,9 @@ Use plain `hc ls` to see all live sessions, including untagged ones.
 | Live without `status` | Read the screen for startup, an unreported prompt or a shell |
 | `state: finished` | The program ended (`exit_code`, `reason`). The record is readable until `hc rm`. |
 | No record | Unknown, including removal or loss at reboot |
+
+The table reads `hc ls` fields. A check on `hc get --json` reads `.status.state`
+([status shapes](herdr/gotchas.md#status-is-a-string-in-hc-ls-and-an-object-in-hc-get)).
 
 ## Waiting on the user
 

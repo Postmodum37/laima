@@ -31,7 +31,7 @@ then read `.sessionId` in `~/.claude/sessions/<pid>.json`. Touch only terminals 
 | Helper whose results you collect | `hc run --bg` or a preset | Child under your row, ends with you. `hc wait --children any` sees it. |
 | Unwatched work that outlives you | `hc run --bg --no-parent` | Peer without a tab. |
 | Peer the user can watch or take over | `herdr-app do tab.new` with an explicit space, or `space.new` for a new project | Peer with its own tab. See `gotchas.md` § `tab.new` makes a peer inside a shell. |
-| Peer in a new tab without switching the view | `hc run --bg --no-parent --label herdr.space=<sp>` | Peer with a numbered tab. Rename by tab ID after mapping the address. |
+| Peer in a new tab without switching the view | `hc run --bg --no-parent --label herdr.space=<sp>` | Peer in an unnamed tab. Rename by tab ID after mapping the address. |
 | Child the user should see now | `herdr-app do terminal.keep --terminal <t> --place tab` | Shows its tab and keeps its parent and lifetime. |
 | Child in a new tab without switching the view | `hc label <t> herdr.space=<sp>`, or set the label on launch | Shows it as your child, with its lifetime unchanged. |
 | Long command with visible parentage and a shell result | `scripts/child-run <name> [--env VAR]... -- <command>` | Child with merged stdout/stderr and the command's exit code when it ends. |
@@ -70,8 +70,8 @@ If auto mode refused it, ask the user about allowing `Bash(hc send:*)` in `permi
 
 ## Talk and wait
 
-Read the prompt before sending. See [Gotchas](gotchas.md) for Enter in a picker, draft provenance and turn completion.
-Treat tagged messages as reports from the sender. Use the `reach=` address to reply when present.
+Read the prompt before sending. See [Gotchas](gotchas.md) for Enter in a picker, draft provenance, turn completion
+and status shapes. Treat tagged messages as reports from the sender. Use the `reach=` address to reply when present.
 
 A session that will report needs no wait. To ask a session and collect its answer, run `scripts/turn-wait <t> "<text>"`,
 then read its reply with `hc read <t> --lines 40` if the visible screen is blank, as a finished Codex turn can be.
@@ -102,4 +102,4 @@ running.
 
 For differences in message delivery, screen reads and notifications, see [From cmux](reference.md#from-cmux).
 
-Verified: 2026-11-24, herdr-app 0.1.18 and hc 0.1.22 for peer placement, close and kill lifetime (L9) and L4, Codex 0.172.0 for a `scripts/child-run` smoke run, Claude Code 2.1.331 and Codex 0.172.0 for skill discovery. Not yet run: the full [eval cases](evals/cases.md) on these versions, Laima's task-session and brief-report routing exclusions, preset matching with `--`, `scripts/child-run` cancellation from Codex, and whether a child's block plays a sound.
+Verified: 2026-12-04, herdr-app 0.1.20 and hc 0.1.23 for L4, L3 step 3 and L9; skill discovery on Claude Code 2.1.331 and Codex 0.172.0. Not yet run: unrun cases in cases.md.

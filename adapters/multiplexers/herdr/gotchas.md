@@ -39,6 +39,15 @@ resulting turn. Without text it waits for current work, including work about to 
 wait as a background command so the user and incoming reports can reach you. For JSON fields, timing and
 harness-specific transitions, see [Waiting and wakeups](reference.md#waiting-and-wakeups).
 
+## `status` is a string in `hc ls` and an object in `hc get`
+
+`hc ls --json` gives a terminal's status as a string, `"status":"done"`, and no `status` when it reports none.
+`hc get --json` and the `hc events` snapshot give an object, `"status":{"state":"done"}`, or `null`; read
+`.status.state` there, and `.status.kind` and `.status.msg` for a dialog. A filter written for one shape fails on the
+other: `select(.status == "done")` on `hc get` output matches nothing, and `.status.state` on `hc ls` output stops jq
+with an error. The top-level `state` is the program's life in both, `live` or `finished`, and a finished terminal has
+no status.
+
 ## A preset named like a program starts in its place
 
 hc matches the first word of a launch's argv against the preset names (`hc templates`) before programs, so a preset
