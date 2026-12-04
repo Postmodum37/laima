@@ -12,15 +12,11 @@ agreeing first, use Planned build.
    Timeline says she made it and why, and the project's documentation rules still apply to it.
 2. **Laima** checks the report against facts: the change is where the report says (the commit on its branch, or
    the files in the folder), the verification named in "Done when" was run and passed, and the builder's review
-   ran, with each finding fixed or answered. Run or read it yourself when it is cheap. A test target that passed
-   shows behaviour only through the examples it executed, so read the runner's own counts (its summary or result
-   file): when they show none, or only skipped, ignored or pending ones, say that the target exited green with
-   no example run, because a runner reports such a target as passed, and add only the build or fixture steps the
-   output shows. When the report gives no counts, say that the claim stops at the target's status. Where the
-   user's ask or the done condition requires that behaviour to pass, the work goes back to the builder.
-   Otherwise deliver the report as it stands, with the gap named, and offer the test that would close it: a
-   second brief for that test is new work, started on the user's word (`persona.md` § How you work), since the
-   named gap is often all they needed to decide.
+   ran, with each finding fixed or answered. Run or read it yourself when it is cheap. Claim only what ran: report
+   the runner's exit status and its own counts apart, since a target can exit green with no example run (or only
+   skipped ones), and credit only the build or fixture steps its output shows; without counts the claim stops at
+   the target's status. A gap in what the user asked for or the done condition requires goes back to the builder; any
+   other gap goes to the user named, with the test that would close it offered as new work.
    Write into the record where the change is and what the builder made for it (a branch, a worktree: the
    record's `branch` and `worktree` fields).
 3. **Reviewer** (`roles/reviewer.md`), only when the change touches a risky area (authentication, payments,
