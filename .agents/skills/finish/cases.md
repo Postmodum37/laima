@@ -42,3 +42,5 @@ Near misses, with what handles each:
 - A merge that sets off a release (seed `postmerge-deploy` in `docs/testing.md`): steps 3 to 5 run at the merge and
   the task waits open on `waiting_on` and `not_before`; on arrival a running, failed or green run is handled per
   `reference.md` § Post-merge release wait.
+- A hold that watches a window past wrap-up, rechecked at the next orientation: the final observation or the
+  uncovered interval recorded before the window is called covered or the worker released.

@@ -15,8 +15,8 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
 2. **Settle each one:** reconcile each record you read in step 1 against current state and recorded
    decisions. Clear stale dependencies and cues, including on deferred or parked records. Restore missing cues for
    questions actually asked and still unanswered — excluding deferred or parked decisions not yet re-asked — with the
-   full question as `local/work/AGENTS.md` describes. Use `finish` step 4 to recheck idle workers, delivered drafts
-   and holds whose release event has arrived.
+   full question as `local/work/AGENTS.md` describes. Use `finish` step 4 to recheck idle workers, delivered drafts,
+   holds that watch a window, and holds whose release event has arrived.
    - An open record with a `parked:` line in Follow-ups: resume its workflow once evidence shows the named
      trigger fired, and clear the line when it resumes. Until then, leave it open and skip stalled classification.
    - A task whose work is done but which is not closed: run `finish`.

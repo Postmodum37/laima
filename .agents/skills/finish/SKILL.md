@@ -48,7 +48,11 @@ others or a release; the task stays open until you return here.
      keep it, record address, use and release event in the Timeline; keep the parent chain of any held descendant. Ask
      when use or authority needs a decision.
    - Recheck at the recorded event (approval, next relevant turn/report, wrap-up); user-set holds release only on
-     their stated event or instruction. Close each eligible idle/ended owned session when handoff is complete, nothing
+     their stated event or instruction. For a hold that watches a window, at each handoff and recheck write on its
+     Timeline line the latest observation's time and where it is, and once the window has ended, its final
+     observation or the interval left uncovered, before calling the window covered or releasing the worker: a hold
+     that names only its owner and window says nothing about what was seen.
+     Close each eligible idle/ended owned session when handoff is complete, nothing
      is unreported, neither it nor a descendant is held, and workflow permits release (multiplexer adapter § Close a
      session), then verify the listing. A reviewer kept open per `workflows/review.md` stays open until its settled
      outcome is reported, verified and recorded. On every handoff and hold-release event (`answered`, `handed-off`,
@@ -58,6 +62,7 @@ others or a release; the task stays open until you return here.
      [`.agents/skills/finish/reference.md`](reference.md#dropped-adopted-and-unrecorded-sessions).
 
    Done when the listing confirms eligible sessions closed, Timeline and today's log show each hold/release/recheck,
+   the Timeline shows each window hold's latest or final observation or its uncovered interval,
    and the record shows any incomplete delivery's readback or owner. Wait for held owned sessions to release before
    step 5.
 5. **Remove the workspace:** task-only artifacts (worktree, branch, reviewer copy) and task folder, after proving
