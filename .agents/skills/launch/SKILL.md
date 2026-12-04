@@ -95,7 +95,8 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
 2. **The ask:** user's words where short, work items first, each with its done condition. For code changes, describe
    the result through the caller that needs it and what that caller still relies on. Separate settled requirements
    from suggested implementations, scope constraints to the operation they govern, and for rework brief the latest
-   goal against the target branch rather than the last edit.
+   goal against the target branch rather than the last edit. Say what is out of scope: the worker reports what it
+   finds outside its work items rather than changing it, and you decide whether it joins the task.
 3. **Ground:** working directory, VCS branch and starting commit; how changes are made/shipped if project docs omit
    it; known facts marked *checked* (ran or printed while writing this brief, copied from output) or *lead* (unverified
    report). Where layer choice matters, point to the entry point or working precedent and what to trace; leave
