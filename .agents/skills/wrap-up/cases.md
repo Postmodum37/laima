@@ -12,3 +12,15 @@ Near misses, with what handles each:
 - "What's running?" → look at the sessions and answer.
 - "Close the login task." → `finish`.
 - "Remember what we learned this week." → `consolidate`.
+
+## Not yet run
+
+- Archive-to-report flow beyond the park and stall fixture.
+- Wrap-up with workers still running.
+- Step 8 with commits ahead.
+- Step 9 on a vault that already has its repository.
+- A tagged session no record names.
+- A record listed as unreadable.
+- The quiet recap for unfired parks.
+- Reconciling older missing or stale decision cues in a session, including deferred or parked records and the
+  Waiting on you lead and empty-state format.

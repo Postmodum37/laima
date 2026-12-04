@@ -6,6 +6,8 @@ One file per day, `YYYY-MM-DD.md`, append-only. One line per write moment, added
 - HH:MM [[task-id]] <event> — <detail> (<role> <harness:id>) → <evidence>
 ```
 
+Write each line with `.agents/skills/wrap-up/scripts/log-event`, which stamps the clock and checks the format.
+
 - `(<role> <harness:id>)` names the session involved; leave it out when none is, and leave the id out of a
   `launched` line when the harness has not issued it yet: the record takes it once known.
 - `→ <evidence>` is a commit, pull request, command result or record section; leave it out when there is none.

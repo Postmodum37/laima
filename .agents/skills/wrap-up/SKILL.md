@@ -57,8 +57,8 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
 5. **Consolidate:** run the `consolidate` skill.
 6. **Refresh the decision list for the report:** run `scripts/open-tasks --needs-user` after the repairs and closures.
    Report only the asked, unanswered choices the user can act on.
-7. **Log** a `wrap-up` line: tasks open, closed and archived in step 4, waiting on the user, sessions left
-   running, writes repaired.
+7. **Log** a `wrap-up` line with `.agents/skills/wrap-up/scripts/log-event laima wrap-up "<detail>"`: tasks open,
+   closed and archived in step 4, waiting on the user, sessions left running, writes repaired.
 8. **Check the core:** `git status -sb` in the Laima folder. Report uncommitted core changes, and commits ahead of
    the remote that wait for the user's word to publish; committing them belongs to the `authoring` skill.
 9. **Commit the vault,** its undo, from the Laima folder: `git -C local add -A && git -C local commit -qm "wrap-up
@@ -69,4 +69,4 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
     Omit unfired parks from the whole reply, including counts and side notes, unless the user asks about parked work.
     Then sign off.
 
-Verified: 2026-12-03, Codex 0.173.0 (skill listing; check-vault unit suite on Python 3.9.6 and 3.15.2 and read-only vault dry run); 2026-11-27, Claude Code 2.1.332 on Herdr (fired and unfired parks, unmarked stall and archive destination readback); 2026-11-23, Claude Code 2.1.330 (step 3's time search); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: step 3 check-vault inside a live wrap-up session; the archive-to-report flow beyond the park and stall fixture; with workers still running; step 8 with commits ahead; step 9 on a vault that already has its repository; a tagged session no record names; a record listed as unreadable; the quiet recap for unfired parks; reconciling older missing or stale decision cues in a session (including deferred or parked records and the Waiting on you lead/empty-state format).
+Verified: 2026-12-04, Claude Code 2.1.335 (log-event unit suite); 2026-11-27, Claude Code 2.1.332 on Herdr. Not yet run: steps 3 and 7 scripts in a live wrap-up; unrun cases in cases.md.

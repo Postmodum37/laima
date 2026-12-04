@@ -1,0 +1,585 @@
+"""Subprocess tests for .agents/skills/wrap-up/scripts/log-event."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Dict, List, Optional
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPTS = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "scripts"
+SCRIPT = SCRIPTS / "log-event"
+CHECK_VAULT = SCRIPTS / "check-vault"
+FIXED_NOW = "2026-12-03 18:05"
+
+# Runs log-event in-process with a log file whose write or flush fails after some bytes land.
+FAULT_DRIVER = """
+import errno, importlib.machinery, importlib.util, os, sys
+sys.dont_write_bytecode = True
+script, mode, argv = sys.argv[1], sys.argv[2], sys.argv[3:]
+loader = importlib.machinery.SourceFileLoader("log_event", script)
+mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("log_event", loader))
+loader.exec_module(mod)
+real_open = open
+
+def full():
+    return OSError(errno.ENOSPC, "No space left on device")
+
+class Faulty:
+    def __init__(self, fh):
+        self.fh = fh
+    def __enter__(self):
+        return self
+    def __exit__(self, *exc):
+        self.fh.close()
+        return False
+    def __getattr__(self, name):
+        return getattr(self.fh, name)
+    def write(self, data):
+        if mode.startswith("partial"):
+            self.fh.write(data[:10])
+            self.fh.flush()
+            raise full()
+        return self.fh.write(data)
+    def flush(self):
+        self.fh.flush()
+        if mode == "flush":
+            raise full()
+
+def fake_open(path, m="r", *args, **kwargs):
+    fh = real_open(path, m, *args, **kwargs)
+    return Faulty(fh) if "a" in m else fh
+
+def no_truncate(*args):
+    raise OSError(errno.EROFS, "Read-only file system")
+
+mod.open = fake_open
+if mode == "partial-stuck":
+    os.truncate = no_truncate
+sys.exit(mod.main(argv))
+"""
+TASK = "2026-12-03-demo"
+
+RECORD = (
+    "---\n"
+    f"id: {TASK}\n"
+    "project: demo\n"
+    "workflow: build\n"
+    "opened: 2026-12-03 10:00\n"
+    "needs_user:\n"
+    "closed:\n"
+    "outcome:\n"
+    "worktree:\n"
+    'sessions: ["claude:abc"]\n'
+    "---\n"
+    "## Asked\n"
+    "Build it.\n"
+    "## Timeline\n"
+    "- 10:00 opened\n"
+    "- 10:05 builder launched (claude:abc, address t1)\n"
+    "\n"
+    "## Questions and answers\n"
+    "- 10:30 Q: Approve plan?\n"
+    '  A (10:35): "Yes"\n'
+    "## Follow-ups\n"
+)
+
+
+def _env(clock_now: Optional[str] = FIXED_NOW) -> Dict[str, str]:
+    env = os.environ.copy()
+    env.pop("LAIMA_CLOCK_NOW", None)
+    if clock_now is not None:
+        env["LAIMA_CLOCK_NOW"] = clock_now
+    return env
+
+
+class LogEventTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.vault = Path(self._tmp.name)
+        (self.vault / "Laima").mkdir()
+        (self.vault / "work").mkdir()
+        self.record = self.vault / "work" / f"{TASK}.md"
+        self.record.write_text(RECORD, encoding="utf-8")
+        self.log = self.vault / "Laima" / "log" / "2026-12-03.md"
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def run_log(
+        self,
+        *args: str,
+        clock_now: Optional[str] = FIXED_NOW,
+        direct: bool = False,
+        vault: bool = True,
+    ) -> subprocess.CompletedProcess:
+        cmd: List[str] = [str(SCRIPT)] if direct else [sys.executable, str(SCRIPT)]
+        cmd.extend(args)
+        if vault:
+            cmd.extend(["--vault", str(self.vault)])
+        return subprocess.run(cmd, env=_env(clock_now), text=True, capture_output=True)
+
+    def run_check_vault(self, *args: str) -> subprocess.CompletedProcess:
+        cmd = [sys.executable, str(CHECK_VAULT), "--vault", str(self.vault), *args]
+        return subprocess.run(cmd, env=_env(), text=True, capture_output=True)
+
+    def snapshot(self) -> Dict[str, bytes]:
+        return {
+            str(p.relative_to(self.vault)): p.read_bytes()
+            for p in sorted(self.vault.rglob("*"))
+            if p.is_file()
+        }
+
+    def assert_rejected(self, code: int, *args: str, message: str, **kw: object) -> None:
+        before = self.snapshot()
+        res = self.run_log(*args, **kw)  # type: ignore[arg-type]
+        self.assertEqual(res.returncode, code, res.stdout + res.stderr)
+        self.assertIn(message, res.stderr)
+        self.assertEqual(res.stdout, "")
+        self.assertEqual(self.snapshot(), before, "nothing may be written on failure")
+
+    def test_creates_log_and_echoes_canonical_line(self) -> None:
+        res = self.run_log(TASK, "opened", "build the demo", direct=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        expected = f"- 18:05 [[{TASK}]] opened — build the demo"
+        self.assertEqual(res.stdout, expected + "\n")
+        self.assertEqual(self.log.read_text(encoding="utf-8"), expected + "\n")
+
+    def test_appends_after_missing_trailing_newline(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text(f"- 17:00 [[{TASK}]] opened — earlier", encoding="utf-8")
+        res = self.run_log("laima", "set-up", "added a project")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"),
+            f"- 17:00 [[{TASK}]] opened — earlier\n"
+            "- 18:05 [[laima]] set-up — added a project\n",
+        )
+
+    def test_appends_to_existing_log_unchanged(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text("- 17:00 [[laima]] usage — 40% left\n", encoding="utf-8")
+        res = self.run_log("laima", "usage", "35% left")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"),
+            "- 17:00 [[laima]] usage — 40% left\n- 18:05 [[laima]] usage — 35% left\n",
+        )
+
+    def test_session_evidence_and_dispositions_format(self) -> None:
+        res = self.run_log(
+            TASK,
+            "handed-off",
+            "  build verified  ",
+            "--session",
+            "builder claude:3f2a",
+            "--evidence",
+            "9c1e2d4",
+            "--disposition",
+            "held t42 until review",
+            "--disposition",
+            "released t43",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        expected = (
+            f"- 18:05 [[{TASK}]] handed-off — build verified (builder claude:3f2a) → 9c1e2d4;"
+            " held t42 until review; released t43"
+        )
+        self.assertEqual(res.stdout, expected + "\n")
+        self.assertEqual(self.log.read_text(encoding="utf-8"), expected + "\n")
+
+    def test_launched_session_without_id(self) -> None:
+        res = self.run_log(TASK, "launched", "builder", "--session", "builder claude")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] launched — builder (builder claude)\n")
+
+    def test_handed_off_session_requires_disposition(self) -> None:
+        self.assert_rejected(
+            2,
+            TASK,
+            "handed-off",
+            "done",
+            "--session",
+            "builder claude:1",
+            message="requires --disposition",
+        )
+        res = self.run_log(
+            TASK, "handed-off", "done", "--session", "reviewer codex:9", "--no-disposition"
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] handed-off — done (reviewer codex:9)\n")
+
+    def test_handed_off_without_session_needs_no_disposition(self) -> None:
+        res = self.run_log(TASK, "handed-off", "checked the report")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_no_disposition_conflicts_with_disposition(self) -> None:
+        self.assert_rejected(
+            2,
+            TASK,
+            "handed-off",
+            "done",
+            "--session",
+            "builder claude:1",
+            "--disposition",
+            "released t1",
+            "--no-disposition",
+            message="conflicts",
+        )
+
+    def test_invalid_dispositions_rejected(self) -> None:
+        for disp in (
+            "released",
+            "released t1 now",
+            "freed t1",
+            "held t1",
+            "held t1 until",
+            "held t1 until review → x",
+            "held t1 until a; b",
+            "released t1;",
+        ):
+            with self.subTest(disp=disp):
+                self.assert_rejected(
+                    2, TASK, "answered", "ok", "--disposition", disp, message="--disposition"
+                )
+
+    def test_stray_disposition_in_text_rejected(self) -> None:
+        self.assert_rejected(
+            2, TASK, "handed-off", "done; released t1", message="pass it with --disposition"
+        )
+        self.assert_rejected(
+            2,
+            TASK,
+            "answered",
+            "ok",
+            "--evidence",
+            "PR #3; held t1 until merge",
+            message="pass it with --disposition",
+        )
+
+    def test_invalid_event_and_task_ids_rejected(self) -> None:
+        self.assert_rejected(2, TASK, "closed", "x", message='unknown event "closed" (valid: opened,')
+        for task_id in ("[[2026-12-03-demo]]", "'2026-12-03-demo'", "demo", "2026-12-03-Demo", "Laima"):
+            with self.subTest(task_id=task_id):
+                self.assert_rejected(2, task_id, "opened", "x", message="task id")
+
+    def test_bad_text_rejected(self) -> None:
+        cases = [
+            ("at 17:3x", "placeholder time"),
+            ("at 9:XX", "placeholder time"),
+            ("line\nbreak", "newline"),
+            ("crlf\r", "newline"),
+            ("esc \x1b[31m", "control character U+001B"),
+            ("tab\there", "control character U+0009"),
+            ("del\x7f", "control character U+007F"),
+            ("sep x", "control character U+2028"),
+            ("   ", "detail is empty"),
+            ("", "detail is empty"),
+        ]
+        for detail, message in cases:
+            with self.subTest(detail=detail):
+                self.assert_rejected(2, TASK, "opened", detail, message=message)
+        self.assert_rejected(2, TASK, "opened", "x", "--evidence", "", message="--evidence is empty")
+        self.assert_rejected(
+            2, TASK, "opened", "x", "--timeline", "at 10:xx", message="placeholder time"
+        )
+
+    def test_bad_session_rejected(self) -> None:
+        for session in ("builder", "Builder claude:1", "builder claude:1 extra", "builder (claude:1)"):
+            with self.subTest(session=session):
+                self.assert_rejected(
+                    2, TASK, "launched", "x", "--session", session, message="--session"
+                )
+
+    def test_no_time_flag_even_abbreviated(self) -> None:
+        for flag in ("--time", "--now", "--tim"):
+            with self.subTest(flag=flag):
+                self.assert_rejected(
+                    2, TASK, "opened", "x", flag, "10:00", message="unrecognized arguments"
+                )
+
+    def test_clock_env_validation(self) -> None:
+        for value in ("2026-12-03", "2026-12-03T18:05", "2026-13-03 18:05", "2026-12-03 24:00"):
+            with self.subTest(value=value):
+                self.assert_rejected(
+                    2, TASK, "opened", "x", message="LAIMA_CLOCK_NOW", clock_now=value
+                )
+
+    def test_real_clock_when_env_unset(self) -> None:
+        res = self.run_log("laima", "set-up", "x", clock_now=None)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        logs = list((self.vault / "Laima" / "log").glob("*.md"))
+        self.assertEqual(len(logs), 1)
+        line = logs[0].read_text(encoding="utf-8")
+        self.assertEqual(line, res.stdout)
+        self.assertRegex(logs[0].name, r"^\d{4}-\d{2}-\d{2}\.md$")
+        self.assertRegex(line, r"^- \d{2}:\d{2} \[\[laima\]\] set-up — x\n$")
+
+    def test_missing_vault_rejected(self) -> None:
+        res = subprocess.run(
+            [sys.executable, str(SCRIPT), "laima", "set-up", "x", "--vault", str(self.vault / "nope")],
+            env=_env(),
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("not a Laima vault", res.stderr)
+
+    def test_timeline_same_day_inserts_before_next_section(self) -> None:
+        res = self.run_log(TASK, "asked", "plan approval", "--timeline", "asked for plan approval")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] asked — plan approval\n")
+        self.assertEqual(
+            self.record.read_text(encoding="utf-8"),
+            RECORD.replace(
+                "address t1)\n\n## Questions",
+                "address t1)\n- 18:05 asked for plan approval\n\n## Questions",
+            ),
+        )
+
+    def test_timeline_later_day_is_dated(self) -> None:
+        res = self.run_log(TASK, "failed", "tests red", "--timeline", "tests red", clock_now="2026-12-05 09:01")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("- 2026-12-05 09:01 tests red\n\n## Questions", self.record.read_text(encoding="utf-8"))
+        self.assertTrue((self.vault / "Laima" / "log" / "2026-12-05.md").is_file())
+
+    def test_timeline_missing_opened_is_dated(self) -> None:
+        self.record.write_text(RECORD.replace("opened: 2026-12-03 10:00\n", ""), encoding="utf-8")
+        res = self.run_log(TASK, "failed", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("- 2026-12-03 18:05 y\n", self.record.read_text(encoding="utf-8"))
+
+    def test_timeline_last_section_without_trailing_newline(self) -> None:
+        text = "---\nid: x\nopened: 2026-12-03 10:00\n---\n## Asked\nIt.\n## Timeline\n- 10:00 opened"
+        self.record.write_text(text, encoding="utf-8")
+        res = self.run_log(TASK, "failed", "x", "--timeline", "step failed")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.record.read_text(encoding="utf-8"), text + "\n- 18:05 step failed\n")
+
+    def test_timeline_empty_section_and_trailing_blank_lines(self) -> None:
+        text = "---\nopened: 2026-12-03 10:00\n---\n## Timeline\n\n\n## Outcome\n"
+        self.record.write_text(text, encoding="utf-8")
+        res = self.run_log(TASK, "opened", "x", "--timeline", "opened")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            self.record.read_text(encoding="utf-8"),
+            "---\nopened: 2026-12-03 10:00\n---\n## Timeline\n- 18:05 opened\n\n\n## Outcome\n",
+        )
+
+    def test_timeline_crlf_record_keeps_crlf(self) -> None:
+        crlf = RECORD.replace("\n", "\r\n").encode("utf-8")
+        self.record.write_bytes(crlf)
+        res = self.run_log(TASK, "asked", "x", "--timeline", "asked")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            self.record.read_bytes(),
+            crlf.replace(b"address t1)\r\n", b"address t1)\r\n- 18:05 asked\r\n"),
+        )
+
+    def test_timeline_ignores_heading_in_fence_and_keeps_mode(self) -> None:
+        text = (
+            "---\nopened: 2026-12-03 10:00\n---\n## Asked\n```\n## Timeline\n- fake\n```\n"
+            "## Timeline\n- 10:00 opened\n```\n## Not a heading\n```\n## Outcome\n"
+        )
+        self.record.write_text(text, encoding="utf-8")
+        os.chmod(self.record, 0o640)
+        res = self.run_log(TASK, "opened", "x", "--timeline", "late")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            self.record.read_text(encoding="utf-8"),
+            text.replace("```\n## Outcome", "```\n- 18:05 late\n## Outcome"),
+        )
+        self.assertEqual(self.record.stat().st_mode & 0o777, 0o640)
+
+    def test_timeline_failures_write_nothing(self) -> None:
+        self.assert_rejected(
+            1, "2026-12-03-missing", "opened", "x", "--timeline", "y", message="not found"
+        )
+        self.record.write_text(RECORD.replace("## Timeline\n", "## Log\n"), encoding="utf-8")
+        self.assert_rejected(1, TASK, "opened", "x", "--timeline", "y", message='no "## Timeline"')
+        self.assert_rejected(2, "laima", "wrap-up", "x", "--timeline", "y", message="not laima")
+        self.assert_rejected(
+            2, TASK, "asked", "x", "--timeline", "Q: approve?", message="Questions and answers"
+        )
+
+    def test_log_write_failure_rolls_back_record(self) -> None:
+        log_dir = self.vault / "Laima" / "log"
+        log_dir.mkdir()
+        self.log.mkdir()  # a directory where the log file should be
+        before = self.record.read_bytes()
+        res = self.run_log(TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("nothing written", res.stderr)
+        self.assertEqual(self.record.read_bytes(), before)
+
+    def test_undecodable_argument_rejected_before_any_write(self) -> None:
+        before = self.snapshot()
+        cmd = [sys.executable, str(SCRIPT), TASK, "opened", b"bad\xff", "--timeline", "fine"]
+        cmd += ["--vault", str(self.vault)]
+        res = subprocess.run(cmd, env=_env(), capture_output=True)
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn(b"detail is not valid UTF-8", res.stderr)
+        self.assertNotIn(b"Traceback", res.stderr)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_session_in_detail_needs_disposition_on_handed_off(self) -> None:
+        self.assert_rejected(
+            2, TASK, "handed-off", "report checked (builder claude:3f)", message="requires --disposition"
+        )
+        res = self.run_log(TASK, "handed-off", "report checked (builder claude:3f)", "--disposition", "released t3")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_earlier_time_than_last_line_warns_but_writes(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text("- 18:30 [[laima]] usage — 40% left\n", encoding="utf-8")
+        res = self.run_log("laima", "usage", "35% left")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("after a 18:30 line", res.stderr)
+        self.assertTrue(self.log.read_text(encoding="utf-8").endswith("- 18:05 [[laima]] usage — 35% left\n"))
+        quiet = self.run_log("laima", "usage", "30% left", clock_now="2026-12-03 18:30")
+        self.assertEqual(quiet.stderr, "")
+
+    def test_narrow_stdout_encoding_still_succeeds(self) -> None:
+        env = _env()
+        env["PYTHONIOENCODING"] = "ascii"
+        cmd = [sys.executable, str(SCRIPT), TASK, "opened", "x", "--vault", str(self.vault)]
+        res = subprocess.run(cmd, env=env, capture_output=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] opened — x\n".encode("utf-8"))
+
+    def test_timeline_skips_heading_inside_html_comment(self) -> None:
+        text = (
+            "---\nopened: 2026-12-03 10:00\n---\n## Timeline\n- 10:00 opened\n<!--\n## old notes\n-->\n"
+            "## Outcome\n"
+        )
+        self.record.write_text(text, encoding="utf-8")
+        res = self.run_log(TASK, "opened", "x", "--timeline", "late")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            self.record.read_text(encoding="utf-8"),
+            text.replace("-->\n## Outcome", "-->\n- 18:05 late\n## Outcome"),
+        )
+
+    def test_timeline_iso_opened_counts_as_same_day(self) -> None:
+        self.record.write_text(RECORD.replace("opened: 2026-12-03 10:00", "opened: 2026-12-03T10:00"), encoding="utf-8")
+        res = self.run_log(TASK, "opened", "x", "--timeline", "same day")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("\n- 18:05 same day\n", self.record.read_text(encoding="utf-8"))
+
+    def test_event_list_matches_log_guide_and_check_vault(self) -> None:
+        def events(path: Path, pattern: str) -> List[str]:
+            return sorted(re.findall(pattern, path.read_text(encoding="utf-8")))
+
+        guide = REPO_ROOT / "local" / "Laima" / "log" / "AGENTS.md"
+        listed = events(guide, r"(?m)^\| `([a-z-]+)` \|")
+        self.assertEqual(len(listed), 12)
+        for script in (SCRIPT, CHECK_VAULT):
+            source = script.read_text(encoding="utf-8")
+            block = re.search(r"VALID_EVENTS = [^)]*\)", source)
+            assert block is not None
+            with self.subTest(script=script.name):
+                self.assertEqual(sorted(re.findall(r'"([a-z-]+)"', block.group(0))), listed)
+
+    def run_faulty(self, mode: str, *args: str) -> subprocess.CompletedProcess:
+        driver = self.vault.parent / f"{self.vault.name}-driver.py"
+        driver.write_text(FAULT_DRIVER, encoding="utf-8")
+        self.addCleanup(driver.unlink)
+        cmd = [sys.executable, "-B", str(driver), str(SCRIPT), mode, *args, "--vault", str(self.vault)]
+        return subprocess.run(cmd, env=_env(), text=True, capture_output=True)
+
+    def test_partial_append_failure_restores_log_and_record(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text("- 17:00 [[laima]] usage — 40% left\n", encoding="utf-8")
+        before = self.snapshot()
+        res = self.run_faulty("partial", TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("nothing written", res.stderr)
+        self.assertEqual(res.stdout, "")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_flush_failure_removes_new_log(self) -> None:
+        before = self.snapshot()
+        res = self.run_faulty("flush", TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("nothing written", res.stderr)
+        self.assertFalse(self.log.exists())
+        self.assertEqual(self.snapshot(), before)
+
+    def test_failed_log_restore_is_reported(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text("- 17:00 [[laima]] usage — 40% left\n", encoding="utf-8")
+        record_before = self.record.read_bytes()
+        res = self.run_faulty("partial-stuck", TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("could not undo", res.stderr)
+        self.assertIn("may end in a partial line", res.stderr)
+        self.assertNotIn("nothing written", res.stderr)
+        self.assertEqual(self.record.read_bytes(), record_before)
+
+    def test_task_id_with_trailing_newline_rejected(self) -> None:
+        self.assert_rejected(
+            2, f"{TASK}\n", "opened", "x", "--timeline", "y", message="newline not allowed in task id"
+        )
+        self.assert_rejected(2, "２026-12-03-demo", "opened", "x", message="task id")
+
+    def test_timeline_open_to_eof_in_unclosed_block_rejected(self) -> None:
+        for opener, block in (("<!--", "HTML comment"), ("~~~text", "code fence"), ("```", "code fence")):
+            with self.subTest(opener=opener):
+                self.record.write_text(
+                    "---\nopened: 2026-12-03 10:00\n---\n## Timeline\n- 10:00 opened\n"
+                    f"{opener}\n## hidden\n- 10:01 hidden\n",
+                    encoding="utf-8",
+                )
+                self.assert_rejected(
+                    1, TASK, "launched", "x", "--timeline", "y", message=f"runs into an unclosed {block}"
+                )
+
+    def test_clock_env_set_but_empty_or_non_ascii_rejected(self) -> None:
+        for value in ("", "٢٠٢٦-12-03 18:05", "2026-12-03 18:05\n"):
+            with self.subTest(value=value):
+                self.assert_rejected(2, TASK, "opened", "x", message="LAIMA_CLOCK_NOW", clock_now=value)
+
+    def test_vault_argument_checked_without_trimming(self) -> None:
+        for value, message in (
+            (f"{self.vault}\nother", "newline not allowed in --vault"),
+            (f"{self.vault}-17:3x", "placeholder time"),
+            ("", "--vault is empty"),
+        ):
+            with self.subTest(value=value):
+                before = self.snapshot()
+                cmd = [sys.executable, str(SCRIPT), "laima", "set-up", "x", "--vault", value]
+                res = subprocess.run(cmd, env=_env(), text=True, capture_output=True)
+                self.assertEqual(res.returncode, 2, res.stderr)
+                self.assertIn(message, res.stderr)
+                self.assertEqual(self.snapshot(), before)
+        spaced = Path(f"{self.vault} ")
+        (spaced / "Laima").mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, spaced)
+        cmd = [sys.executable, str(SCRIPT), "laima", "set-up", "x", "--vault", str(spaced)]
+        res = subprocess.run(cmd, env=_env(), text=True, capture_output=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertTrue((spaced / "Laima" / "log" / "2026-12-03.md").is_file())
+
+    def test_round_trip_passes_check_vault_strict(self) -> None:
+        calls = [
+            (TASK, "launched", "reviewer", "--session", "reviewer codex:9", "--timeline", "reviewer launched (codex:9)"),
+            (TASK, "handed-off", "review clean", "--session", "reviewer codex:9", "--evidence", "report", "--disposition", "held t9 until merge"),
+            (TASK, "answered", "user approved merge", "--evidence", "PR #12", "--disposition", "released t9"),
+            ("laima", "wrap-up", "1 open, 0 closed; 0 repaired"),
+        ]
+        for i, call in enumerate(calls):
+            res = self.run_log(*call, clock_now=f"2026-12-03 18:0{i}")
+            self.assertEqual(res.returncode, 0, res.stderr)
+        check = self.run_check_vault("--strict")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+        self.assertIn("OK (0 errors, 0 warnings)", check.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

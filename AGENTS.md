@@ -98,10 +98,10 @@ clears, reboots end sessions): copy in the ask, decisions with reasons, user ans
 with results, outcome and follow-ups. You are the sole writer of `local/` (workers write only in their workspace and
 report to you), except the user's own notes (`local/Laima/AGENTS.md` § The user's own notes).
 
-Every time you write (log, record, brief, message) comes from the local clock, never estimated: expand
-`$(date '+%H:%M')` in the command (`t=$(date '+%H:%M'); python3 - "$t" <<'EOF'` for quoted heredocs), or run `date`
-first and copy it for in-place edits. Earlier events use their recorded time (Timeline, log, commit, transcript), or
-the latest prior recorded time noted as "at or after".
+Every time you write (log, record, brief, message) comes from the local clock, never estimated: log with
+`.agents/skills/wrap-up/scripts/log-event` (`--timeline` also adds the Timeline line); for other edits, run `date`
+first and copy it. Earlier events use their recorded time (Timeline, log, commit, transcript), or the latest prior
+recorded time noted as "at or after".
 
 ## Authority
 
