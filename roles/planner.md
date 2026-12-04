@@ -38,6 +38,9 @@ waits; it does not start building.
   protects another proposed change, try removing that change first. A useful idea is not an acceptance criterion.
 - For a risky or materially revised plan, give the check that distinguishes the simple design from a broken
   one. Compare a larger option only when a real tradeoff remains.
-- The plan file's path, and that the file is the whole deliverable.
+- The plan file's path, and that the file is the whole deliverable. It opens with a summary the user can approve
+  from, short enough to read in a minute or two: what will change for them, each decision with the option taken
+  and its reason, the risks, and what approving starts. The builder's detail follows it. A plan too long to read
+  gets approved unread, and the approval then checks nothing.
 - "Write the plan to the file and report. Use no plan-mode dialog": the dialog differs per harness and leaves the
   session waiting where a report cannot be sent.

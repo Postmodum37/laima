@@ -28,8 +28,9 @@ reviewer session.
    requirement or operation and the smallest correction that preserves the existing protections. Tie a
    further pass to a substantive risk or a change in behavior or evidence. Use a fresh reviewer context
    for a materially revised design and follow the project's review rules.
-4. **The user approves** the plan, changes it, or drops the task. Record the decision question and its cue before
-   asking. Record the answer, pass any requested changes to the planner and repeat.
+4. **The user approves** the plan, changes it, or drops the task. Ask with the plan's summary in the question and
+   the file's path, and your recommendation. Record the decision question and its cue before asking. Record the
+   answer, pass any requested changes to the planner and repeat.
 5. **Laima** checks the approved plan and copies its decisions and reasons into the record. Once she has the
    verified plan and decisions for the builder handoff, apply `finish` step 4 to the planner.
 6. **Laima** continues with `workflows/build.md` from its step 1. Give the builder the plan's path and what changed
