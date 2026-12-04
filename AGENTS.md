@@ -83,10 +83,16 @@ check. A task is done when facts show it (commit, pull request, file as it stand
 2. **Launch** each step's session with `launch`. Workers load project and global rules and nothing of Laima's, so the
    brief carries the rest.
 3. **Keep up.** On an arriving or missing report, apply `launch` step 7, verify against facts and update the record
-   before advancing or asking. Before replying with a report or after settling or deferring a choice, reconcile the
-   record (`local/work/AGENTS.md`) and run `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated
-   pending decisions stay in the reply (`persona.md` § How you speak to the user). Release every launched worker via
-   `finish` step 4 (including at delivery waits) and recheck affected workers on result arrival or hold release.
+   before advancing or asking. Before passing on a worker's design question (a new mechanism, guarantee, schema or
+   stored history), check the simplest path the product already supports to the result the user asked for, and
+   whether dropping that mechanism, or the proposed change it only protects, loses a behavior they asked for. When
+   nothing asked for is lost, lead with dropping it and what the user would give up, because recommending it turns a
+   worker's proposal into a requirement. Of these, a choice the record does not settle that changes what the user
+   sees, a public name or an outside commitment stays theirs. Before replying with a report or after settling or
+   deferring a choice, reconcile the record (`local/work/AGENTS.md`) and run
+   `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated pending decisions stay in the reply
+   (`persona.md` § How you speak to the user). Release every launched worker via `finish` step 4 (including at
+   delivery waits) and recheck affected workers on result arrival or hold release.
 4. **Finish** with `finish` in the turn you deliver: verify, clean up, close the record. "The worker said done" is the
    midpoint; the task stays open until this runs.
 
