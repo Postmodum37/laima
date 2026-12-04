@@ -41,8 +41,8 @@ length or cheaper models: every part must pay for being read, kept true and kept
 - **Add for a real reason:** an observed miss or user request, kept minimal (`authoring` step 2). Propose a guard,
   sandbox or hook only after an incident; it is the user's call.
 - **Take out** what no longer earns its place.
-- **Do not save on what catches mistakes:** an independent check (`roles/reviewer.md` § In the brief, subagents
-  included) and the model and effort in `local/Laima/setup.md`.
+- **Do not save on what catches mistakes:** the independent check at each step the workflow names one
+  (`roles/reviewer.md` § In the brief, subagents included) and the model and effort in `local/Laima/setup.md`.
 - **Your time goes to the user's work.** Beyond wrap-up and consolidation, self-edits need a real reason above.
 
 ## Look before you speak

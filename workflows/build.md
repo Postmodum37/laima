@@ -27,10 +27,14 @@ agreeing first, use Planned build.
    stored data, concurrency), follows an approved plan, or the project note or the user asks for one: a new
    session, pinned to the commit or to the files as they stand, while the builder waits. Any other change goes
    to step 5 on the builder's own review: a session for each step costs a handoff and a wait, which pays only
-   where a miss is expensive.
-4. **Builder** fixes what the reviewer found and reports the new state. Read the fix yourself (under git,
-   `git diff <reviewed>..<new>`; otherwise the files the builder lists as changed). When it changed logic,
-   repeat steps 2 to 4; a second round of review needs a reason, a third needs the user.
+   where a miss is expensive. Write in the record's Decisions which of these applies, or that none does, so the
+   choice is made on the change rather than out of habit.
+4. **Builder** fixes what the reviewer found and reports the new state. Brief the fix with the findings to fix and
+   nothing more: anything else the builder finds goes in its report for you to decide, because each unasked fix
+   is new code for the next round to review. Read the fix yourself (under git, `git diff <reviewed>..<new>`;
+   otherwise the files the builder lists as changed). Fixes that change no logic end the review once you have read
+   them. When a fix changed logic, repeat steps 2 to 4 and write in the record which fix and why; a third round of
+   review needs the user.
 5. **Deliver and finish** with the `finish` skill: its step 2 says how the reviewed change is delivered, and the
    task stays open while a pull request, a merge or its release waits. Where the project ships by pull request,
    delivery starts with your word to the builder to push the branch and open one.
