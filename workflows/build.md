@@ -31,19 +31,20 @@ agreeing first, use Planned build.
 4. **Builder** fixes what the reviewer found and reports the new state. Read the fix yourself (under git,
    `git diff <reviewed>..<new>`; otherwise the files the builder lists as changed). When it changed logic,
    repeat steps 2 to 4; a second round of review needs a reason, a third needs the user.
-5. **Deliver and finish** with the `finish` skill: its step 2 says how the reviewed change is delivered, and it
-   stops there while a pull request or a merge waits. Where the project ships by pull request, delivery starts
-   with your word to the builder to push the branch and open one.
+5. **Deliver and finish** with the `finish` skill: its step 2 says how the reviewed change is delivered, and the
+   task stays open while a pull request, a merge or its release waits. Where the project ships by pull request,
+   delivery starts with your word to the builder to push the branch and open one.
 
 **Ask the user** before a merge or a deploy, unless the project note grants it; and when the reviewer and the
 builder disagree and the evidence does not settle it.
 
-**Done when** the project's definition of done is met and verified. Without one: the user has the change where
-the project keeps a finished one (the pull request merged where it uses them, otherwise the commit or the files
-in its folder) or has taken the work over. Outcome `delivered`.
+**Done when** the project's definition of done is met and verified, with any release the merge sets off green
+(`finish` step 2), or the user has taken the work over. Without one: the user has the change where the project keeps
+a finished one (the pull request merged where it uses them, otherwise the commit or the files in its folder) or has
+taken the work over. Outcome `delivered`.
 
-While a pull request waits, the task stays open. A merge that is the user's is a question in the record; a wait
-on other people is `waiting_on` with the next look (`not_before`). Look at the pull request's state (merged,
-changes requested, checks failed) when you orient and at wrap-up. A builder you launched may be closed once the
-pull request is open and its checks have passed, or, where delivery is a commit the user merges, once you have
-checked that commit; resume it from its session id when changes are requested.
+While a pull request or a merge-triggered release (`finish` step 2) waits, the task stays open. A merge that is the
+user's is a question in the record; a wait on others or a release is `waiting_on` with the next look (`not_before`).
+Look at its state (merged, changes requested, checks or release failed) when you orient and at wrap-up. A builder
+you launched may be closed once the pull request is open and its checks have passed, or, where delivery is a commit
+the user merges, once you have checked that commit; resume it from its session id when changes are requested.

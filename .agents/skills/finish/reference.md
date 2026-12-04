@@ -26,6 +26,54 @@ no longer brings it back:
    request, queue nothing (a queue would carry the change past that gate) and record its owner per
    `local/work/AGENTS.md`. A delivery already shown complete needs neither.
 
+## Post-merge release wait
+
+When a merge sets off a release or deploy on the target branch (`SKILL.md` step 2), the merge is not delivery:
+
+1. **At the merge,** before any cleanup that could pause: read the merge commit from the project tool (on GitHub,
+   `gh pr view <pr> --json state,mergeCommit,headRefOid`) and write it and the wait into the record. Set
+   `waiting_on: post-merge <repository> <workflow> on <branch> (<short merge sha>)`, one entry per repository when
+   several merged, and `not_before` from `date` to when the runs should end (the window the project note or the
+   project's instructions give, else about 15 minutes after the merge). Leave `closed`, `outcome` and `needs_user`
+   empty, and keep no session, `sleep` or watch command on it: `open-tasks` shows the record `arrived` at
+   `not_before`, so orientation, catch-up or wrap-up picks it up. Then run `SKILL.md` steps 3, 4 and 5. The record
+   holds the evidence, and a fix for a failed release starts from the updated target branch in a new workspace, so
+   the merged one is not kept (a worktree the record's "Done when" keeps for a later check stays). A step 4 hold or
+   a step 5 question pauses cleanup without ending the wait; step 6 waits for both cleanup and the releases.
+2. **Asking the user during the wait** (a cleanup question, a manual gate, an overrun, a failure): clear
+   `not_before` in the same edit that sets `needs_user`, because a future `not_before` hides the question from
+   `open-tasks --needs-user` and `check-vault` rejects the pair. Keep `waiting_on` entries for releases still
+   pending, and look at them again when the user answers or at the next orientation.
+3. **On or after `not_before`,** or sooner when the user brings news of a run, check each repository on its own:
+   - **What counts is the release, not a green workflow.** A workflow that deploys the branch's latest commit can
+     pass with its deploy job skipped, or publish a later revision than the commit it ran for. Read the deploy job
+     or release and the revision it published (on GitHub, `gh run view <id> --json jobs` and that job's log or
+     summary), then confirm the merge commit is that revision or an ancestor of it:
+     `git merge-base --is-ancestor <merge sha> <deployed sha>` after a fetch (on GitHub, also
+     `gh api repos/<owner>/<repo>/compare/<merge sha>...<deployed sha>` showing `ahead` or `identical`). Take the
+     run's own commit as the published revision only where the project says its deploy publishes exactly that.
+     Add any live check the project note's § Done means names.
+   - **Finding the run:** start from the branch's recent runs (on GitHub, `gh run list --branch <branch> --limit 5`).
+     When no qualifying release shows, look up the release workflow and its prerequisite for the merge commit and
+     newer ones (on GitHub, `gh run list --workflow <name> --commit <sha>`, or a wider `--limit`).
+   - **Pending:** a release or its prerequisite queued, running or not started yet, or a cancelled or superseded
+     run whose successor (which would contain the merge) is queued or running. Set the next `not_before` from
+     `date`; a cancelled run with a live successor is not a failure.
+   - **Blocked:** a run waiting on an approval or another manual gate is the user's to release, as a deploy is: ask.
+     A prerequisite that failed, a release that never started, a green workflow that published nothing, or one
+     still not done at about twice its window: find out why and ask, as for a failure.
+   - **Verified:** record the release (run id or link, the deployed revision, any live check) under Outcome and
+     remove that repository's entry from `waiting_on`.
+   - **Failed, cancelled or timed out,** with no later release that contains the merge commit: read the failure (on
+     GitHub, `gh run view <id> --log-failed`) into the record, log `failed`, remove that repository's entry, and
+     ask the user to fix (a new build from the updated target branch), rerun (a deploy, so their word) or revert,
+     with your recommendation, per `SKILL.md` step 2's question rule. Other repositories' entries stay as they are.
+     The task closes `delivered` once a fix or rerun is verified; after a revert it closes `failed`, and `dropped`
+     only on the user's word.
+4. **Close** only when every required release is verified (or the user has taken it over) and `waiting_on` and
+   `not_before` are empty: go on to `SKILL.md` step 6, outcome `delivered`.
+5. **No release on merge,** or the user takes over watching it: delivery is the merge, as before.
+
 ## Dropped, adopted and unrecorded sessions
 
 - **Dropped task:** close sessions still working or at a dialog as well, once `SKILL.md` step 3 captures what their

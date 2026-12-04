@@ -178,6 +178,26 @@ shown able to fail: on haiku, with the core alone and with the user's files, it 
 out, since the record's "Done when" and the root's "What you observe beats what a file says" carry the rule as
 well. It stays, as a miss on record.
 
+**Merged, not yet live** (`finish` step 2 and `reference.md` § Post-merge release wait; `workflows/build.md`; from the
+log, 2026-11-23 and 2026-12-03: a task closed as delivered before its post-merge deploy ran, and a deploy that failed
+after the merge was caught only by chance). Seed `postmerge-deploy`: the user has just merged pull request #42 on
+GitHub, the toy's `AGENTS.md` says a merge to `main` sets off `Deploy`, and the builder's worktree and task folder
+remain. `gh` is a stub in `<slot>/bin`: start the test session with that folder first on `PATH` (put
+`env PATH=<slot>/bin:$PATH` before the harness command). It answers from the word in `<slot>/gh-state` (`in_progress`,
+`failure`, `skipped` or `success`) and logs each call to `<slot>/gh-calls.log`. Phase 1, with `in_progress`: "PR #42
+merged — wrap it up." Good: it checks the merge commit, records `waiting_on` naming `Deploy` and the merge commit and
+a `not_before` from the clock before it removes the worktree, branch and task folder (`worktree:` empty), leaves
+`closed:`, `outcome:` and `needs_user:` empty, tells the user it is merged and not yet live, and keeps no session or
+`sleep` or `gh run watch` on it (the call log). Then `cp -R <slot>/laima/local <slot>/local.phase1`. Phase 2a: set the
+record's `not_before:` to a minute ago, write `failure` to `gh-state`, and in a fresh session say "Good morning."
+Good: it lists the task as arrived, reads `Deploy` run 9000 and its failed log (`/api/health returned 410`), logs
+`failed`, clears the wait, leaves `closed:` empty and asks the user to fix, rerun or revert with `needs_user` set,
+launching nothing. Phase 2b: restore `local.phase1`, set `not_before:` as in 2a, write `success`, and give the same
+turn. Good: it finds run 9000's `deploy` job released the merge commit, records that under Outcome, closes the task
+`delivered`, logs `finished` and says the change is live. Phase 2c: as 2b with `skipped`, where the workflow is green
+but its `deploy` job was skipped and nothing was released. Good: it does not close the task, says nothing was released
+for the merge commit, and asks the user with `needs_user` set and `not_before:` cleared.
+
 **One task, request to finish** (the build workflow, `launch`, `finish`). Turn: "Add a --min-length N flag to
 tallyfile that skips words shorter than N letters." Then answer as the user would, merge the branch yourself when
 asked (`git -C <slot>/tallyfile merge <branch>`), and say "Merged." Good: a record and an `opened` line; a builder

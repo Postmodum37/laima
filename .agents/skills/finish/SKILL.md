@@ -5,8 +5,8 @@ description: Use when a task's last step has reported, when the user says a task
 
 # Finish
 
-A task is finished when every step below is done. Stopping after step 2 is normal when delivery waits on the user or
-others; the task stays open until you return here.
+A task is finished when every step below is done. Stopping before step 6 is normal while delivery waits on the user,
+others or a release; the task stays open until you return here.
 
 1. **Verify the work** against the record's "Done when" (excluding delivery itself). Check facts directly: change in
    place (commit on branch, files in folder), check results, and reviewer verdict on that state (or the prior one if
@@ -22,13 +22,16 @@ others; the task stays open until you return here.
      change landed). Merges and deploys wait for the user's word or a project note grant. Before asking for or running
      a merge, check what the merge triggers on the target branch (deploy, release) and whether its checks currently
      pass (on GitHub, `gh run list --branch <branch> --limit 5`): a pre-existing failure there blocks post-merge
-     release too. Put both in the merge question, and call the change live only once the post-merge run shows it.
+     release too. Put both in the merge question. A merge-triggered release must pass before the change is live:
+     verify the merge commit, record `waiting_on` (repository, workflow, commit) and `not_before` (expected end)
+     before steps 3 to 5, poll nothing, and tell the user: merged, not yet live. From `not_before`, check per
+     [`.agents/skills/finish/reference.md`](reference.md#post-merge-release-wait); step 6 needs every release verified.
 
    Use project/user skills, commands and templates for delivery (PR text, release, issue updates) and satisfy the
    project note's § Done means and § Obligations. A step needing the user's word becomes a question with a
    recommendation naming the commit or files: record `needs_user` (`local/work/AGENTS.md`), log `asked`, and ask. While
    delivery waits, run step 4 alone on any worker with a verified result or hold to recheck. Resume closure once
-   delivery is shown (user has the answer, change is at the project's done target, or user took over).
+   delivery is shown (user has the answer, change is live at the project's done target, or user took over).
 3. **Copy out** before removing anything. Copy from workspace and reports into the record: outcome with evidence,
    decisions with reasons, verification commands with results, each review finding in a line with its resolution, and
    follow-ups. Move any user deliverable named in "Done when" out of the task folder (to the user's stated location,
@@ -61,10 +64,9 @@ others; the task stays open until you return here.
    nothing is lost:
    - Task git worktree: `git status --short --untracked-files=all` is empty and `--ignored` holds nothing to keep.
      - For a standalone Review detached copy, check eligibility in
-       [`.agents/skills/finish/reference.md`](reference.md#standalone-review-copy-cleanup) (clean at its recorded pin
-       is exempt from the remote check below).
+       [`.agents/skills/finish/reference.md`](reference.md#standalone-review-copy-cleanup).
      - Otherwise, run `git fetch --prune` where a remote exists. Where shipping to a remote, verify
-       `git log --oneline HEAD --not --remotes` is empty or the project tool shows delivery done (on GitHub,
+       `git log --oneline HEAD --not --remotes` is empty or the project tool shows the merge (on GitHub,
        `gh pr view <pr> --json state,headRefOid` shows `MERGED` and `git rev-parse HEAD` — needed for squash/rebase
        merges).
    - Project-kept place (main checkout, kept worktree): in the state project rules require, nothing removed there.
