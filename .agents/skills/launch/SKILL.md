@@ -111,8 +111,9 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
    reviewer which behavior to compare with base without supplying the builder's verdict; for simple changes, the done
    condition suffices.
 6. **Role extras:** the role file's "In the brief" list.
-7. **Their own way:** every skill, command, gate and rule from step 1 by name (project and global rules outrank this
-   brief). Name a skill only if this harness can load it; else give its file path.
+7. **Their own way:** the skills and required gates from step 1 that this task uses, by name, and any rule the worker
+   will not load itself (project and global rules outrank this brief). A rule it loads anyway needs no copy here.
+   Name a skill only if this harness can load it; else give its file path.
 8. **Report:** copy the block below with `<report file>` (`<task folder>/report-<role>.md`), `<message file>`
    (`<task folder>/message-<role>.md`, numbered per step 3), and the multiplexer adapter's § How you learn a session
    finished send block with your literal address and task tag. Check harness adapter § How a worker reports back for
