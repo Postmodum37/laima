@@ -13,39 +13,51 @@ Orca is an Electron agent workspace app backed by a local daemon and driven by `
   `$TERM_PROGRAM` are unset; address `orca_session_id:$ORCA_AGENT_SESSION_ID`, `worktreeId` from `orca agent list
   --json` or `orca worktree ps --agent-wait --json`.
 
-Workers run as a **supervised worker** (`worker-start`: registered workspace, standard `--agent`/`--model`/`--effort`)
-or a **terminal tab** (`terminal create`: unregistered folder, custom argv/resume, pane control). `orchestration send`
-needs a live sender session (`$ORCA_TERMINAL_HANDLE`, `$ORCA_AGENT_SESSION_ID` or `--from`). `*(read, not run)*` marks
-unverified guide/schema facts. Orca ships its own skills (`orca skills list`), so Laima ships none.
+Start task workers as a **supervised worker** (`orca orchestration worker-start`) by default: Orca carries
+readiness, mail, transcripts, follow-ups and teardown. Use a **terminal tab** (`terminal create`) only as § Start a
+task session's fallback. `orchestration send` needs a live sender session
+(`$ORCA_TERMINAL_HANDLE`, `$ORCA_AGENT_SESSION_ID` or `--from`). `*(read, not run)*` marks unverified guide/schema
+facts. Orca ships its own skills (`orca skills list`), so Laima ships none.
 
 ## Start a task session
 
-Where a project uses a new git worktree, Orca creates external managed worktrees under
-`~/orca/workspaces/<repo>/<name>` registered as their own workspaces: run
-`orca worktree create --repo <selector> --name <name> --branch <branch> --base-branch <ref> --no-parent --json`
-before opening a tab (omitting `--activate` keeps the user's view put), or pass `--worktree new-top-level` to
-`worker-start` *(inline creation read, not run)*.
-
-### Supervised worker (registered workspace, standard model/effort)
+### Supervised worker (default)
 
 ```sh
-orca orchestration worker-start --environment local --worktree <workspace-selector> \
+# Task worktree you prepare (launch step 2): ~/orca/workspaces/<repo>/<name>, branch <prefix>/<name>
+orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <name> \
+  [--base-branch <ref>] --agent <agent> --model <model> --effort <level> \
+  --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
+# Registered checkout, worktree or folder project (orca worktree list --json)
+orca orchestration worker-start --environment local --worktree <id:<repoId>::<path>|folder:<id>> \
   --agent <agent> --model <model> --effort <level> \
-  --task-title "<name>" --spec-file "<brief-file>" --keep-open --json
+  --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
 ```
 
-- `--environment local` pins locally (`--on <server>` for paired server *(read, not run)*). `--agent` is `claude`,
-  `codex` or `antigravity` (`--effort` needs `--model`; Codex structured workers run unrestricted, approval `never`).
-- `--worktree`: `current`, `id:<repoId>::<path>`, `path:<dir>`, `new-child` or `new-top-level` (`--name`/`--repo`).
-  `--keep-open` prevents Orca's 2-minute auto-close before `finish` step 4.
-- Record `result.runId`, `taskId`, `dispatchId`, `mode` (`structured`|`terminal`) and `terminal`.
+- `--agent` (`claude`, `codex` or `antigravity`), `--model` and `--effort` (needs `--model`) replace harness argv.
+  Surface and permission mode follow Orca's settings for new agent tabs (no flag); under full access, Antigravity
+  runs `agy acp --dangerously-skip-permissions` and Codex runs unrestricted, approval `never`. `worker-show --full`
+  shows `startOptions.mode` (surface) and `launch.effective`.
+- Creation flags (`--name`, `--repo`, `--base-branch`, `--display-name`, `--comment`, `--setup`) are refused on an
+  existing selector. For an exact branch name, run `orca worktree create --repo id:<repoId> --name <name> --branch
+  <branch> --base-branch <ref> --no-parent --json` first, check the branch its receipt names, and pass its selector.
+- `--keep-open` prevents Orca's 2-minute auto-close before `finish` step 4.
+- Ready (`launch` step 6) on exit `0` with `result.state: "ready"`. Exit `0` without it is an unobserved start: pending
+  until `worker-show --dispatch <dispatchId> --json` (`state`, `stage`, `waitingOnHuman`) shows the turn accepted or
+  `worker-read` shows the brief; `liveness: "live"` alone is not enough. Record `result.runId`, `taskId`,
+  `dispatchId`, `mode`, `terminal` and `workspace`.
 
-### Terminal tab (custom folder, resume or extra harness flags)
+### Terminal tab (fallback)
+
+Fall back to `terminal create` only for:
+1. An unregistered folder, or a task folder where a registered workspace would load the wrong instructions.
+2. Harness argv it lacks: a second folder, resume by session id, MCP disables, or another permission/sandbox mode.
+3. Custom environment variables on the launch.
+4. A split helper pane or a typed-only first command (`launch` step 4).
+5. A detached worktree made outside Orca and absent from `orca worktree list --json`.
 
 Open a background tab (no `--focus`) in a registered workspace
-([registered workspace](orca/gotchas.md#every-terminal-belongs-to-a-registered-workspace)): project checkout
-(`orca worktree list --json` / `worktree ps --json`, `id:<repoId>::<path>`), else a registered folder workspace (e.g.
-your own).
+([registered workspace](orca/gotchas.md#every-terminal-belongs-to-a-registered-workspace)), e.g. your own.
 
 ```sh
 orca terminal create --worktree <workspace-selector> --title "<name> [laima task=<task-id>]" \
@@ -57,12 +69,11 @@ orca terminal create --worktree <workspace-selector> --title "<name> [laima task
   ([`exec` exit](orca/gotchas.md#exec-in---command-drops-the-tab-and-loses-non-zero-exit-codes)). Pass the brief path.
 - Put `<name>` (`launch` step 4) before `[laima task=<task-id>]` on the tab title
   ([`paneTitle` loss](orca/gotchas.md#panetitle-can-be-lost-at-creation-or-cleared-by-an-agent-turn)).
-- Record `result.terminal.{handle, tabId, paneKey, worktreeId, processId}` (`terminal show` omits `processId` and
-  `paneKey`). Check `--screen` (§ Read a session) to verify harness and folder.
+- Record `result.terminal.{handle, tabId, paneKey, worktreeId, processId}`. Check `--screen` (§ Read a session).
 
-For live `processId` argv checks, `worker-start --terminal` attachment or shell wrappers, read
-[`orca/reference.md`](orca/reference.md#terminal-tab-details). For split helper panes, sidebar cards/PR links or
-adoption, read [`orca/reference.md`](orca/reference.md#split-panes-sidebar-cards-and-adoption).
+For `processId` argv checks, `worker-start --terminal` or shell wrappers, read
+[`orca/reference.md`](orca/reference.md#terminal-tab-details); for split panes, sidebar cards/PR links or adoption,
+[`orca/reference.md`](orca/reference.md#split-panes-sidebar-cards-and-adoption).
 
 ## See all sessions
 
@@ -95,11 +106,10 @@ Run `orca terminal list --json` unfiltered to see untagged user terminals. `work
 | `orphaned: true` | Async `--tab` teardown or detached PTY; recheck after a couple of seconds |
 | Handle absent from `terminal list` | Closed, exited via `exec`, or sleeping (`agent list` may still list sleeping done agents *(read, not run)*) |
 
-For zero-token live usage before a launch (`launch` § Which harness, model and effort), run `orca account list --json`:
-`.result.rateLimits.claude` (5h, weekly, `extraUsage`) and `.result.rateLimits.codex` (5h, weekly,
-`rateLimitResetCredits`) return immediately; `.result.rateLimits.antigravity` (`session`, `weekly` and per-group
-`buckets`) returns when Orca's opt-in Antigravity meter is enabled (Settings -> Accounts -> Antigravity), else read
-`adapters/harnesses/agy.md` § Remaining usage.
+For zero-token live usage before a launch (`launch` § Which harness, model and effort), read `.result.rateLimits`
+from `orca account list --json`: `claude` and `codex` (5h, weekly) always, `antigravity` (`session`, `weekly`,
+`buckets`) only with Orca's opt-in meter (Settings -> Accounts -> Antigravity), else `adapters/harnesses/agy.md`
+§ Remaining usage.
 
 ## Waiting on the user
 
@@ -113,45 +123,32 @@ text, read [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-au
 
 From the worker's report via Orca mail.
 
-- **Supervised workers (`worker-start`):** Orca injects `ask` and `worker_done`; tell the worker to write its report
-  file and finish with `worker_done` (`--outcome succeeded|failed`). Consume via `orca orchestration check --json` (or
-  act on the inline wake in a native chat *(idle push wake read, not run)*).
-- **Plain terminal workers (`terminal create`):** copy the block for your surface with your literal address (a shell
-  variable would expand to the worker's own session).
-
-When Laima runs in an **Orca terminal** (literal handle from `echo "$ORCA_TERMINAL_HANDLE"`):
+- **Supervised workers (`worker-start`):** the preamble's `ask` and `worker_done` are already addressed to you. Copy
+  this block; in an Orca terminal, prepend the check in
+  [`orca/reference.md`](orca/reference.md#supervised-worker-reporting-to-an-orca-terminal):
 
 ```
-Before each send, run:
-    orca terminal read --terminal <Laima's handle> --screen --json
-Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
-the prompt, no picker or dialog open, and no shell prompt showing. If a draft, picker, dialog or shell is visible,
-wait 30 seconds as a command of its own (`sleep 30` or your harness's timer) and recheck, up to 30 times. If her
-prompt never clears or stays unclear, stop and leave the report file for her.
-The send:
-    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
-Write the message file first; a missing file stops the command before anything is sent. Confirm `"ok": true` in
-the JSON output (the warning about a live terminal-only mailbox is expected). If the warnings say delivery is
-queued/held because Orca could not notify the agent yet, leave the report file and stop — Orca holds the mail
-for Laima; do not resend or fall back to `orca terminal send`.
+Write the message file first. Send it using the `worker_done` command from your Orca preamble with
+`--body-file '<message file>'`, `--outcome succeeded` and `--json` (use `--outcome failed` only if you
+could not finish; finished work with bugs or open questions is `succeeded`). If blocked mid-task on a
+decision before finishing, use the `ask` command from your preamble with `--json` instead of
+`worker_done`, with the decision and the message file's path in `--question`, then end your turn; Orca
+wakes you with the answer. Confirm `"ok": true` in the JSON output; on a refusal, follow the recovery
+it prints. Then stop.
 ```
 
-When Laima runs in an **Orca native chat** (literal address `orca_session_id:<value of $ORCA_AGENT_SESSION_ID>`):
-
-```
-Write the message file first; a missing file stops the command before anything is sent. Send:
-    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
-Confirm `"ok": true` in the JSON output. If the send fails or warns delivery is held, leave the report file and
-stop — do not resend or fall back to `orca terminal send`.
-```
+- **Plain terminal workers (`terminal create`):** copy the block for your surface from
+  [`orca/reference.md`](orca/reference.md#report-blocks-for-plain-terminal-workers) with your literal address (a
+  shell variable would expand to the worker's own session).
 
 In an Orca terminal, Orca wakes you with `You have 1 orchestration message. Run orca orchestration check --terminal
 <handle>.` Run `check` (marks batch handled) and read both body and report file; return any user draft submitted ahead
 of the wake ([draft gotcha](orca/gotchas.md#an-orchestration-wake-submits-a-draft-at-a-terminal-prompt)). In a native
-chat, idle mail delivers inline (already consumed, so a follow-up `check` is empty), and `orca orchestration check
---json` consumes unread mail anytime. End your turn to receive reports; never foreground-wait. On a missing report,
-check `orca orchestration check --peek --json`, the report file (`launch` step 7), and `worker-read` or `--screen`.
-For a session that will not report (`orca terminal wait`), read
+chat, mail delivers inline, idle (Antigravity lead) or mid-turn (Claude Code lead), already consumed so a follow-up
+`check` is empty; `orca orchestration check --json` consumes unread mail anytime.
+End your turn to receive reports; never foreground-wait. On a missing report, check `orca orchestration check --peek
+--json`, the report file (`launch` step 7), and `worker-read` or `--screen`. For a session that will not report
+(`orca terminal wait`), read
 [`orca/reference.md`](orca/reference.md#non-reporting-wait-history-paging-and-session-search).
 
 ## What you are not told
@@ -178,22 +175,24 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
   orca orchestration send --to dispatch:<dispatchId> --subject '<topic>' --body-file '<file>' --json
   ```
   On a settled worker, this starts a `follow_up` and returns a new `result.dispatchId`; record it because custody moves
-  to it ([supervised release](orca/gotchas.md#native-chat-tabs-have-no-cli-close-command)).
+  to it ([supervised release](orca/gotchas.md#native-chat-tabs-have-no-cli-close-command)). Answer a worker's `ask`
+  with `orca orchestration reply --id <message_id> --body-file '<file>' --json`.
 - **Direct prompt into a worker terminal:** check `--screen` first (expected harness, no dialog/picker or user draft):
   ```sh
   orca terminal send --terminal <handle> --text '<text>' --enter --wait-submit 10 --json
   ```
-  Bracketed-pastes, waits for render quiet before Enter, refuses on `agent_prompt_blocked`, and returns
-  `result.send.prompt.stages` (`["input_accepted", "turn_started"]` proves the turn began, not that the intended result
-  landed) plus `requestId` for `--retry-request <id>` after an ambiguous transport error. Right after confirming an
-  `agy` trust prompt, `--wait-submit` can still report `observation: "permission"` even though the turn started: check
-  `--screen` before retrying. Pass long content as a file path.
-- **Structured mail (peer terminal, native chat, or Orca bot):**
+  It refuses on `agent_prompt_blocked`; `result.send.prompt.stages` of `["input_accepted", "turn_started"]` proves
+  the turn began, not that the result landed. For retries and the `agy` trust-prompt case, read
+  [`orca/reference.md`](orca/reference.md#direct-prompt-sends).
+- **Structured mail (peer terminal or native chat):**
   ```sh
-  orca orchestration send --to <handle|orca_session_id:id|bot:name> --subject '<topic>' --body-file '<file>' --json
+  orca orchestration send --to <handle|orca_session_id:id> --subject '<topic>' --body-file '<file>' --json
   ```
   Never mail a terminal whose agent has exited
   ([held mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
+- **Orca bot (a helper the user runs):** read its chats, automation runs and items first (no tokens, wakes nothing);
+  mail it (`--type question` or `--type handoff`) only when that leaves the need open.
+  Commands: [`orca/reference.md`](orca/reference.md#helper-bots).
 
 ## Close a session
 
@@ -206,9 +205,11 @@ Run with the latest recorded `dispatchId` (including any `follow_up`):
 ```sh
 orca orchestration worker-release --dispatch <dispatchId> --json
 ```
-Closes directly launched chats/terminals and archives transcript (`worker-stop --dispatch <dispatchId> --json` stops an
-unsettled worker *(read, not run)*). If attached to an external `--terminal`, `worker-release` leaves it `retained`;
-close it below.
+Closes launched chats/terminals and archives the transcript (`worker-read` still works). Stop an unsettled worker
+with `worker-stop --dispatch <dispatchId> --json` first; it stays `terminalState: "retained"` until released.
+An external `--terminal` stays open after release; close it below. In `finish` step 5, remove an Orca-created task
+worktree with `orca worktree rm --worktree <selector> --delete-branch --json`; a branch Orca cannot prove merged
+(e.g. squash-merged) stays, for `git branch -D` once step 5 proves it landed.
 
 ### Terminal tab (`terminal create`)
 

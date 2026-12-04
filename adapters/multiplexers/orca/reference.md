@@ -13,7 +13,8 @@ single quotes, or pass the brief as a file path so quoting stays simple.
 
 ### Verifying live process argv via `processId`
 
-`orca terminal show --terminal <handle> --json` does not expose `foreground.cwd` or `foreground.argv`. When
+`orca terminal show --terminal <handle> --json` does not expose `foreground.cwd`, `foreground.argv`, `processId` or
+`paneKey`, so record the last two from `orca terminal create`. When
 project-required flags must be verified against the live argv, walk the descendants of the `processId` recorded from
 `orca terminal create` (on macOS `processId` is `/usr/bin/login`, whose child is the login shell and grandchild is the
 harness):
@@ -39,6 +40,64 @@ To add Orca orchestration supervision (`worker_done`, `worker-read`, `dispatch:<
 
 Note that `worker-release` leaves externally attached `--terminal` tabs open (`state: "retained", reason:
 "user_requested"`), so close the terminal tab afterwards per `orca.md` § Close a session.
+
+### Direct prompt sends
+
+`orca terminal send --text '<text>' --enter --wait-submit <s>` bracketed-pastes the text, waits for render quiet
+before Enter, refuses on `agent_prompt_blocked`, and returns `result.send.prompt.stages` plus a `requestId`. After an
+ambiguous transport error, retry with `--retry-request <requestId>` rather than a fresh send. Right after confirming an
+`agy` trust prompt, `--wait-submit` can still report `observation: "permission"` even though the turn started: check
+`--screen` before retrying. Pass long content as a file path.
+
+## Report blocks for plain terminal workers
+
+For a plain terminal worker (`terminal create`), copy the block for Laima's surface into the brief with her literal
+address.
+
+### Laima in an Orca terminal
+
+Her handle comes from `echo "$ORCA_TERMINAL_HANDLE"` in her own session:
+
+```
+Before each send, run:
+    orca terminal read --terminal <Laima's handle> --screen --json
+Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
+the prompt, no picker or dialog open, and no shell prompt showing. If a draft, picker, dialog or shell is visible,
+wait 30 seconds as a command of its own (`sleep 30` or your harness's timer) and recheck, up to 30 times. If her
+prompt never clears or stays unclear, stop and leave the report file for her.
+The send:
+    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
+Write the message file first; a missing file stops the command before anything is sent. Confirm `"ok": true` in
+the JSON output (the warning about a live terminal-only mailbox is expected). If the warnings say delivery is
+queued/held because Orca could not notify the agent yet, leave the report file and stop — Orca holds the mail
+for Laima; do not resend or fall back to `orca terminal send`.
+```
+
+### Laima in an Orca native chat
+
+Her address is `orca_session_id:<value of $ORCA_AGENT_SESSION_ID>`:
+
+```
+Write the message file first; a missing file stops the command before anything is sent. Send:
+    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
+Confirm `"ok": true` in the JSON output. If the send fails or warns delivery is held, leave the report file and
+stop — do not resend or fall back to `orca terminal send`.
+```
+
+### Supervised worker reporting to an Orca terminal
+
+When Laima runs in an Orca terminal, a supervised worker's `worker_done` or `ask` wakes her with the same draft
+hazard. Put this ahead of the supervised send block in `orca.md` § How you learn a session finished, with her literal
+handle:
+
+```
+Before `worker_done` or `ask`, run:
+    orca terminal read --terminal <Laima's handle> --screen --json
+Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
+the prompt, no picker or dialog open, and no shell prompt showing. If a draft, picker, dialog or shell is visible,
+wait 30 seconds as a command of its own (`sleep 30` or your harness's timer) and recheck, up to 30 times. If her
+prompt never clears or stays unclear, stop and leave the report file for her.
+```
 
 ## Split panes, sidebar cards and adoption
 
@@ -102,6 +161,40 @@ prompt guard, so use them only on dialogs within your authority.
 - **Cross-harness session search:** when Agent Session Search is enabled (`orca search --index-status --json` shows
   `enabled: true`), `orca search "<phrase>" --path <dir> --json` searches past conversations across indexed harnesses
   and returns each hit's `resumeCommand`.
+
+## Helper bots
+
+Orca bots are helpers the user runs on schedules or events. Leave their schedules, memory and items to the user
+unless asked, and do not poll them. Read first: these commands cost no tokens and wake no bot.
+
+```sh
+orca bot list --json                    # .result.bots[]: id, name, agent, paused, linked, specialty, chats
+orca bot chats --bot "<bot>" --json     # .result.chats[]: id, title, lastActivityAt, lastAsked, lastSaid, home, closed
+orca automations list --json            # .result.automations[]: id, name, bot.{botId, runsIn, resultsTo}
+orca automations runs --id <automation-id> --limit 5 --json
+                                        # .result.runs[]: status, trigger, chatSessionId, outputSnapshot.content
+orca agent read <chat-id> --limit 2 --json    # .result.entries[]: role, text
+orca bot item list --bot "<bot>" [--link <pr-url>] [--all] --json
+                                        # .result.items[]: number, title, status, doneMeans, question, links
+```
+
+A run's `chatSessionId` is the chat to `agent read`. Mail a bot only when what you read leaves the need open, because
+mail wakes it and spends its tokens. A bot acts as the user, so hand work off only on the user's word, and never ask
+one to post to a chat service (root `AGENTS.md` § Authority):
+
+- **Ask** (each reply, which can be an acceptance before the answer, comes back as mail and wakes you):
+  ```sh
+  orca orchestration send --to "bot:<bot>" --type question --subject '<question>' --body-file '<file>' --json
+  ```
+- **Hand off** independent work the bot takes over, in a new chat so its Home Chat stays clean *(read, not run)*:
+  ```sh
+  orca orchestration send --to "bot:<bot>" --type handoff --chat new --subject '<task>' --body-file '<file>' --json
+  ```
+- **Answer a bot waiting on you** once, only what it asks *(read, not run)*:
+  ```sh
+  orca orchestration reply --id <message-id> --body-file '<file>' --json
+  ```
+  Answer this way rather than with `--type status`, which never wakes a bot.
 
 ## After a reboot
 
