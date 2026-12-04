@@ -35,8 +35,12 @@ others or a release; the task stays open until you return here.
 3. **Copy out** before removing anything. Copy from workspace and reports into the record: outcome with evidence,
    decisions with reasons, verification commands with results, each review finding in a line with its resolution, and
    follow-ups. Move any user deliverable named in "Done when" out of the task folder (to the user's stated location,
-   else `local/` or the record) and record its final path. Done when the record stands on its own without transcripts
-   or workspace and no deliverable remains in the task folder.
+   else `local/` or the record) and record its final path. Read each brief against what its worker did: where the
+   worker asked, misread, redid or went beyond the ask over something the brief could have settled, add a `lesson:`
+   with the brief's words, what happened and the wording that would have settled it. The brief goes with the task
+   folder in step 5, so this is the one chance to learn from it. Done when the record stands on its own without
+   transcripts or workspace, each brief has been read against its worker's reports, and no deliverable remains in
+   the task folder.
 4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts; give the user a
    usable synthesis before closing a final result or decision, or preserve and hand an intermediate result to the
    verified next owner. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until
