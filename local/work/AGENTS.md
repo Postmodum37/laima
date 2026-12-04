@@ -55,14 +55,12 @@ What happened, with evidence: commands and their results, and where the change i
   `needs_user` set. When the user defers or parks a task's remaining decision (`not_before` or a `parked:` line in
   Follow-ups), record the deferral and clear `needs_user:` in the same edit, setting it again only when re-asked
   after its date or trigger arrives (`open-tasks --needs-user` also skips future `not_before` and `parked:` records).
-  When the user defers or parks one choice in a batch while another choice on the same record stays actionable, move
-  the deferred choice to a linked open follow-up record (with its `not_before` or `parked:` line and empty
-  `needs_user:`) and keep only the still-actionable choices in the original record's cue without adding the deferral
-  marker there, so the active sibling stays visible. When a choice with its own deadline in `due` is answered or
-  moved to a linked follow-up, carry any choice-specific `due` to the follow-up and recompute `due` on the original
-  record from any task-wide deadline or remaining choice (clearing `due:` if none remains). A missing field also
-  means no pending decision. Use an open follow-up record when the parent has closed or the decision needs to outlast
-  its closure.
+  A deferral marks the whole record, so when one choice in a batch is deferred while another stays actionable,
+  move the deferred one, with its own deadline and the deferral marker, to a linked open follow-up record. Each
+  time a choice is answered or moved, recompute `due` from what is left (task-wide deadlines and the remaining
+  choices' own), clearing it when nothing is, and keep `needs_user` true for the choices left. A missing field also
+  means no pending decision. Use an open follow-up record when the parent has closed or the decision needs to
+  outlast its closure.
 - **A date or a wait is a field,** so that it can be listed: `.agents/skills/wrap-up/scripts/open-tasks` prints
   the open records as overdue, due today, arrived, open, waiting or later, and no written list of them is kept.
   Use `waiting_on` for a real dependency outside the user's decisions. A wait gets a `not_before` for the next
