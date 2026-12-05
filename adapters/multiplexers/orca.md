@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.287
+Version checked: Orca 1.4.290
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -109,8 +109,8 @@ Run `orca terminal list --json` unfiltered to see untagged user terminals. `work
 
 For zero-token live usage before a launch (`launch` § Which harness, model and effort), read `.result.rateLimits`
 from `orca account list --json`: `claude` and `codex` (5h, weekly) always, `antigravity` (`session`, `weekly`,
-`buckets`) only with Orca's opt-in meter (Settings -> Accounts -> Antigravity), else `adapters/harnesses/agy.md`
-§ Remaining usage.
+`buckets`) while Orca's Antigravity meter is on (the default since 1.4.288; Settings -> Accounts -> Antigravity), else
+`adapters/harnesses/agy.md` § Remaining usage.
 
 ## Waiting on the user
 
