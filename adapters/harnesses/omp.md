@@ -138,6 +138,9 @@ ones included *(read, not run)*.
   server that ignores the sent field keeps reasoning while the session records `off`. Check the reply for a
   reasoning stream when off seems ignored.
 - **Helper models are separate.** `--model` sets the main model only. OMP's helper roles (`smol`, `slow`, `plan`,
-  `task`) and auxiliary calls keep their own assignments, which may point at a cloud provider *(read, not run)*. When
-  a task must stay local, those roles need pinning in the agent directory or a profile first.
+  `task`, `commit`, `memory` and the rest of `modelRoles`) and auxiliary calls keep their own assignments, which may
+  point at a cloud provider *(read, not run)*. When a task must stay local, pin every chat role in the agent
+  directory's `config.yml` and turn off memory, web search, model fallback and the judge (`local/Laima/setup.md`
+  says where it is set). Orca's launch takes no profile or environment, so a profile reaches only terminal sessions.
+  `defaultThinkingLevel` takes `minimal` to `max`: `off` there falls back to `high`, so put `:off` on the role.
 - `/exit` ends an interactive session *(read, not run)*; release a supervised Orca worker through Orca.
