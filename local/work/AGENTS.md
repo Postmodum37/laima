@@ -21,7 +21,7 @@ outcome:
 branch:             # where the project uses them; one per repository when the task changes several; the same for pr
 pr:
 worktree:           # a worktree or copy made for this task alone, while it exists; one per repository when the task changes several
-sessions: []        # each "claude:<session id>", "codex:<session id>" or "agy:<session id>"
+sessions: []        # each "claude:<session id>", "codex:<session id>", "agy:<session id>" or "omp:<session id>"
 source: <where the ask came from: the user, an issue link, a follow-up of [[other-id]]>
 ---
 ## Asked

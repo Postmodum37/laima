@@ -34,9 +34,10 @@ orca orchestration worker-start --environment local --worktree <id:<repoId>::<pa
   --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
 ```
 
-- `--agent` (`claude`, `codex` or `antigravity`), `--model` and `--effort` (needs `--model`) replace harness argv.
-  Surface and permission mode follow Orca's settings for new agent tabs (no flag); under full access, Antigravity
-  runs `agy acp --dangerously-skip-permissions` and Codex runs unrestricted, approval `never`. `worker-show --full`
+- `--agent` (`claude`, `codex`, `antigravity` or `omp`), `--model` and `--effort` (needs `--model`) replace harness
+  argv. Surface and permission mode follow Orca's settings for new agent tabs (no flag); under full access,
+  Antigravity runs `agy acp --dangerously-skip-permissions`, Codex runs unrestricted, approval `never`, and OMP runs
+  `omp acp` (`adapters/harnesses/omp.md` § Launch with a brief). `worker-show --full`
   shows `startOptions.mode` (surface) and `launch.effective`.
 - Creation flags (`--name`, `--repo`, `--base-branch`, `--display-name`, `--comment`, `--setup`) are refused on an
   existing selector. For an exact branch name, run `orca worktree create --repo id:<repoId> --name <name> --branch

@@ -8,8 +8,8 @@ an adapter for each supported tool. Open your harness in this folder, inside you
 session becomes Laima. You tell her what you want; she hands it to worker sessions in your projects, follows each
 task until it is delivered, comes back to you only for decisions, and keeps what she learns about you and your
 projects in a private vault on your machine. Most of that work is code; research and a knowledge base run the
-same way. The harnesses she works with are Claude Code, Codex CLI and Antigravity CLI, and the multiplexers
-Herdr, Rex, cmux and Orca; Requirements, below, says what each has run as.
+same way. The harnesses she works with are Claude Code, Codex CLI, Antigravity CLI and OMP (for local or other
+providers' models), and the multiplexers Herdr, Rex, cmux and Orca; Requirements, below, says what each has run as.
 
 The name is the Baltic goddess of fate and good fortune; in Lithuanian it is kin to *laimė*: luck, happiness.
 
@@ -76,6 +76,7 @@ She is built on four goals:
 | [Claude Code](https://claude.com/product/claude-code) · [adapter](adapters/harnesses/claude-code.md) | The main lead during the week on Herdr, with Claude Code and Codex workers. Earlier request-to-finish fixtures on all three multiplexers. | Project-specific skills and permission choices follow your setup. |
 | [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | Workers and scoped live lead use on Herdr, including receipt of a Claude Code worker's report after a lead switch. Earlier lead fixtures exercised a full task. | One early lead fixture duplicated worker steps. Vault-first startup was checked with memories off. Chooser and delivery behavior vary with the prompt and multiplexer. |
 | [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker launches and reports, and plain-`agy` lead sessions in Orca Chat (startup orientation, authoring, worker launches and `finish`). | Default-permission path remains unverified. Read the adapter's consumer-plan note. |
+| [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | A supervised worker launch and report in Orca on a local OpenAI-compatible model. | Worker use only; lead use, plain-terminal launch and resume are unverified. A local model is weaker than a flagship at hard reasoning. |
 | [Herdr](https://github.com/herdrdev/herdr-app) and [herdr-core](https://github.com/herdrdev/herdr-core) · [adapter](adapters/multiplexers/herdr.md) | The suggested starting point and the host for the workweek. Earlier request-to-finish and dialog fixtures. | A clear prompt can receive a report during work. Check actual receipt, especially with Codex Side chat or a picker. |
 | Rex · [macOS beta access](https://www.superlogical.com/rex/docs/installation) · [adapter](adapters/multiplexers/rex.md) | Earlier task and adapter smoke tests, including a request-to-finish fixture with a Claude Code lead. | Sends type into the prompt. A picker can take the submit key. Codex can leave sent text in its input, so check the screen before another Enter. |
 | [cmux](https://github.com/manaflow-ai/cmux) · [adapter](adapters/multiplexers/cmux.md) | Earlier task and adapter smoke tests, including a request-to-finish fixture with a Claude Code lead. | Start inside a cmux terminal under its default policy. A message can queue at a dialog or leave an idle Codex waiting. |
