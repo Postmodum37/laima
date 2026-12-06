@@ -109,8 +109,8 @@ Run `orca terminal list --json` unfiltered to see untagged user terminals. `work
 
 For zero-token live usage before a launch (`launch` § Which harness, model and effort), read `.result.rateLimits`
 from `orca account list --json`: `claude` and `codex` (5h, weekly) always, `antigravity` (`session`, `weekly`,
-`buckets`) while Orca's Antigravity meter is on (the default since 1.4.288; Settings -> Accounts -> Antigravity), else
-`adapters/harnesses/agy.md` § Remaining usage.
+`buckets`) while Orca's "Antigravity usage" switch is on (on by default; Settings -> Appearance in Orca 1.4.292).
+With it off, `antigravity.status` reads `unavailable`: use `adapters/harnesses/agy.md` § Remaining usage instead.
 
 ## Waiting on the user
 
