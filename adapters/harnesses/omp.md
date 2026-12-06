@@ -143,6 +143,7 @@ ones included *(read, not run)*.
   assigns each role; `models.offline` (or `models.noJudge` and `models.noSpotlight` alone) keeps judge, Spotlight and
   image helper calls on the session's provider; `retry.modelFallback` and `contextPromotion` can move a session to
   another model. Which of these a user sets is their policy (`local/Laima/setup.md`). Orca's launch takes no profile
-  or environment, so a profile reaches only terminal sessions. `defaultThinkingLevel` takes `minimal` to `max`: `off`
-  there falls back to `high`, so put `:off` on the role.
+  or environment, so a profile reaches only terminal sessions. `defaultThinkingLevel` takes `minimal` to `max` and
+  reads `off` as `high`; a role's model takes a level suffix, and `<provider>/<id>:off` turns that role's thinking
+  off *(read, not run)*.
 - `/exit` ends an interactive session *(read, not run)*; release a supervised Orca worker through Orca.
