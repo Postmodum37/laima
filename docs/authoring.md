@@ -207,7 +207,9 @@ names. Core is written to be published; the rest of `local/` never leaves the ma
 - It names no person, employer, project or repository of the user's, and no path that exists on one machine only, such
   as a home directory or a workspace folder. Write "the user", and paths relative to the Laima folder.
 - Every line would be true for a stranger who cloned the repository. A line true only for this user moves to `local/`,
-  into the file that owns it.
+  into the file that owns it. So does a choice written as guidance ("turn X off", "always use Y") where a stranger
+  could choose otherwise, such as the setup you just made for this user: the core says what each setting or option
+  does, and which one the user picks goes in `local/Laima/setup.md` or `user.md`, where the core line may point.
 - Examples use invented names and IDs.
 - A workflow, role or skill that only this user needs is local. See `local/Laima/AGENTS.md` § The user's own
   workflows, roles and skills for where it goes. Its checklist here applies except for the lines that keep a core
