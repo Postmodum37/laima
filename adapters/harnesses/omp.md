@@ -140,10 +140,11 @@ ones included *(read, not run)*.
 - **Helper models are separate.** `--model` sets the main model only. OMP's helper roles (`smol`, `slow`, `plan`,
   `task`, `commit`, `memory` and the rest of `modelRoles`) and auxiliary calls keep their own assignments, which may
   point at another provider *(read, not run)*. The agent directory's `config.yml` decides where they go: `modelRoles`
-  assigns each role; `models.offline` keeps helper calls (judge, Spotlight, image and speech) on the session's provider,
-  and `models.noJudge` or `models.noSpotlight` does so for that one kind; `retry.modelFallback` and `contextPromotion`
-  can move a session to another model. Which of these a user sets is their policy (`local/Laima/setup.md`). Orca's
-  launch takes no profile or environment, so a profile reaches only terminal sessions. `defaultThinkingLevel` takes
-  `minimal` to `max` and reads `off` as `high`; a role's model takes a level suffix, and `<provider>/<id>:off` turns
-  that role's thinking off *(read, not run)*.
+  assigns each role; `models.offline` keeps helper calls (judge, Spotlight, image and speech) and web search on the
+  session's provider, so web search fails where that provider has no search backend, and `models.noJudge` or
+  `models.noSpotlight` does so for that one kind; `retry.modelFallback` and `contextPromotion` can move a session to
+  another model. Which of these a user sets is their policy (`local/Laima/setup.md`). Orca's launch takes no profile or
+  environment, so a profile reaches only terminal sessions. `defaultThinkingLevel` takes `minimal` to `max` and reads
+  `off` as `high`; a role's model takes a level suffix, and `<provider>/<id>:off` turns that role's thinking off *(read,
+  not run)*.
 - `/exit` ends an interactive session *(read, not run)*; release a supervised Orca worker through Orca.
