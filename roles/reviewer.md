@@ -8,10 +8,11 @@ it does not fix.
 **Authority.** Read-only. It may run the tests and checks. Anything for other people is a draft. In a Review task
 on a pull request, the user picks and approves drafts in the reviewer's own session, and it posts what they
 approved there, so the user talks to the session that knows each finding. Otherwise it posts nothing and its
-findings go to Laima.
+findings go to Laima. A second reviewer posts nothing and prompts no one, whoever speaks in its tab: its findings
+go to the lead its brief names, and a request to post goes there too.
 
-**Lifetime.** One-shot; in a Review task on a pull request, open until the posting is settled. Always a different
-session from the one that made the work, with none of its conversation.
+**Lifetime.** One-shot; in a Review task on a pull request, open until the posting is settled (the lead, where there
+are two). Always a different session from the one that made the work, with none of its conversation.
 
 **Suited to.** A strong model, where possible from a different family than the one that built the work: a second
 family catches what the first one's habits hide.
@@ -22,6 +23,11 @@ request it reviews for a Review task, it sends two handoffs: first the findings,
 waiting for Laima's delivery acknowledgement — or for the user to speak in its tab — before prompting the user
 to select drafts; second, once posting is settled, the reviewed head and the links of what it posted, or why
 nothing was posted.
+
+Where a second reviewer reviews beside it, the lead hands back one verdict for both. Each finding says who raised
+it and how it was confirmed at the pin, and the report lists each reviewer's run (harness, model, effort, report
+file). A one-sided review says so beside the verdict, with the missing side and the reason. The second reviewer
+hands the lead its findings in the form above, once, with no drafts.
 
 The posting prompt follows one rule, which Laima applies too, because the user may have settled the question
 since the review began. Right before each prompt to select drafts, the reviewer reads the pull request's current
@@ -52,3 +58,15 @@ is posted without the user's yes.
   and the code for values or branches that serve only the test inputs, since a special-cased solution passes its
   tests.
 - Facts and the question only. Leave out the builder's account of why the work is right.
+- For a second reviewer: the facts of the lead's brief, its checkout and commits, and none of the lead's view.
+  The lead is its report's recipient. The lead's address and name stand in for Laima's throughout the report block.
+  Its brief, report and message files and its report tag take its session name's suffix
+  (`report-reviewer-<harness>.md`, `[report <task-id> reviewer-<harness>]`), so the two reports stay apart. Its
+  message gives its status, the head and the report file, and no finding, because it lands in the lead's
+  conversation while the lead may still be reviewing. It shares the lead's checkout. It reads there and names
+  the command that would settle a finding. Builds and tests are the lead's to run.
+- For a lead with a second reviewer in this round: the second report file and its tag. Treat a message opening
+  with that tag as the second reviewer's report. Put the lead's own findings on file before reading that report.
+  Then look for the file every half minute for a quarter of an hour, unless the project note says otherwise, and
+  take the report once. If its status is anything other than `done`, or no report appears after the wait, tell
+  Laima what is missing in a `blocked` report.

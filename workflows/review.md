@@ -9,6 +9,20 @@ a plan or a design document. A review that is a step of a Build task belongs to 
    two pull-request handoffs (findings ready, then posting settled), telling the reviewer to send its findings
    to Laima and wait for her acknowledgement — or for the user to speak in its tab — before prompting the user
    to select drafts.
+
+   **On two providers,** when `local/Laima/setup.md` § Roles or the user asks for it, Laima launches two reviewers on
+   one review checkout (`launch` step 2), a **lead** and then a **second reviewer** on the other provider. Both briefs
+   name that checkout and the same head and base commits (`roles/reviewer.md` § In the brief says what each brief
+   adds). Laima starts both herself and writes the second brief from the same facts, because a reviewer briefed by
+   another returns its frame, and a session she started is one the user can watch and answer. The second reviewer
+   reports to the lead, and the lead to Laima. Posting authority and the two handoffs go in the lead's brief only,
+   and "the reviewer" in step 2 is the lead. After she has delivered the findings to the user, she checks that the
+   lead's report lists the second report and that it is on file, or that the verdict is marked one-sided, then
+   releases the second reviewer (`finish` step 4).
+
+   When a provider is running short, or the second reviewer cannot finish, the review runs **one-sided**. Laima
+   tells the lead, the verdict says which side is missing and why, and she offers the user that side later. For a
+   lead that reports the second report missing, Laima checks the second reviewer's session (`launch` step 7).
 2. **On a pull request,** Laima tells the user, when it starts, that the reviewer's session is where they talk
    over and approve its drafts, and keeps the task open. On the first handoff she delivers the verdict,
    findings, recommendation and report link to the user in her own conversation first; receipt of a worker
@@ -33,4 +47,6 @@ user's yes there, or the user's own.
 
 **Done when** the user has the findings and, on a pull request, the reviewer has reported the posting outcome
 for the head it reviewed, shown on the pull request. Outcome `answered`. A re-review after new commits is a new
-step in the same task while it is open, and a new task after it closed.
+step in the same task while it is open, and a new task after it closed. On two providers, the lead reviews the delta.
+Laima launches a second reviewer for the delta when it changes logic or the user asks, records which, and numbers
+the round's briefs and reports (`launch` step 3), so the lead waits for this round's report.

@@ -116,8 +116,8 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
    Name a skill only if this harness can load it; else give its file path.
 8. **Report:** copy the block below with `<report file>` (`<task folder>/report-<role>.md`), `<message file>`
    (`<task folder>/message-<role>.md`, numbered per step 3), and the multiplexer adapter's § How you learn a session
-   finished send block with your literal address and task tag. Check harness adapter § How a worker reports back for
-   mode limits.
+   finished send block with your literal address, or that of the recipient the role's "In the brief" names, and task
+   tag. Check harness adapter § How a worker reports back for mode limits.
 
 ```
 When you are done, blocked, or need a decision: first write your full report to <report file>

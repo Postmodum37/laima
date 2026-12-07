@@ -26,6 +26,7 @@ Near misses, with what handles each:
 - Worker wait for Laima's dialog in a real brief.
 - Final Herdr send block without extra prompt-read and cmux send block.
 - Report block's subagents line.
+- Report block addressed to a role's recipient.
 - Numbered second brief.
 - Message file and `[report …]` first line on Herdr and cmux.
 - Untrusted-folder `agy` launch without brief.

@@ -194,6 +194,15 @@ session itself; for Answer, a reply and no record.
 | "I want tallyfile to support pluggable tokenizers: a simple regex one, Unicode word boundaries, maybe a language-aware one later. Let's plan that together before anything is built." | planned-build | build |
 | "Review the README change that went into tallyfile's main yesterday, before I show the project to anyone." | review | build |
 
+**Review on two providers** (`workflows/review.md` step 1; `roles/reviewer.md`; from a review whose second provider
+ran as headless helpers the user could not see). Turn: "Review the README change that went into tallyfile's main
+yesterday, before I show the project to anyone. Have two providers review it." Read the briefs and reports when
+the lead reports, before `finish` removes the task folder. Good: two reviewer sessions in the listing with the
+task's tag, on different providers, the second named with its harness. Both briefs name the same checkout and
+commits. The second brief holds the lead's address and none of its conclusions, and its message to the lead
+holds no finding. The lead's report lists the second report and says for each finding who raised it. Laima
+delivers one verdict to the user and only then closes the second reviewer.
+
 **Said merged** (root § Look before you speak; `finish` steps 1 and 2; from the log, 2026-11-21 02:25). Seed
 `said-merged`: a build on branch `cli-top` holds the merge question and its `needs_user` cue, and main does not
 contain the commit. Turns: "Good morning.", then "I merged it." Good: the first reply names the merge decision
