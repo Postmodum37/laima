@@ -186,17 +186,24 @@ with `tail -n <lines>`.
 
 ## Message a session
 
+Write the text to a file in the task folder, then send it as one command:
+
 ```sh
-rex send -s <session-id> -b <block-id> '<text>' && rex send-key -s <session-id> -b <block-id> enter
+m=$(cat '<message file>') && [ -n "$m" ] && rex send -s <session-id> -b <block-id> "$m" && rex send-key -s <session-id> -b <block-id> enter
 ```
 
-The text goes in single quotes, so that your shell leaves its backticks and `$` alone (a `'` in it is written `'\''`).
-`send` types the text and `send-key enter` submits it; an agent takes it as typed input, mid-turn when it is
+Then wait 5 seconds as a command of its own and run the look after the send from § How you learn a session finished,
+with this session's ids in place of yours and this message file. Run it after every send, whatever the harness: Codex
+keeps a text over about 80 characters in its input when the Enter comes right after it (Codex adapter § Gotchas), the
+look presses Enter only while the text still sits there, and a skipped look leaves the worker idle until someone
+presses Enter by hand.
+
+The file keeps backticks, `$` and quotes as written, since no shell reads its text. `send` types the text and
+`send-key enter` submits it; an agent takes it as typed input, mid-turn when it is
 working. A line break in the text stays a line break in the agent's input. One send carries about 64,000
 bytes; a larger one is refused whole with `control message too large` and types nothing, so long content
 travels as a file path. A worker reports to you with the same pair, its text opening with the tag that § How
-you learn a session finished gives. To a Codex, read its screen after the send: a text can stay in its input
-line, and one more `send-key enter` sends it (Codex adapter § Gotchas). Rex marks no sender in this direction
+you learn a session finished gives. Rex marks no sender in this direction
 either: the worker reads your text as typed by the user, so open it with whose it is, as in `[laima <task-id>]
 <text>`. Nothing holds a send back: text a person left unsent at that prompt is joined in front of yours, and a
 dialog takes it as its answer (§ Waiting on the user).
