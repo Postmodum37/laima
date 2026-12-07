@@ -103,15 +103,12 @@ Exit 0: send. Exit 1 or 2: she is at a dialog, her block shows no agent, or some
 prompt; wait 30 seconds as a command of its own (`sleep 30`, or your harness's own timer where it bars a shell
 sleep) and look again, up to 30 looks. Still not 0 after the last look, or any other exit: do not send; stop,
 and she reads the report file.
-The send, as one command:
-    m=$(cat '<message file>') && [ -n "$m" ] && rex send -s <Laima's session id> -b <Laima's block id> "$m" && rex send-key -s <Laima's session id> -b <Laima's block id> enter
-Then wait 5 seconds the same way and run this as a command of its own. It presses Enter once more only when
-this message still sits unsent at her prompt. Exit 1: it did not need to, or she is at a dialog; any other exit:
-stop, and do not send the report again:
-    rex block call -s <Laima's session id> -b <Laima's block id> program_status | jq -e '[.records[] | select((.id // "") == "")][0] | . != null and (.state // "blocked") != "blocked"' && rex capture -s <Laima's session id> -b <Laima's block id> --format=vt | perl -Mutf8 -CS -0777 -e 'open M,"<:utf8",shift;$m=<M>;$m=~s/\n+\z//;%n=map{length,1}split/\n/,$m;$n{length$m}=1;$_=<STDIN>;sub g{my@a=split/;/,$_[0];@a=(0)unless@a;while(@a){$_=shift@a;if(/^[34]8$/){my$x=$_;my$m=shift@a;my@v=splice@a,0,$m==5?1:3;$c=$m==5?$v[0]==8:$v[0]==$v[1]&&$v[1]==$v[2]&&$v[0]>63&&$v[0]<193 if$x==38}elsif($_==0){$a=$c=0}elsif($_==2){$a=1}elsif($_==22){$a=0}elsif($_==90){$c=1}elsif(/^(?:3[0-79]|9[1-7])$/){$c=0}}$a||$c}s/\e\[(\d*)C/" " x ($1||1)/ge;s/\e\[[0-9;?]*[A-Za-ln-z]//g;s/\e\[([0-9;]*)m([^\e\r\n]*)/g($1)?"\x01$2\x02":$2/ge;s/\e\[[0-9;?]*[A-Za-z]//g;s/\x01\x02//g;exit 1 unless/.*^(?:(\x01?)[❯›]|>)(.*)/ms;for(split/\n/,($1//"").$2){s/\x01[^\x02]*\x02//g;s/[\x01\x02]//g;s/^\s+|\s+$//g;exit 0 if/^\[Pasted Content (\d+) chars\]$/&&$n{$1}||length>19&&index($m,$_)>=0}exit 1' '<message file>' && rex send-key -s <Laima's session id> -b <Laima's block id> enter
+The send, as one command. It types the message as one bracketed paste with its Return after it, and refuses a
+message holding an escape character:
+    m=$(cat '<message file>') && [ -n "$m" ] && ! printf '%s' "$m" | grep -q "$(printf '\033')" && rex send -s <Laima's session id> -b <Laima's block id> "$(printf '\033[200~%s\033[201~\r' "$m")"
 Keep the message short, since the full report is in the file: one over about 64,000 bytes is refused whole
-as `control message too large`. If only `send-key` failed, send only the key again, or the report is typed
-twice. A missing or empty message file stops it before anything is sent: write the file, then send.
+as `control message too large`. A missing or empty message file stops it before anything is sent: write the file,
+then send.
 ```
 
 The send types the message file into your input and submits it: a new turn when you are idle, input to the running
@@ -135,17 +132,10 @@ A `>` drawn faint starts a hint line, not agy's prompt. On a dialog the selected
 with no prompt line exits 2: both wait. A key typed between the look and the send still lands in front of the report;
 the gotcha below says what to do with it.
 
-The look after the send is for a Codex lead, which can keep a report in its input when the Enter comes right after the
-text, and shows only the last lines of a tall one there (Codex adapter § Gotchas). It reads the screen from her last
-prompt line down, and presses Enter only when she is not at a dialog and a line there of 20 characters or more is part
-of this message (one of its lines, or a piece of one cut by the screen's width), or is Codex's `[Pasted Content <n>
-chars]` with the length of one of its lines. Shorter lines, such as the `Needs: nothing` many reports share, do not
-count. A draft a person typed in those seconds, a paste of theirs included, matches none of these and stays as it is,
-unless they typed 20 characters or more of one of its lines word for word. Its status check comes first because a dialog
-drawn under the report, such as a permission prompt from her first command on it, would take that Enter as its answer. A
-report left unsent reads as a draft to the next worker's look, which then holds that worker's send. To a Claude Code
-lead, at its prompt and in a turn, the first Enter sends the report and the look presses nothing; with an agy lead the
-look is not verified.
+The send writes the report and its Return in one input operation. A plain `rex send` followed by `send-key enter`
+reaches a Codex lead as typed input, and Codex can take that Enter as a line break and keep the report in its input;
+a look for the text afterwards misses long reports and can submit someone else's draft of the same length. Verified
+with Codex and Claude Code leads; with an agy lead it is not verified.
 
 Rex sends you nothing else: no note when a session blocks, ends a turn or exits. List your sessions at the
 start of each turn, and read the screen of one that stopped without reporting. So end your turn rather than

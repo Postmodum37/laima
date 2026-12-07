@@ -126,7 +126,7 @@ Codex reports status only inside a turn, so read the screen once after launch an
   When `local/Laima/setup.md` names a launch or window for your model, compare your window against it on turn 1 and
   follow `setup.md` on a mismatch; for the `CODEX_THREAD_ID` check command, read
   [`codex/reference.md`](codex/reference.md#own-sessions-window).
-- **Rex input paste timing:** under Rex, `rex send` over ~80 chars can stay unsent; read
+- **Rex input paste timing:** under Rex, `rex send` then `send-key enter` can stay unsent; read
   [`codex/reference.md`](codex/reference.md#rex-input-paste-timing).
 - **Hooks need review** opens after hooks file changes with no status; it is the user's.
 - **Implement this plan?** and plain-prose questions show as `done` *(read, not run)*; plan mode is not used.

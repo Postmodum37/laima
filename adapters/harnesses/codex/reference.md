@@ -79,11 +79,13 @@ When `local/Laima/setup.md` names a launch or window for your model, compare the
 
 ## Rex input paste timing
 
-Under Rex, `rex send` followed immediately by `send-key enter` can leave text over ~80 characters sitting unsent in a
-Codex lead's input (both at its prompt and during a turn); shorter text goes in. Text appears as typed, or from ~1,000
-characters as `[Pasted Content <n> chars]` with that line's length; text taller than the input box shows its trailing
-lines under `↑`.
+Under Rex, `rex send` followed immediately by `send-key enter` can leave the text unsent in Codex's input, at its
+prompt and during a turn: Codex reads the fast unmarked input as a paste and takes the Enter as a line break. A
+2026-12-07 review on Codex 0.174.0 saw it in 5 of 5 trials from 46 to 1,280 characters. Text appears as typed, or from
+~1,000 characters as `[Pasted Content <n> chars]`, counting the absorbed Enter; text taller than the input box shows its
+trailing lines under `↑`.
 
-One more Enter five seconds or more later submits it once with no added line break (a one-second pause before the
-first Enter can also work). Rex's report block carries that follow-up Enter (`Rex adapter` § How you learn a session
-finished). Into a working Codex worker, a send can sit above `tab to queue message`, where one more Enter sends it.
+A bracketed paste with its Return after it, in one `rex send`, submits at once: Rex's report block and § Message a
+session send that way (`Rex adapter`). One more Enter later also submits a stuck text, but a look that decides from the
+screen whether to press it can miss a long text or press it on someone else's draft. Into a working Codex worker, a
+plain send can sit above `tab to queue message`, where one more Enter sends it.
