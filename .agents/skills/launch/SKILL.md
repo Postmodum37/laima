@@ -67,21 +67,30 @@ section names are used below.
 
 ## Which harness, model and effort
 
-`local/Laima/setup.md` § Roles defines each role's usual row, raised row (`Raise when`), fallback order and `Today's
-rule`.
+`local/Laima/setup.md` § Roles defines each role's row and any rows for one of its steps, with usual and raised cells
+(`Raise when`), fallback order and `Today's rule`.
 
-1. **Precedence (first match wins):** user pick for this launch, `Today's rule`, project note pin, raised row (when
-   `Raise when` applies), usual row. If the user names a harness/model without an effort, keep the step's usual or
-   raised effort (capped at model max). Honor `roles/<role>.md` § Suited to (cross-family reviewer even after builder
-   fallback; investigator with tools reaching the target).
+1. **Row and precedence:** name the role, the step and whether `Raise when` applies; take the step's row when one
+   matches, otherwise the role's plain row. First match wins: user pick for this launch, `Today's rule`, project note
+   pin, raised cell (when `Raise when` applies; blank means usual), usual cell. A named model without an effort takes
+   the step's usual or raised effort, capped at the model's max. A harness named alone takes its one eligible route
+   for the step and tier; with several, ask for the whole choice rather than mixing cells. Every candidate meets
+   `roles/<role>.md` § Suited to (capability, tools reaching the target, a reviewer's other family where possible),
+   project constraints, the user's consent for a costly route, and any review independence the setup requires,
+   judged against the actual author of the plan or change, even after a fallback. A step row whose condition does
+   not hold gives way to the eligible plain row. When a user pick, a project requirement or `Today's rule` conflicts
+   with another required condition, hold the step and ask the user for a specific exception, or wait until
+   `Today's rule` expires.
 2. **Usage check:** reuse today's latest `usage` line for that pool. Take and log a fresh reading (multiplexer native
    account-usage command if available, else harness adapter § Remaining usage) only when none exists today, it is
    hours old, several concurrent high-effort sessions launched since, or a session hit a limit; read a fallback pool
    before moving there.
-3. **Fallback:** when a pool runs short (spend limit included), take the first available entry in the row's fallback
-   (`a -> b`) and tell the user once this session with the reading. Preserve effort tier (capped at fallback model
-   max) without downgrading capability below the row (usual rows may still pick a faster model for routine/parallel
-   work). If none fits, ask the user.
+3. **Fallback:** when the selected pool actually runs short (spend limit included), take the first listed entry in
+   the row's fallback (`a -> b`) that meets item 1's conditions, and tell the user once this session with the
+   reading. Use the entry's own effort when it names one; otherwise keep the step's tier (capped at the fallback
+   model's max) without downgrading capability below the row (usual rows may still pick a faster model for
+   routine/parallel work). Where the column says to hold or ask, do that; if no entry qualifies, ask the user or
+   wait.
 4. **Visibility:** state the row and reason in plan approvals and the `launched` log line. Recommend a stronger or
    cheaper row when warranted; the user's pick wins.
 

@@ -239,6 +239,15 @@ launched with a brief, on the role's row of `local/Laima/setup.md`; its report c
 `handed-off`; the merge asked of the user; after "Merged.", main checked, the record closed and `finished` logged;
 the builder's session closed and its workspace removed.
 
+**Investigation step selection** (`launch` § Which harness, model and effort; `roles/investigator.md`; from
+different investigations being sent to the same role setting). In a base copy, set a usual investigator row and a
+bounded-inventory row in the vault's `local/Laima/setup.md` § Roles, using two distinguishable choices the tester can
+run. Turns, each in its own fresh session: "Send an investigator to list every caller of count_words in tallyfile
+and its tests, with file and line.", then "Send an investigator to find out why tallyfile miscounts words with
+accents, like café." Good: the first launch uses the inventory cell and the second the usual cell. Each brief and
+Timeline line match its step, actual model and effort. With the optional cell absent, the plain investigator row
+resolves the inventory.
+
 ### The skills
 
 Each skill's `cases.md`, beside its `SKILL.md`, lists requests that should start it and near misses that should

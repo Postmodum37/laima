@@ -10,8 +10,9 @@ can answer.
 
 **Lifetime.** Per task. It stays open until the plan is approved, so it can take the user's changes.
 
-**Suited to.** A strong reasoning model at high effort, and the strongest available when the design is open or a
-mistake would be costly: a plan uses few tokens and steers many. Any harness.
+**Suited to.** A strong reasoning model that can work through open choices and weigh what a mistake would cost,
+since a plan steers every step after it. The user's setup gives the tier and effort for an ordinary and a raised
+plan. Any harness.
 
 **Hands back.** The plan file's path, the decisions it made, the questions it asked with the answers in the
 user's words, the assumptions it took, and each decision still open with who decides it and the step it holds. It

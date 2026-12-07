@@ -12,21 +12,27 @@ updated: YYYY-MM-DD
 
 ## Roles
 Which harness, model and effort each role's session runs on; the `launch` skill reads this section at every
-launch. Each cell is `harness, model, effort` (or an ordered fallback `a -> b`; fallback keeps the step's effort,
-usual or raised, capped at the fallback model's max). A project note may pin a row for that project.
+launch, and its § Which harness, model and effort says how a row is chosen. Each cell is `harness, model, effort`.
+The last column lists fallbacks in order (`a -> b`), or says to hold or ask. A row for one step of a role is
+optional. A project note may pin a row for that project.
 
-| Role | Usual | Raised | When the usual pool is running short |
+| Role or step | Usual | Raised | When the selected pool is running short |
 |-|-|-|-|
 | Laima | | | |
 | planner | | | |
 | builder | | | |
 | investigator | | | |
+| <optional: role (step, and when it applies), such as investigator (bounded sweep)> | | | |
 | researcher | | | |
-| reviewer | <different family from builder: ...> | | |
+| reviewer | <chosen against the author of the plan or change: ...> | | |
 
 - **Mode:** <the permission mode every row runs in, or the rows that differ>
 - **Raise when:** <the condition for the Raised column, in a sentence the launch can be checked against>
-- **Costliest models / efforts:** <optional: models or efforts that need the user's word outside the cells above>
+- **Review independence:** <optional: which steps get a review before approval, which reviews must run on another
+  provider than the author's or in a fresh session, and what happens when that provider is short>
+- **Costliest models / efforts:** <optional: models, efforts or routes that need the user's word outside the cells
+  above>
+- **Helpers:** <optional: which models a worker's own subagents may or may not run on>
 - **Running short:** <how to tell from a usage reading that a pool is short: active window threshold, burn rate or
   spend limit>
 - **Today's rule:** none. <A rule the user gives for one day goes here with its date, and is removed after.>

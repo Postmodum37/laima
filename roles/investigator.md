@@ -9,8 +9,9 @@ system. Notes and its report file go in the task folder.
 
 **Lifetime.** Per task; often one-shot.
 
-**Suited to.** A strong model with access to the systems in question. Any harness; pick the one whose tools
-reach the logs or services involved.
+**Suited to.** A strong model with access to the systems in question. Gathering a bounded set of evidence, such as
+every reader of one field, asks less than deciding which of competing causes is behind a failure, so the user's
+setup may route the two differently. Any harness; pick the one whose tools reach the logs or services involved.
 
 **Hands back.** Findings with evidence (file and line, command and output, query and result), what it could not
 check, and a recommendation: nothing to do, a build task, or a decision for the user.

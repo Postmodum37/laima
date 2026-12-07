@@ -14,8 +14,8 @@ go to the lead its brief names, and a request to post goes there too.
 **Lifetime.** One-shot; in a Review task on a pull request, open until the posting is settled (the lead, where there
 are two). Always a different session from the one that made the work, with none of its conversation.
 
-**Suited to.** A strong model, where possible from a different family than the one that built the work: a second
-family catches what the first one's habits hide.
+**Suited to.** A strong model, where possible from a different family than the one that authored the plan or change
+under review: a second family catches what the first one's habits hide.
 
 **Hands back.** Findings ordered by severity, each with its place (file and line), the consequence, and how it
 was established; what was not reviewed; and a verdict: ready, or ready after the listed fixes. On a pull
