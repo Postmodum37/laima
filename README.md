@@ -66,9 +66,10 @@ She is built on four goals:
 ## Requirements
 
 - macOS. It is the only system she has run on. Linux is untried.
-- A harness and a terminal multiplexer. One of each is enough. With multiple harnesses, a reviewer can use a
-  different provider from the builder. Give Laima's own session a top-tier model. In a fixture, a small model
-  skipped the task record and took over the worker's work.
+- A harness and a terminal multiplexer. One of each is enough: with one provider a review runs in a fresh session,
+  and with several a reviewer can use a different provider from the one that authored the plan or change. Give
+  Laima's own session a capable model. In a fixture, a small model skipped the task record and took over the
+  worker's work.
 - `jq` and git to clone and update Laima herself. Your projects use their existing tools.
 
 | Tool | What has run | Limits to check |

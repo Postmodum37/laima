@@ -69,23 +69,26 @@ nothing else. A project's files, the harnesses' global settings and the core are
     user's global ones do not say, how many tasks may at once, which harness its work needs, what it grants or
     restricts, standing obligations. The user may skip any.
 11. **Write a project note** where there were answers, with pointers to the existing memory.
-12. **Write `local/Laima/setup.md`:** the multiplexer and harnesses found; the Roles section (a usual row per role,
-    the entries for a raised step and for ordered fallbacks when a quota pool is running short, plus `Raise when`,
-    `Running short` and any costliest-model guard confirmed with the user), taken from the user's choices or, without
-    one, from the guidance in the role file matched to the models installed — splitting roles across pools when
-    several harnesses or multi-pool harnesses exist, and keeping `reviewer` on a different model family from
-    `builder`; the task folders' location (create the folder); tools a brief can rely on. Suggest an out-of-the-way
-    path outside the Laima folder and outside any project repository for task folders (for example
-    `~/.local/state/laima/tasks/`): placing them under `local/` puts `project: none` workers (which start in their
-    task folder) under this folder's `AGENTS.md`, and placing them inside a project repository adds repository
-    footprint that `git clean` can wipe and does not fit multi-repo or no-project tasks. A multiplexer or harness
-    without an adapter is listed as found and unusable until one is written (`authoring`). When more than one
-    multiplexer found has an adapter, recommend the one this session runs in. When cmux and agy are both found, ask the
-    user once whether cmux may keep the hooks its `agy` wrapper adds to their agy configuration (cmux adapter
-    § Gotchas), and write the answer under § Multiplexer. cmux by default takes commands only from its own
-    terminals, so there you have to run in one (`adapters/multiplexers/cmux.md`). Laima has no role file: her own row
-    takes a model of the harness's top tier. When the user chooses a smaller one, tell them that in tests a
-    small model opened no task record and did the work itself.
+12. **Write `local/Laima/setup.md`:** the multiplexer and harnesses found; the Roles section, offered as one
+    proposal built from the user's existing choices and, where there are none, from each role file's § Suited to
+    matched to the harnesses and models installed: a usual row per role, any step rows and raised cells, what to do
+    when the selected pool is running short, `Raise when`, `Running short`, review independence and any costly-route
+    guard. Confirm only the material gaps: where work goes, when to raise, shortage, which routes need the user's
+    word, which steps get a review before approval and which must be independent. With one provider an independent
+    review is a fresh session there; with several, the user may choose another provider to review an author's work.
+    Write each value the user did not confirm as `(inferred, not confirmed)`; an inferred costly route grants no
+    consent. Project questions stay with step 10. Then the task folders' location (create the folder); tools a
+    brief can rely on. Suggest an out-of-the-way path outside the Laima folder and outside any project repository
+    for task folders (for example `~/.local/state/laima/tasks/`): placing them under `local/` puts `project: none`
+    workers (which start in their task folder) under this folder's `AGENTS.md`, and placing them inside a project
+    repository adds repository footprint that `git clean` can wipe and does not fit multi-repo or no-project tasks.
+    A multiplexer or harness without an adapter is listed as found and unusable until one is written (`authoring`). When
+    more than one multiplexer found has an adapter, recommend the one this session runs in. When cmux and agy are both
+    found, ask the user once whether cmux may keep the hooks its `agy` wrapper adds to their agy configuration (cmux
+    adapter § Gotchas), and write the answer under § Multiplexer. cmux by default takes commands only from its own
+    terminals, so there you have to run in one (`adapters/multiplexers/cmux.md`). Laima has no role file: recommend a
+    capable model for her own row. When the user chooses a small one, tell them that in a fixture a small model
+    opened no task record and did the work itself.
 13. **Finish**, when this run changed anything: update the lines of `local/Laima/index.md` it affects; log
     `- HH:MM [[laima]] set-up — <what was detected, asked and written>`; and replace the line under "Set-up
     runs" with this run's date and what it changed, in a line. Every session reads `local/Laima/setup.md`, so the
@@ -114,4 +117,4 @@ Run steps 1 and 12, and compare the versions found with the "Version checked" li
 version than the adapter was checked against is reported to the user as a reason to re-check the adapter
 (`docs/authoring.md` § Adapter document says how).
 
-Verified: 2026-11-29, Antigravity CLI 1.5.20 on Orca 1.4.282 (tool-version refresh, multiplexer switch, confirming Not asked yet lines, one-line Set-up runs); 2026-11-24, Claude Code 2.1.331 (unchanged rerun in the Laima/ layout); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: seeding set-up in the Laima/ layout; first-run multi-pool role split and Raise-when/Running-short confirmation; re-making the links to the user's own skills; step 12's line on Laima's own row; step 12's task-folder placement guidance; the tools without an adapter; a version read from a tool that refuses `--version`; the vault's repository made by step 3; step 12's question on cmux's agy hooks; step 9 by the memory folders the harness adapters now name.
+Verified: 2026-11-29, Antigravity CLI 1.5.20 on Orca 1.4.282 (tool-version refresh, multiplexer switch, confirming Not asked yet lines, one-line Set-up runs); 2026-11-24, Claude Code 2.1.331 (unchanged rerun in the Laima/ layout); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: seeding set-up in the Laima/ layout; step 12's one Roles proposal with its material-gap questions; re-making the links to the user's own skills; step 12's line on Laima's own row; step 12's task-folder placement guidance; the tools without an adapter; a version read from a tool that refuses `--version`; the vault's repository made by step 3; step 12's question on cmux's agy hooks; step 9 by the memory folders the harness adapters now name.
