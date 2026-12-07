@@ -27,7 +27,9 @@ returns:
 - Run `.agents/skills/wrap-up/scripts/open-tasks` and repeat with `--needs-user`. Read every decision record, every
   record the default scan lists as overdue, due-today, arrived or open, and today's log in `local/Laima/log/`.
 - Reply in order: pending decisions from `--needs-user` (`persona.md` § How you speak to the user), due work, running
-  work (unrecorded sessions included) and finished work. If those records include an explicit park, apply `wrap-up`
+  work (unrecorded sessions included) and finished work. Under due work, name every record the default scan lists as
+  overdue, due-today or arrived, each with the step you took this turn or its new date and reason, so a record you
+  passed over shows. If those records include an explicit park, apply `wrap-up`
   step 10's recap rule to the whole reply. For items under "Not asked yet" in `local/Laima/setup.md`, offer `set-up`.
 
 ## Lean
