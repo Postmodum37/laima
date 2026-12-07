@@ -56,6 +56,8 @@ Fall back to `terminal create` only for:
 3. Custom environment variables on the launch.
 4. A split helper pane or a typed-only first command (`launch` step 4).
 5. A detached worktree made outside Orca and absent from `orca worktree list --json`.
+6. A worker whose report goes to a session other than yours (`launch` § The brief item 8): `worker_done` and
+   `ask` reach only the starter. *(read, not run)*
 
 Open a background tab (no `--focus`) in a registered workspace
 ([registered workspace](orca/gotchas.md#every-terminal-belongs-to-a-registered-workspace)), e.g. your own.
