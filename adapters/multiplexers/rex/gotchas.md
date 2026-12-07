@@ -13,13 +13,15 @@ The path holds spaces: put it in double quotes.
 
 ## A block outside your own Rex session needs `-s`
 
-Every command that names a block outside the caller's own Rex session needs `-s <session-id>` with it: without it a
-full block id is answered `block target … not found`. So whoever is to reach your block needs both of your ids,
-`$REX_SESSION` and `$REX_BLOCK`, which `rex whoami --json` confirms.
+Give `-s` with every command that names a block outside the caller's own Rex session. A caller whose terminal
+still carries a `$REX_SESSION` (set by older servers, and kept by a program when its tab moves to another session)
+gets `block target … not found` for a full block id without it. `-s` takes the session id or, from API revision
+31, the block's own full id. So whoever is to reach your block needs both of your ids, the `session_id` and
+`block_id` that `rex whoami --json` prints; a new terminal sets `$REX_BLOCK` and no `$REX_SESSION`.
 
 ## A subagent inside your harness acts as you
 
-A subagent or teammate inside your own harness inherits `$REX_SESSION` and `$REX_BLOCK`: its `rex` commands act as
+A subagent or teammate inside your own harness inherits `$REX_BLOCK`: its `rex` commands act as
 you, and its status shows as a second record on your block.
 
 ## A send types after any draft at the prompt

@@ -1,8 +1,8 @@
 # Rex adapter
 
-Version checked: rex 0.1.0-preview.21 (API revision 18) with Rex for Mac 0.1.0 (2061)
+Version checked: rex 1.0.1 (API revision 31) with Rex for Mac 1.0.0 (2275)
 
-Release notes: the `#changelog` channel of the Rex beta Discord, which the community MCP server also serves (https://www.superlogical.com/rex/docs/beta/community-mcp)
+Release notes: the `#changelog` channel of the Rex Discord, which the community MCP server also serves (https://www.superlogical.com/rex/docs/community/community-mcp.md); docs index https://www.superlogical.com/rex/docs.md
 
 Tool guide: `rex skill show`; `rex api list` and `rex api describe <method>` for what the connected server can do
 
@@ -13,8 +13,9 @@ differently, its adapter says so. *(read, not run)* marks an answer taken from R
 `rex/gotchas.md` beside this file holds the Rex facts that a session outside Laima needs as well, and the steps below
 point to its headings where they apply.
 
-You run in a Rex terminal. Your address is the pair `$REX_SESSION` and `$REX_BLOCK`, which `rex whoami --json`
-confirms. A worker needs both of your ids (`rex/gotchas.md` § A block outside your own Rex session needs `-s`). For
+You run in a Rex terminal. Your address is the pair `session_id` and `block_id` that
+`rex whoami --json` prints; `$REX_BLOCK` holds the block id, and `$REX_SESSION` is no longer set in a new terminal.
+A worker needs both of your ids (`rex/gotchas.md` § A block outside your own Rex session needs `-s`). For
 the `rex` path outside Rex's terminals, see `rex/gotchas.md` § Outside Rex's terminals `rex` is not on the PATH.
 § How you learn a session finished says what a worker under another multiplexer, which reports to you here, writes
 in its place.
@@ -157,7 +158,8 @@ The earlier `done` stays on the record until the next report, which is why the l
 keeps waiting on a session that reports nothing: one at a startup prompt, one whose harness exited, or a Codex
 that stays in its turn (Codex adapter § Gotchas). For an
 exit, `rex wait -s <session-id> <block-id>` returns when the program ends, with the program's exit status as
-its own; with `--for <duration>` a timeout exits 1 like a failure.
+its own; with `--for <duration>` a timeout exits 1 like a failure, and a block already gone when it starts exits 3
+(`not found`).
 
 ## What you are not told
 
@@ -228,7 +230,7 @@ for a prompt that reports no status, or for an exit.
 For those, have a short-lived block print a notification, since Rex has no notify command:
 
 ```sh
-rex run -s "$REX_SESSION" --focus=false -- printf '\033]777;notify;<title>;<body>\007'
+rex run -s "$REX_BLOCK" --focus=false -- printf '\033]777;notify;<title>;<body>\007'
 ```
 
 Rex turns that into a notification event. Whether macOS shows it is the app's setting under
@@ -238,21 +240,27 @@ Settings > Notifications > System Notifications *(read, not run)*.
 
 Stopping the server (`rex server stop`) ends every program in it, you included. When it runs again, every Rex
 session, tab and block is back with the same ids, labels and layout, so the ids in the task records still name
-the right blocks. Each block holds a new shell in the folder its program was in: no command is run again, a
-block started with a harness as its command included, and the earlier screen and scrollback are gone. The Mac
-app starts its server again by itself within half a minute. Rex's docs describe the same for a reboot and a
-logout *(read, not run)*. Closing the app should end nothing, since the server is a process of its own; the docs
-do not say so for the Mac app, and it is not verified.
+the right blocks. The earlier screen and scrollback are gone. What runs in each block depends on its program. A
+Claude Code session comes back in the same block and the same conversation, started again by Rex from the command
+its hook reported; that needs `rex skill status` to show the Claude Code hook `current`. Its environment is that
+of a new terminal. Every other harness, Codex included, comes back as a shell in the folder it was in *(read, not
+run)*. `rex block call -s <session-id> -b <block-id> program_resume_records` shows what a block would resume:
+`chosen: true` with `trusted: true` names the command a restart runs. The Mac app starts its server again by
+itself within half a minute. Rex's docs describe the same for a reboot and a logout *(read, not run)*. Closing the
+app should end nothing, since the server is a process of its own; the docs do not say so for the Mac app, and it
+is not verified.
 
-A restored block looks like a session whose harness left: `process` shows a shell as its program and
-`program_status` has no record. Your own block comes back the same way, a shell in the Laima folder, and you
-run again once you are resumed from your session id.
+So your own block normally comes back with you in it, in this conversation: list your sessions and carry on. Only
+when your block holds a shell do you run again by being resumed from your session id. A block that did not resume
+looks like a session whose harness left: `process` shows a shell as its program and `program_status` has no
+record.
 
-Per open task, work out from its record which step it is at. Only where that step still needs its session,
-close what is left of a session you launched (§ Close a session) and start a task session again by `launch`
-§ Resume a closed session, in the folder it first ran in, with its recorded flags and your current two ids in
-the first message. Record the new ids. An adopted session is the user's to restart. When an id cannot be resumed,
-launch a fresh session of that role with a brief built from the record.
+Per open task, work out from its record which step it is at. A Claude Code worker that came back needs no
+relaunch; message it to carry on if its turn was cut. Only for a block that came back as a shell, and only where
+that step still needs its session, close what is left of a session you launched (§ Close a session) and start a
+task session again by `launch` § Resume a closed session, in the folder it first ran in, with its recorded flags
+and your current two ids in the first message. Record the new ids. An adopted session is the user's to restart.
+When an id cannot be resumed, launch a fresh session of that role with a brief built from the record.
 
 ## Gotchas
 
