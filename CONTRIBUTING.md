@@ -76,8 +76,8 @@ use. Before you open the pull request, test the change yourself:
   - The README or a guide for people: no run; check that each thing it states holds.
 - **Use the tools you have.** One harness and one multiplexer is enough for a change to the general files. An
   adapter can only be tested on its own tool, so a change to the Rex adapter needs Rex.
-- **Use the model the role runs on.** A change to how Laima's own session behaves runs on a top-tier model, since
-  that is what the README requires of it; a worker role's on the model you would give that role. A smaller model
+- **Use the model the role runs on.** A change to how Laima's own session behaves runs on the capable model the
+  README asks for her own session; a worker role's on the model you would give that role. A smaller model
   is a probe: a failure only there is a limit to note, not a defect (`docs/testing.md` § Which model).
 - **Load the core alone where your harness allows** (`docs/testing.md` § Core alone), because your own global
   instructions and skills can hide a gap in the core. Where you cannot, say so.
