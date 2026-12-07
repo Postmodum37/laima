@@ -95,8 +95,8 @@ others or a release; the task stays open until you return here.
    Carry any already-asked actionable decision's full question, decision-specific `due` and `needs_user` into its open
    record (`local/work/AGENTS.md`), leaving `needs_user:` empty on deferred or parked follow-ups not yet re-asked; then
    clear the parent cue. Optional ideas and settled evidence stay prose; lessons for later tasks start with `lesson:`
-   under Follow-ups for `consolidate`. Done when every owed action links to its open record and parent `closed` and
-   `outcome` are set.
+   under Follow-ups for `consolidate`. Done when every owed action links to its open record, parent `closed` and
+   `outcome` are set, and `.agents/skills/wrap-up/scripts/check-vault --record <record file>` reports no error.
 7. **Log** `finished` with outcome (`delivered`, `answered`, or `failed` with reason), or `dropped` with reason, plus
    evidence. Then, where `local/.git` exists, commit the vault so a closed task is in its undo history without
    waiting for a wrap-up: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without
