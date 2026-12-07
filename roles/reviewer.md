@@ -62,11 +62,13 @@ is posted without the user's yes.
   The lead is its report's recipient. The lead's address and name stand in for Laima's throughout the report block.
   Its brief, report and message files and its report tag take its session name's suffix
   (`report-reviewer-<harness>.md`, `[report <task-id> reviewer-<harness>]`), so the two reports stay apart. Its
-  message gives its status, the head and the report file, and no finding, because it lands in the lead's
-  conversation while the lead may still be reviewing. It shares the lead's checkout. It reads there and names
-  the command that would settle a finding. Builds and tests are the lead's to run.
+  report file records its harness, model and effort and ends with its status and reviewed head, so the file
+  suffices if the send is refused. Its message gives that status, head and report path, and no finding, because
+  it lands in the lead's conversation while the lead may still be reviewing. It shares the lead's checkout. It
+  reads there and names the command that would settle a finding. Builds and tests are the lead's to run.
 - For a lead with a second reviewer in this round: the second report file and its tag. Treat a message opening
   with that tag as the second reviewer's report. Put the lead's own findings on file before reading that report.
-  Then look for the file every half minute for a quarter of an hour, unless the project note says otherwise, and
-  take the report once. If its status is anything other than `done`, or no report appears after the wait, tell
-  Laima what is missing in a `blocked` report.
+  Then look for the completed file every half minute for a quarter of an hour, unless the project note says
+  otherwise, and take the report once. Use its status and confirm its head matches the brief's pin. If its
+  status is anything other than `done`, or no completed report at the pin appears after the wait, tell Laima
+  what is missing in a `blocked` report.
