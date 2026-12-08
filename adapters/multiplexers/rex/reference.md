@@ -54,9 +54,9 @@ reports (`launch` step 7), arm the wait again where your harness keeps one, and 
 a shell do you run again by being resumed from your session id. A block that did not resume looks like a session
 whose harness left: `process` shows a shell as its program and `program_status` has no record.
 
-Per open task, work out from its record which step it is at. A Claude Code worker that came back needs no relaunch;
-message it to carry on if its turn was cut. Only for a block that came back as a shell, and only where that step still
-needs its session, close what is left of a session you launched (`rex.md` § Close a session) and start a task session
-again by `launch` § Resume a closed session, in the folder it first ran in, with its recorded flags, giving it the
-report block of its next brief number in the first message. Record the new ids. An adopted session is the user's to
-restart. When an id cannot be resumed, launch a fresh session of that role with a brief built from the record.
+Per open task, check each recorded block separately. A Claude Code worker that came back needs no relaunch.
+Message it to carry on if its turn was cut. For an owned worker that came back as a shell and is still needed,
+follow `launch` § Resume a closed session with its original folder and flags and the next brief's report block.
+Open and record the replacement tab in the task session before closing the old shell block, so closing the last
+block cannot remove the session during recovery *(read, not run)*. The user restarts any adopted block. When a
+conversation cannot be resumed, launch a fresh worker of that role with a brief built from the record.

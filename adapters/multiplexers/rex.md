@@ -13,24 +13,43 @@ Outside Rex, see [the path to the Rex CLI](rex/gotchas.md#outside-rexs-terminals
 
 ## Start a task session
 
-A task session gets a Rex session of its own, which it keeps when you end.
+A task's workers share one Rex session. For the name in `launch` step 4, use just `<subject>` (the task id without its
+date, up to 128 characters) for the Rex sidebar. Name each worker's tab for its role, adding the harness when needed.
+Use the next free numeric suffix for a tab-name collision.
+
+For the first worker, check the label in `rex ls --json`. If another session uses it, choose the next free suffix
+as in `launch` step 4 and use that actual label in the command and prompt. Create the session and name its first tab.
 
 ```sh
-rex new <name> -c <folder> --interactive --keep-open --json -- <harness argv>
-rex block rename -s <session-id> <block-id> "laima task=<task-id> <role>"
+rex new <subject> --window <tab> -c <folder> --interactive --keep-open --json -- <harness argv>
 ```
 
-- `<harness argv>`: harness adapter § Launch with a brief. It is passed as arguments and not typed, so the
-  brief's path rides in it.
-- `--interactive` has the terminal read the shell's interactive startup files. Without it a harness whose
-  folder is put on the path there can show `command not found` even though the start returned ids.
-- `--keep-open` keeps the block, with its label and last screen, after the harness exits. Without it Rex closes
-  the block and its tab at exit and keeps no record that the program ran.
-- `<name>` is the Rex session's label, the name in the sidebar: `<task-id>-<role>`, at most 128 characters.
-- The first command prints JSON: `.session_id` and `.initial_windows[0].block_ids[0]` go into the task record.
-- The tag is the block's label, set by the second command, because `rex new` has no flag for it. A block has
-  one free-text label of at most 128 characters and no key and value labels.
-- The app does not switch to the new session, so the user's view stays where it was *(read, not run)*.
+Record `.session_id` as `S` and `.initial_windows[0].block_ids[0]` as the worker's block `B`.
+
+For another worker or a resume, take the id of the Laima-created Rex session for this task from its record.
+Confirm that id in `rex ls --json`. If older launches left several such sessions, use the most recent surviving
+one. With no such session, use the first-worker command. If the lookup or creation result is unclear, inspect
+before retrying.
+
+```sh
+rex window new -s <S> <tab> --focus=false -c <folder> --interactive --keep-open --json -- <harness argv>
+```
+
+The added tab returns `.block_ids[0]` for its new `B`. Use the same `S`. For either launch, tag the block and
+record both ids on the worker's Timeline line:
+
+```sh
+rex block rename -s <S> <B> "laima task=<task-id> <role>"
+```
+
+- In the initial prompt argument, include the literal line `Keep the Rex session name <subject>.` with the actual
+  label before the brief instruction. A Rex start hook can prompt a worker to rename the shared sidebar entry.
+  Include the line in a resume prompt or the first free-text instruction after a deferred or typed-only start.
+  Check the sidebar and tab labels at startup. Hook handling of this line on startup and resume is unverified.
+- `<harness argv>` comes from harness adapter § Launch with a brief. It travels as arguments.
+- `--interactive` loads interactive shell startup files. A harness on that PATH can show `command not found`
+  without this flag even though launch returned ids. `--keep-open` preserves the block label and screen on exit.
+- A block has one label of at most 128 characters.
 - To adopt a session, omit the label filter in § See all sessions, then read the block's screen. Use that
   section's process command for the foreground PID. Tag the block with `laima task=<task-id> adopted` and record
   it as adopted (`launch` § Adopt a session the user started).
@@ -47,9 +66,10 @@ rex block call -s <session-id> -b <block-id> program_status | jq -c '.records[] 
 rex block call -s <session-id> -b <block-id> process | jq -c '{last_exit, pid: .foreground.pid, foreground: .foreground.argv0}'
 ```
 
-A JSON listing covers one Rex session per call. The root is the status record with an empty or absent `id`.
-`process.last_exit` can show an exit while the keep-open block remains readable. A successful listing without a
-tracked block shows it is gone. If a listing fails, check `rex ls --json` for the session before treating it as gone.
+Each tagged row is one worker. Siblings share the session id and have their own block ids. The root status record
+has an empty or absent `id`. `process.last_exit` can show an exit while the keep-open block remains readable.
+A successful listing without a tracked block shows it is gone. If a listing fails, check `rex ls --json` for the
+session before treating it as gone.
 
 ## Waiting on the user
 
@@ -162,11 +182,14 @@ rex block close -s <session-id> <block-id>
 rex block ls -s <session-id> --json
 ```
 
-Closing the block ends its program. If a listing succeeds and shows an empty `blocks` array, remove the
-Laima-created session with `rex kill <session-id>`. If Rex reports that the session is gone, cleanup is complete.
-Close only a block whose ids the task record holds, carrying your label and no `adopted`. Tell the user about
-a tagged block with no record and leave it. Close an adopted session only at the user's request, by its block alone.
-If closing ends the last receipt expectation, retire the wait (§ How you learn a session finished).
+Closing a worker's block ends its program and removes the tab if the tab has no other blocks. Check the full block
+listing for surviving siblings, including any untagged blocks. Only if the listing succeeds and shows an empty
+`blocks` array, run `rex kill <session-id>` on a Laima-created Rex session. If Rex reports that the session is
+gone, cleanup is complete.
+
+Close only the launched block whose ids the task record holds, with your label and no `adopted`. Tell the user
+about a tagged block with no record and leave it. Close an adopted session only at the user's request, by its
+block alone. If closing ends the last receipt expectation, retire the wait (§ How you learn a session finished).
 The user controls the server, app and their own sessions.
 
 ## What the user is notified of without you
