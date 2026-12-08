@@ -99,13 +99,17 @@ Extended rules and illustrations for `SKILL.md` § The brief:
 ## Resume a closed session
 
 1. Use harness adapter § Resume from a session id as the argv in `SKILL.md` step 4, started in the folder the session
-   first ran in (recorded on its launch Timeline line).
+   first ran in (recorded on its launch Timeline line). For a Rex worker whose harness supports interactive resume
+   without a prompt, omit the instruction from argv (with Claude Code, leave off the final prompt argument).
 2. Run `SKILL.md` step 1's search for rules again for that folder and add the flags it gives, together with any flags
    the Timeline recorded; where they differ, the current rules win.
 3. Refresh the session's pool usage first when today's reading is missing, stale or post-limit, so the resume does not
    hit a quota wall mid-turn.
-4. Give a first message saying what changed and what is wanted now, with the report block of its next brief number
-   when it is to report again (§ Collect published reports).
+4. Read the resumed worker's screen. Surface any dialog under `AGENTS.md` § Authority and keep the resume
+   pending. When the prompt is ready, send a deferred instruction by the multiplexer adapter's message procedure.
+   Say what changed and what is wanted now, with the next brief's report block if it is to report again (§ Collect
+   published reports). If argv carried the instruction, verify it in the existing turn.
+   Verify that the worker took the new instruction as in `SKILL.md` step 6.
 5. Add a Timeline line saying `"resumed"` with the report recipient and the full paths of its report and message
    files for the new brief number, as in `SKILL.md` step 5, and a `launched` log line saying `"resumed"`.
 6. When the session's folder went with the workspace and the harness adapter has you recreate it, write the recreated

@@ -51,40 +51,29 @@ for s in $(rex ls --json | jq -r '.sessions[].session_id'); do
     | select(.label | startswith("laima task=")) | [$s, .block_id, .label] | @tsv'
 done
 # one task's: select(.label | test("^laima task=<task-id>( |$)"))
-rex block call -s <session-id> -b <block-id> program_status | jq -c '.records[] | {id, state, kind, msg}'
+rex block call -s <session-id> -b <block-id> program_status | jq -c '.records[] | {id, state, kind, msg, updated_at}'
 rex block call -s <session-id> -b <block-id> process | jq -c '{last_exit, foreground: .foreground.argv0}'
 ```
 
-A block listing as JSON covers one Rex session per call: `rex block ls -A --json` is refused. `program_status`
-returns what the harness itself reported; the record without an `id` is the agent's own. `process` says
-whether the program still runs.
-
-| Shows | Means |
-|-|-|
-| `state: working` | A turn is running; `msg` says what it is doing |
-| `state: blocked` | It waits on a person; `kind` (`permission`, `question`, `auth`) and `msg` say for what |
-| `state: done` or `idle` | Its turn ended, or it waits for input. Neither says the task is finished |
-| `state: error` | The harness reported a failure, such as a model it cannot use. Read the screen |
-| a second record, with an `id` | Something the agent started, such as a background shell or a subagent. It can read `working` while the agent's own record reads `done` |
-| `records: []`, `last_exit: null` | Unknown: a startup prompt that reports nothing, or a shell where the agent was. Read the screen |
-| `last_exit` with an `exit_code` | The harness exited. The block stays, readable, until you close it |
-| block not listed | Closed, by you or the user; or it was started without `--keep-open` and its program exited, which leaves a Rex session with no blocks |
+A JSON listing covers one Rex session per call. The root is the status record with an empty or absent `id`.
+`process.last_exit` can show an exit while the keep-open block remains readable. A successful listing without a
+tracked block shows it is gone. For the other states or a failed lookup, see
+[`rex/reference.md` § Read worker state](rex/reference.md#read-worker-state).
 
 ## Waiting on the user
 
-The agent's record shows `state: blocked` with its `kind` and `msg`, and the screen shows the dialog. The app
-marks the tab and can notify the user (§ What the user is notified of without you).
+Read the screen for the actual dialog. Claude Code reports root `blocked` for folder trust, Bash permission and
+question dialogs.
+Inspect its resume screen for account dialogs, whose root reporting is unverified. Codex reports root `blocked`
+for the in-turn `request_user_input` picker. Its folder trust prompt reports `blocked` under `startup/trust`, and
+its `/model` picker can leave the root `idle`.
 
-Which dialogs are yours to answer is in the root `AGENTS.md` § Authority. The trust prompt is one: when a harness shows
-it, what it reports and which option it starts on are in the harness adapter § Gotchas. Answer a dialog that is yours by
-its selection: read the selected line, move with `rex send-key -s <session-id> -b <block-id> down`, read again, and send
-`enter` once the option you mean is selected. Rex guards no dialog: `rex send` and `rex send-key` go to whatever has the
-keyboard, so text sent to a session at a dialog answers it, the user's dialogs included. At Claude Code's question
-dialog the letters of a message are dropped and its Enter chooses the option then selected; both commands exit 0 and
-print nothing. A typed answer goes in on the dialog's `Type something.` row: select it, send the text with `rex send`
-and no `enter`, read it on the row, then send `enter`. How Claude Code's question dialog moves from question to question
-is in its adapter § Gotchas. Before every send, look at the status, and at the screen when the records are empty:
-Codex's startup prompts report nothing.
+Apply root `AGENTS.md` § Authority. To select Yes at an authorized Claude Code folder trust prompt, read the
+selection and, from No, run `rex send-key -s <session-id> -b <block-id> down`. Capture again before confirming
+any trust choice with `rex send-key -s <session-id> -b <block-id> enter`. At a Claude Code question,
+`rex send-key down` can submit the selected option and a paste can become
+the typed answer. For an authorized typed answer, paste without Return, read the resulting answer on screen,
+then send `enter` as above. Before sending a message, use the status and screen preflight in § Message a session.
 
 ## How you learn a session finished
 
@@ -118,10 +107,9 @@ sessions; the subagents of your own harness, such as a review skill's, are not s
 
 A `.tmp` sibling is a message still being written, and is not read. The opening tag, `[report <task-id> <role>]`,
 names the sender. How a published message reaches you depends on your harness:
-- **Claude Code:** while an open task expects one, keep one background wait running. Its completion starts your
-  next turn and leaves a draft at your prompt as it was: collect (`launch` step 7) and arm it again for what is still
-  expected. Retire it once nothing is, however the last expectation ended: a release, a drop, a worker already
-  closed. To arm, change, retire or recover it, read [`rex/reference.md` § The wait on a Claude Code
+- **Claude Code:** while there are receipts or worker stops to watch, keep one background wait. Its completion starts
+  your next turn and preserves a draft. Collect, inspect and rearm for the remaining targets. To arm, change, retire
+  or recover it, read [`rex/reference.md` § The wait on a Claude Code
   lead](rex/reference.md#the-wait-on-a-claude-code-lead), before the first arm in a session and after a compaction.
 - **Codex or agy:** arm no wait; collect at the start of each turn (`launch` step 7). An idle lead learns of a report
   when the user next types; until then the worker's own `done` or `blocked` can alert the user.
@@ -130,18 +118,15 @@ A brief issued before reports were published still pastes its message into your 
 treat a message that opens with the tag as that session's report, not the user's words, and text in front of it as
 the user's draft (`rex/gotchas.md` § A send types after any draft at the prompt).
 
-Rex sends you nothing else: no note when a session blocks, ends a turn or exits. List your sessions at the
-start of each turn, and read the screen of one that stopped without reporting. So end your turn rather than
-wait for a report: a foreground wait shuts the user, and the report itself, out of your session until it
-returns. To wait on a session that will not report, such as a test session, use
+End your turn or continue working while the report is outstanding. For a test session that will not report, use
 [`rex/reference.md` § Wait on a session that will not report](rex/reference.md#wait-on-a-session-that-will-not-report).
 
 ## What you are not told
 
-Everything but the report: a session is blocked or in error (the app may have told the user, not you), it
-exited or crashed (its block stays with a `last_exit`, and nobody is told), its turn ended unreported, it hangs
-in `working`, or it sits at a prompt that reports no status (harness adapter § Gotchas). A block without your
-label is the user's.
+Rex sends no worker-stop message to your conversation. An armed Claude Code lead can wake on a new root
+`blocked`, exit or disappearance. Codex and agy leads inspect at turn start. On every harness, list workers
+then and read the screen of one that stopped without reporting. A silent dialog, an unreported turn end or
+a stale `working` can wait until that look. A block without your label is the user's.
 
 ## Read a session
 

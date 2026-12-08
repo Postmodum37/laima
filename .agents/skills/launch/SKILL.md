@@ -53,12 +53,12 @@ section names are used below.
    `worktree` once a task-only place exists (now if you made it, from the builder's report if it did) and `branch` when
    applicable; log `launched` in today's log with model, effort and why that row. Add session id (harness adapter
    § Session id) to `sessions` and that Timeline line once known. Done when both record and log show the session.
-6. **See it working:** verify folder and placement against the chosen space/tab where applicable. For project-required
-   flags, check live process argv via the multiplexer adapter or effective behavior in the worker. Confirm the brief
-   in the worker's conversation or acknowledgement (including after a typed first command). Apply `AGENTS.md`
-   § Authority to trust prompts (harness adapter § Gotchas) and other dialogs. Log a failed start with `failed` in log
-   and record. Done when folder, placement, required flags and brief match; record any unverified/failed check and
-   keep dependent steps pending.
+6. **See it working:** read the worker's screen (multiplexer adapter § Read a session). Surface any actual question
+   under `AGENTS.md` § Authority and harness adapter § Gotchas. Verify folder, placement and required flags (live
+   argv or effective behavior), and look for the new brief or instruction in the conversation or an acknowledgement,
+   including after a typed first command. Keep startup and dependent steps pending until you see it took the
+   instruction, even if status is empty, `done` or `working`. Done when these checks pass. Record any
+   unverified check and log a failed start as `failed` in the log and record.
 7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished), sent to its
    recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a background
    wait only where that adapter gives your harness one). Collect published messages at turn start, on a wake and after
@@ -155,4 +155,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-08, Claude Code 2.1.339 and Codex 0.174.0 on Rex 1.0.1; 2026-11-30, Claude Code 2.1.332, Codex 0.172.0 and Antigravity CLI 1.5.20 on Herdr and Orca. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-08, Claude Code 2.1.339 and Codex 0.174.0 on Rex 1.0.1; 2026-11-30, Claude Code 2.1.332, Codex 0.172.0 and Antigravity CLI 1.5.20 on Herdr and Orca. Not yet run: the resumed account dialog and cases.md.

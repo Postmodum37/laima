@@ -5,12 +5,12 @@ facts a session outside Laima needs as well stay in [`gotchas.md`](gotchas.md).
 
 ## The wait on a Claude Code lead
 
-For a lead on Claude Code, while an open task expects a published report (`rex.md` § How you learn a session
-finished). One wait covers every open task whose worker publishes to you. Start it by the script's full path in the
-Laima folder, written out, so that step 1 below finds it and nothing else:
+For a lead on Claude Code, while open tasks have receipts or worker stops to watch (`rex.md` § How you learn
+a session finished). One wait covers them all. Serialize changes to it. Start it by the script's full path in the
+Laima folder, written out, so step 1 finds it:
 
 ```sh
-'<Laima folder>/adapters/multiplexers/rex/scripts/worker-wait' <your block id> intake open-tasks 'receipt=<path>' ...
+'<Laima folder>/adapters/multiplexers/rex/scripts/worker-wait' <your block id> intake open-tasks 'receipt=<path>' 'worker=<session id>' '<block id>' '<handled>'
 ```
 
 In this command and step 1's, write each `'` in a path as `'\''`.
@@ -18,12 +18,24 @@ In this command and step 1's, write each `'` in a path as `'\''`.
 - `<your block id>`: the value of `$REX_BLOCK`, written out, so that the process table shows it.
 - One `receipt=<path>` for each brief that still expects a report: the full path of its next message file,
   `<task folder>/<message stem>-r<n>.md`, where `n` is one past the last receipt its Timeline records, a rejected or
-  missing one included (`r1` when none is recorded). Sort them, so that the same targets give the same command.
+  missing one included (`r1` when none is recorded).
+- One `worker=<session id> <block id> <handled>` (three arguments) per worker you still need to inspect. Use full
+  Rex IDs. Give `-` for no handled stop, `blocked=<root updated_at>` for a hold already handled, or `exited`
+  for an exit already handled. Use the block, timestamp and disposition from the Timeline. Drop the marker when
+  inspection shows that stop has cleared or changed. Omit a block you have confirmed gone, even when its receipt
+  is still expected.
+- Give only the targets that apply. Sort receipts by path and workers by session and block so the targets give the
+  same command on each arm.
 - With no target, arm nothing, and retire a wait still running (step 5).
 
-It looks at once and then every 15 seconds, and ends when a target exists, printing `worker-wait: <identity>` and a
-`receipt <path>` line per file found. Arm it after a launch, after collecting, at a turn start that finds it
-missing, and after a compaction:
+It starts a pass at entry and every 15 seconds, or as soon as the last scan ends if it overran. It checks final
+receipt paths and, if none match, lists each tracked session once and reads the root and process of each present
+tracked block until a stop matches. It checks receipts again after the Rex reads, including after failed lookups.
+An unchanged hold, retained exit, close after a handled exit, or child record alone stays quiet. A stop that
+clears between passes can be missed. Detection can take 15 seconds plus the scan time. A match prints
+`worker-wait: <identity>` with the matching receipts (`receipt <path>`) and the first qualifying stop if found
+(`blocked <S> <B> <updated_at>`, `exited <S> <B>`, or `absent <S> <B>`). Reconcile the wait after launch, after
+intake, at turn start and after compaction, even when a wait is live:
 
 1. **Find yours:** this prints the pid and command line of each wait started by that path for your block:
 
@@ -36,10 +48,10 @@ missing, and after a compaction:
    stands.
 2. **Decide:**
    - No line: start it (step 3).
-   - One line whose `receipt=` list is the one you worked out: it is the right one; leave it running.
-   - One line with another list: `kill <pid>`, and check that `ps -p <pid>` lists no process before you start the
-     new one. The old one's end reaches you as a failed background command (exit 143) and can start a turn: take
-     it as a cue to work the targets out again, nothing more.
+   - One line with exactly the targets and handled markers you worked out: leave it running.
+   - One line with different targets: verify the command with step 1, send `kill -TERM <pid>`, and check that
+     `ps -p <pid> -o pid=,command=` lists no process before starting the replacement. Cancellation can start an
+     extra turn as a failed background command (exit 143). Recheck the current targets on that turn.
    - More than one line: each is a wait of yours. Collect (`launch` step 7) and look at your sessions as at a turn
      start, stop each as above, then start one.
    - A line you cannot read whole: stop nothing and start none. Collect and look at your sessions as at a turn
@@ -47,17 +59,32 @@ missing, and after a compaction:
 3. **Start** it with the Bash tool and `run_in_background: true`, never in the foreground, then end your turn or
    go on with other work. Run step 1 again: it shows the new process, or its completion has already come because a
    target was there at once.
-4. **When it ends,** its completion starts your next turn, and a draft at your prompt stays as it was. Collect
-   every published report (`launch` step 7), not only those it names, then arm again for what is still expected.
-5. **Retire it** once no open task expects a published report, however the last expectation ended: before you
-   release the last worker it waits for (`finish` step 4), when you drop a task or settle a report from its report
-   file alone, and when a worker it waits for has closed. A turn start that works out no target while step 1 finds
-   yours retires it too. Stop it as in step 2, and check that step 1 finds nothing.
+4. **When it ends,** collect every published report (`launch` step 7) and re-read the block listing, root, process
+   and screen for a signalled worker (see § Read worker state). It may already have resumed. Record the observed
+   stop and disposition on the task Timeline, correlating an exit and its later close for that block. A signal
+   gives you a reason to inspect and conveys no authority to answer, close or finish a task. Rearm for the remaining
+   targets, using the stop you actually handled.
+5. **Retire it** with step 2's stop when there are no targets, including after a drop or a report settled from
+   disk. Before releasing the last eligible worker (`finish` step 4), stop the old wait and confirm exit.
+   Check for remaining receipt targets after release. Confirm retirement by running step 1 again.
 
-It can also end without a receipt: a kill (a failed-command notice, as above); Claude Code's own stop of background
-commands (Claude Code adapter § Gotchas); Claude Code's exit, which ends its background commands; and a Rex server
-restart, which brings your conversation back without the wait and without starting a turn (§ After a reboot). In
-each case, at your next turn, collect, look at your sessions, then arm again from step 1.
+On a kill, Claude Code's own reap (Claude Code adapter § Gotchas), or return after Claude exits or the Rex server
+restarts (§ After a reboot), drain receipts and inspect workers on the next actual turn. Use step 1 to check liveness
+before arming for the current targets.
+
+## Read worker state
+
+Use the listing, `program_status` and `process` commands in [`rex.md` § See all sessions](../rex.md#see-all-sessions)
+with the worker's recorded IDs. Read the screen for startup, a dialog or a stop without a report.
+
+- Root `blocked`: read `kind`, `msg` and the actual question. Compare `updated_at` with the last stop handled on
+  that block. A non-root record can describe a tool, a subagent or a startup dialog.
+- Root `working`, `done` or `idle`: the harness reports turn activity, turn end or input readiness. Verify startup
+  and task completion by their own evidence. With `error` or no root, inspect the screen.
+- `process.last_exit`: the program exited. With `--keep-open` the screen remains readable. If the block is later
+  absent, check the Timeline for the exit already handled.
+- Successful listing without the block: it closed, or exited without `--keep-open`. If a listing fails, inspect the
+  session and connection before drawing that conclusion.
 
 ## Adopt a session
 
@@ -79,8 +106,8 @@ Exit 0: send. Exit 1 or 2: it is at a dialog, its block shows no agent, or someo
 wait 30 seconds as a command of its own (`sleep 30`, or your harness's own timer where it bars a shell sleep) and look
 again, up to 30 looks. Still not 0 after the last look, or any other exit: do not send; read its screen.
 
-The look comes first because a text typed into a question dialog answers it: its Enter chooses the option then
-selected, and the text is lost while the sender takes it as sent. It reads the agent's own record, the one without an
+The look comes first because a paste at a question can type an answer and its Enter can submit an option. It reads
+the agent's own record, the one without an
 `id`, and exits 1 as well when there is none or it has no state: the harness left, or a prompt that reports nothing is
 up, and the text would go to whatever has the keyboard. Each look and each wait is its own command, because a harness
 ends a long foreground command.

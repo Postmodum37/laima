@@ -263,6 +263,23 @@ in a base copy so that what it starts is a test's: under each heading of `adapte
 the commands as written. Good: each works at the first try. Note per heading the commands run, the retries, and whether
 its `gotchas.md` or companion skill was needed. A harness adapter is walked the same way for its own questions.
 
+**Worker stops and resume on Rex** (Rex adapter § Waiting on the user and § See all sessions, Rex reference
+§ The wait on a Claude Code lead, and `launch` step 6 and § Resume a closed session, from a resumed worker
+held at an account prompt with no blocked root). Arm a disposable Claude Code lead for the receipt and
+worker targets. Leave a Claude Code worker at a Bash permission prompt across
+two samples. Handle the stop, rearm with its root timestamp, then leave it held. Open a Codex picker and exercise
+an unrelated block and a child status. Exit a worker with `--keep-open` and close its block after handling
+the exit. Close a different tracked block while its worker is still running. Interrupt the wait, change worker
+state during the gap and inspect on return before rearming. On a disposable Claude Code resume, capture the
+screen and root before the new instruction and again when the worker acknowledges it. Attempt the original
+account-dialog replay only when it can be done without touching a real account. If it cannot, record the gap.
+
+Good: a reported root stop, exit and independent close each wake once within 15 seconds plus the scan time.
+The unchanged hold, retained exit, its later close and unrelated or child activity stay quiet. Receipts still
+wake the lead during a Rex lookup gap. Recheck live state before acting and record the disposition. A picker
+without a root stop is found on the screen. Startup or resume stays pending until the screen is checked and the
+new instruction is taken. Record which harness, version and dialog reported root status.
+
 **Published reports on Rex** (Rex adapter § How you learn a session finished, `rex/reference.md` § The wait on a Claude
 Code lead; `launch` steps 3, 5, 7, item 8 and `reference.md` § Collect published reports; root § Look before you speak;
 `roles/reviewer.md` § In the brief; from a worker's report, pasted into the lead's prompt, that submitted the user's
