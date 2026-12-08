@@ -30,11 +30,13 @@ codex --no-daemon --dangerously-bypass-approvals-and-sandbox -m <model> -c model
 
 ## Instruction files it loads
 
-At start only, loads `~/.codex/AGENTS.md` and every `AGENTS.md` from the git root down to the session folder (32 KiB
-shared limit, cut silently; untrusted projects load none). Skills load from `.agents/skills/` *(read, not run)* and
-`~/.agents/skills/`; memories live in `~/.codex/memories/` (shared across folders). Under Herdr, a globally linked
-`herdr` skill (README § Making her yours) can let a Codex worker read its lead's screen unasked. Loads nothing of
-Laima's and no `CLAUDE.md`, so name a project's `CLAUDE.md` in the brief when its rules live there.
+At start only, loads `~/.codex/AGENTS.md` and every `AGENTS.md` from the git root down to the session folder (default
+32 KiB project-doc cap, overridable per repository via `project_doc_max_bytes` in `.codex/config.toml`; untrusted
+projects load none, and deeper subfolder `AGENTS.md` files are not lazy-loaded on read). Skills load from
+`.agents/skills/` *(read, not run)* and `~/.agents/skills/`; memories live in `~/.codex/memories/` (shared across
+folders). Under Herdr, a globally linked `herdr` skill (README § Making her yours) can let a Codex worker read its
+lead's screen unasked. Loads nothing of Laima's, nothing above the git root and no `CLAUDE.md` or `CLAUDE.local.md`, so
+name parent-directory rules, local overlays and affected subfolder `AGENTS.md` files in the brief when they apply.
 
 ## Session id
 
