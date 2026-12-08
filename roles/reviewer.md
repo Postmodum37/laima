@@ -57,6 +57,10 @@ is posted without the user's yes.
 - Passing tests are evidence only with the tests themselves read: each test the work changed, removed or skipped,
   and the code for values or branches that serve only the test inputs, since a special-cased solution passes its
   tests.
+- Challenge necessity and seam placement, not just defects. Apply the deletion test (using the `codebase-design` skill
+  vocabulary when installed) to every new abstraction, shared change or safeguard: name what breaks for a user or
+  invariant without it. When a smaller change at a closer owner delivers the same contract, raise it as a finding with
+  the concrete alternative.
 - Facts and the question only. Leave out the builder's account of why the work is right.
 - For a second reviewer: the facts of the lead's brief, its checkout and commits, and none of the lead's view.
   The lead is its report's recipient: the report block is the one for the lead's multiplexer (`launch` § The brief

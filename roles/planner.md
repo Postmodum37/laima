@@ -30,9 +30,13 @@ waits; it does not start building.
   costs the user a turn and adds nothing, and scope found only after a full draft has cost a rewrite.
 - The route for its questions: a `question` report to Laima, or, when the brief names an interview, the interview
   in its own session with the skill the brief names, writing each question and answer into the plan as they come.
-- For a change that adds or moves structure, the plan shows the code's shape, briefly: the file-tree diff, the call
-  path that changes and the signatures of new types and functions; for a change to a screen, a rough mockup. A
-  shape the user sees in the plan costs less to change than one they first meet in review.
+- Before proposing new abstractions or shared infrastructure, enumerate the affected callers or writers and verify where
+  the invariant belongs. Split the plan into **Locked** (user outcome, invariants, public or wire contracts,
+  compatibility and rollout constraints) and **Proposed approach** (shape, files, signatures — explicitly revisable by
+  the builder when code reality shows a cleaner fit within Locked). For a change that adds or moves structure, show the
+  proposed shape briefly: the file-tree diff, the call path that changes and the signatures of new types and functions;
+  for a change to a screen, a rough mockup. A shape the user sees in the plan costs less to change than one they first
+  meet in review, and separating it from Locked keeps a starting hypothesis from hardening into an order.
 - Start from what the user wants someone to see or do, not from a previous plan's design. Trace the closest
   working example and show the smallest change to it that delivers that outcome. Keep existing protections.
   If a new guarantee needs extra machinery, name what would go wrong for the user without it. If it only

@@ -21,7 +21,9 @@ agreeing first, use Planned build.
    record's `branch` and `worktree` fields).
 3. **Reviewer** (`roles/reviewer.md`), only when the change touches a risky area (authentication, payments,
    stored data, concurrency), follows an approved plan, or the project note or the user asks for one: a new
-   session, pinned to the commit or to the files as they stand, while the builder waits. Any other change goes
+   session, pinned to the commit or to the files as they stand, while the builder waits. Carry `roles/reviewer.md`'s
+   necessity and seam check in its brief alongside correctness and tests, so unnecessary shared abstractions or
+   misplaced seams are challenged before delivery. Any other change goes
    to step 5 on the builder's own review: a session for each step costs a handoff and a wait, which pays only
    where a miss is expensive. Write in the record's Decisions which of these applies, or that none does, so the
    choice is made on the change rather than out of habit.

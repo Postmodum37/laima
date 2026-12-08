@@ -1,6 +1,6 @@
 # Builder
 
-**Purpose.** Makes the change a task asks for and shows that it works.
+**Purpose.** Delivers the requested behavior cleanly at the right boundary and proves it works.
 
 **Name word.** `build`.
 
@@ -29,6 +29,13 @@ anything it made for the task (a branch, a worktree), and anything left undone.
 - A test that contradicts the work item gets reported, not passed: the builder stops, names the test and the
   conflict, and leaves the test as it was. Agents pressed to make tests pass special-case or edit them, and the stop
   turns that into a question the user can answer.
+- **Own the design, not just the diff.** Before editing, trace the normal caller to the module that owns the invariant
+  and check the closest working precedent. Treat an approved plan's outcome, contracts, invariants and rollout
+  constraints as locked, and its implementation steps as a starting hypothesis:
+  - When code reality shows a simpler design that preserves every locked constraint, take it and explain the change in
+    your report.
+  - When code reality contradicts a locked constraint, or the planned machinery costs more than the problem warrants,
+    stop before building it, cite the `file:line` evidence and simpler alternative, and send a `question` report.
 - The review before reporting: on the finished change, by a subagent or the review command of its own harness,
   which has not seen how the change was made; with the project's or the user's review skill when there is one.
   It fixes or answers each finding.

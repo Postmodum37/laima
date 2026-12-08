@@ -18,12 +18,15 @@ reviewer session.
    answers are applied, and each decision still open names who decides it and the step it holds. After an
    interview, copy its questions and answers from the plan into the record. Send the plan back with specific gaps
    when it is not ready. For a risky or revised design, check the shape and proof called for by
-   `roles/planner.md`. For a risky plan, or one the user's setup sends to review before approval, launch a
+   `roles/planner.md`, and confirm Locked constraints are separated from the Proposed approach. For a risky plan, or
+   one the user's setup sends to review before approval, launch a
    reviewer on the plan first, chosen against the actual author of the pinned plan. On a framework or platform,
    its brief asks it to check the plan against the framework's own documented way, from the first-party source, and
    to sort each demand into code or tests the change ships, sized to the regressions the risk calls for, or evidence
    measured once for the rollout and kept outside the change; the builder's brief carries that split, since a
-   one-time measurement written as product code grows the change without protecting it. A finding names the broken
+   one-time measurement written as product code grows the change without protecting it. Carry `roles/reviewer.md`'s
+   necessity and seam check in the reviewer's brief so unneeded shared machinery or misplaced seams are challenged
+   before approval. A finding names the broken
    requirement or operation and the smallest correction that keeps existing protections. A further pass needs a
    substantive risk or changed behaviour or evidence, and a materially revised design gets a fresh reviewer context.
 4. **The user approves** the plan, changes it, or drops the task. Ask with the plan's summary in the question and
