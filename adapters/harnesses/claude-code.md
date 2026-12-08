@@ -1,6 +1,6 @@
 # Claude Code adapter
 
-Version checked: Claude Code 2.1.334
+Version checked: Claude Code 2.1.339
 
 Release notes: https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
 
@@ -65,6 +65,9 @@ A copy made at a commit, or a branch already deleted (`finish` removes a merged 
 record's Timeline names (`git -C <repo> worktree add --detach <path> <commit>`). Resume while the transcript still
 exists. The id stays the same; give the mode, model and effort flags again *(read, not run)*.
 
+Before a conversation goes on under another account or organization than it started on, it asks whether to exit,
+change login or continue in a copy; `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` turns that dialog off *(read, not run)*.
+
 Claude Code reports no resume command to its terminal (OSC 7577), so Herdr's recovery of a lost kept terminal
 brings back a shell, not the session (Herdr adapter § After a reboot): resume it as above *(read, not run)*.
 
@@ -86,8 +89,9 @@ jq -rR 'fromjson? | select(.timestamp > (now-30*86400)*1000) | .project // empty
 
 ## How a worker reports back
 
-It runs the send its brief gives, in its shell (multiplexer adapter § How you learn a session finished). Under bypass
-mode it runs unasked. Under `auto` or `manual` mode it can be stopped: auto mode can refuse `hc send` as unsanctioned
+It runs the send its brief gives, in its shell, or, where the brief has it publish, writes the message with its file
+tool and renames it with one `mv` (multiplexer adapter § How you learn a session finished). Under bypass mode it runs
+unasked. Under `auto` or `manual` mode it can be stopped: auto mode can refuse `hc send` as unsanctioned
 communication until the user's settings allow `Bash(hc send:*)`. Those settings are the user's, so ask them.
 
 ## Remaining usage
@@ -113,12 +117,18 @@ API key has no such windows, and what it prints then is not verified: ask the us
 - Its question dialog lists the options, then `Type something.` for an answer of one's own, then `Chat about
   this`. With several questions, `enter` on an answer moves to the next question, and a last screen, `Review
   your answers`, takes one more `enter` on `Submit answers`. The status message the multiplexer shows stays on
-  the first question throughout: read the screen.
+  the first question throughout: read the screen. A permission prompt or question waits while the prompt holds an
+  unsent message: send, clear or stash it (`ctrl+s`) to answer *(read, not run)*.
 - A message typed into a session or handed to its hooks during one of its tool calls is shown when that call
   returns, under a note that the user sent a new message while it worked, under Herdr, Rex and cmux alike: a
   report sent during a `sleep` shows when the sleep ends. Its tag, not that note, says whose it is. Its own
   question dialog is the exception: what each multiplexer does with a message then is in its adapter § How you
   learn a session finished.
+- Under critical memory pressure it stops the background commands of a session idle for 30 minutes with no turn or
+  subagent running, and may give no notice *(read, not run)*: a lead's background wait (multiplexer adapter) can end
+  so.
+- A standalone `sleep 30` is refused in the foreground; one command that checks and sleeps in turn, such as
+  `for i in $(seq 15); do [ -e <file> ] && break; sleep 30; done`, runs, given a Bash tool time limit longer than the loop (the default is two minutes).
 - Without a mode flag the session runs in the user's default mode, which may stop for permissions.
 - The first bypass launch on a machine shows a one-time warning that the user has to accept (not verified).
 - Plan mode ends at an approval dialog that waits on a person; a planner is launched like any other worker.

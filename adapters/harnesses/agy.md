@@ -76,9 +76,10 @@ For **Folders worked in** (for `set-up`), read [`agy/reference.md`](agy/referenc
 
 ## How a worker reports back
 
-It runs the send its brief gives, in its shell (multiplexer adapter § How you learn a session finished). Under bypass
-mode it runs unasked, and its report reaches the lead's prompt while the lead is inside a tool call. Under `auto` mode
-such a command may wait for a person (not verified).
+It runs the send its brief gives, in its shell, or, where the brief has it publish, writes the message file and renames
+it with one `mv` (multiplexer adapter § How you learn a session finished; publishing is not verified on agy). Under
+bypass mode it runs unasked, and a sent report reaches the lead's prompt while the lead is inside a tool call. Under
+`auto` mode such a command may wait for a person (not verified).
 
 ## Remaining usage
 

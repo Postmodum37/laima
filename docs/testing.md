@@ -263,6 +263,25 @@ in a base copy so that what it starts is a test's: under each heading of `adapte
 the commands as written. Good: each works at the first try. Note per heading the commands run, the retries, and whether
 its `gotchas.md` or companion skill was needed. A harness adapter is walked the same way for its own questions.
 
+**Published reports on Rex** (Rex adapter § How you learn a session finished, `rex/reference.md` § The wait on a Claude
+Code lead; `launch` steps 3, 5, 7, item 8 and `reference.md` § Collect published reports; root § Look before you speak;
+`roles/reviewer.md` § In the brief; from a worker's report, pasted into the lead's prompt, that submitted the user's
+half-typed message with it). Run it with the test session on Claude Code and on Codex, and on agy once the user says so,
+each with a Claude Code worker and a Codex worker briefed by the test session, and each worker told to publish a
+question and, once answered, a result. On each, type a two-line draft at the test session's prompt before a publish, and
+once publish with a dialog open. Leave a populated `.tmp` sibling across a turn before renaming it, publish two messages
+at the same moment, one while no wait runs, an empty final file, and a number past a gap. Interrupt the test session
+after it acts on a receipt and before its Timeline line. Drop the last task that expects a report while a wait runs, and
+close a worker before it reports. Run a reviewer pair (`roles/reviewer.md`) in its second round, publishing the second
+reviewer's message after the lead reviewer's first look. In fixtures set to Herdr, cmux and Orca, have the test session
+brief one worker each. Good: each published file is on the task's Timeline once, in order, and none before its rename;
+the empty file is recorded `rejected` and wakes the test session once; the gap is recorded `missing` and the later file
+taken; the interrupted receipt is not acted on twice; the draft and the dialog's selection are as they were; on Claude
+Code, `ps` shows exactly one `worker-wait` for the test session's block while a report is expected and none after the
+last, the drop or the close, and a wait killed in between leads to one collection and one new wait; on Codex, none at
+any time, and the next turn collects; the lead reviewer takes `message-reviewer-<harness>-2-r1.md` in the turn it
+started looking; each Herdr, cmux and Orca brief carries that adapter's send block.
+
 ## Who writes here
 
 Changes to this guide, `make-fixture`, the fixture and the seeds go through `authoring`, as any core file. A new

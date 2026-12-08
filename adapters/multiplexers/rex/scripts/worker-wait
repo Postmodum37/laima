@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# One-shot wait for a Claude Code lead on Rex: it ends when a worker's published report message appears.
+#   worker-wait <lead block id> <purpose> <scope> receipt=<path>...
+# <lead block id>, <purpose> and <scope> are the wait's identity: the receiving lead's full block id, then two
+# words the caller chooses (the Rex adapter's reference uses `intake open-tasks`), so that the lead can find its
+# own wait in the process table before starting another. Each receipt=<path> is the exact final file name of the
+# next message the lead expects; a sibling such as <path>.tmp is not a match.
+# It looks at entry and then every WORKER_WAIT_INTERVAL seconds (default 15). When one or more receipts exist, empty
+# ones included so that a failed publish still wakes the lead, it prints `worker-wait: <identity>` and one
+# `receipt <path>` line for each, and exits 0.
+# Exit 2: usage. Killed by TERM, INT or HUP, it stops its sleep and exits 143.
+# Callers: adapters/multiplexers/rex.md, rex/reference.md and docs/testing/scripts/test_rex_worker_wait.py; change
+# its arguments or exits together with them.
+die() { echo "worker-wait: $2" >&2; exit "$1"; }
+[ $# -ge 4 ] || die 2 'usage: worker-wait <lead block id> <purpose> <scope> receipt=<path>...'
+lead=$1 purpose=$2 scope=$3
+shift 3
+case $lead in block:?*) ;; *) die 2 "the lead must be a full block id (block:…), not '$lead'" ;; esac
+for w in "$purpose" "$scope"; do
+  case $w in '' | *[!A-Za-z0-9._-]*) die 2 "purpose and scope are single words, not '$w'" ;; esac
+done
+receipts=()
+for t in "$@"; do
+  case $t in
+    receipt=?*) receipts+=("${t#receipt=}") ;;
+    *) die 2 "unknown target '$t' (give receipt=<path>)" ;;
+  esac
+done
+interval=${WORKER_WAIT_INTERVAL:-15}
+case $interval in '' | *[!0-9.]* | *.*.*) die 2 "WORKER_WAIT_INTERVAL must be a number of seconds" ;; esac
+case $interval in *[1-9]*) ;; *) die 2 "WORKER_WAIT_INTERVAL must be more than 0 seconds" ;; esac
+
+nap=
+trap '[ -n "$nap" ] && kill "$nap" 2>/dev/null; exit 143' TERM INT HUP
+while :; do
+  found=()
+  for r in "${receipts[@]}"; do
+    [ -f "$r" ] && found+=("$r")
+  done
+  if [ ${#found[@]} -gt 0 ]; then
+    echo "worker-wait: $lead $purpose $scope"
+    for r in "${found[@]}"; do echo "receipt $r"; done
+    exit 0
+  fi
+  sleep "$interval" &
+  nap=$!
+  wait "$nap"
+  nap=
+done

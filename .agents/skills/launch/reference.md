@@ -20,6 +20,65 @@ multiplexer adapter § Message a session:
      and clear the `"brief pending"` entry only when step 6 verifies receipt in the worker's conversation or
      acknowledgement.
 
+## Collect published reports
+
+For `SKILL.md` step 7, where the recipient's multiplexer adapter has workers publish their report message as a file
+in the task folder.
+
+- **Names:** a brief's stem is what follows `brief-` (`builder`, `builder-2`, `reviewer-codex`). Its handoffs are
+  `message-<stem>-r1.md`, `-r2.md` and on, one per distinct handoff, written by that brief's worker alone, which
+  writes each as a `.tmp` sibling first and renames it. A replacement or resumed assignment gets the next brief
+  number (step 3) and so a stem of its own: its resume message carries the report block filled for that stem, and the
+  old stem expects nothing more.
+- **When:** at each turn start, on a wake, and on return after compaction, for every open task with a brief whose
+  report comes to you, including one whose worker has exited.
+- **What:** per brief, list its published files (`ls '<task folder>'/message-<stem>-r*.md`, which leaves out `.tmp`
+  files; write a `'` in the path as `'\''`) and take each one past the last receipt its Timeline records, in order of
+  `n`: one written before a wait was armed or while you were collecting included. A number missing below a listed one is
+  a gap: settle it from the full report and the worker's screen, and record it as `missing` with what they show before
+  you take the later one. When the worker's block is closed, the full report and the files on disk suffice: record
+  that the screen was unavailable.
+- **Each receipt:** verify it against the current assignment (its brief), the full report and live evidence, the
+  worker's screen among it, as in step 7. Act on it, then add its file name and what you did to the task's Timeline.
+  When it asks the user something, the action is recording the question as pending in the task record: do that, then add
+  the receipt's line, then ask; on return, the pending question is still asked. One the Timeline records is applied:
+  skip it. One it does not record, whose action the record or live state shows already taken, was cut off before its
+  line: record it and do not act again. One you cannot verify (empty, unreadable, or another sender's) is recorded
+  `rejected` with the reason, once you have read the full report and the worker's screen (or recorded it unavailable, as
+  above), so that the next target is the number after it.
+- **Cutover:** a brief issued with a send block keeps it unless you send the worker a new report block. When you do,
+  add a Timeline line with the recipient and the full paths of its report and message files, as in step 5; the old
+  route expects nothing more. A sent message arrives as typed text, which the multiplexer adapter says how to tell from
+  the user's.
+- **Shared folder:** a worker on another host, or in a sandbox, must be able to write the task folder; check that
+  before relying on the route, as for its report file.
+
+## The builder's place
+
+For `SKILL.md` step 2:
+
+- When no project instruction, user rule or project note says where the builder changes the project, ask once with a
+  recommendation and record the answer in the project note. "In place" means editing the folder as it stands, with no
+  branch/commit unless project rules ask.
+- When no place is free, the task waits and you tell the user.
+- When work under review is checked out nowhere, make a copy by project means (under git, a detached worktree at the
+  review pin) and record its path and pin for `finish`.
+
+## When a row does not hold
+
+For `SKILL.md` § Which harness, model and effort, item 1: a step row whose condition does not hold gives way to the
+eligible plain row. When a user pick, a project requirement or `Today's rule` conflicts with another required
+condition, hold the step and ask the user for a specific exception, or wait until `Today's rule` expires.
+
+## Fallback when a pool runs short
+
+For `SKILL.md` § Which harness, model and effort, item 3: when the selected pool actually runs short (spend limit
+included), take the first listed entry in the row's fallback (`a -> b`) that meets item 1's conditions, and tell the
+user once this session with the reading. Use the entry's own effort when it names one; otherwise keep the step's tier
+(capped at the fallback model's max) without downgrading capability below the row (usual rows may still pick a faster
+model for routine/parallel work). Where the column says to hold or ask, do that; if no entry qualifies, ask the user
+or wait.
+
 ## Brief-writing craft and verification details
 
 Extended rules and illustrations for `SKILL.md` § The brief:
@@ -45,8 +104,10 @@ Extended rules and illustrations for `SKILL.md` § The brief:
    the Timeline recorded; where they differ, the current rules win.
 3. Refresh the session's pool usage first when today's reading is missing, stale or post-limit, so the resume does not
    hit a quota wall mid-turn.
-4. Give a first message saying what changed and what is wanted now.
-5. Add a Timeline line and a `launched` log line saying `"resumed"`.
+4. Give a first message saying what changed and what is wanted now, with the report block of its next brief number
+   when it is to report again (§ Collect published reports).
+5. Add a Timeline line saying `"resumed"` with the report recipient and the full paths of its report and message
+   files for the new brief number, as in `SKILL.md` step 5, and a `launched` log line saying `"resumed"`.
 6. When the session's folder went with the workspace and the harness adapter has you recreate it, write the recreated
    path into the record's `worktree` field so that `finish` removes it again.
 

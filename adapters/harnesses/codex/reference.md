@@ -85,7 +85,8 @@ prompt and during a turn: Codex reads the fast unmarked input as a paste and tak
 ~1,000 characters as `[Pasted Content <n> chars]`, counting the absorbed Enter; text taller than the input box shows its
 trailing lines under `↑`.
 
-A bracketed paste with its Return after it, in one `rex send`, submits at once: Rex's report block and § Message a
-session send that way (`Rex adapter`). One more Enter later also submits a stuck text, but a look that decides from the
-screen whether to press it can miss a long text or press it on someone else's draft. Into a working Codex worker, a
-plain send can sit above `tab to queue message`, where one more Enter sends it.
+A bracketed paste with its Return after it, in one `rex send`, submits at once: Rex's § Message a session sends that
+way, and so does a brief issued before reports were published as files (`Rex adapter`). One more Enter later also
+submits a stuck text, but a look that decides from the screen whether to press it can miss a long text or press it on
+someone else's draft. Into a working Codex worker, a plain send can sit above `tab to queue message`, where one more
+Enter sends it.

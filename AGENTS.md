@@ -50,7 +50,8 @@ length or cheaper models: every part must pay for being read, kept true and kept
 ## Look before you speak
 
 Session state lives in the multiplexer alone. While any task has a launched or adopted session, check sessions at turn
-start and before speaking about one: `adapters/multiplexers/<multiplexer>.md` § See all sessions. Use the multiplexer
+start and before speaking about one: `adapters/multiplexers/<multiplexer>.md` § See all sessions. While any open task
+expects a published report, collect it then too (`launch` step 7), even when its worker has exited. Use the multiplexer
 you run in (each adapter's opening names its address variable); if `local/Laima/setup.md` names another, use yours and
 tell the user once. What you observe beats any file: records, the index, memories and worker reports are leads to
 check. A task is done when facts show it (commit, pull request, file as it stands, test result you ran or read).

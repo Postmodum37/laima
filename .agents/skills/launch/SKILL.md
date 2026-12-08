@@ -24,20 +24,20 @@ section names are used below.
      their messages, and plans — nothing else.
    - **Builder's place for the change:** follows project instructions, user global rules and project note's
      § Workspaces (in place, branch or worktree, and concurrency). The builder sets it up itself and reports what it
-     made; prepare it yourself only when the project note puts that on you. If none says, ask once with a
-     recommendation and record the answer in the project note. "In place" means editing the folder as it stands, with
-     no branch/commit unless project rules ask. Until a rule gives tasks separate places, one task changes a folder at
-     a time; when no place is free, the task waits and you tell the user.
+     made; prepare it yourself only when the project note puts that on you. One task changes a folder at a time
+     until a rule gives tasks separate places. When none says, or no place is free, see
+     [`reference.md`](reference.md#the-builders-place).
    - **Other roles change nothing in the project:** they work in the project folder or worktree under review and write
-     notes/reports in the task folder. If work under review is checked out nowhere, make a copy by project means
-     (under git, a detached worktree at the review pin) and record its path and pin for `finish`.
+     notes/reports in the task folder. Work under review checked out nowhere gets a copy
+     ([`reference.md`](reference.md#the-builders-place)).
 
    Done when the task folder exists, the brief says where changes happen (or that the builder sets it up), and any
    detached reviewer copy has its path and pin in the task record.
 3. **Write the brief** to `<task folder>/brief-<role>.md` (§ The brief); number repeat briefs/reports
-   (`brief-<role>-2.md`, `report-<role>-2.md`). Done when § The brief checks hold and
-   `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII characters (Rex's `❯`/`›`
-   glyphs are expected).
+   (`brief-<role>-2.md`, `report-<role>-2.md`), a replacement or resumed assignment included. The stem after `brief-`
+   (with a second session's suffix, e.g. `reviewer-codex`) names its message files too (item 8). Done when § The brief
+   checks hold and `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII characters
+   (Rex's `❯`/`›` glyphs are expected).
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with
    a brief plus step 1 launch flags written for this harness (e.g. adding a second folder, on resume too), placed where
    the harness adapter says (after the binary if unspecified). Keep § Which harness, model and effort's
@@ -49,21 +49,24 @@ section names are used below.
    prompt would run behind an unanswered trust prompt, or the step starts with a typed-only command, follow
    [`.agents/skills/launch/reference.md`](reference.md#deferred-brief-and-typed-first-launches).
 5. **Record it** as soon as the start command returns: add a Timeline line with role, address, harness, model, effort,
-   mode, added flags and starting folder; set `worktree` once a task-only place exists (now if you made it, from the
-   builder's report if it did) and `branch` when applicable; log `launched` in today's log with model, effort and why
-   that row. Add session id (harness adapter § Session id) to `sessions` and that Timeline line once known. Done when
-   both record and log show the session.
+   mode, added flags, starting folder, report recipient and the full paths of its report and message files; set
+   `worktree` once a task-only place exists (now if you made it, from the builder's report if it did) and `branch` when
+   applicable; log `launched` in today's log with model, effort and why that row. Add session id (harness adapter
+   § Session id) to `sessions` and that Timeline line once known. Done when both record and log show the session.
 6. **See it working:** verify folder and placement against the chosen space/tab where applicable. For project-required
    flags, check live process argv via the multiplexer adapter or effective behavior in the worker. Confirm the brief
    in the worker's conversation or acknowledgement (including after a typed first command). Apply `AGENTS.md`
    § Authority to trust prompts (harness adapter § Gotchas) and other dialogs. Log a failed start with `failed` in log
    and record. Done when folder, placement, required flags and brief match; record any unverified/failed check and
    keep dependent steps pending.
-7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished). End your turn or
-   continue other work; never foreground-wait. For a missing report, check the task folder's report file and read the
-   screen for unresolved details. On arrival or recovery, verify the worker and compare report number, status and
-   content with the record. Record new reports before advancing; if already applied from file/message, record receipt
-   and stay at the current step. A later question or result from the same worker can be new work.
+7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished), sent to its
+   recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a background
+   wait only where that adapter gives your harness one). Collect published messages at turn start, on a wake and after
+   compaction ([`reference.md`](reference.md#collect-published-reports)). For a missing report, check the task folder's
+   report file and read the screen for unresolved details. On arrival or recovery, verify the worker and compare report
+   number, status and content with the record. Record new reports before advancing (a published one right after its
+   action); if already applied from file/message, record receipt and stay at the current step. A later question or
+   result from the same worker can be new work.
 
 ## Which harness, model and effort
 
@@ -77,20 +80,15 @@ section names are used below.
    for the step and tier; with several, ask for the whole choice rather than mixing cells. Every candidate meets
    `roles/<role>.md` § Suited to (capability, tools reaching the target, a reviewer's other family where possible),
    project constraints, the user's consent for a costly route, and any review independence the setup requires,
-   judged against the actual author of the plan or change, even after a fallback. A step row whose condition does
-   not hold gives way to the eligible plain row. When a user pick, a project requirement or `Today's rule` conflicts
-   with another required condition, hold the step and ask the user for a specific exception, or wait until
-   `Today's rule` expires.
+   judged against the actual author of the plan or change, even after a fallback. For a step row whose condition
+   does not hold, or a pick that conflicts with a required condition, see
+   [`reference.md`](reference.md#when-a-row-does-not-hold).
 2. **Usage check:** reuse today's latest `usage` line for that pool. Take and log a fresh reading (multiplexer native
    account-usage command if available, else harness adapter § Remaining usage) only when none exists today, it is
    hours old, several concurrent high-effort sessions launched since, or a session hit a limit; read a fallback pool
    before moving there.
-3. **Fallback:** when the selected pool actually runs short (spend limit included), take the first listed entry in
-   the row's fallback (`a -> b`) that meets item 1's conditions, and tell the user once this session with the
-   reading. Use the entry's own effort when it names one; otherwise keep the step's tier (capped at the fallback
-   model's max) without downgrading capability below the row (usual rows may still pick a faster model for
-   routine/parallel work). Where the column says to hold or ask, do that; if no entry qualifies, ask the user or
-   wait.
+3. **Fallback:** when the selected pool actually runs short (spend limit included), follow
+   [`reference.md`](reference.md#fallback-when-a-pool-runs-short).
 4. **Visibility:** state the row and reason in plan approvals and the `launched` log line. Recommend a stronger or
    cheaper row when warranted; the user's pick wins.
 
@@ -123,10 +121,12 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
 7. **Their own way:** the skills and required gates from step 1 that this task uses, by name, and any rule the worker
    will not load itself (project and global rules outrank this brief). A rule it loads anyway needs no copy here.
    Name a skill only if this harness can load it; else give its file path.
-8. **Report:** copy the block below with `<report file>` (`<task folder>/report-<role>.md`), `<message file>`
-   (`<task folder>/message-<role>.md`, numbered per step 3), and the multiplexer adapter's § How you learn a session
-   finished send block with your literal address, or that of the recipient the role's "In the brief" names, and task
-   tag. Check harness adapter § How a worker reports back for mode limits.
+8. **Report:** the recipient is you, or the one the role's "In the brief" names; its multiplexer adapter's § How you
+   learn a session finished gives the delivery. Where it gives a whole report block to use in place of item 8's block,
+   copy that instead of the block below. Otherwise copy the block below with `<report file>`
+   (`<task folder>/report-<role>.md`), `<message file>` (`<task folder>/message-<role>.md`, both numbered per step 3)
+   and that adapter's send block, with the recipient's literal address and the task tag. Check harness adapter § How a
+   worker reports back for mode limits.
 
 ```
 When you are done, blocked, or need a decision: first write your full report to <report file>
@@ -155,4 +155,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-11-30, Claude Code 2.1.332, Codex 0.172.0 and Antigravity CLI 1.5.20 on Herdr and Orca. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-08, Claude Code 2.1.339 and Codex 0.174.0 on Rex 1.0.1; 2026-11-30, Claude Code 2.1.332, Codex 0.172.0 and Antigravity CLI 1.5.20 on Herdr and Orca. Not yet run: unrun cases in cases.md.

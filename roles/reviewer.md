@@ -59,16 +59,28 @@ is posted without the user's yes.
   tests.
 - Facts and the question only. Leave out the builder's account of why the work is right.
 - For a second reviewer: the facts of the lead's brief, its checkout and commits, and none of the lead's view.
-  The lead is its report's recipient. The lead's address and name stand in for Laima's throughout the report block.
-  Its brief, report and message files and its report tag take its session name's suffix
-  (`report-reviewer-<harness>.md`, `[report <task-id> reviewer-<harness>]`), so the two reports stay apart. Its
-  report file records its harness, model and effort and ends with its status and reviewed head, so the file
-  suffices if the send is refused. Its message gives that status, head and report path, and no finding, because
-  it lands in the lead's conversation while the lead may still be reviewing. It shares the lead's checkout. It
-  reads there and names the command that would settle a finding. Builds and tests are the lead's to run.
-- For a lead with a second reviewer in this round: the second report file and its tag. Treat a message opening
-  with that tag as the second reviewer's report. Put the lead's own findings on file before reading that report.
-  Then look for the completed file every half minute for a quarter of an hour, unless the project note says
-  otherwise, and take the report once. Use its status and confirm its head matches the brief's pin. If its
-  status is anything other than `done`, or no completed report at the pin appears after the wait, tell Laima
-  what is missing in a `blocked` report.
+  The lead is its report's recipient: the report block is the one for the lead's multiplexer (`launch` § The brief
+  item 8), with the lead's address and name in place of Laima's where it has them. Its brief, report and message
+  files and its report tag take its session name's suffix (`report-reviewer-<harness>.md`,
+  `[report <task-id> reviewer-<harness>]`), so the two reports stay apart, and the round's number after it
+  (`launch` step 3: round 2's brief `brief-reviewer-<harness>-2.md` publishes `message-reviewer-<harness>-2-r1.md`).
+  Its report file records its harness, model and effort and ends with its status and reviewed head, so the file
+  suffices if the message cannot be delivered. Its message gives that status, head and report path, and no finding,
+  because the lead reads it while it may still be reviewing. It shares the lead's checkout. It reads there and names
+  the command that would settle a finding. Builds and tests are the lead's to run.
+- For a lead with a second reviewer in this round: the second report file, its tag and, where it publishes, the full
+  path of its first message file for this round, written out (a `.tmp` sibling is not one). Treat a message opening
+  with that tag as the second reviewer's report. Put the lead's own findings on file before reading that report or
+  its message. Then, within your turn, look every half minute for a quarter of an hour, unless the project note says
+  otherwise, and take the report once. Each wait is a command of its own; a harness may refuse a `sleep` on its own,
+  and one command that checks and sleeps in turn runs, given a time limit of ten minutes where your harness sets one,
+  run again until the quarter hour is up. No `worker-wait` runs for it.
+  - Where it publishes, look for its message file, as with
+    `for i in $(seq 15); do [ -e '<message file>' ] && break; sleep 30; done` (a `'` in the path written `'\''`).
+    While a publish is due, the report file alone does not count, since it is written before the message: take it in
+    the message's place only when the wait ends without one, and say so. Name the message file you took in your own
+    report.
+  - Where it sends, look for its tagged message or the completed report file, the same loop checking the report file.
+  - Either way, use its status and confirm its head matches the brief's pin; Laima keeps the task record. If its
+    status is anything other than `done`, or no completed report at the pin appears after the wait, tell Laima what is
+    missing in a `blocked` report.

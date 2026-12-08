@@ -1,6 +1,6 @@
 # Codex adapter
 
-Version checked: Codex CLI 0.173.0
+Version checked: Codex CLI 0.174.0
 
 Release notes: https://github.com/openai/codex/releases
 
@@ -80,8 +80,9 @@ For **Folders worked in** (for `set-up`), read [`codex/reference.md`](codex/refe
 
 ## How a worker reports back
 
-It runs the send its brief gives, in its shell (multiplexer adapter § How you learn a session finished). Under bypass
-mode it runs unasked. Under a sandboxed mode it reaches outside the workspace and is expected to stop for approval (not
+It runs the send its brief gives, in its shell, or, where the brief has it publish, writes the message file and
+renames it with one `mv` (multiplexer adapter § How you learn a session finished). Under bypass mode it runs
+unasked. Under a sandboxed mode it reaches outside the workspace and is expected to stop for approval (not
 verified).
 
 ## Remaining usage
@@ -112,9 +113,11 @@ Codex reports status only inside a turn, so read the screen once after launch an
 - **Side chat on Codex CLI 0.173.0 under Herdr.** A pane on `Side chat` can catch sends meant for `Main [default]`. On
   a task-owned worker with empty input and no dialog or user engagement, `hc keys <address> ctrl+/` returns to Main;
   recheck screen for Main and a clear prompt. Preserve held/unclear input and use pending brief or report file.
-- **Trust this folder?** opens in untrusted git repos even in bypass mode (no status reported; non-git folders show
-  none; worktrees follow main repo). `1. Trust and continue` (`›`) is selected first and saved in
-  `~/.codex/config.toml`. Apply `AGENTS.md` § Authority and multiplexer adapter § Waiting on the user.
+- **Trust this folder?** opens in untrusted git repos even in bypass mode (non-git folders show none; worktrees follow
+  main repo). From 0.174.0 a pending startup dialog is reported through the terminal's program status, and `ctrl+c`
+  quits the trust prompt *(read, not run)*: until a run shows the status, read the screen. `1. Trust and continue` (`›`)
+  is selected first and saved in `~/.codex/config.toml`. Apply `AGENTS.md` § Authority and multiplexer adapter § Waiting
+  on the user.
 - **Told to wait for messages,** Codex can stay `working` with an unbroken timer while accepting messages; take its
   report instead of waiting for turn end.
 - **As Laima's own session:** [`.codex/config.toml`](../../.codex/config.toml) sets `personality = "none"` and a

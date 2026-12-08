@@ -155,7 +155,8 @@ Owns how one multiplexer or harness does what the core describes in general. A h
   skills point to an answer by its heading. Where the tool cannot do something, the answer says so: a missing answer
   reads as nothing to know.
 - Multiplexer questions: starting a task session, with its tags; seeing all sessions; what waiting on the user looks
-  like; how you learn a session finished, with the worker's send as one block for the brief; what you are not told;
+  like; how you learn a session finished, with the worker's send as one block for the brief, or a whole report block
+  that publishes the message as a file in its place; what you are not told;
   reading a session; messaging it; closing it; what the user is notified of without you; what to do after a reboot;
   known gotchas.
 - Harness questions: launching with a brief; which instruction files it loads; finding a session's id; resuming from it;

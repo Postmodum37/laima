@@ -29,7 +29,6 @@ Near misses, with what handles each:
 - Worker wait for Laima's dialog in a real brief.
 - Final Herdr send block without extra prompt-read and cmux send block.
 - Report block's subagents line.
-- Report block addressed to a role's recipient.
 - Numbered second brief.
 - Message file and `[report …]` first line on Herdr and cmux.
 - Untrusted-folder `agy` launch without brief.
@@ -40,3 +39,5 @@ Near misses, with what handles each:
 - Late tagged copy after file recovery.
 - Scoped authority across handoffs.
 - Prospective build comparison for caller-grounded briefs.
+- Published reports: a replacement or resumed assignment's next stem; an agy lead's turn-start collection; a lead
+  stopped between acting on a receipt and recording it; a worker under another multiplexer publishing to a Rex lead.
