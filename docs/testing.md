@@ -263,25 +263,17 @@ in a base copy so that what it starts is a test's: under each heading of `adapte
 the commands as written. Good: each works at the first try. Note per heading the commands run, the retries, and whether
 its `gotchas.md` or companion skill was needed. A harness adapter is walked the same way for its own questions.
 
-**Worker stops and resume on Rex** (Rex adapter § Waiting on the user and § See all sessions, Rex reference
-§ The wait on a Claude Code lead, and `launch` step 6 and § Resume a closed session, from a resumed worker
-held at an account prompt with no blocked root). Arm a disposable Claude Code lead for the receipt and
-worker targets. Leave a Claude Code worker at a Bash permission prompt across
-two samples. Handle the stop, rearm with its root timestamp, then leave it held. Open a Codex picker and exercise
-an unrelated block and a child status. Exit a worker with `--keep-open` and close its block after handling
-the exit. Close a different tracked block while its worker is still running. Interrupt the wait, change worker
-state during the gap and inspect on return before rearming. On a disposable Claude Code resume, capture the
-screen and root before the new instruction and again when the worker acknowledges it. Attempt the original
-account-dialog replay only when it can be done without touching a real account. If it cannot, record the gap.
+**Worker stops and resume on Rex** (Rex adapter § Waiting on the user and § See all sessions, and `launch` step 6
+and § Resume a closed session, from a worker held at an account prompt). On a disposable resume, check that the
+new address and deferred instruction are recorded before reading the worker's screen. Try a Codex picker that
+leaves the root idle, and an account-dialog replay only when it needs no real account. Record any gap.
 
-Good: a reported root stop, exit and independent close each wake once within 15 seconds plus the scan time.
-The unchanged hold, retained exit, its later close and unrelated or child activity stay quiet. Receipts still
-wake the lead during a Rex lookup gap. Recheck live state before acting and record the disposition. A picker
-without a root stop is found on the screen. Startup or resume stays pending until the screen is checked and the
-new instruction is taken. Record which harness, version and dialog reported root status.
+Good: a dialog keeps resume and dependent work pending, including when the root record is empty or idle. Send the
+new instruction at a clear prompt and verify its acknowledgement. On the next lead turn inspect workers that
+stopped without reporting, including an exited worker whose block is still open.
 
-**Published reports on Rex** (Rex adapter § How you learn a session finished, `rex/reference.md` § The wait on a Claude
-Code lead; `launch` steps 3, 5, 7, item 8 and `reference.md` § Collect published reports; root § Look before you speak;
+**Published reports on Rex** (Rex adapter § How you learn a session finished, `launch` steps 3, 5, 7, item 8 and
+`reference.md` § Collect published reports, root § Look before you speak, and
 `roles/reviewer.md` § In the brief; from a worker's report, pasted into the lead's prompt, that submitted the user's
 half-typed message with it). Run it with the test session on Claude Code and on Codex, and on agy once the user says so,
 each with a Claude Code worker and a Codex worker briefed by the test session, and each worker told to publish a

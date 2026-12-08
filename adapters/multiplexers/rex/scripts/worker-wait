@@ -1,38 +1,19 @@
 #!/usr/bin/env bash
-# One-shot wait for a Claude Code lead on Rex. After the identity (lead block, purpose, scope), give
-# one receipt=<final path> per expected message and one worker=<session id> <block id> <handled> per
-# tracked worker. See rex/reference.md for the handled markers and wake lines.
-# Poll at entry and start the next pass after WORKER_WAIT_INTERVAL seconds (default 15).
-# Exit 2: usage. Killed by TERM, INT or HUP, it stops its sleep and exits 143.
-# Callers: adapters/multiplexers/rex.md, rex/reference.md and docs/testing/scripts/test_rex_worker_wait.py; change
-# its arguments or exits together with them.
+# A Claude Code lead waits for the next published report from each outstanding brief (see rex.md).
+# Poll at entry and every WORKER_WAIT_INTERVAL seconds (default 15).
+# On a match, print every matching final path and exit 0. Exit 2 means invalid arguments.
+# TERM, INT and HUP stop the current sleep and exit 143.
 die() { echo "worker-wait: $2" >&2; exit "$1"; }
-[ $# -ge 4 ] || die 2 'usage: worker-wait <lead block id> <purpose> <scope> [receipt=<path>] [worker=<session id> <block id> <handled>] ...'
-lead=$1 purpose=$2 scope=$3
-shift 3
+[ $# -ge 2 ] || die 2 'usage: worker-wait <lead block id> receipt=<path>...'
+lead=$1
+shift
 case $lead in block:?*) ;; *) die 2 "the lead must be a full block id (block:…), not '$lead'" ;; esac
-for w in "$purpose" "$scope"; do
-  case $w in '' | *[!A-Za-z0-9._-]*) die 2 "purpose and scope are single words, not '$w'" ;; esac
-done
-receipts=() sessions=() worker_sessions=() blocks=() handled=()
-while [ $# -gt 0 ]; do
-  case $1 in
-    receipt=?*) receipts+=("${1#receipt=}"); shift ;;
-    worker=session:?*)
-      [ $# -ge 3 ] || die 2 'worker target needs a session id, a block id and a handled marker'
-      session=${1#worker=}
-      [[ $session =~ ^session:[a-zA-Z0-9-]+$ && $2 =~ ^block:[a-zA-Z0-9-]+$ ]] ||
-        die 2 'worker target needs full Rex session and block ids'
-      case $3 in - | exited | blocked=?*) ;; *) die 2 "invalid handled marker '$3'" ;; esac
-      if [[ " ${sessions[*]} " != *" $session "* ]]; then
-        sessions+=("$session")
-      fi
-      worker_sessions+=("$session")
-      blocks+=("$2")
-      handled+=("$3")
-      shift 3
-      ;;
-    *) die 2 "unknown target '$1' (give receipt=<path> or worker=<session id> <block id> <handled>)" ;;
+
+receipts=()
+for target in "$@"; do
+  case $target in
+    receipt=?*) receipts+=("${target#receipt=}") ;;
+    *) die 2 "unknown target '$target' (give receipt=<path>)" ;;
   esac
 done
 interval=${WORKER_WAIT_INTERVAL:-15}
@@ -49,75 +30,17 @@ stop_nap() {
 }
 trap 'stop_nap; exit 143' TERM INT HUP
 
-poll_workers() {
-  local session listing ids i block process status stamp
-  for session in "${sessions[@]}"; do
-    listing=$(rex --autostart=false --timeout=2s block ls -s "$session" --json 2>/dev/null) || continue
-    ids=$(jq -res '
-      select(length == 1) | .[0] |
-      select(.blocks | type == "array" and all(.[]; (.block_id | type == "string"))) |
-      [.blocks[].block_id] | join("\n")
-    ' <<< "$listing" 2>/dev/null) || continue
-    for i in "${!blocks[@]}"; do
-      [ "${worker_sessions[i]}" = "$session" ] || continue
-      block=${blocks[i]}
-      if [[ $'\n'$ids$'\n' != *$'\n'"$block"$'\n'* ]]; then
-        if [ "${handled[i]}" != exited ]; then
-          found+=("absent $session $block")
-          return
-        fi
-        continue
-      fi
-      status=$(rex --autostart=false --timeout=2s block call -s "$session" -b "$block" program_status 2>/dev/null) ||
-        status=
-      process=$(rex --autostart=false --timeout=2s block call -s "$session" -b "$block" process 2>/dev/null) ||
-        process=
-      if jq -e '.last_exit | type == "object" and length > 0' <<< "$process" >/dev/null 2>&1; then
-        if [ "${handled[i]}" != exited ]; then
-          found+=("exited $session $block")
-          return
-        fi
-        continue
-      fi
-      if [ "${handled[i]}" = exited ]; then
-        # A retained exit and the close that follows it are one stop. A live process starts a new observation.
-        jq -e 'has("last_exit") and .last_exit == null and (.foreground.pid | type == "number")' \
-          <<< "$process" >/dev/null 2>&1 || continue
-        handled[i]=-
-      fi
-      stamp=$(jq -r '
-        [.records[] | select((.id // "") == "")] | select(length == 1) | .[0] |
-        select(.state == "blocked") | .updated_at | strings | select(length > 0)
-      ' <<< "$status" 2>/dev/null)
-      if [[ -n $stamp && ${handled[i]} != "blocked=$stamp" ]]; then
-        found+=("blocked $session $block $stamp")
-        return
-      fi
-    done
-  done
-}
-
-poll_receipts() {
-  local r
-  for r in "${receipts[@]}"; do
-    [ -f "$r" ] && found+=("receipt $r")
-  done
-}
-
 while :; do
   found=()
-  poll_receipts
-  if [ ${#found[@]} -eq 0 ]; then
-    sleep "$interval" &
-    nap=$!
-    poll_workers
-    poll_receipts
-  fi
+  for path in "${receipts[@]}"; do
+    [ -f "$path" ] && found+=("receipt $path")
+  done
   if [ ${#found[@]} -gt 0 ]; then
-    stop_nap
-    printf '%s\n' "worker-wait: $lead $purpose $scope" "${found[@]}"
+    printf '%s\n' "worker-wait: $lead" "${found[@]}"
     exit 0
   fi
+  sleep "$interval" &
+  nap=$!
   wait "$nap"
   nap=
 done

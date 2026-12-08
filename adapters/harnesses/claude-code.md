@@ -67,6 +67,8 @@ exists. The id stays the same; give the mode, model and effort flags again *(rea
 
 Before a conversation goes on under another account or organization than it started on, it asks whether to exit,
 change login or continue in a copy; `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` turns that dialog off *(read, not run)*.
+On Rex, resume interactively by omitting the final prompt argument. Check the screen for the account dialog before
+sending the new instruction from a clear prompt (`launch` § Resume a closed session).
 
 Claude Code reports no resume command to its terminal (OSC 7577), so Herdr's recovery of a lost kept terminal
 brings back a shell, not the session (Herdr adapter § After a reboot): resume it as above *(read, not run)*.

@@ -6,19 +6,10 @@ Release notes: the `#changelog` channel of the Rex Discord, which the community 
 
 Tool guide: `rex skill show`; `rex api list` and `rex api describe <method>` for what the connected server can do
 
-Rex is a terminal multiplexer whose server owns the terminals; its app is one client of it. A Rex session (an
-entry in the app's sidebar) holds windows (tabs), and a window holds blocks (panes). A session in Laima's sense
-is an agent in a block. The commands below are the same whichever harness runs in the block; where one behaves
-differently, its adapter says so. *(read, not run)* marks an answer taken from Rex's docs or its own guide only.
-`rex/gotchas.md` beside this file holds the Rex facts that a session outside Laima needs as well, and the steps below
-point to its headings where they apply.
-
-You run in a Rex terminal. Your address is the pair `session_id` and `block_id` that
-`rex whoami --json` prints; `$REX_BLOCK` holds the block id, and `$REX_SESSION` is no longer set in a new terminal.
-A command that names a block in another Rex session needs both ids (`rex/gotchas.md` § A block outside your own Rex
-session needs `-s`). For the `rex` path outside Rex's terminals, see `rex/gotchas.md` § Outside Rex's terminals `rex`
-is not on the PATH. A worker reports to you through the task folder and needs neither (§ How you learn a session
-finished). Cold paths are in [`rex/reference.md`](rex/reference.md), each linked where it applies.
+A Rex session is a sidebar entry holding windows (tabs) and blocks (panes). A Laima session is an agent in a block.
+Get your address with `rex whoami --json`. Use both ids for
+[commands targeting a block in another session](rex/gotchas.md#a-block-outside-your-own-rex-session-needs--s).
+Outside Rex, see [the path to the Rex CLI](rex/gotchas.md#outside-rexs-terminals-rex-is-not-on-the-path).
 
 ## Start a task session
 
@@ -32,8 +23,7 @@ rex block rename -s <session-id> <block-id> "laima task=<task-id> <role>"
 - `<harness argv>`: harness adapter § Launch with a brief. It is passed as arguments and not typed, so the
   brief's path rides in it.
 - `--interactive` has the terminal read the shell's interactive startup files. Without it a harness whose
-  folder is put on the path there is not found: the launch answers with ids all the same, and the block shows
-  `command not found`. Read the screen after every launch.
+  folder is put on the path there can show `command not found` even though the start returned ids.
 - `--keep-open` keeps the block, with its label and last screen, after the harness exits. Without it Rex closes
   the block and its tab at exit and keeps no record that the program ran.
 - `<name>` is the Rex session's label, the name in the sidebar: `<task-id>-<role>`, at most 128 characters.
@@ -41,7 +31,9 @@ rex block rename -s <session-id> <block-id> "laima task=<task-id> <role>"
 - The tag is the block's label, set by the second command, because `rex new` has no flag for it. A block has
   one free-text label of at most 128 characters and no key and value labels.
 - The app does not switch to the new session, so the user's view stays where it was *(read, not run)*.
-- To adopt a session the user started: [`rex/reference.md` § Adopt a session](rex/reference.md#adopt-a-session).
+- To adopt a session, omit the label filter in § See all sessions, then read the block's screen. Use that
+  section's process command for the foreground PID. Tag the block with `laima task=<task-id> adopted` and record
+  it as adopted (`launch` § Adopt a session the user started).
 
 ## See all sessions
 
@@ -52,28 +44,32 @@ for s in $(rex ls --json | jq -r '.sessions[].session_id'); do
 done
 # one task's: select(.label | test("^laima task=<task-id>( |$)"))
 rex block call -s <session-id> -b <block-id> program_status | jq -c '.records[] | {id, state, kind, msg, updated_at}'
-rex block call -s <session-id> -b <block-id> process | jq -c '{last_exit, foreground: .foreground.argv0}'
+rex block call -s <session-id> -b <block-id> process | jq -c '{last_exit, pid: .foreground.pid, foreground: .foreground.argv0}'
 ```
 
 A JSON listing covers one Rex session per call. The root is the status record with an empty or absent `id`.
 `process.last_exit` can show an exit while the keep-open block remains readable. A successful listing without a
-tracked block shows it is gone. For the other states or a failed lookup, see
-[`rex/reference.md` § Read worker state](rex/reference.md#read-worker-state).
+tracked block shows it is gone. If a listing fails, check `rex ls --json` for the session before treating it as gone.
 
 ## Waiting on the user
 
-Read the screen for the actual dialog. Claude Code reports root `blocked` for folder trust, Bash permission and
-question dialogs.
-Inspect its resume screen for account dialogs, whose root reporting is unverified. Codex reports root `blocked`
-for the in-turn `request_user_input` picker. Its folder trust prompt reports `blocked` under `startup/trust`, and
-its `/model` picker can leave the root `idle`.
+Read the screen for the dialog and apply root `AGENTS.md` § Authority. Claude Code reports root `blocked` for
+trust, Bash permission and question dialogs. Its resume account dialog can appear without a blocked root. Codex
+uses root `blocked` for `request_user_input` and `startup/trust` for folder trust. Its `/model` picker can leave
+the root `idle`.
 
-Apply root `AGENTS.md` § Authority. To select Yes at an authorized Claude Code folder trust prompt, read the
-selection and, from No, run `rex send-key -s <session-id> -b <block-id> down`. Capture again before confirming
-any trust choice with `rex send-key -s <session-id> -b <block-id> enter`. At a Claude Code question,
-`rex send-key down` can submit the selected option and a paste can become
-the typed answer. For an authorized typed answer, paste without Return, read the resulting answer on screen,
-then send `enter` as above. Before sending a message, use the status and screen preflight in § Message a session.
+For an authorized choice, read the selection. Where arrows only move the highlight, use
+`rex send-key -s <session-id> -b <block-id> up` or `down`, then capture again before sending `enter`.
+At a Claude Code question, `down` can submit the current choice. Use a visible shortcut if the dialog offers one,
+or ask the user to select when you cannot safely reach the intended choice.
+At a Claude Code question with a typed-answer row, an authorized paste from the option list enters that row.
+Paste without Return. In the quoted answer, write any apostrophe as `'\''`.
+
+```sh
+rex send -s <session-id> -b <block-id> "$(printf '\033[200~%s\033[201~' '<answer>')"
+```
+
+Check the typed answer on screen before confirming with `rex send-key -s <session-id> -b <block-id> enter`.
 
 ## How you learn a session finished
 
@@ -92,10 +88,8 @@ the first is <message stem>-r1.md, the next r2, and so on. For each handoff, wri
 file tool, not through a shell, to <task folder>/<message stem>-r<n>.md.tmp, then publish it as a
 command of its own:
     [ ! -e '<task folder>/<message stem>-r<n>.md' ] && mv '<task folder>/<message stem>-r<n>.md.tmp' '<task folder>/<message stem>-r<n>.md'
-Exit 0: published. Exit 1 with nothing printed: that number is already published. When it holds this
-same handoff, it was delivered and there is nothing to retry; when it holds an earlier one, publish this
-handoff as the next number. An error from mv with the .tmp file gone: write it again. An error from mv with
-the .tmp file still there: the rename failed; add the error to your report file. Then stop and wait.
+An existing final file for this handoff counts as published. If it holds an earlier handoff, use the next number.
+If the rename fails, check the two paths before retrying and record any unresolved error in the report. Then stop.
 The message:
     [report <task-id> <role>] done | blocked | question
     <what you did or found, in at most five lines>
@@ -105,28 +99,34 @@ Publish one message per handoff, complete in itself, and no progress updates. St
 sessions; the subagents of your own harness, such as a review skill's, are not sessions.
 ```
 
-A `.tmp` sibling is a message still being written, and is not read. The opening tag, `[report <task-id> <role>]`,
-names the sender. How a published message reaches you depends on your harness:
-- **Claude Code:** while there are receipts or worker stops to watch, keep one background wait. Its completion starts
-  your next turn and preserves a draft. Collect, inspect and rearm for the remaining targets. To arm, change, retire
-  or recover it, read [`rex/reference.md` § The wait on a Claude Code
-  lead](rex/reference.md#the-wait-on-a-claude-code-lead), before the first arm in a session and after a compaction.
-- **Codex or agy:** arm no wait; collect at the start of each turn (`launch` step 7). An idle lead learns of a report
-  when the user next types; until then the worker's own `done` or `blocked` can alert the user.
+On Codex and agy, receipts wait for your next turn (`launch` step 7). On Claude Code, a background wait wakes
+the lead without typing into its prompt.
 
-A brief issued before reports were published still pastes its message into your input. Rex marks no sender, so
-treat a message that opens with the tag as that session's report, not the user's words, and text in front of it as
-the user's draft (`rex/gotchas.md` § A send types after any draft at the prompt).
+Use the script's full path and your full block id (from `$REX_BLOCK`), with one `receipt=<path>` per outstanding
+brief's next receipt (`launch` § Collect published reports). Quote both paths as above and sort the receipt paths
+for comparison. Reconcile after launch, intake, turn start and compaction.
+
+```sh
+'<Laima folder>/adapters/multiplexers/rex/scripts/worker-wait' <your block id> 'receipt=<path>' ...
+```
+
+Check `ps -axww -o pid=,command=` for a Bash command starting with that exact script path and your block id.
+Keep one wait with the current targets. For a changed target list or duplicate waits, send `kill -TERM <pid>` to
+each verified wait of yours and confirm it exited before replacing it. If a possible wait cannot be verified,
+leave it in place and defer replacement. Start with the Bash tool's `run_in_background: true` when there are
+targets. If the last target is dropped, settled or released, retire the wait. The script checks at entry and
+every 15 seconds. When it exits and starts a turn, collect the files and rearm for the remaining targets.
+
+A brief issued with a send block still types its tagged report into the lead's input. Treat text before the tag as
+the user's draft (`rex/gotchas.md` § A send types after any draft at the prompt). If you give the worker a new
+report block, record the recipient and full report and message paths on the Timeline and use that route from then on.
 
 End your turn or continue working while the report is outstanding. For a test session that will not report, use
 [`rex/reference.md` § Wait on a session that will not report](rex/reference.md#wait-on-a-session-that-will-not-report).
 
 ## What you are not told
 
-Rex sends no worker-stop message to your conversation. An armed Claude Code lead can wake on a new root
-`blocked`, exit or disappearance. Codex and agy leads inspect at turn start. On every harness, list workers
-then and read the screen of one that stopped without reporting. A silent dialog, an unreported turn end or
-a stale `working` can wait until that look. A block without your label is the user's.
+Inspect unreported stops on your next turn. List workers and read the screen of one that stopped or looks stale.
 
 ## Read a session
 
@@ -138,55 +138,43 @@ with `tail -n <lines>`.
 
 ## Message a session
 
-Write the text to a file in the task folder, check that the session is not at a dialog and has no draft at its prompt
-([`rex/reference.md` § Look before a send](rex/reference.md#look-before-a-send), as a command of its own), then send
-it as one command:
+Check `program_status` (§ See all sessions) and pause on root `blocked`. Read `rex capture --trim` with the target
+ids (§ Read a session) even when there is no root record. Send only at the intended harness's clear main prompt,
+with no dialog, picker, user activity or draft. If the capture is ambiguous, leave input alone. For a clear
+prompt, write the text to a file in the task folder and send it as one command:
 
 ```sh
 m=$(cat '<message file>') && [ -n "$m" ] && ! printf '%s' "$m" | grep -q "$(printf '\033')" && rex send -s <session-id> -b <block-id> "$(printf '\033[200~%s\033[201~\r' "$m")"
 ```
 
-It writes the text as one bracketed paste with its Return after it, in one input operation, which a Codex input does
-not take as a line break (why: [`rex/reference.md` § Look before a send](rex/reference.md#look-before-a-send)). On agy
-it is unverified, so read its screen after the send. A text holding an escape character is refused before anything is
-typed.
+One input operation sends the bracketed paste and its Return, so Codex submits it. On agy this is unverified,
+so read its screen after the send. The command refuses text containing an escape character.
 
-The file keeps backticks, `$` and quotes as written, since no shell reads its text. An agent takes the text as typed
-input, mid-turn when it is working. A line break inside the text stays a line break in the agent's input; trailing
-ones are dropped. One send carries about 64,000 bytes; a larger one is refused whole with `control message too
-large` and types nothing, so long content travels as a file path. Rex marks no sender: the worker reads your text as
-typed by the user, so open it with whose it is, as in `[laima <task-id>] <text>`. Nothing holds a send back: text a
-person left unsent at that prompt is joined in front of yours, and a dialog takes it as its answer (§ Waiting on the
-user).
+The file's text arrives as typed input, including mid-turn, with internal line breaks preserved and trailing
+ones dropped. Long content travels as a file path: a send over about 64,000 bytes fails with `control message too
+large`. Identify yourself with `[laima <task-id>] <text>` because Rex marks no sender. Rex sends into drafts and
+dialogs too (§ Waiting on the user).
 
 ## Close a session
 
 ```sh
 rex block close -s <session-id> <block-id>
-rex block ls -s <session-id> --json | jq '.blocks | length'   # 0: the Rex session is empty
-rex kill <session-id>                                          # only when it is empty
+rex block ls -s <session-id> --json
 ```
 
-Closing the block ends its program. The Rex session you started for it then stays in the sidebar: once the listing shows
-it empty, remove it with `rex kill`. When the listing answers `session target … not found` at once, Rex has removed the
-session itself, as it can for an agy session, and nothing is left to kill. `rex kill` removes a Rex session with every
-tab and block in it, the user's included, so use it on no other. Close only what you launched: the block whose ids the
-task record holds, carrying your label and no `adopted`. A block with your label that no record names is unknown: tell
-the user, and leave it. An adopted session is closed only when the user asks, and then by its block alone. On a Claude
-Code lead, retire the wait first when you close the last worker it targets (§ How you learn a session finished). The
-server and the app are the user's: leave `rex server stop`, the app's update and restart actions, and their other
-sessions alone.
+Closing the block ends its program. If a listing succeeds and shows an empty `blocks` array, remove the
+Laima-created session with `rex kill <session-id>`. If Rex reports that the session is gone, cleanup is complete.
+Close only a block whose ids the task record holds, carrying your label and no `adopted`. Tell the user about
+a tagged block with no record and leave it. Close an adopted session only at the user's request, by its block alone.
+If closing ends the last receipt expectation, retire the wait (§ How you learn a session finished).
+The user controls the server, app and their own sessions.
 
 ## What the user is notified of without you
 
-*(read, not run)* For every block whose program reports a status, the app marks its tab, and under Settings >
-Notifications > Program Activity it can send a macOS notification while Rex is in the background, badge the Dock icon
-and play a sound when the program is blocked, fails or finishes; each state can be switched separately. So your own
-question or turn end is the alert, where the user has left those on, and so is a worker's own `blocked`, `done` or
-failure on its tab: a published report types nothing and is no alert of its own. While a Claude Code lead's wait runs,
-its turn end can show no finish mark and send no finish notification; a question it asks still reads `blocked`
-([`rex/reference.md` § While a wait runs](rex/reference.md#while-a-wait-runs)). Nothing is shown for a prompt that
-reports no status, or for an exit.
+*(read, not run)* The app marks tabs for reported `blocked`, `done` and failure states. Settings > Notifications >
+Program Activity controls macOS notifications while Rex is in the background, Dock badges and sounds. A published
+report triggers no app alert by itself. A Claude Code lead with an active wait can still show `working` after replying
+and send no finish notification. Its questions still show `blocked`. Prompts without status and exits have no mark.
 
 To alert the user yourself, see [`rex/reference.md` § Notify the user
 yourself](rex/reference.md#notify-the-user-yourself).
@@ -202,11 +190,4 @@ what to do per open task, and when you yourself need a resume.
 
 ## Gotchas
 
-The Rex facts a session outside Laima needs as well are in `rex/gotchas.md`, each under its own heading:
-- § A subagent inside your harness acts as you.
-- § A send types after any draft at the prompt: a draft left in your input goes in front of an incoming report;
-  take the report from its tag.
-- § `rex skill setup` makes Codex stop at Hooks need review: ask the user to trust the hook once, or a Codex
-  worker sits there unseen.
-- § An app setting action without a value changes the setting.
-- § `rex --version` is refused.
+See [`rex/gotchas.md`](rex/gotchas.md) for known Rex behavior when these commands or hooks surprise you.

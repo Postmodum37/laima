@@ -22,36 +22,20 @@ multiplexer adapter § Message a session:
 
 ## Collect published reports
 
-For `SKILL.md` step 7, where the recipient's multiplexer adapter has workers publish their report message as a file
-in the task folder.
+For `SKILL.md` step 7 where workers publish reports in the task folder. Check every open task with a brief whose
+reports come to you, including exited workers, at turn start, on wake and after compaction.
 
-- **Names:** a brief's stem is what follows `brief-` (`builder`, `builder-2`, `reviewer-codex`). Its handoffs are
-  `message-<stem>-r1.md`, `-r2.md` and on, one per distinct handoff, written by that brief's worker alone, which
-  writes each as a `.tmp` sibling first and renames it. A replacement or resumed assignment gets the next brief
-  number (step 3) and so a stem of its own: its resume message carries the report block filled for that stem, and the
-  old stem expects nothing more.
-- **When:** at each turn start, on a wake, and on return after compaction, for every open task with a brief whose
-  report comes to you, including one whose worker has exited.
-- **What:** per brief, list its published files (`ls '<task folder>'/message-<stem>-r*.md`, which leaves out `.tmp`
-  files; write a `'` in the path as `'\''`) and take each one past the last receipt its Timeline records, in order of
-  `n`: one written before a wait was armed or while you were collecting included. A number missing below a listed one is
-  a gap: settle it from the full report and the worker's screen, and record it as `missing` with what they show before
-  you take the later one. When the worker's block is closed, the full report and the files on disk suffice: record
-  that the screen was unavailable.
-- **Each receipt:** verify it against the current assignment (its brief), the full report and live evidence, the
-  worker's screen among it, as in step 7. Act on it, then add its file name and what you did to the task's Timeline.
-  When it asks the user something, the action is recording the question as pending in the task record: do that, then add
-  the receipt's line, then ask; on return, the pending question is still asked. One the Timeline records is applied:
-  skip it. One it does not record, whose action the record or live state shows already taken, was cut off before its
-  line: record it and do not act again. One you cannot verify (empty, unreadable, or another sender's) is recorded
-  `rejected` with the reason, once you have read the full report and the worker's screen (or recorded it unavailable, as
-  above), so that the next target is the number after it.
-- **Cutover:** a brief issued with a send block keeps it unless you send the worker a new report block. When you do,
-  add a Timeline line with the recipient and the full paths of its report and message files, as in step 5; the old
-  route expects nothing more. A sent message arrives as typed text, which the multiplexer adapter says how to tell from
-  the user's.
-- **Shared folder:** a worker on another host, or in a sandbox, must be able to write the task folder; check that
-  before relying on the route, as for its report file.
+- A brief's stem follows `brief-` (for example `builder-2`). A replacement or resume gets a new brief number and
+  report block for its own stem (step 3). The old stem expects no further handoffs.
+- List final files with `ls '<task folder>'/message-<stem>-r*.md` (write a path's `'` as `'\''`). Take new numbers
+  beyond the last Timeline receipt in order. Settle a gap from the full report and worker screen before taking a
+  later number. Record the gap as `missing` and note when a closed block makes the screen unavailable.
+- Check each receipt against the brief, full report and live evidence as in step 7. After acting, record its file
+  name and the action on the Timeline. For a question, record it as pending, log its receipt, then ask the user.
+  Skip recorded receipts. If evidence shows the action already happened, record it without repeating it.
+- Record an unverifiable receipt as `rejected` with the reason after checking the full report and screen (or noting
+  the screen is unavailable). Missing and rejected numbers both advance the receipt count.
+- Check that a worker in a sandbox or on another host can write the task folder before using this route.
 
 ## The builder's place
 
@@ -98,22 +82,19 @@ Extended rules and illustrations for `SKILL.md` § The brief:
 
 ## Resume a closed session
 
-1. Use harness adapter § Resume from a session id as the argv in `SKILL.md` step 4, started in the folder the session
-   first ran in (recorded on its launch Timeline line). For a Rex worker whose harness supports interactive resume
-   without a prompt, omit the instruction from argv (with Claude Code, leave off the final prompt argument).
-2. Run `SKILL.md` step 1's search for rules again for that folder and add the flags it gives, together with any flags
-   the Timeline recorded; where they differ, the current rules win.
-3. Refresh the session's pool usage first when today's reading is missing, stale or post-limit, so the resume does not
-   hit a quota wall mid-turn.
-4. Read the resumed worker's screen. Surface any dialog under `AGENTS.md` § Authority and keep the resume
-   pending. When the prompt is ready, send a deferred instruction by the multiplexer adapter's message procedure.
-   Say what changed and what is wanted now, with the next brief's report block if it is to report again (§ Collect
-   published reports). If argv carried the instruction, verify it in the existing turn.
-   Verify that the worker took the new instruction as in `SKILL.md` step 6.
-5. Add a Timeline line saying `"resumed"` with the report recipient and the full paths of its report and message
-   files for the new brief number, as in `SKILL.md` step 5, and a `launched` log line saying `"resumed"`.
-6. When the session's folder went with the workspace and the harness adapter has you recreate it, write the recreated
-   path into the record's `worktree` field so that `finish` removes it again.
+1. Run `SKILL.md` step 1's search for rules again in the recorded starting folder. Add its flags to the recorded
+   flags, with current rules taking precedence.
+2. Refresh the session's pool usage first when today's reading is missing, stale or post-limit.
+3. Prepare the new instruction in the next brief, with its report block if the worker is to report again.
+   Start in the recorded folder by `SKILL.md` step 4, using argv from harness adapter § Resume from a session id.
+4. As soon as start returns, record the new address and brief path on a Timeline line saying `"resumed"`. Include
+   the recipient and full report and message paths as in `SKILL.md` step 5. Add `"brief pending"` if deferred, and
+   log `launched` with `"resumed"`. If the harness adapter had you recreate the folder, set the record's `worktree`
+   field so that `finish` removes it again.
+5. Read the worker's screen. Surface any dialog under `AGENTS.md` § Authority and keep the resume pending. When
+   returning to a pending resume, use the recorded address and brief. Send the deferred instruction at a clear
+   prompt by multiplexer adapter § Message a session. Verify receipt or acknowledgement as in `SKILL.md` step 6
+   before clearing `"brief pending"` or advancing dependent work.
 
 ## Adopt a session the user started
 
