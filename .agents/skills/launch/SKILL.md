@@ -99,11 +99,13 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
 [`.agents/skills/launch/reference.md`](reference.md#brief-writing-craft-and-verification-details).
 
 1. **Header:** task id, role, one-line outcome wanted, and why.
-2. **The ask:** user's words where short, work items first, each with its done condition. For code changes, describe
-   the result through the caller that needs it and what that caller still relies on. Separate settled requirements
-   from suggested implementations, scope constraints to the operation they govern, and for rework brief the latest
-   goal against the target branch rather than the last edit. Say what is out of scope: the worker reports what it
-   finds outside its work items rather than changing it, and you decide whether it joins the task.
+2. **The ask:** user's words where short, work items first, each with its done condition. For code changes, lead with
+   the caller that needs the change, the module that owns the invariant and the closest working precedent, plus what
+   the caller still relies on. Separate settled requirements from suggested implementations, keep unverified
+   investigation guesses out of settled implementation shapes, scope constraints to the operation they govern, and for
+   rework brief the latest goal against the target branch rather than the last edit. Say what is out of scope: the
+   worker reports what it finds outside its work items rather than changing it, and you decide whether it joins the
+   task.
 3. **Ground:** working directory, VCS branch and starting commit; how changes are made/shipped if project docs omit
    it; known facts marked *checked* (ran or printed while writing this brief, copied from output) or *lead* (unverified
    report). Where layer choice matters, point to the entry point or working precedent and what to trace; leave
@@ -119,8 +121,11 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
    condition suffices.
 6. **Role extras:** the role file's "In the brief" list.
 7. **Their own way:** the skills and required gates from step 1 that this task uses, by name, and any rule the worker
-   will not load itself (project and global rules outrank this brief). A rule it loads anyway needs no copy here.
-   Name a skill only if this harness can load it; else give its file path.
+   will not load itself (project and global rules outrank this brief). For a harness that stops at the repo root or
+   does not lazy-load nested files (harness adapter § Instruction files it loads), explicitly name any parent-directory
+   instruction file above the repo, any local overlay (such as `CLAUDE.local.md`, especially in a worktree or detached
+   copy that omits gitignored files), and any affected subfolder's `AGENTS.md`. A rule it loads anyway needs no copy
+   here. Name a skill only if this harness can load it; else give its file path.
 8. **Report:** the recipient is you, or the one the role's "In the brief" names; its multiplexer adapter's § How you
    learn a session finished gives the delivery. Where it gives a whole report block to use in place of item 8's block,
    copy that instead of the block below. Otherwise copy the block below with `<report file>`

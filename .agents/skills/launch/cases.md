@@ -41,3 +41,5 @@ Near misses, with what handles each:
 - Prospective build comparison for caller-grounded briefs.
 - Published reports: a replacement or resumed assignment's next stem; an agy lead's turn-start collection; a lead
   stopped between acting on a receipt and recording it; a worker under another multiplexer publishing to a Rex lead.
+- Brief items 2 and 7: keeping unverified investigation guesses out of settled shapes, and naming parent-directory
+  rules, local overlays and nested subfolder `AGENTS.md` files for harnesses that do not auto-load them.
