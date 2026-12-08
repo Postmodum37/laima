@@ -48,11 +48,11 @@ Runs on request and from `wrap-up`, never on a schedule. Read `local/Laima/knowl
    Once per consolidation, check whether a read-only cold self-audit is due: skip if one is already open or deferred;
    otherwise measure from the latest self-audit task, decline or deferral in `local/work/` or `local/Laima/log/`
    (before the first, from the vault's earliest closed task). When you fold a month here, or when about 25–30 tasks
-   have closed since that baseline, offer a cold `investigate` session on a fresh context, capped at 3–5
-   evidence-backed proposals across instruction weight, repeat friction in git and logs, adapter or tool drift, vault
-   health and promise gaps; it proposes only and edits nothing, leaving changes to `authoring` on the user's word. If
-   the user declines or defers, note it on today's `wrap-up` or `answered` log line so later runs wait for the
-   deferral target, the next folded month or another 25–30 closed tasks.
+   have closed since that baseline, offer a cold self-audit using the `hygiene` skill (read-only proposal mode on a
+   fresh context, capped at 3–5 evidence-backed proposals across instruction weight, repeat friction in git and logs,
+   adapter or tool drift, vault health and promise gaps; it proposes only and edits nothing, leaving core changes to
+   `authoring` on the user's word). If the user declines or defers, note it on today's `wrap-up` or `answered` log line
+   so later runs wait for the deferral target, the next folded month or another 25–30 closed tasks.
 6. **Prune what every session reads:** in `local/Laima/index.md`, `local/Laima/user.md`, `local/Laima/setup.md` and
    `local/Laima/persona.md`, delete lines that are no longer true or describe past history with no current role
    (history belongs in logs and task records; keep required state markers such as the latest `Set-up runs` entry in

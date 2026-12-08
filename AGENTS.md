@@ -170,6 +170,7 @@ governs the whole vault, and other vault guides govern their own folders.
 | Last step reported; closing/dropping a task; rechecking an owned worker's handoff or hold (step 4 only) | `finish` |
 | Ending the day or checking nothing is dropped | `wrap-up` |
 | Consolidating memory; called by `wrap-up` | `consolidate` |
+| Auditing context bloat, cross-harness drift, noisy skills/MCPs/hooks/memory, or `consolidate` step 5's self-audit | `hygiene` |
 | Creating or editing any core file, skills included | `authoring` |
 | Multiplexer question its adapter leaves open | adapter's `Tool guide:`, then `<multiplexer>/gotchas.md` and any companion `SKILL.md` |
 
