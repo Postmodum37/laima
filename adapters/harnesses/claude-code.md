@@ -26,6 +26,12 @@ claude --dangerously-skip-permissions --session-id <uuid> --model <model> --effo
 - Keep it interactive. Print mode (`-p`) ends after one answer: nothing to watch, message or ask again.
 - An added flag goes right after `claude`. `--add-dir <directories...>` takes several values, so placed just before
   the prompt it takes the prompt as one more folder, and the session starts without its brief *(read, not run)*.
+- `--advisor <model>` (omitted from `claude --help`) enables the experimental server-side advisor for one session
+  without writing `advisorModel` to user settings (where a multiplexer's supervised launcher lacks the flag, launch in a
+  terminal tab). The main model keeps its prompt cache, while each advisor call logs `type: "advisor_message"` in the
+  session JSONL and reads the full transcript uncached at the advisor model's rate. Feature-flag fetching is required
+  (`DISABLE_TELEMETRY` blocks it, `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` turns it off, and costlier advisor models may
+  require usage-credits consent *(read, not run)*).
 
 ## Instruction files it loads
 
