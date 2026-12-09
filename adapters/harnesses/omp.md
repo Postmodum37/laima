@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.4.4
+Version checked: OMP (oh-my-pi) 19.4.10
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -27,7 +27,7 @@ orca orchestration worker-start ... --agent omp --model <provider>/<id> --effort
 - `--model` also takes OMP role aliases (`@worker`) and `provider/model:level` *(read, not run)*; the plain
   `<provider>/<id>` form is the least ambiguous. A bare name is fuzzy-matched and can land on another provider.
 
-In a plain terminal *(read, not run)*:
+In a plain terminal:
 
 ```sh
 omp --approval-mode yolo --model <provider>/<id> --thinking <level> \
@@ -55,7 +55,7 @@ whatever id the request names. Before launching, check the server is up and the 
 
 ## Instruction files it loads
 
-*(read, not run, from the 19.4.4 source and docs)*
+*(read, not run)*
 - **Project:** standalone `AGENTS.md` and `CLAUDE.md` from the session folder up to the repository root (beyond it,
   when the repository sits under home, up to just below home); `.agent/` and `.agents/` (`AGENTS.md`, rules, skills)
   walking up to the repository root; `.claude/CLAUDE.md` in the session folder only; the nearest non-empty `.omp/`.
@@ -86,8 +86,7 @@ orca search --query '<distinctive phrase from the brief>' --agent omp --path '<s
 
 Record `omp:<session id>` for a single hit, alongside the Orca dispatch. With no single hit, compare the session
 folder's files before and after the launch and match the `session` line's `cwd` and `timestamp`; the newest file by
-time alone can be another session. In a terminal, `--session-id <fresh lowercase UUID>` names the session up front
-*(read, not run)*.
+time alone can be another session. In a terminal, `--session-id <fresh lowercase UUID>` names the session up front.
 
 ## Resume from a session id
 
@@ -107,8 +106,10 @@ session last ran there).
 
 The session file holds the conversation as JSON lines (`message` with per-turn `usage`, `model_change`,
 `thinking_level_change`, `custom`), with a folder of the same name beside it for attachments and spilled output.
-`omp gc` is a dry run unless applied; applied, it moves sessions older than 30 days to `archive/sessions` beside
-`sessions`, keeping the newest 20 overall and 10 per folder *(read, not run)*. Copy what a task needs into its record.
+`omp gc` is a dry run unless applied (`--apply`); with `--archive` it archives cold sessions, keeping the newest
+`--retain-newest-global` sessions overall and `--retain-newest-per-cwd` per folder active, and archiving only
+sessions at least `--cold-archive-after-days` old *(read, not run; `omp gc --help` names no defaults)*. Copy what
+a task needs into its record.
 
 For **Folders worked in** (for `set-up`), read the `cwd` of each file's `session` line under `<agent dir>/sessions/`
 and `archive/sessions/`; the folder names lose information.
