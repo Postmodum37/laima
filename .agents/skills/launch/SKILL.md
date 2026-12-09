@@ -55,8 +55,10 @@ section names are used below.
    applicable; log `launched` in today's log with model, effort and why that row. Add session id (harness adapter
    § Session id) to `sessions` and that Timeline line once known. Done when both record and log show the session.
 6. **See it working:** read the worker's screen (multiplexer adapter § Read a session). Surface any actual question
-   under `AGENTS.md` § Authority and harness adapter § Gotchas. Verify folder, placement and required flags (live
-   argv or effective behavior), and look for the new brief or instruction in the conversation or an acknowledgement,
+   under `AGENTS.md` § Authority and harness adapter § Gotchas. Compare the worker's live startup directory with the
+   checkout or other location selected for this task. Receiving the brief does not prove correct placement. If the
+   directories differ, don't count project context as loaded. Verify placement and required flags (live argv or
+   effective behavior), and look for the new brief or instruction in the conversation or an acknowledgement,
    including after a typed first command. Keep startup and dependent steps pending until you see it took the
    instruction, even if status is empty, `done` or `working`. Done when these checks pass. Record any
    unverified check and log a failed start as `failed` in the log and record.
