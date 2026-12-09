@@ -135,9 +135,9 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
    [addressed exchange](reference.md#addressed-exchanges), including the way back. Fill the block with the task id,
    role, absolute task folder, report path and message stem (`message-` plus the brief stem from step 3).
    Fill the delivery instructions below from the **recipient's** multiplexer adapter § How you learn a session
-   finished, including its literal address and any terminal guard. For a Codex queue, bind the recipient while
-   writing the brief and copy its [queue checks](../../../adapters/harnesses/codex.md#how-a-worker-reports-back)
-   with the verified main assignment, including what the worker can check when zero or several rollouts are open.
+   finished, including its literal address and any terminal guard. For the Codex queue, put the receiving
+   conversation's [assigned UUID and send command](../../../adapters/harnesses/codex.md#how-a-worker-reports-back)
+   in the brief. Include the pane checks only for a recipient identified by terminal.
    Choose only the applicable preparation:
 
    - **Send** (e.g. Orca mail): write the short body directly to `<task folder>/<message stem>-r<n>.md`.

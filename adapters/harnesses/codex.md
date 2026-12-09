@@ -82,11 +82,15 @@ For **Folders worked in** (for `set-up`), read [`codex/reference.md`](codex/refe
 
 ## How a worker reports back
 
-**When the multiplexer adapter calls for the Codex queue**, use it instead of typing. Bind the target's full thread UUID
-(its own `$CODEX_THREAD_ID`, or § Session id) to the live assignment, not the sender's environment. Give the
-sender the literal UUID and the following instructions. Immediately before every enqueue, rerun steps 1 and 2
-for that handoff, after publication where required. This includes replies to corrections and handoffs after resume
-or replacement.
+**When the multiplexer adapter calls for the Codex queue**, give the sender the full thread UUID and queue command.
+For a report to your own conversation, read your own `$CODEX_THREAD_ID` and assign it explicitly in the brief.
+For another conversation, use its confirmed assignment address. Before each enqueue, check that the handoff belongs
+to the current assignment and use its literal UUID on the assigned queue. The original owns the task until the user
+explicitly transfers it and the new address reaches the sender. Scrolling, switching conversations and forking leave
+that address intact. Hold on revocation or an unconfirmed replacement.
+
+**If the recipient is identified only by a terminal**, establish which conversation holds the assignment there.
+If the assignment requires delivery to the terminal's current conversation, repeat these checks before each enqueue:
 
 1. Inspect the assigned terminal and its **current foreground Codex PID** (Rex: `rex block call -s <S> -b <B>
    process` → `.foreground.pid`; Herdr: `hc get <address> --json` → `.foreground.pid`). Check the
@@ -94,10 +98,8 @@ or replacement.
 2. Run `lsof -a -p <pid> -Fn | grep '^n.*/rollout-.*\.jsonl$' | sort -u`. At an identified main assignment,
    one rollout ending in the exact pinned UUID plus `.jsonl` corroborates it. A blank new conversation can still
    hold the old rollout; after its first turn the same PID can hold both. Do not select by recency or enqueue to
-   the old pin. Some daemon clients hold none. For multiple or no files, a lead can bind its own return route:
-   read its own `$CODEX_THREAD_ID`, acknowledge the assignment and UUID, and verify that acknowledgement in the
-   assigned main view. Put that evidence, terminal address and foreground PID in the initial brief.
-   At send time, verify the runtime UUID or match new lead output appearing in the main view to the pinned turn.
+   the old pin. Some daemon clients hold none. For multiple or no files, verify the runtime UUID in the current
+   main view, or match new lead output appearing there to the pinned turn.
    For an idle daemon client, match the latest distinctive lead-authored reply to the pinned thread after binding.
    A fork can display that same reply. Give the worker the verified endpoint and the
    [idle lookup](codex/reference.md#idle-daemon-client) to exclude inheritance. On a switch or incomplete proof, hold
@@ -113,9 +115,9 @@ m=$(cat '<message file>') && [ -n "$m" ] && codex queue --thread '<recipient UUI
 
 The recipient keeps its launch flags, including `--no-daemon`; the **queue command** takes neither that flag nor
 `--resume`. A busy thread takes the message in a later turn without submitting a draft or choosing a dialog option.
-An unloaded thread can accept an item for a future resume. Neither a UUID on disk nor successful enqueue proves a
-live route: check a reply or action in the bound conversation. If the host, state or sandbox differs, establish
-reachability before relying on it; never start a second copy to force receipt.
+An unloaded thread can accept an item for a future resume. Record delivery as pending until the recipient replies
+or acts on the reference. A loaded thread can act under its existing authority while the user is elsewhere. If the
+host, state or sandbox differs, establish reachability before relying on it; never start a second copy to force receipt.
 
 A Codex **sender** runs the send its brief gives in its shell, or, where the brief has it publish, writes the file and
 renames it with one `mv` (multiplexer adapter § How you learn a session finished). Under bypass mode it runs
