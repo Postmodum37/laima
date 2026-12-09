@@ -191,8 +191,7 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
   ```sh
   orca orchestration send --to <handle|orca_session_id:id> --subject '<topic>' --body-file '<file>' --json
   ```
-  For a peer terminal, use the same [rendered-screen guard](orca/reference.md#laima-in-an-orca-terminal) as for
-  a terminal report. Never mail a terminal whose agent has exited
+  Never mail a terminal whose agent has exited
   ([held mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
 - **Orca bot (a helper the user runs):** read its chats, automation runs and items first (no tokens, wakes nothing);
   mail it (`--type question` or `--type handoff`) only when that leaves the need open.

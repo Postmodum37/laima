@@ -133,16 +133,16 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
    Fill the delivery instructions below from the **recipient's** multiplexer adapter § How you learn a session
    finished, including its literal address and any terminal guard. Choose only the applicable preparation:
 
-   - **Send** (e.g. Orca mail): the reference is `<message stem>-r<n>` in the short message. Write its body to
-     `<task folder>/<message stem>.md`; keep the bytes needed for any pending retry unchanged. For a native question
-     include the reference in the question text and reply by native id. Do not collect a body file as a receipt.
-   - **Publish** (only where the adapter calls for it): the reference is the final filename, `<message stem>-r<n>.md`.
+   - **Send** (e.g. Orca mail): write the short body directly to `<task folder>/<message stem>-r<n>.md`.
+     Use that file in the adapter's send; keep it unchanged for retries. For a native question include the reference
+     in the question text and reply by native id. Do not collect a body file as a receipt.
+   - **Publish** (only where the adapter calls for it):
      Copy the [publication instructions](reference.md#publish-a-handoff); use the final path in any wake command.
 
 ```
 When you are done, blocked, or need a decision: first write your full report to <report file> (add to it
-when it exists). Number each new handoff from 1 using <reference format for this route>. Record that exact
-reference in the full report, the short message and any reply or recovery. Prepare the message with your file tool:
+when it exists). Use the numbered filename as the reference: <message stem>-r1.md, then -r2.md and so on.
+Record that exact reference in the full report, the short message and any reply or recovery. Prepare the message with your file tool:
 <preparation for this route>
 <delivery instructions, including the adapter's recovery on refusal or uncertain submission>
 The message:

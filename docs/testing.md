@@ -298,9 +298,9 @@ publish once with an unsent draft, then again with a question dialog open. Verif
 in the long report, the draft survived, the operator can still choose a non-default answer and both receipts have
 one action. Rebind a disposable Codex terminal to another thread: the original UUID must fail the live check,
 not enqueue for a later resume. On Orca use native mail: send a question and a result with distinct references,
-answer by native question id, and check the original Dispatch settles once. For a terminal peer, hold the send
-while a draft or dialog is visible. No file waiter or Codex queue should be in the Orca brief. Never send a test to
-the user's real prompt. Record source-only results separately when an app is unavailable.
+answer by native question id, and check the original Dispatch settles once. For a report to a terminal lead,
+hold the send while a draft or dialog is visible. No file waiter or Codex queue should be in the Orca brief.
+Never send a test to the user's real prompt. Record source-only results separately when an app is unavailable.
 
 ## Who writes here
 

@@ -38,7 +38,7 @@ Near misses, with what handles each:
 - Typed-first command with follow-up brief, rule-derived launch/resume flags, deferred-send retry and combined
   readiness check.
 - Late tagged copy after file recovery on a non-Rex transport.
-- Addressed exchanges on cmux and terminal-peer inbox guards on Orca; agy wait on Herdr; queue delivery
+- Addressed exchanges on cmux and native Orca inbox delivery; agy wait on Herdr; queue delivery
   across sandbox or host boundaries.
 - Scoped authority across handoffs.
 - Prospective build comparison for caller-grounded briefs.
