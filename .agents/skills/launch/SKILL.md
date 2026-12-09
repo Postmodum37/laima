@@ -5,7 +5,7 @@ description: Use when a workflow step needs a worker session started, when a clo
 
 # Launch
 
-Starts one session for one step of one task. Task record exists first (`local/work/AGENTS.md`). Tool actions in
+One session, one step, one task. Task record exists first (`local/work/AGENTS.md`). Tool actions in
 multiplexer/harness adapters (`local/Laima/setup.md`); section names below are theirs.
 
 ## Steps
@@ -18,8 +18,8 @@ multiplexer/harness adapters (`local/Laima/setup.md`); section names below are t
    PRs, issues; confirm the project folder exists. Done when folder, harness, model and effort are named with reason,
    where/how changes happen, and which project/user rules the brief will name.
 2. **Prepare the workspace.**
-   - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports with
-     their messages, and plans — nothing else.
+   - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports/
+     messages and plans only.
    - **Builder's place:** follows project instructions, user rules and project note § Workspaces (in place, branch
      or worktree, concurrency). Builder sets it up and reports it; prepare it yourself only when the note puts that
      on you. One task changes a folder at a time until a rule gives separate places; when none says or no place is
@@ -35,8 +35,9 @@ multiplexer/harness adapters (`local/Laima/setup.md`); section names below are t
    names message files (item 8). Done when § The brief checks hold and
    `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII (Rex `❯`/`›` expected).
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch
-   with a brief plus step 1 launch flags, placed where that adapter says. Keep § Which harness, model and
-   effort's mode/model/effort. For naming, collisions, grouping, tagging and starting folder, follow
+   with a brief plus step 1 launch flags written for this harness (e.g. adding a second folder, on resume too),
+   placed where that adapter says (after the binary if unspecified). Keep § Which harness, model and effort's
+   mode/model/effort. For naming, collisions, grouping, tagging and starting folder, follow
    [`reference.md`](reference.md#starting-a-session-naming-and-grouping); for a trust-prompt or typed-only first
    command, [`reference.md`](reference.md#deferred-brief-and-typed-first-launches). Done when the session is
    started under its task name/tag in the intended place; step 6 verifies placement and flags.
@@ -99,8 +100,9 @@ Extended examples: [`reference.md`](reference.md#brief-writing-craft-and-verific
    [`reference.md`](reference.md#brief-writing-craft-and-verification-details). Put unsettled caller-contract
    policy to its owner; for open gates name owner, held step and release condition.
 5. **Evidence:** what must be shown before reporting done. Name a command only for required project gates; pick a
-   check a plausible wrong solution fails. Tell a reviewer which behavior to compare with base, without the
-   builder's verdict; for simple changes the done condition suffices.
+   check a plausible wrong solution fails (e.g. next request after a fix, existing caller for a feature). Tell a
+   reviewer which behavior to compare with base, without supplying the builder's verdict; for simple changes,
+   the done condition suffices.
 6. **Role extras:** the role file's "In the brief" list.
 7. **Their own way:** the skills and required gates from step 1 that this task uses, by name, and any rule the worker
    will not load itself, per [`reference.md`](reference.md#brief-writing-craft-and-verification-details) (project
