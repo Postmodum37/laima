@@ -24,6 +24,7 @@ optional. A project note may pin a row for that project.
 | investigator | | | |
 | <optional: role (step, and when it applies), such as investigator (bounded sweep)> | | | |
 | researcher | | | |
+| advisor (on request) | <prefer a permitted provider different from the main session> | | |
 | reviewer | <chosen against the author of the plan or change: ...> | | |
 
 - **Mode:** <the permission mode every row runs in, or the rows that differ>

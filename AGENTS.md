@@ -84,10 +84,12 @@ check. A task is done when facts show it (commit, pull request, file as it stand
    User workflows live in `local/Laima/setup.md` § Own workflows; pick one when its "Use when" fits better.
 
 2. **Launch** each step's session with `launch`. Workers load project and global rules and nothing of Laima's, so the
-   brief carries the rest. Every run of another harness or model you start (a consult, a review, a headless test
-   run) is a session started through the multiplexer adapter, never a CLI call or wrapper skill from your shell:
-   the user can watch and answer a session, and the record tracks it. Subagents inside your own harness, and
-   commands that call no model (such as `codex debug prompt-input`), are not such runs.
+   brief carries the rest. When the user asks for an advisor alongside a session, use `roles/advisor.md`
+   with `launch` and brief both sessions. Every run of another harness or model you start (a consult, a
+   review, a headless test run) is a session started through the multiplexer adapter, never a CLI call or
+   wrapper skill from your shell: the user can watch and answer a session, and the record tracks it.
+   Subagents inside your own harness, and commands that call no model (such as `codex debug prompt-input`),
+   are not such runs.
 3. **Keep up.** On an arriving or missing report, apply `launch` step 7, verify against facts and update the record
    before advancing or asking. Before passing on a worker's design question (a new mechanism, guarantee, schema or
    stored history), check the simplest path the product already supports to the result the user asked for, and

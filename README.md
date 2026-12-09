@@ -121,8 +121,8 @@ Other harnesses and multiplexers can be added with an adapter. [Authoring guide]
   facts, and closes the task only when they show it is done: a commit, a pull request, a test result, the file
   as it stands.
 - **Workers** are ordinary sessions of your harness in the project's folder, each in a role: planner, builder,
-  investigator, researcher or reviewer. A worker loads the project's instructions and your global ones, and
-  nothing of Laima's; its brief carries the rest.
+  investigator, researcher, reviewer or (on request) [advisor](roles/advisor.md). A worker loads the project's
+  instructions and your global ones, and nothing of Laima's; its brief carries the rest.
 - **Everything is written down** when it happens: a record for each task beyond a quick answer and one log
   file per day, in `local/`.
 - **She learns.** At the end of a day, `wrap-up` checks that nothing was dropped, and `consolidate` files what
