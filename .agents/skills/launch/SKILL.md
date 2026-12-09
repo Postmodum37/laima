@@ -118,7 +118,10 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
    investigation guesses out of settled implementation shapes, scope constraints to the operation they govern, and for
    rework brief the latest goal against the target branch rather than the last edit. Say what is out of scope: the
    worker reports what it finds outside its work items rather than changing it, and you decide whether it joins the
-   task.
+   task. For a session briefed to talk the user through items in its tab, say what it pauses for (their decisions and
+   what they ask to discuss); have it give each item with nothing for them to decide a line and carry on, and keep
+   talking after a handoff mid-conversation rather than end its turn. Waiting on the user to move it along spends
+   their attention on items that need none.
 3. **Ground:** working directory, VCS branch and starting commit; how changes are made/shipped if project docs omit
    it; known facts marked *checked* (ran or printed while writing this brief, copied from output) or *lead* (unverified
    report). Where layer choice matters, point to the entry point or working precedent and what to trace; leave
