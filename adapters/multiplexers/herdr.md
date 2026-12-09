@@ -90,12 +90,13 @@ answer the dialog, so use them only within your authority.
 
 ## How you learn a session finished
 
-Fill `launch` item 8's delivery line for the receiving harness:
+Choose `launch` item 8's preparation and delivery for the receiving harness:
 
-- Local Codex: [queue the numbered message](../harnesses/codex.md#how-a-worker-reports-back); keep Herdr's
+- Local Codex: publish, then [queue the numbered message](../harnesses/codex.md#how-a-worker-reports-back); keep Herdr's
   per-terminal launch mode.
-- Claude Code or agy: [arm the recipient's wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message)
-  for reports, peer questions and replies. The sender publishes the numbered file only; no `hc send` or child note.
+- Claude Code or agy: publish;
+  [arm the recipient's wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message) for reports,
+  peer questions and replies. The sender publishes the numbered file only; no `hc send` or child note.
 - For another harness in a task-owned terminal with no concurrent human input, use § Message a session with the
   final file's contents. If neither a waking route nor an exclusive input is available, surface that before launch.
 

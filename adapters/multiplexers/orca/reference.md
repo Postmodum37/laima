@@ -51,49 +51,53 @@ ambiguous transport error, retry with `--retry-request <requestId>` rather than 
 
 ## Report blocks for plain terminal workers
 
-For a native chat, copy this send with the recipient's literal session id (from its own `$ORCA_AGENT_SESSION_ID`):
+For a plain terminal worker (`terminal create`), copy the block for Laima's surface into the brief with her literal
+address.
+
+### Laima in an Orca terminal
+
+Her handle comes from `echo "$ORCA_TERMINAL_HANDLE"` in her own session:
 
 ```
-orca orchestration send --to orca_session_id:<id> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
+Before each send, run:
+    orca terminal read --terminal <Laima's handle> --screen --json
+Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
+the prompt, no picker or dialog open, and no shell prompt showing. If a draft, picker, dialog or shell is visible,
+wait 30 seconds as a command of its own (`sleep 30` or your harness's timer) and recheck, up to 30 times. If her
+prompt never clears or stays unclear, stop and leave the report file for her.
+The send:
+    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
+Write the message file first; a missing file stops the command before anything is sent. Confirm `"ok": true` in
+the JSON output (the warning about a live terminal-only mailbox is expected). If the warnings say delivery is
+queued/held because Orca could not notify the agent yet, leave the report file and stop — Orca holds the mail
+for Laima; do not resend or fall back to `orca terminal send`.
 ```
 
-For an **exclusively task-owned terminal** using native mail, substitute its literal live handle for
-`orca_session_id:<id>`. Before sending, check `orca terminal read --terminal <handle> --screen --json` for the
-assigned harness with empty main input and no dialog. On a draft, picker or unclear screen, wait 30 seconds and
-recheck up to 30 times, then report undelivered. Never send to an exited agent: held mail can land in its shell.
-A stored or held message is not receipt; look for the recipient's action. Do not retry an uncertain send or paste
-into a terminal. For a shared terminal use [the harness route](../orca.md#how-you-learn-a-session-finished).
+### Laima in an Orca native chat
 
-## Native dispatch ownership
+Her address is `orca_session_id:<value of $ORCA_AGENT_SESSION_ID>`:
 
-Orca routes a supervised report to its live creator Dispatch, otherwise to its Run inbox, even with an explicit
-`--to`. A terminal consumer can receive a typed pointer plus Enter. An unfiltered `check --wait` on that inbox
-preempts pointers while registered, not before registration or between batches/timeouts. Neither a screen check
-nor a numbered file provides a persistent guard. *(Orca 1.4.290 source; not run.)*
+```
+Write the message file first; a missing file stops the command before anything is sent. Send:
+    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
+Confirm `"ok": true` in the JSON output. If the send fails or warns delivery is held, leave the report file and
+stop — do not resend or fall back to `orca terminal send`.
+```
 
-- **Choose before dispatch.** Use a plain terminal worker for ordinary work from a shared terminal. If the task
-  needs Orca supervision, start it **from** a task-owned native chat. When one must be opened, use
-  `orca agent launch --agent <agent> --worktree <selector> --model <model> --effort <level> --surface chat --json`.
-  Verify `result.outcome.kind` is `structured`, not a terminal fallback, before assigning it. Record the chat's
-  session id, workspace and lifecycle responsibility. It owns `worker-start --keep-open` and native settlement.
-  If the workflow lead is elsewhere, the worker addresses its **one numbered handoff** to that lead using its
-  file wait or Codex queue; it still sends the same reference in native `ask` or `worker_done`. Only the lead
-  takes the workflow action. For a decision, the lead returns the authorized answer with that reference to the chat,
-  which matches the open question and replies by native message id. The worker receiving the reply must be a
-  chat or exclusively task-owned terminal. Release settled children first. A directly launched chat has
-  [no CLI close](gotchas.md#native-chat-tabs-have-no-cli-close-command); record the UI-close hold and its owner.
-- **Already dispatched to a shared terminal:** arm the shared lead's file wait (Codex: queue) for the worker's
-  numbered handoff. Keep the worker open. For a task-owned top-level Run, have a clean, authorized native chat
-  with no other bound Run call `orca orchestration run-use --id <runId> --json` in its **own** session; verify
-  `run-current --json` there and the original Task and Dispatch via `worker-show --dispatch <id> --json`.
-  Only then have the original worker send its preamble's native completion or question. The lead handles the
-  numbered handoff once; native confirmation updates settlement only. A Run rebind does **not** retarget a
-  live creator Dispatch. If another task owns the Run, a nested creator still owns the inbox, or Orca refuses
-  the rebind, surface the actual ownership conflict via the safe handoff. Do not take over another Run or release
-  an unsettled worker. Use an exclusive native owner before allowing the outstanding pointer.
-- **Before release**, confirm the original Dispatch and Task have the expected outcome, not just stored mail or
-  a report file. For an ambiguous native result inspect the lifecycle and follow the original mutation's
-  `--retry-request` recovery. Never send a new completion or repeat an action already applied from the file.
+### Supervised worker reporting to an Orca terminal
+
+When Laima runs in an Orca terminal, a supervised worker's `worker_done`, `ask` or `escalation` wakes her with the same
+draft hazard (`escalation`'s wake of a terminal *(read, not run)*). Put this ahead of the supervised send block in
+`orca.md` § How you learn a session finished, with her literal handle:
+
+```
+Before `worker_done`, `ask` or `escalation`, run:
+    orca terminal read --terminal <Laima's handle> --screen --json
+Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
+the prompt, no picker or dialog open, and no shell prompt showing. If a draft, picker, dialog or shell is visible,
+wait 30 seconds as a command of its own (`sleep 30` or your harness's timer) and recheck, up to 30 times. If her
+prompt never clears or stays unclear, stop and leave the report file for her.
+```
 
 ## Split panes, sidebar cards and adoption
 

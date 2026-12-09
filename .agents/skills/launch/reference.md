@@ -36,11 +36,27 @@ that scope and refer user decisions to Laima.
 
 Use one route per handoff. Receipt is the intended agent's reply or observable action on that reference, not a file,
 screen echo, tab state or enqueue. End the turn if delivery waits for turn end. On recovery reconcile against the
-record or the effect before acting again. After an ambiguous send, keep it pending; retry only a confirmed non-send.
+record or the effect before acting again. After an ambiguous send, do not send afresh. Use the same request id and
+unchanged payload only if the adapter supports idempotent replay; otherwise retry only a confirmed non-send.
 If the sender cannot reach a live recipient without disturbing human input, name the unavailable route before
-depending on it. A screen read followed by a paste is not an atomic draft guard. Don't use that route unattended
-where a person may type concurrently. Record a failed wake and its error in the report; use the adapter's user
-alert if attention is needed. Neither alert nor report is a substitute for waking the agent.
+depending on it. Keep native inbox delivery and its surface-specific guards. A direct terminal paste is not a
+substitute for an inbox; a screen check cannot make a paste atomic with human typing. Record failed wakes and their
+errors in the report. An adapter's user alert can call for attention; neither alert nor report wakes the agent.
+
+## Publish a handoff
+
+For a publication route in `launch` item 8, copy the following preparation with absolute paths and the sender's
+brief stem. Quote a shell path's apostrophe as `'\''`.
+
+```
+For <message stem>-r<n>, write the message to <task folder>/<message stem>-r<n>.md.tmp with your file tool,
+not through a shell. Publish it as a command of its own:
+    [ ! -e '<task folder>/<message stem>-r<n>.md' ] && mv '<task folder>/<message stem>-r<n>.md.tmp' '<task folder>/<message stem>-r<n>.md'
+An existing final file for this handoff counts as published. On recovery, do not repeat its wake unless you
+know it was never sent. If the file holds an earlier handoff, use the next number for a new one. On rename
+error check both paths before retrying. Without the final file, record the error in the report and stop.
+After publication, use only the assigned wake. If submission is uncertain, record it; don't send a fresh wake.
+```
 
 ## Wake on a published message
 
@@ -48,9 +64,8 @@ For a background wait, use the receiving session's own harness tool so its compl
 
 Before the sender starts, arm the wait in the recipient for its next numbered file from each assigned sender.
 Give both sides the same absolute path; for peer traffic use a distinct stem per sender and recipient. Use the
-recipient's own label: Rex `$REX_BLOCK` (includes `block:`), Herdr `herdr:$HC_TERMINAL_ID`, Orca terminal
-`orca:$ORCA_TERMINAL_HANDLE`. Sort the receipt paths for comparison. Reconcile after launch, intake, turn start
-and compaction.
+recipient's own label: Rex `$REX_BLOCK` (includes `block:`) or Herdr `herdr:$HC_TERMINAL_ID`. Sort paths for
+comparison. Reconcile after launch, intake, turn start and compaction.
 
 ```sh
 '<Laima folder>/adapters/multiplexers/rex/scripts/worker-wait' '<recipient label>' 'receipt=<path>' ...
@@ -66,8 +81,8 @@ A later numbered file also wakes it across a gap. On wake, collect in numeric or
 
 ## Collect published reports
 
-For `SKILL.md` step 7 where workers publish reports in the task folder. Check every open task with a brief whose
-reports come to you, including exited workers, at turn start, on wake and after compaction.
+For `SKILL.md` step 7, check each open brief that **publishes to you**, including exited workers, at turn start,
+on wake and after compaction. A sender's body file on a native-mail route is not a published report.
 
 - A brief's stem follows `brief-` (for example `builder-2`). A replacement or resume gets a new brief number and
   report block for its own stem (step 3). The old stem expects no further handoffs.

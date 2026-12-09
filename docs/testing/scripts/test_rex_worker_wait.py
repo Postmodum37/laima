@@ -99,12 +99,10 @@ class WorkerWaitTest(unittest.TestCase):
 
     def test_wait_belongs_to_the_receiving_terminal(self) -> None:
         self.r1.write_text("ready\n")
-        for owner in ("herdr:t1", "orca:term_fixture"):
-            with self.subTest(owner=owner):
-                proc = start([owner, f"receipt={self.r1}"])
-                out, err = proc.communicate(timeout=5)
-                self.assertEqual(proc.returncode, 0, err)
-                self.assertEqual(out.splitlines(), [f"worker-wait: {owner}", f"receipt {self.r1}"])
+        proc = start(["herdr:t1", f"receipt={self.r1}"])
+        out, err = proc.communicate(timeout=5)
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertEqual(out.splitlines(), ["worker-wait: herdr:t1", f"receipt {self.r1}"])
 
     def test_term_stops_the_wait_and_its_sleep(self) -> None:
         # A long interval, so that only the trap can end the sleep within the test.
@@ -134,7 +132,6 @@ class WorkerWaitTest(unittest.TestCase):
             [LEAD],
             ["01a-no-prefix", f"receipt={self.r1}"],
             ["herdr:", f"receipt={self.r1}"],
-            ["orca:", f"receipt={self.r1}"],
             [LEAD, str(self.r1)],
             [LEAD, "receipt="],
         ]

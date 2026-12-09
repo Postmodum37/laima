@@ -57,10 +57,7 @@ Fall back to `terminal create` only for:
 4. A split helper pane or a typed-only first command (`launch` step 4).
 5. A detached worktree made outside Orca and absent from `orca worktree list --json`.
 6. A worker whose report goes to a session other than yours (`launch` § The brief item 8): `worker_done` and
-   `ask` follow the native owner, not a peer. If supervision is required, use the separate owner below.
-7. A shared terminal lead: use the plain worker and the receiving harness's wake below, **before** creating any
-   Dispatch. When native supervision is required, use [a structured owner](orca/reference.md#native-dispatch-ownership)
-   instead; a plain worker is not a supervised Dispatch. *(read, not run)*
+   `ask` reach only the starter. *(read, not run)*
 
 Open a background tab (no `--focus`) in a registered workspace
 ([registered workspace](orca/gotchas.md#every-terminal-belongs-to-a-registered-workspace)), e.g. your own.
@@ -127,14 +124,11 @@ text, read [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-au
 
 ## How you learn a session finished
 
-Choose by actual owner and surface. The native Dispatch owns its settlement; a peer exchange, a numbered file and
-Codex queue delivery do not settle it. Do not send an Orca mailbox pointer into a human-shared terminal.
+From the worker's report via Orca mail.
 
 - **Supervised workers (`worker-start`):** the preamble's `ask` and `worker_done` are already addressed to you. Copy
-  this as the delivery line after checking [native dispatch ownership](orca/reference.md#native-dispatch-ownership).
-  When a separate shared terminal lead owns the workflow, include its plain-worker delivery line too: the lead must
-  receive the same numbered handoff and the native owner must settle the Dispatch. Check both effects separately;
-  failure or recovery of one is not a reason to omit or repeat the other.
+  this block; in an Orca terminal, prepend the check in
+  [`orca/reference.md`](orca/reference.md#supervised-worker-reporting-to-an-orca-terminal):
 
 ```
 Write the message file first. Send it using the `worker_done` command from your Orca preamble with
@@ -142,20 +136,18 @@ Write the message file first. Send it using the `worker_done` command from your 
 could not finish; finished work with bugs or open questions is `succeeded`). If blocked mid-task on a
 decision before finishing, use the `ask` command from your preamble with `--json` instead of
 `worker_done`, with the decision and the message file's path in `--question`, then end your turn; Orca
-wakes you with the answer. Name the numbered file in the question. For completion check that the
-lifecycle outcome matches the original Task and Dispatch. On an uncertain result inspect worker-show;
-use the printed --retry-request with the identical command, not a new completion.
+wakes you with the answer. Confirm `"ok": true` in the JSON output; on a refusal, follow the recovery
+it prints. Then stop.
 ```
 
-- **Plain workers:** to local Codex, [queue the file](../harnesses/codex.md#how-a-worker-reports-back).
-  For Claude Code or agy [arm a wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message);
-  the sender only publishes the file. For a native chat or an exclusive terminal taking native mail use
-  [its addressed mail](orca/reference.md#report-blocks-for-plain-terminal-workers).
+- **Plain terminal workers (`terminal create`):** copy the block for your surface from
+  [`orca/reference.md`](orca/reference.md#report-blocks-for-plain-terminal-workers) with your literal address (a
+  shell variable would expand to the worker's own session).
 
-At an exclusive terminal a pointer names `orca orchestration check --terminal <handle>`. Run it (marks the batch
-handled) and read body and report file. For a draft submitted ahead of a legacy wake,
-[return the draft](orca/gotchas.md#an-orchestration-wake-submits-a-draft-at-a-terminal-prompt). In a native chat,
-mail delivers inline, idle (Antigravity lead) or mid-turn (Claude Code lead), already consumed so a follow-up
+In an Orca terminal, Orca wakes you with `You have 1 orchestration message. Run orca orchestration check --terminal
+<handle>.` Run `check` (marks batch handled) and read both body and report file; return any user draft submitted ahead
+of the wake ([draft gotcha](orca/gotchas.md#an-orchestration-wake-submits-a-draft-at-a-terminal-prompt)). In a native
+chat, mail delivers inline, idle (Antigravity lead) or mid-turn (Claude Code lead), already consumed so a follow-up
 `check` is empty; `orca orchestration check --json` consumes unread mail anytime.
 End your turn to receive reports; never foreground-wait. On a missing report, check `orca orchestration check --peek
 --json`, the report file (`launch` step 7), and `worker-read` or `--screen`. For a session that will not report
@@ -181,24 +173,27 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
 
 ## Message a session
 
-- **Owning lead to its supervised worker (active or authorized settled follow-up):**
+- **Supervised worker (active or settled follow-up):**
   ```sh
   orca orchestration send --to dispatch:<dispatchId> --subject '<topic>' --body-file '<file>' --json
   ```
   On a settled worker, this starts a `follow_up` and returns a new `result.dispatchId`; record it because custody moves
   to it ([supervised release](orca/gotchas.md#native-chat-tabs-have-no-cli-close-command)). Answer a worker's `ask`
   with `orca orchestration reply --id <message_id> --body-file '<file>' --json` *(read, not run)*.
-- **Direct prompt into an exclusively task-owned terminal:** check `--screen` for the expected harness,
-  no dialog/picker or draft:
+- **Direct prompt into a worker terminal:** check `--screen` first (expected harness, no dialog/picker or user draft):
   ```sh
   orca terminal send --terminal <handle> --text '<text>' --enter --wait-submit 10 --json
   ```
   It refuses on `agent_prompt_blocked`; `result.send.prompt.stages` of `["input_accepted", "turn_started"]` proves
   the turn began, not that the result landed. For retries and the `agy` trust-prompt case, read
   [`orca/reference.md`](orca/reference.md#direct-prompt-sends).
-- **Peer or return message:** use the recipient-specific plain-worker route above, in either direction. Send native
-  chat mail to its live `orca_session_id:<id>`, not a Dispatch (mail to a settled Dispatch may start a follow-up).
-  Do not substitute native mail for the file wake or queue at a shared terminal.
+- **Structured mail (peer terminal or native chat):**
+  ```sh
+  orca orchestration send --to <handle|orca_session_id:id> --subject '<topic>' --body-file '<file>' --json
+  ```
+  For a peer terminal, use the same [rendered-screen guard](orca/reference.md#laima-in-an-orca-terminal) as for
+  a terminal report. Never mail a terminal whose agent has exited
+  ([held mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
 - **Orca bot (a helper the user runs):** read its chats, automation runs and items first (no tokens, wakes nothing);
   mail it (`--type question` or `--type handoff`) only when that leaves the need open.
   Commands: [`orca/reference.md`](orca/reference.md#helper-bots).

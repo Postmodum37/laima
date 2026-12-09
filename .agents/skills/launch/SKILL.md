@@ -66,7 +66,8 @@ section names are used below.
    report file and read the screen for unresolved details. On arrival or recovery, verify the worker and compare report
    number, status and content with the record. Record new reports before advancing (a published one right after its
    action); if already applied from file/message, record receipt and stay at the current step. A later question or
-   result from the same worker can be new work.
+   result from the same worker can be new work. Where a native completion is required, a recovered report alone
+   does not settle it: check the original dispatch before releasing the worker.
 
 ## Which harness, model and effort
 
@@ -129,29 +130,29 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
 8. **Report:** the recipient is you, or the one the role's "In the brief" names. Give assigned correspondents their
    [addressed exchange](reference.md#addressed-exchanges), including the way back. Fill the block with the task id,
    role, absolute task folder, report path and message stem (`message-` plus the brief stem from step 3).
-   For `<delivery line>`, use **the recipient's** multiplexer adapter § How you learn a session finished. Write out
-   its address and substitute the **final numbered file** for `<message file>`. Quote a shell path's apostrophe as
-   `'\''`. Check the harness adapter § How a worker reports back for mode limits.
+   Fill the delivery instructions below from the **recipient's** multiplexer adapter § How you learn a session
+   finished, including its literal address and any terminal guard. Choose only the applicable preparation:
+
+   - **Send** (e.g. Orca mail): the reference is `<message stem>-r<n>` in the short message. Write its body to
+     `<task folder>/<message stem>.md`; keep the bytes needed for any pending retry unchanged. For a native question
+     include the reference in the question text and reply by native id. Do not collect a body file as a receipt.
+   - **Publish** (only where the adapter calls for it): the reference is the final filename, `<message stem>-r<n>.md`.
+     Copy the [publication instructions](reference.md#publish-a-handoff); use the final path in any wake command.
 
 ```
-When you are done, blocked, or need a decision: first write your full report to <report file>
-(add to the file when it exists). Then publish the message below as a file of its own in <task folder>.
-Number each new handoff from r1: the first is <message stem>-r1.md, the next r2, and so on. For each handoff, write the message with your
-file tool, not through a shell, to <task folder>/<message stem>-r<n>.md.tmp, then publish it as a
-command of its own:
-    [ ! -e '<task folder>/<message stem>-r<n>.md' ] && mv '<task folder>/<message stem>-r<n>.md.tmp' '<task folder>/<message stem>-r<n>.md'
-An existing final file for this handoff counts as published. On recovery, do not repeat its wake unless you know
-it was never sent. If the file holds an earlier handoff, use the next number for the new one.
-If the rename fails, check the two paths before retrying. Without the final file, record the error and stop.
-After publication: <delivery line>. Follow its recovery instructions for a confirmed refusal or native settlement.
-On uncertain submission record it in the full report; do not make a fresh send.
+When you are done, blocked, or need a decision: first write your full report to <report file> (add to it
+when it exists). Number each new handoff from 1 using <reference format for this route>. Record that exact
+reference in the full report, the short message and any reply or recovery. Prepare the message with your file tool:
+<preparation for this route>
+<delivery instructions, including the adapter's recovery on refusal or uncertain submission>
 The message:
     [report <task-id> <role>] done | blocked | question
     <what you did or found, in at most five lines>
-    Evidence: <commands and results; change location; absolute report path; this message's numbered filename>
+    Evidence: <handoff reference; commands and results; change location; absolute report path>
     Needs: <the decision or input you need, or "nothing">
-Publish one message per handoff, complete in itself, and no progress updates. Start no other agent
-sessions; the subagents of your own harness, such as a review skill's, are not sessions.
+Send or publish one complete message per handoff and no progress updates. On uncertainty record the error in
+your full report; don't repeat the send unless confirmed not sent or the adapter provides an idempotent retry.
+End your turn. Start no other agent sessions; the subagents of your own harness, such as a review skill's, are not sessions.
 ```
 
 ## Resume a closed session

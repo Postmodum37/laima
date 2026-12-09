@@ -82,14 +82,13 @@ For **Folders worked in** (for `set-up`), read [`codex/reference.md`](codex/refe
 
 ## How a worker reports back
 
-**To a live local Codex terminal**, use native queued input instead of typing. Bind the target's full thread UUID
+**When the multiplexer adapter calls for the Codex queue**, use it instead of typing. Bind the target's full thread UUID
 (its own `$CODEX_THREAD_ID`, or § Session id) to the live assignment, not the sender's environment. Give the
 sender the literal UUID and this check before enqueue, including after a resume or replacement:
 
 1. Inspect the assigned terminal and its **current foreground Codex PID** (Rex: `rex block call -s <S> -b <B>
-   process` → `.foreground.pid`; Herdr: `hc get <address> --json` → `.foreground.pid`; Orca: [walk the recorded
-   terminal's process tree](../multiplexers/orca/reference.md#verifying-live-process-argv-via-processid)). Check
-   the main assignment, not a side chat, helper or a similarly named tab.
+   process` → `.foreground.pid`; Herdr: `hc get <address> --json` → `.foreground.pid`). Check the
+   main assignment, not a side chat, helper or a similarly named tab.
 2. Run `lsof -a -p <pid> -Fn | grep '^n.*/rollout-.*\.jsonl$' | sort -u`. At an identified main assignment,
    one rollout ending in the exact pinned UUID plus `.jsonl` corroborates it. A blank new conversation can still
    hold the old rollout; after its first turn the same PID can hold both. Do not select by recency or enqueue to

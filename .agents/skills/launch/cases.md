@@ -31,15 +31,15 @@ Near misses, with what handles each:
 - Exclusive Herdr terminal prompt fallback and cmux hook send block.
 - Report block's subagents line.
 - Numbered second brief.
-- Numbered message file and `[report …]` first line on cmux.
+- Distinct handoff references in repeated cmux sends.
 - Untrusted-folder `agy` launch without brief.
 - Single-provider usage read and fresh-session reuse of today's usage line.
 - Recreated worktree at resume.
 - Typed-first command with follow-up brief, rule-derived launch/resume flags, deferred-send retry and combined
   readiness check.
 - Late tagged copy after file recovery on a non-Rex transport.
-- Addressed exchanges on cmux and Orca, including supervised settlement with a structured owner; agy wait on
-  Herdr; queue delivery across sandbox or host boundaries.
+- Addressed exchanges on cmux and terminal-peer inbox guards on Orca; agy wait on Herdr; queue delivery
+  across sandbox or host boundaries.
 - Scoped authority across handoffs.
 - Prospective build comparison for caller-grounded briefs.
 - Published reports: a replacement or resumed assignment's next stem; an agy lead's turn-start collection; a lead

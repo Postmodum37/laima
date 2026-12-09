@@ -8,8 +8,8 @@ die() { echo "worker-wait: $2" >&2; exit "$1"; }
 lead=$1
 shift
 case $lead in
-  block:?*|herdr:?*|orca:?*) ;;
-  *) die 2 "expected a block:, herdr: or orca: recipient address, not '$lead'" ;;
+  block:?*|herdr:?*) ;;
+  *) die 2 "expected a block: or herdr: recipient address, not '$lead'" ;;
 esac
 
 receipts=()
