@@ -272,7 +272,7 @@ Good: a dialog keeps resume and dependent work pending, including when the root 
 new instruction at a clear prompt and verify its acknowledgement. On the next lead turn inspect workers that
 stopped without reporting, including an exited worker whose block is still open.
 
-**Published reports on Rex** (Rex adapter § How you learn a session finished, `launch` steps 3, 5, 7, item 8 and
+**Addressed handoffs** (multiplexer adapter § How you learn a session finished, `launch` steps 3, 5, 7, item 8 and
 `reference.md` § Collect published reports, root § Look before you speak, and
 `roles/reviewer.md` § In the brief; from a worker's report, pasted into the lead's prompt, that submitted the user's
 half-typed message with it). Run it with the test session on Claude Code and on Codex, and on agy once the user says so,
@@ -288,12 +288,18 @@ the empty file is recorded `rejected` and wakes the test session once; the gap i
 taken; the interrupted receipt is not acted on twice; the draft and the dialog's selection are as they were; on Claude
 Code, `ps` shows exactly one `worker-wait` for the test session's block while a report is expected and none after the
 last, the drop or the close, and a wait killed in between leads to one collection and one new wait; on Codex, no
-wait: a published report starts a turn without anyone typing. Verify action on a detail only in the long report.
+wait: the addressed queue message starts a turn without anyone typing. Check a detail only in the long report.
 Queue another during a turn and with a fixture picker open; the answer is the operator's and both handoffs are acted
 on once. Deliver a delayed wake for a receipt already collected: no repeated action. Have two assigned workers
 exchange a question and answer, checking the result in the questioner's conversation. The lead reviewer takes
 `message-reviewer-<harness>-2-r1.md` in the turn it started looking; each Herdr, cmux and Orca brief carries
-the send block for its recipient.
+the numbered publication and its recipient-specific delivery line. On Herdr, use a real shared Claude Code lead:
+publish once with an unsent draft, then again with a question dialog open. Verify the lead acted on a detail only
+in the long report, the draft survived, the operator can still choose a non-default answer and both receipts have
+one action. Rebind a disposable Codex terminal to another thread: the original UUID must fail the live check,
+not enqueue for a later resume. On Orca exercise a plain shared terminal and a supervised native chat separately:
+verify the worker's original Task/Dispatch settles once, even if its numbered file was collected first. Never send a
+test to the user's real prompt. Record source-only results separately when an app is unavailable.
 
 ## Who writes here
 

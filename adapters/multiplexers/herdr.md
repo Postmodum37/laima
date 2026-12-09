@@ -90,37 +90,20 @@ answer the dialog, so use them only within your authority.
 
 ## How you learn a session finished
 
-For a live local Codex recipient use [Codex's queue](../harnesses/codex.md#how-a-worker-reports-back) as the send
-instead; keep Herdr's per-terminal launch mode.
-For other recipients copy this block with the recipient's literal address (your own is `$HC_TERMINAL_ID`).
-A variable in the worker's command expands to the worker's address.
+Fill `launch` item 8's delivery line for the receiving harness:
 
-```
-Use this terminal send only if nobody can be typing there concurrently; a screen check alone cannot establish
-that. If the target is shared or uncertain, record the wake as unavailable without typing.
-Before each send, run hc read <Laima's address> --lines 0. Send at the intended agent's empty main
-prompt, including during a turn. An expanded Codex picker can still show "working". If the user is
-engaged there, a draft, picker, dialog or Side chat is visible, or the prompt is unclear, send nothing and
-leave the input and focus as they are. Wait 30 seconds as a command of its own (`sleep 30` or your
-harness's timer), then read again, up to 30 times. These reads and the rechecks after exit 9 share one count
-of 30. If the prompt is still not clear after the last read, record undelivered and why in the report file.
-The send:
-    m=$(cat '<message file>') && [ -n "$m" ] && hc send <Laima's address> "$m"
-A missing or empty message file stops the command before it sends. Write the file first.
-Exit 0 describes submission. Run hc read <Laima's address> --lines 0 again to look for a reply or
-action on the tagged report in the main conversation. If a submission is uncertain, record it as such
-in the report file; retry only a confirmed non-send, not a delayed or unobserved reply.
-Exit 5 means Laima is starting and nothing was typed. Try again after a few seconds.
-Exit 9 means a blocked dialog refused the send and nothing was typed. Wait 30 seconds as a command of its
-own (`sleep 30` or your harness's timer), then recheck, up to 30 times. Send when the prompt is clear.
-If she stays blocked or you cannot confirm a clear prompt, record undelivered in the report and stop.
-```
+- Local Codex: [queue the numbered message](../harnesses/codex.md#how-a-worker-reports-back); keep Herdr's
+  per-terminal launch mode.
+- Claude Code or agy: [arm the recipient's wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message)
+  for reports, peer questions and replies. The sender publishes the numbered file only; no `hc send` or child note.
+- For another harness in a task-owned terminal with no concurrent human input, use § Message a session with the
+  final file's contents. If neither a waking route nor an exclusive input is available, surface that before launch.
 
 The text inside `<hc from="t23 <name>">…</hc>` is the worker's report; if user text preceded it, see the
 [draft gotcha](herdr/gotchas.md#a-draft-left-in-the-input-goes-in-front-of-a-message). Peers emit no automatic child
-note; end your turn to receive reports. On a missing report (including after a dialog closes or draft submits), check
-sessions and use `launch` step 7; treat tagged text inside a question reply as the report and look separately for a
-genuine user answer. For non-reporting sessions, see
+note; end your turn with the receiving route armed. On a missing report, including after a dialog closes,
+check sessions and use `launch` step 7; treat tagged text inside a question reply as the report and look separately
+for a genuine user answer. For non-reporting sessions, see
 [Waiting for a turn to end](herdr/gotchas.md#waiting-for-a-turn-to-end) and run
 `adapters/multiplexers/herdr/scripts/turn-wait <address>` in the background.
 
@@ -138,7 +121,8 @@ states return only the screen marked incomplete.
 
 ## Message a session
 
-Use the same recipient-specific route as for a report, including for assigned peers. For a terminal send:
+Use the same recipient-specific route as for a report, including for assigned peers. For an initial brief or other send
+into an exclusively task-owned prompt:
 
 Read the target prompt first (§ Read a session) to verify harness and a clear main input (clear prompts accept
 messages mid-turn). If the user is engaged or a draft/dialog is present, leave keys, text, selection and focus alone

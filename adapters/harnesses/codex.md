@@ -83,9 +83,22 @@ For **Folders worked in** (for `set-up`), read [`codex/reference.md`](codex/refe
 ## How a worker reports back
 
 **To a live local Codex terminal**, use native queued input instead of typing. Bind the target's full thread UUID
-(its own `$CODEX_THREAD_ID`, or § Session id) to the live assignment in the multiplexer. Pass that literal UUID to the
-sender: its own environment names itself. Recheck the binding on resume, replacement or a closed terminal. With the
-same local Codex state and access to its queue, give the sender this command with the actual message file:
+(its own `$CODEX_THREAD_ID`, or § Session id) to the live assignment, not the sender's environment. Give the
+sender the literal UUID and this check before enqueue, including after a resume or replacement:
+
+1. Inspect the assigned terminal and its **current foreground Codex PID** (Rex: `rex block call -s <S> -b <B>
+   process` → `.foreground.pid`; Herdr: `hc get <address> --json` → `.foreground.pid`; Orca: [walk the recorded
+   terminal's process tree](../multiplexers/orca/reference.md#verifying-live-process-argv-via-processid)). Check
+   the main assignment, not a side chat, helper or a similarly named tab.
+2. Run `lsof -a -p <pid> -Fn | grep '^n.*/rollout-.*\.jsonl$' | sort -u`. At an identified main assignment,
+   one rollout ending in the exact pinned UUID plus `.jsonl` corroborates it. A blank new conversation can still
+   hold the old rollout; after its first turn the same PID can hold both. Do not select by recency or enqueue to
+   the old pin. Some daemon clients hold none. For multiple or no files, verify the UUID in the current main view
+   (e.g. the recipient's acknowledgement naming this assignment and its own `$CODEX_THREAD_ID`, or [an owned
+   terminal's status](codex/reference.md#disambiguating-multiple-rollouts)). Never type `/status` into a shared
+   prompt. If the assignment or UUID is ambiguous, don't enqueue; a shared daemon PID or a folder is not a binding.
+
+With the same local Codex state and access to its queue, give the sender this command with the actual message file:
 
 ```sh
 m=$(cat '<message file>') && [ -n "$m" ] && codex queue --thread '<recipient UUID>' --message="$m"

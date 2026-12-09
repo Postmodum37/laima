@@ -28,17 +28,18 @@ Near misses, with what handles each:
 - Refused worker send.
 - Worker question dialog answered from the record.
 - Worker wait for Laima's dialog in a real brief.
-- Final Herdr send block without extra prompt-read and cmux send block.
+- Exclusive Herdr terminal prompt fallback and cmux hook send block.
 - Report block's subagents line.
 - Numbered second brief.
-- Message file and `[report …]` first line on Herdr and cmux.
+- Numbered message file and `[report …]` first line on cmux.
 - Untrusted-folder `agy` launch without brief.
 - Single-provider usage read and fresh-session reuse of today's usage line.
 - Recreated worktree at resume.
 - Typed-first command with follow-up brief, rule-derived launch/resume flags, deferred-send retry and combined
   readiness check.
 - Late tagged copy after file recovery on a non-Rex transport.
-- Addressed exchanges on cmux and Orca; queue delivery across sandbox or host boundaries.
+- Addressed exchanges on cmux and Orca, including supervised settlement with a structured owner; agy wait on
+  Herdr; queue delivery across sandbox or host boundaries.
 - Scoped authority across handoffs.
 - Prospective build comparison for caller-grounded briefs.
 - Published reports: a replacement or resumed assignment's next stem; an agy lead's turn-start collection; a lead

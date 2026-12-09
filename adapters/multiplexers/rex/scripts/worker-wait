@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# A Claude Code lead waits for the next published report from each outstanding brief (see rex.md).
+# Wait for this recipient's numbered handoffs. Keep this path for previously issued briefs.
 # Poll at entry and every WORKER_WAIT_INTERVAL seconds (default 15).
-# On a match, print every matching final path and exit 0. Exit 2 means invalid arguments.
+# On a match, print a published path for each ready target and exit 0. Exit 2 means invalid arguments.
 # TERM, INT and HUP stop the current sleep and exit 143.
 die() { echo "worker-wait: $2" >&2; exit "$1"; }
-[ $# -ge 2 ] || die 2 'usage: worker-wait <lead block id> receipt=<path>...'
+[ $# -ge 2 ] || die 2 'usage: worker-wait <recipient address> receipt=<path>...'
 lead=$1
 shift
-case $lead in block:?*) ;; *) die 2 "the lead must be a full block id (block:…), not '$lead'" ;; esac
+case $lead in
+  block:?*|herdr:?*|orca:?*) ;;
+  *) die 2 "expected a block:, herdr: or orca: recipient address, not '$lead'" ;;
+esac
 
 receipts=()
 for target in "$@"; do
@@ -33,7 +36,23 @@ trap 'stop_nap; exit 143' TERM INT HUP
 while :; do
   found=()
   for path in "${receipts[@]}"; do
-    [ -f "$path" ] && found+=("receipt $path")
+    if [ -f "$path" ]; then
+      found+=("receipt $path")
+    elif [[ $path =~ ^(.*-r)([1-9][0-9]*)\.md$ ]]; then
+      # A missing receipt is for the collector to resolve, not a reason to sleep through later mail.
+      prefix=${BASH_REMATCH[1]}
+      expected=${BASH_REMATCH[2]}
+      for sibling in "$prefix"[1-9]*.md; do
+        [ -f "$sibling" ] || continue
+        number=${sibling#"$prefix"}
+        number=${number%.md}
+        [[ $number =~ ^[1-9][0-9]*$ ]] || continue
+        if [[ ${#number} -gt ${#expected} || ( ${#number} -eq ${#expected} && $number > $expected ) ]]; then
+          found+=("receipt $sibling")
+          break
+        fi
+      done
+    fi
   done
   if [ ${#found[@]} -gt 0 ]; then
     printf '%s\n' "worker-wait: $lead" "${found[@]}"

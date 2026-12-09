@@ -42,6 +42,28 @@ depending on it. A screen read followed by a paste is not an atomic draft guard.
 where a person may type concurrently. Record a failed wake and its error in the report; use the adapter's user
 alert if attention is needed. Neither alert nor report is a substitute for waking the agent.
 
+## Wake on a published message
+
+For a background wait, use the receiving session's own harness tool so its completion starts a turn there.
+
+Before the sender starts, arm the wait in the recipient for its next numbered file from each assigned sender.
+Give both sides the same absolute path; for peer traffic use a distinct stem per sender and recipient. Use the
+recipient's own label: Rex `$REX_BLOCK` (includes `block:`), Herdr `herdr:$HC_TERMINAL_ID`, Orca terminal
+`orca:$ORCA_TERMINAL_HANDLE`. Sort the receipt paths for comparison. Reconcile after launch, intake, turn start
+and compaction.
+
+```sh
+'<Laima folder>/adapters/multiplexers/rex/scripts/worker-wait' '<recipient label>' 'receipt=<path>' ...
+```
+
+Check `ps -axww -o pid=,command=` for a Bash command starting with that exact script path and your recipient label.
+Keep one wait with the current targets. For a changed target list or duplicate waits, send `kill -TERM <pid>` to
+each verified wait of yours and confirm it exited before replacing it. If a possible wait cannot be verified,
+leave it in place and defer replacement. Start with Claude Code's Bash tool (`run_in_background: true`) or agy's
+shell tool (short `WaitMsBeforeAsync`; let the turn finish normally, since an interrupted turn does not wake).
+If the last target is dropped, settled or released, retire the wait. It checks at entry and every 15 seconds.
+A later numbered file also wakes it across a gap. On wake, collect in numeric order and rearm for remaining targets.
+
 ## Collect published reports
 
 For `SKILL.md` step 7 where workers publish reports in the task folder. Check every open task with a brief whose
@@ -52,6 +74,8 @@ reports come to you, including exited workers, at turn start, on wake and after 
 - List final files with `ls '<task folder>'/message-<stem>-r*.md` (write a path's `'` as `'\''`). Take new numbers
   beyond the last Timeline receipt in order. Settle a gap from the full report and worker screen before taking a
   later number. Record the gap as `missing` and note when a closed block makes the screen unavailable.
+- For a brief issued before numbering, reconcile its legacy message and full report against recorded actions; do not
+  treat a later copy as new. Do not mix numbering schemes within an outstanding brief.
 - Check each receipt against the brief, full report and live evidence as in step 7. After acting, record its file
   name and the action on the Timeline. For a question, record it as pending, log its receipt, then ask the user.
   Skip recorded receipts. If evidence shows the action already happened, record it without repeating it.

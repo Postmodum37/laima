@@ -83,6 +83,29 @@ class WorkerWaitTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, err)
         self.assertIn(f"receipt {self.r1}", out)
 
+    def test_gap_wakes_on_a_later_final_number_from_the_same_sender(self) -> None:
+        expected = self.dir / "message-builder-r11.md"
+        for name in ("message-builder-r9.md", "message-builder-r10.md", "message-other-r12.md",
+                     "message-builder-r12.md.tmp", "message-builder-r12-extra.md"):
+            (self.dir / name).write_text("not a new handoff\n")
+        proc = start([LEAD, f"receipt={expected}"])
+        time.sleep(0.3)
+        self.assertIsNone(proc.poll())
+        later = self.dir / "message-builder-r100.md"
+        later.write_text("later handoff\n")
+        out, err = proc.communicate(timeout=5)
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertEqual(out.splitlines()[1:], [f"receipt {later}"])
+
+    def test_wait_belongs_to_the_receiving_terminal(self) -> None:
+        self.r1.write_text("ready\n")
+        for owner in ("herdr:t1", "orca:term_fixture"):
+            with self.subTest(owner=owner):
+                proc = start([owner, f"receipt={self.r1}"])
+                out, err = proc.communicate(timeout=5)
+                self.assertEqual(proc.returncode, 0, err)
+                self.assertEqual(out.splitlines(), [f"worker-wait: {owner}", f"receipt {self.r1}"])
+
     def test_term_stops_the_wait_and_its_sleep(self) -> None:
         # A long interval, so that only the trap can end the sleep within the test.
         proc = start([LEAD, f"receipt={self.r1}"], interval="60")
@@ -110,6 +133,8 @@ class WorkerWaitTest(unittest.TestCase):
             [],
             [LEAD],
             ["01a-no-prefix", f"receipt={self.r1}"],
+            ["herdr:", f"receipt={self.r1}"],
+            ["orca:", f"receipt={self.r1}"],
             [LEAD, str(self.r1)],
             [LEAD, "receipt="],
         ]

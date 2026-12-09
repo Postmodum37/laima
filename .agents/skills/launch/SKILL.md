@@ -127,28 +127,31 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
    copy that omits gitignored files), and any affected subfolder's `AGENTS.md`. A rule it loads anyway needs no copy
    here. Name a skill only if this harness can load it; else give its file path.
 8. **Report:** the recipient is you, or the one the role's "In the brief" names. Give assigned correspondents their
-   [addressed exchange](reference.md#addressed-exchanges), including the way back. The recipient's adapter's § How you
-   learn a session finished gives the delivery. Where it gives a whole report block to use in place of item 8's block,
-   copy that instead of the block below. Otherwise copy the block below with `<report file>`
-   (`<task folder>/report-<role>.md`), `<message file>` (`<task folder>/message-<role>.md`, both numbered per step 3)
-   and that adapter's send block, with the recipient's literal address and the task tag. Check harness adapter § How a
-   worker reports back for mode limits.
+   [addressed exchange](reference.md#addressed-exchanges), including the way back. Fill the block with the task id,
+   role, absolute task folder, report path and message stem (`message-` plus the brief stem from step 3).
+   For `<delivery line>`, use **the recipient's** multiplexer adapter § How you learn a session finished. Write out
+   its address and substitute the **final numbered file** for `<message file>`. Quote a shell path's apostrophe as
+   `'\''`. Check the harness adapter § How a worker reports back for mode limits.
 
 ```
 When you are done, blocked, or need a decision: first write your full report to <report file>
-(add to the file when it exists), then write the message below to <message file> with your file tool, not
-through a shell (replace the file when it exists), then send <recipient> that message and end your turn:
-<the worker's send from the multiplexer adapter>
+(add to the file when it exists). Then publish the message below as a file of its own in <task folder>.
+Number each new handoff from r1: the first is <message stem>-r1.md, the next r2, and so on. For each handoff, write the message with your
+file tool, not through a shell, to <task folder>/<message stem>-r<n>.md.tmp, then publish it as a
+command of its own:
+    [ ! -e '<task folder>/<message stem>-r<n>.md' ] && mv '<task folder>/<message stem>-r<n>.md.tmp' '<task folder>/<message stem>-r<n>.md'
+An existing final file for this handoff counts as published. On recovery, do not repeat its wake unless you know
+it was never sent. If the file holds an earlier handoff, use the next number for the new one.
+If the rename fails, check the two paths before retrying. Without the final file, record the error and stop.
+After publication: <delivery line>. Follow its recovery instructions for a confirmed refusal or native settlement.
+On uncertain submission record it in the full report; do not make a fresh send.
 The message:
     [report <task-id> <role>] done | blocked | question
     <what you did or found, in at most five lines>
-    Evidence: <commands with results; where the change is (files, commit, pull request); the report file's path>
+    Evidence: <commands and results; change location; absolute report path; this message's numbered filename>
     Needs: <the decision or input you need, or "nothing">
-Send one message per report, complete in itself, and no progress updates. Follow the send block's retry
-instructions for known refusals. If a send result is ambiguous, check the target when you can do so safely.
-Retry other failures after a few seconds, up to three times, only for a confirmed non-send on a still-safe route.
-Otherwise record undelivered or uncertain and why in the report file. Start no other agent sessions;
-the subagents of your own harness, such as a review skill's, are not sessions.
+Publish one message per handoff, complete in itself, and no progress updates. Start no other agent
+sessions; the subagents of your own harness, such as a review skill's, are not sessions.
 ```
 
 ## Resume a closed session
@@ -161,4 +164,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-09, Codex 0.174.0, Claude Code 2.1.340 and agy 1.5.25 on Rex 1.0.1 (addressed handoffs). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-09, Codex 0.174.0, Claude Code 2.1.340 and agy 1.5.25 on Rex 1.0.1; Claude Code lead and Codex worker on Herdr (draft and dialog). Not yet run: unrun cases in cases.md.
