@@ -20,6 +20,47 @@ multiplexer adapter § Message a session:
      and clear the `"brief pending"` entry only when step 6 verifies receipt in the worker's conversation or
      acknowledgement.
 
+## Starting a session: naming and grouping
+
+For `SKILL.md` step 4:
+
+- Keep one task's workers together across harnesses. Reuse its live task workspace for each new role or resume,
+  in a separately addressable tab or pane. Where the multiplexer groups by project or worktree instead, keep
+  that layout and use the task tag; do not move a worker out of its required checkout just to group it. Start
+  each role when its workflow step is ready, not to reserve a tab.
+- Name it `<subject>-<name word>` (task id without date + role's name word; second session adds harness when
+  different, e.g. `-review-codex`, else `-2`; live collisions add `-2` or next free number; drop trailing
+  `<subject>` words to fit adapter limits/prefixes; no date, stays as set, since the tag carries the task id).
+- Tag with task id and start in the place for the change or project folder (task folder for `project: none`;
+  primary folder with others listed in the brief for multi-repo).
+
+## Verifying placement and receipt at startup
+
+For `SKILL.md` step 6:
+
+- Compare the worker's live startup directory with the checkout or other location selected for this task.
+  Receiving the brief does not prove correct placement. If the directories differ, don't count project context
+  as loaded. Verify placement and required flags (live argv or effective behavior), and look for the new brief
+  or instruction in the conversation or an acknowledgement, including after a typed first command. Keep
+  startup and dependent steps pending until you see it took the instruction, even if status is empty, `done`
+  or `working`.
+
+## Collecting, recovering and correcting reports
+
+For `SKILL.md` step 7:
+
+- For a missing report, check the task folder's report file and read the screen for unresolved details. Apply
+  the same recipient check to queued copies.
+- On arrival or recovery, verify the worker and compare report number, status and content with the record.
+  Record new reports before advancing (a published one right after its action); if already applied from
+  file/message, record receipt and stay at the current step. A later question or result from the same worker
+  can be new work. Where a native completion is required, a recovered report alone does not settle it: check
+  the original dispatch before releasing the worker.
+- When correcting an active brief, deliver the change by the worker's
+  [addressed route](#addressed-exchanges) and verify its reply or action on the reference. It may already have
+  read the file. If delivery must wait, record the correction and next safe opportunity. Hold dependent work
+  until receipt.
+
 ## Addressed exchanges
 
 For instructions, questions, answers, blockers and reports, choose the route for the **recipient**, not the sender.
@@ -120,6 +161,9 @@ For `SKILL.md` step 2:
 For `SKILL.md` § Which harness, model and effort, item 1: a step row whose condition does not hold gives way to the
 eligible plain row. When a user pick, a project requirement or `Today's rule` conflicts with another required
 condition, hold the step and ask the user for a specific exception, or wait until `Today's rule` expires.
+- Every candidate meets `roles/<role>.md` § Suited to (capability, tools reaching the target, a reviewer's other
+  family where possible), project constraints, the user's consent for a costly route, and any review independence
+  the setup requires, judged against the actual author of the plan or change, even after a fallback.
 
 ## Fallback when a pool runs short
 
@@ -146,6 +190,14 @@ Extended rules and illustrations for `SKILL.md` § The brief:
   before releasing a held step. Any outward proposal that goes beyond a standing grant goes privately to the lead via
   item 8's internal report route for a draft or decision; the worker holds that outward action and continues
   independent work.
+- **Conversational briefs (item 2):** for a session briefed to talk the user through items in its tab, say what it
+  pauses for (their decisions and what they ask to discuss); have it give each item with nothing for them to decide
+  a line and carry on, and keep talking after a handoff mid-conversation rather than end its turn. Waiting on the
+  user to move it along spends their attention on items that need none.
+- **Rules the worker will not load (item 7):** for a harness that stops at the repo root or does not lazy-load
+  nested files (harness adapter § Instruction files it loads), explicitly name any parent-directory instruction
+  file above the repo, any local overlay (such as `CLAUDE.local.md`, especially in a worktree or detached copy
+  that omits gitignored files), and any affected subfolder's `AGENTS.md`. A rule it loads anyway needs no copy.
 
 ## Resume a closed session
 
