@@ -84,6 +84,12 @@ A later numbered file also wakes it across a gap. On wake, collect in numeric or
 For `SKILL.md` step 7, check each open brief that **publishes to you**, including exited workers, at turn start,
 on wake and after compaction. A sender's body file on a native-mail route is not a published report.
 
+For a Codex queue assignment, take `recipient_uuid` from the latest recorded assignment. If an older record omits it,
+use the UUID explicitly assigned in the brief or a confirmed transfer. Before consuming, marking or acting on either
+copy, check `[ -n "$recipient_uuid" ] && [ "${CODEX_THREAD_ID:-}" = "$recipient_uuid" ]`. On mismatch or unknown owner,
+leave the report and receipt untouched. Resuming the same UUID preserves ownership. On explicit user transfer,
+record the new UUID, deliver it to the worker as in step 7, and reconcile prior receipts and actions before advancing.
+
 - A brief's stem follows `brief-` (for example `builder-2`). A replacement or resume gets a new brief number and
   report block for its own stem (step 3). The old stem expects no further handoffs.
 - List final files with `ls '<task folder>'/message-<stem>-r*.md` (write a path's `'` as `'\''`). Take new numbers

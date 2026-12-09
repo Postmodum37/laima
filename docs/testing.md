@@ -297,8 +297,10 @@ the send or publication instructions for its recipient. On Herdr, use a real sha
 publish once with an unsent draft, then again with a question dialog open. Verify the lead acted on a detail only
 in the long report, the draft survived, the operator can still choose a non-default answer and both receipts have
 one action. Scroll away from the latest turn of an explicitly addressed Codex conversation. Its reply must name
-the numbered report. Explicitly reassign the next report to a second UUID and verify its receipt there. For a
-recipient identified only by terminal, switch that terminal to another thread and verify the old pin fails its check.
+the numbered report. Have a second conversation check the same task folder and verify it leaves the file and receipt
+untouched. Resume the owner and verify the file and queued copy produce one action. Explicitly transfer the next
+report to the second UUID and repeat with the owners reversed. For a recipient identified only by terminal,
+switch that terminal to another thread and verify the old pin fails its check.
 On Orca use native mail: send a question and a result with distinct references,
 answer by native question id, and check the original Dispatch settles once. For a report to a terminal lead,
 hold the send while a draft or dialog is visible. No file waiter or Codex queue should be in the Orca brief.

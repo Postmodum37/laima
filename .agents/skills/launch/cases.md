@@ -41,6 +41,7 @@ Near misses, with what handles each:
 - Addressed exchanges on cmux and native Orca inbox delivery; agy wait on Herdr; queue delivery
   across sandbox or host boundaries.
 - An addressed Codex report after a real `/new`, `/resume` elsewhere or `/fork`, and explicit transfer to a second UUID.
+- Live file collection by the same UUID after resume, with a second conversation checking before and after transfer.
 - A terminal-addressed Claude worker repeating the idle lookup after a correction, binding against new output on an
   active lead, a live thread switch, and a lead subagent created during the matched turn holding the wake.
 - Scoped authority across handoffs.

@@ -49,8 +49,9 @@ section names are used below.
    prompt would run behind an unanswered trust prompt, or the step starts with a typed-only command, follow
    [`.agents/skills/launch/reference.md`](reference.md#deferred-brief-and-typed-first-launches).
 5. **Record it** as soon as the start command returns: add a Timeline line with role, address, harness, model, effort,
-   mode, added flags, starting folder, report recipient and the full paths of its report and message files; set
-   `worktree` once a task-only place exists (now if you made it, from the builder's report if it did) and `branch` when
+   mode, added flags, starting folder, report recipient (full assigned thread UUID for a Codex queue) and the full
+   paths of its report and message files. Set `worktree` once a task-only place exists (now if you made it, from
+   the builder's report if it did) and `branch` when
    applicable; log `launched` in today's log with model, effort and why that row. Add session id (harness adapter
    § Session id) to `sessions` and that Timeline line once known. Done when both record and log show the session.
 6. **See it working:** read the worker's screen (multiplexer adapter § Read a session). Surface any actual question
@@ -63,8 +64,9 @@ section names are used below.
    recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a background
    wait only where that adapter gives your harness one). Collect published messages at turn start, on a wake and after
    compaction ([`reference.md`](reference.md#collect-published-reports)). For a missing report, check the task folder's
-   report file and read the screen for unresolved details. On arrival or recovery, verify the worker and compare report
-   number, status and content with the record. Record new reports before advancing (a published one right after its
+   report file and read the screen for unresolved details. Apply the same recipient check to queued copies.
+   On arrival or recovery, verify the worker and compare report number, status and content with the record.
+   Record new reports before advancing (a published one right after its
    action); if already applied from file/message, record receipt and stay at the current step. A later question or
    result from the same worker can be new work. Where a native completion is required, a recovered report alone
    does not settle it: check the original dispatch before releasing the worker.
