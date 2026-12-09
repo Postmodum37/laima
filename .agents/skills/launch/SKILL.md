@@ -145,4 +145,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-09, Codex 0.175.0 and Claude Code 2.1.340 on Rex 1.0.1 (shared task workspace, daemon return and active correction). Earlier: agy 1.5.25 on Rex, Claude Code lead and Codex worker on Herdr. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-09, Codex 0.175.0 and Claude Code 2.1.340 on Rex 1.0.1; earlier agy 1.5.25 on Rex. Not yet run: unrun cases in cases.md.

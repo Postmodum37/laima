@@ -117,4 +117,4 @@ Run steps 1 and 12, and compare the versions found with the "Version checked" li
 version than the adapter was checked against is reported to the user as a reason to re-check the adapter
 (`docs/authoring.md` § Adapter document says how).
 
-Verified: 2026-11-29, Antigravity CLI 1.5.20 on Orca 1.4.282 (tool-version refresh, multiplexer switch, confirming Not asked yet lines, one-line Set-up runs); 2026-11-24, Claude Code 2.1.331 (unchanged rerun in the Laima/ layout); 2026-11-22, Claude Code 2.1.327 to 2.1.330 and Codex 0.170.0. Not yet run: seeding set-up in the Laima/ layout; step 12's one Roles proposal with its material-gap questions; re-making the links to the user's own skills; step 12's line on Laima's own row; step 12's task-folder placement guidance; the tools without an adapter; a version read from a tool that refuses `--version`; the vault's repository made by step 3; step 12's question on cmux's agy hooks; step 9 by the memory folders the harness adapters now name.
+Verified: 2026-11-29, Antigravity CLI 1.5.20 on Orca 1.4.282; earlier Claude Code 2.1.331 and Codex 0.170.0. Not yet run: unrun cases in cases.md.

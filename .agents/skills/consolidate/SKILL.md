@@ -67,4 +67,4 @@ Runs on request and from `wrap-up`, never on a schedule. Read `local/Laima/knowl
 
 Done when steps 1 to 7 each have a result you can state, "nothing to do" included.
 
-Verified: 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.327/2.1.328 (earlier). Not yet run: the shortened follow-up route in a live session; step 1 Outcome/Timeline scan and touched-project list; step 3 project-note creation/indexing and single-project knowledge routing; step 4 per-project staleness repair and knowledge-note merging; step 5 periodic self-audit offer and cutoff; step 6 pruning and index.md grouping; folding logs on real files; a month skipped as done.
+Verified: 2026-11-26, Codex 0.172.0 on Herdr (herdr-app 0.1.18, hc 0.1.22) and Claude Code 2.1.327/2.1.328. Not yet run: unrun cases in cases.md.
