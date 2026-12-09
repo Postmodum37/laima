@@ -21,6 +21,12 @@ real multiplexer, judged by a reader against the goals below.
   rule acts at one turn; run the scenarios that use the changed file (§ Scenarios names each one's files) when the
   change governs several turns or a tool action, or list them under `Not run:` with the reason.
 - **When something seems off** in real work: run the nearest scenario to see whether it repeats.
+- **When testing whether a skill helps a session notice and judge evidence**, try the unchanged skill first.
+  Give a fresh session an unfamiliar task and the evidence, not the suspected mistake. Include a plausible
+  wrong match (for example, approval for the same file on another ticket) and a genuine match. Before the run,
+  write down the expected decisions and what distinguishes them; keep that answer out of the session's view.
+  Check both what it chose and which evidence it used. A proposed handoff is not an observed handoff.
+  If the unchanged skill passes, that case gives no reason to edit it.
 - **A doubtful result** is run twice more before it is called a defect.
 - **A new scenario** comes only from a miss on record: a log line, a task record or the user's correction. Name
   it in the scenario.
