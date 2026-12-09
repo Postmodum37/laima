@@ -27,6 +27,10 @@ codex --no-daemon --dangerously-bypass-approvals-and-sandbox -m <model> -c model
 - Add `-c mcp_servers.<name>.enabled=false` on launch and resume for every stdio MCP server listed in
   `local/Laima/setup.md` as unused by workers (enabled stdio servers start at launch *(read, not run)* and unclean
   exits can leave them orphaned; see § End a session).
+- `-c, --config` is deprecated in the 0.175.0 help ("Override a legacy configuration key"; prefer a dedicated
+  flag or `config.toml`) though still accepted, with no dedicated effort flag yet: keep
+  `-c model_reasoning_effort=<level>` on launch and resume, recheck Codex release notes on upgrades. Under
+  Orca supervised workers `--effort` replaces harness argv; in terminals `config.toml`/profiles are the fallback.
 
 ## Instruction files it loads
 
@@ -82,6 +86,9 @@ For **Folders worked in** (for `set-up`), read [`codex/reference.md`](codex/refe
 
 ## How a worker reports back
 
+Under Orca supervised workers, the preamble's `worker_done`/`ask` route applies (multiplexer adapter § How you
+learn a session finished). Alongside that route, the Codex queue below applies where that adapter calls for it.
+
 **When the multiplexer adapter calls for the Codex queue**, give the sender the full thread UUID and queue command.
 For a report to your own conversation, read your own `$CODEX_THREAD_ID` and assign it explicitly in the brief.
 For another conversation, use its confirmed assignment address. Before each enqueue, check that the handoff belongs
@@ -119,10 +126,8 @@ An unloaded thread can accept an item for a future resume. Record delivery as pe
 or acts on the reference. A loaded thread can act under its existing authority while the user is elsewhere. If the
 host, state or sandbox differs, establish reachability before relying on it; never start a second copy to force receipt.
 
-A Codex **sender** runs the send its brief gives in its shell, or, where the brief has it publish, writes the file and
-renames it with one `mv` (multiplexer adapter § How you learn a session finished). Under bypass mode it runs
-unasked. Under a sandboxed mode it reaches outside the workspace and is expected to stop for approval (not
-verified).
+A Codex sender under bypass mode runs the send unasked; under a sandboxed mode it reaches outside the workspace
+and is expected to stop for approval (not verified) (multiplexer adapter § How you learn a session finished).
 
 ## Remaining usage
 
