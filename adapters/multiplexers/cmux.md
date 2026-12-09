@@ -21,11 +21,15 @@ send prints back to it.
 
 ## Start a task session
 
-A task session gets a workspace of its own, which it keeps when you end.
+Create a workspace for the task's first worker. For a later worker or resume, look up the recorded workspace
+UUID in the live tree and verify its task description. If it is still there and Laima-created, start a new
+terminal surface in it (§ See all sessions); do not reuse an occupied surface. If it is gone, create a new workspace.
 
 ```sh
 cmux workspace create --name <name> --description "laima task=<task-id>" --cwd <folder> \
   --command '<harness argv>'
+# In the existing task workspace, anchored to a verified worker surface:
+cmux new-split right --workspace <ws-ref> --surface <surface-ref> --command 'cd <quoted-folder> && <harness argv>'
 ```
 
 - `<harness argv>`: harness adapter § Launch with a brief, inside single quotes. The brief rides as a file path
@@ -44,8 +48,8 @@ cmux workspace create --name <name> --description "laima task=<task-id>" --cwd <
 - The tag is the description: `cmux tree` and `cmux workspace list` print it, it is set at creation without a
   rename, and a workspace the user started can get one later. cmux has no labels; a title the user may rename
   serves as a name, not as a tag, and `--env` values are not listed.
-- The command prints `OK workspace:<n>`. Then look up the surface (§ See all sessions) and write into the task
-  record the title, the workspace UUID and the surface UUID. The view stays where the user had it.
+- Workspace creation prints `OK workspace:<n>`. Record the workspace UUID and each new worker's own surface
+  UUID from the command result and live tree. If a new surface is ambiguous, do not pick the first one.
 - To adopt a session the user started, find it in the tree and tag it: `cmux workspace-action --workspace <ref>
   --action set-description --description "laima task=<task-id> adopted"`.
 
@@ -167,16 +171,16 @@ wake the original sender. For a reply to Codex use its assigned return route ins
 
 Close only the surface the task record names, in a workspace whose description carries your tag and no `adopted`;
 a tagged workspace no record names is unknown: tell the user, and leave it. Look up the workspace's ref in the tree
-by title, and list all its surfaces, of every type (the user may have opened a browser there):
+by recorded UUID, and list all its surfaces, of every type (the user may have opened a browser there):
 
 ```sh
 cmux tree --workspace <ref> --json --id-format both | jq -r '.windows[].workspaces[] | .. | objects
   | select((.ref? // "") | startswith("surface:")) | [.ref, .id, .type] | @tsv'
 ```
 
-- Every surface in it is one the record names: `cmux workspace close <ref> --force` ends the agent and closes the
+- The worker is the workspace's only surface: `cmux workspace close <ref> --force` ends the agent and closes the
   workspace; without `--force` a live agent is refused with `confirmation_required`.
-- It holds others, such as a shell or an agent the user opened beside the worker: `cmux close-surface --surface
+- It holds any other surface, including a sibling worker of the same task: `cmux close-surface --surface
   <surface-uuid> --force` closes the worker's surface alone. Its last surface cannot be closed that way
   (`invalid_state: Cannot close the last surface`); that case is the one above.
 

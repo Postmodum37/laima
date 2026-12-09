@@ -38,7 +38,11 @@ section names are used below.
    (with a second session's suffix, e.g. `reviewer-codex`) names its message files too (item 8). Done when § The brief
    checks hold and `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII characters
    (Rex's `❯`/`›` glyphs are expected).
-4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with
+4. **Start the session:** keep one task's workers together across harnesses. Reuse its live task workspace
+   for each new role or resume, in a separately addressable tab or pane. Where the multiplexer groups by
+   project or worktree instead, keep that layout and use the task tag; do not move a worker out of its
+   required checkout just to group it. Start each role when its workflow step is ready, not to reserve a tab.
+   Run multiplexer adapter § Start a task session with argv from harness adapter § Launch with
    a brief plus step 1 launch flags written for this harness (e.g. adding a second folder, on resume too), placed where
    the harness adapter says (after the binary if unspecified). Keep § Which harness, model and effort's
    mode/model/effort. Name it `<subject>-<name word>` (task id without date + role's name word; second session adds
@@ -176,4 +180,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-09, Codex 0.175.0 and Claude Code 2.1.340 on Rex 1.0.1 (daemon return and active correction). Earlier: agy 1.5.25 on Rex, Claude Code lead and Codex worker on Herdr. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-09, Codex 0.175.0 and Claude Code 2.1.340 on Rex 1.0.1 (shared task workspace, daemon return and active correction). Earlier: agy 1.5.25 on Rex, Claude Code lead and Codex worker on Herdr. Not yet run: unrun cases in cases.md.
