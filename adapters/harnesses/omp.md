@@ -116,10 +116,8 @@ and `archive/sessions/`; the folder names lose information.
 
 ## How a worker reports back
 
-It runs the send its brief gives in its bash tool, or, where the brief has it publish, writes the message file and
-renames it with one `mv` there (multiplexer adapter § How you learn a session finished; publishing is not verified on
-OMP). Under Orca's full access the approval gate is answered for it (§ Launch with a brief), and `worker_done` reaches
-the lead.
+Under Orca's full access the approval gate is answered for it (§ Launch with a brief), so the send runs;
+publishing is not verified on OMP (multiplexer adapter § How you learn a session finished).
 
 ## Remaining usage
 

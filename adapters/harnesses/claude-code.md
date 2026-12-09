@@ -1,6 +1,6 @@
 # Claude Code adapter
 
-Version checked: Claude Code 2.1.339
+Version checked: Claude Code 2.1.341
 
 Release notes: https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
 
@@ -97,10 +97,9 @@ jq -rR 'fromjson? | select(.timestamp > (now-30*86400)*1000) | .project // empty
 
 ## How a worker reports back
 
-It runs the send its brief gives, in its shell, or, where the brief has it publish, writes the message with its file
-tool and renames it with one `mv` (multiplexer adapter § How you learn a session finished). Under bypass mode it runs
-unasked. Under `auto` or `manual` mode it can be stopped: auto mode can refuse `hc send` as unsanctioned
-communication until the user's settings allow `Bash(hc send:*)`. Those settings are the user's, so ask them.
+Under bypass mode the send runs unasked. Under `auto` or `manual` mode it can be stopped: auto mode can refuse
+`hc send` as unsanctioned communication until the user's settings allow `Bash(hc send:*)`; ask the user
+(multiplexer adapter § How you learn a session finished).
 
 ## Remaining usage
 
