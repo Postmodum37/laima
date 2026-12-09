@@ -10,7 +10,8 @@ quoted in the brief.
 
 **Lifetime.** Per task. It stays open through review so it can fix what the reviewer finds.
 
-**Suited to.** A strong coding model. Any harness; a project note may prefer one.
+**Suited to.** A strong coding model at medium or high effort; reserve the highest effort tier for planning or
+review rather than implementation. Any harness; a project note may prefer one.
 
 **Hands back.** What changed, the verification it ran with the results, the review's findings and what became
 of each, where the change is (each file changed and how, the commit, the pull request when one was opened),
