@@ -12,6 +12,54 @@ the main session. For a Herdr terminal you own:
 2. Enter `/status` as a slash command and record `codex:<id>` from the `Session` UUID in the resulting panel.
 3. If you cannot establish the id safely, leave it pending in the task record and check later.
 
+## Idle daemon client
+
+For the idle check in § How a worker reports back, verify the client is connected to the queue's daemon at launch
+and recheck the connection at handoff. On macOS, `lsof -nP -a -p <foreground-pid> -U` shows the peer address.
+Match it in `lsof -nP -U` to the process serving the resolved socket from `codex app-server daemon version`.
+Give the worker that socket, the pin and how to read the matched post-binding turn's start in Unix seconds.
+
+Where Python has `websockets.sync`, give the worker that interpreter's path. This lookup rules out inheritance
+when every other loaded thread predates the matched turn. Any error or possible fork leaves the wake pending.
+
+```sh
+'<checked python>' - '<verified socket>' '<pinned UUID>' '<matched turn start>' <<'PY'
+import json
+import sys
+from websockets.sync.client import unix_connect
+
+socket, pin, start_text = sys.argv[1:]
+start = int(start_text)
+with unix_connect(socket, uri="ws://localhost/", open_timeout=3) as ws:
+    def request(method, params):
+        ws.send(json.dumps(dict(id=1, method=method, params=params)))
+        while True:
+            response = json.loads(ws.recv(timeout=3))
+            if response.get("id") == 1:
+                return response["result"]
+
+    request("initialize", {"clientInfo": {"name": "return-check", "version": "1"}})
+    ws.send(json.dumps({"method": "initialized"}))
+    loaded = []
+    cursor = None
+    while True:
+        page = request("thread/loaded/list", {"cursor": cursor})
+        loaded.extend(page["data"])
+        cursor = page["nextCursor"]
+        if cursor is None:
+            break
+    if pin not in loaded:
+        sys.exit("Hold: pinned thread is absent")
+    for tid in loaded:
+        thread = request("thread/read", {"threadId": tid, "includeTurns": False})["thread"]
+        if thread["id"] != tid or thread["status"]["type"] not in ("idle", "active"):
+            sys.exit("Hold: thread state changed")
+        if tid != pin and thread["createdAt"] >= start:
+            sys.exit("Hold: another loaded thread could show this turn")
+    print("Pinned thread present. Other loaded threads predate this turn.")
+PY
+```
+
 ## Folders worked in (for set-up)
 
 The first line of each session file under `~/.codex/sessions` is its `session_meta`, with the folder in `payload.cwd`;

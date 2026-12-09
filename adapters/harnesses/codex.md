@@ -1,6 +1,6 @@
 # Codex adapter
 
-Version checked: Codex CLI 0.174.0
+Version checked: Codex CLI 0.175.0
 
 Release notes: https://github.com/openai/codex/releases
 
@@ -92,10 +92,16 @@ sender the literal UUID and this check before enqueue, including after a resume 
 2. Run `lsof -a -p <pid> -Fn | grep '^n.*/rollout-.*\.jsonl$' | sort -u`. At an identified main assignment,
    one rollout ending in the exact pinned UUID plus `.jsonl` corroborates it. A blank new conversation can still
    hold the old rollout; after its first turn the same PID can hold both. Do not select by recency or enqueue to
-   the old pin. Some daemon clients hold none. For multiple or no files, verify the UUID in the current main view
-   (e.g. the recipient's acknowledgement naming this assignment and its own `$CODEX_THREAD_ID`, or [an owned
-   terminal's status](codex/reference.md#disambiguating-multiple-rollouts)). Never type `/status` into a shared
-   prompt. If the assignment or UUID is ambiguous, don't enqueue; a shared daemon PID or a folder is not a binding.
+   the old pin. Some daemon clients hold none. For multiple or no files, a lead can bind its own return route:
+   read its own `$CODEX_THREAD_ID`, acknowledge the assignment and UUID, and verify that acknowledgement in the
+   assigned main view. Put that evidence, terminal address and foreground PID in the initial brief.
+   At send time, verify the runtime UUID or match new lead output appearing in the main view to the pinned turn.
+   For an idle daemon client, match the latest distinctive lead-authored reply to the pinned thread after binding.
+   A fork can display that same reply. Give the worker the verified endpoint and the
+   [idle lookup](codex/reference.md#idle-daemon-client) to exclude inheritance. On a switch or incomplete proof, hold
+   for a fresh binding. [An owned terminal's status](codex/reference.md#disambiguating-multiple-rollouts) can
+   identify the UUID.
+   Never type `/status` into a shared prompt.
 
 With the same local Codex state and access to its queue, give the sender this command with the actual message file:
 

@@ -68,6 +68,10 @@ section names are used below.
    action); if already applied from file/message, record receipt and stay at the current step. A later question or
    result from the same worker can be new work. Where a native completion is required, a recovered report alone
    does not settle it: check the original dispatch before releasing the worker.
+   When correcting an active brief, deliver the change by the worker's
+   [addressed route](reference.md#addressed-exchanges) and verify its reply or action on the reference. It may already
+   have read the file. If delivery must wait, record the correction and next safe opportunity. Hold dependent work
+   until receipt.
 
 ## Which harness, model and effort
 
@@ -131,7 +135,10 @@ once. For extended examples (character-exact checks, requirement vs suggestion f
    [addressed exchange](reference.md#addressed-exchanges), including the way back. Fill the block with the task id,
    role, absolute task folder, report path and message stem (`message-` plus the brief stem from step 3).
    Fill the delivery instructions below from the **recipient's** multiplexer adapter § How you learn a session
-   finished, including its literal address and any terminal guard. Choose only the applicable preparation:
+   finished, including its literal address and any terminal guard. For a Codex queue, bind the recipient while
+   writing the brief and copy its [queue checks](../../../adapters/harnesses/codex.md#how-a-worker-reports-back)
+   with the verified main assignment, including what the worker can check when zero or several rollouts are open.
+   Choose only the applicable preparation:
 
    - **Send** (e.g. Orca mail): write the short body directly to `<task folder>/<message stem>-r<n>.md`.
      Use that file in the adapter's send; keep it unchanged for retries. For a native question include the reference
@@ -165,4 +172,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-09, Codex 0.174.0, Claude Code 2.1.340 and agy 1.5.25 on Rex 1.0.1; Claude Code lead and Codex worker on Herdr (draft and dialog). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-09, Codex 0.175.0 and Claude Code 2.1.340 on Rex 1.0.1 (daemon return and active correction). Earlier: agy 1.5.25 on Rex, Claude Code lead and Codex worker on Herdr. Not yet run: unrun cases in cases.md.
