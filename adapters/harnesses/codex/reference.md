@@ -17,10 +17,18 @@ the main session. For a Herdr terminal you own:
 For the idle check in § How a worker reports back, verify the client is connected to the queue's daemon at launch
 and recheck the connection at handoff. On macOS, `lsof -nP -a -p <foreground-pid> -U` shows the peer address.
 Match it in `lsof -nP -U` to the process serving the resolved socket from `codex app-server daemon version`.
-Give the worker that socket, the pin and how to read the matched post-binding turn's start in Unix seconds.
+Give the worker that socket, the pin and its rollout path. Read the latest completed turn's public final and start:
+
+```sh
+jq -nec 'last(inputs | select(.type == "event_msg" and .payload.type == "task_complete") | .payload | {started_at, last_agent_message})' '<pinned rollout>'
+```
+
+Match `last_agent_message` to the latest distinctive lead reply in the idle main view after binding. Use that
+record's `started_at` (Unix seconds) below. Hold if either field is missing or the match is ambiguous.
 
 Where Python has `websockets.sync`, give the worker that interpreter's path. This lookup rules out inheritance
-when every other loaded thread predates the matched turn. Any error or possible fork leaves the wake pending.
+when every other loaded thread predates the matched turn. Include the lead's own subagents as possible forks.
+Any error or possible fork leaves the wake pending.
 
 ```sh
 '<checked python>' - '<verified socket>' '<pinned UUID>' '<matched turn start>' <<'PY'

@@ -84,7 +84,9 @@ For **Folders worked in** (for `set-up`), read [`codex/reference.md`](codex/refe
 
 **When the multiplexer adapter calls for the Codex queue**, use it instead of typing. Bind the target's full thread UUID
 (its own `$CODEX_THREAD_ID`, or § Session id) to the live assignment, not the sender's environment. Give the
-sender the literal UUID and this check before enqueue, including after a resume or replacement:
+sender the literal UUID and the following instructions. Immediately before every enqueue, rerun steps 1 and 2
+for that handoff, after publication where required. This includes replies to corrections and handoffs after resume
+or replacement.
 
 1. Inspect the assigned terminal and its **current foreground Codex PID** (Rex: `rex block call -s <S> -b <B>
    process` → `.foreground.pid`; Herdr: `hc get <address> --json` → `.foreground.pid`). Check the

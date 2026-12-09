@@ -40,6 +40,9 @@ Near misses, with what handles each:
 - Late tagged copy after file recovery on a non-Rex transport.
 - Addressed exchanges on cmux and native Orca inbox delivery; agy wait on Herdr; queue delivery
   across sandbox or host boundaries.
+- Claude worker using the tracked idle lookup immediately before each numbered send, including after a correction.
+- Codex queue binding against new output on an active lead, a live thread switch, and a lead subagent created
+  during the matched turn holding a worker's wake.
 - Scoped authority across handoffs.
 - Prospective build comparison for caller-grounded briefs.
 - Published reports: a replacement or resumed assignment's next stem; an agy lead's turn-start collection; a lead
