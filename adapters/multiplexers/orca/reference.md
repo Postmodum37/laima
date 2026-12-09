@@ -212,3 +212,16 @@ After a reboot, logout or Orca restart:
    - If only a shell returned or the tab is gone, close any leftover shell you launched and resume the step via
      `launch` § Resume a closed session in its original folder with its recorded flags and your new address.
 4. Adopted sessions are the user's to restart.
+
+## Account usage before a launch
+
+For zero-token live usage before a launch (`launch` § Which harness, model and effort), read `.result.rateLimits`
+from `orca account list --json`: `claude` and `codex` (5h, weekly) always, `antigravity` (`session`, `weekly`,
+`buckets`) while Orca's "Antigravity usage" switch is on (on by default; Settings -> Appearance in Orca 1.4.292).
+With it off, `antigravity.status` reads `unavailable`: use `adapters/harnesses/agy.md` § Remaining usage instead.
+
+## Removing a task worktree at finish
+
+In `finish` step 5, remove an Orca-created task worktree with
+`orca worktree rm --worktree <selector> --delete-branch --json`; a branch Orca cannot prove merged
+(e.g. squash-merged) stays, for `git branch -D` once step 5 proves it landed.

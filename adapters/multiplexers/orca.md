@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.290
+Version checked: Orca 1.4.301
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -39,6 +39,10 @@ orca orchestration worker-start --environment local --worktree <id:<repoId>::<pa
   Antigravity runs `agy acp --dangerously-skip-permissions`, Codex runs unrestricted, approval `never`, and OMP runs
   `omp acp` (`adapters/harnesses/omp.md` § Launch with a brief). `worker-show --full`
   shows `startOptions.mode` (surface) and `launch.effective`.
+- Before a start, `orca agent installed --json` lists the valid `--agent` ids. When a setup row changes
+  the model, `orca agent models --agent <id> --json` lists the valid `--model` ids for that agent.
+- `worker-start` does not pre-check CLI installation: a missing CLI fails as an `agent_readiness` timeout,
+  not as a start error.
 - Creation flags (`--name`, `--repo`, `--base-branch`, `--display-name`, `--comment`, `--setup`) are refused on an
   existing selector. For an exact branch name, run `orca worktree create --repo id:<repoId> --name <name> --branch
   <branch> --base-branch <ref> --no-parent --json` first, check the branch its receipt names, and pass its selector.
@@ -109,10 +113,7 @@ Run `orca terminal list --json` unfiltered to see untagged user terminals. `work
 | `orphaned: true` | Async `--tab` teardown or detached PTY; recheck after a couple of seconds |
 | Handle absent from `terminal list` | Closed, exited via `exec`, or sleeping (`agent list` may still list sleeping done agents *(read, not run)*) |
 
-For zero-token live usage before a launch (`launch` § Which harness, model and effort), read `.result.rateLimits`
-from `orca account list --json`: `claude` and `codex` (5h, weekly) always, `antigravity` (`session`, `weekly`,
-`buckets`) while Orca's "Antigravity usage" switch is on (on by default; Settings -> Appearance in Orca 1.4.292).
-With it off, `antigravity.status` reads `unavailable`: use `adapters/harnesses/agy.md` § Remaining usage instead.
+For zero-token live usage before a launch, read [`orca/reference.md`](orca/reference.md#account-usage-before-a-launch).
 
 ## Waiting on the user
 
@@ -153,6 +154,7 @@ End your turn to receive reports; never foreground-wait. On a missing report, ch
 --json`, the report file (`launch` step 7), and `worker-read` or `--screen`. For a session that will not report
 (`orca terminal wait`), read
 [`orca/reference.md`](orca/reference.md#non-reporting-wait-history-paging-and-session-search).
+Lost-track recovery: `orca orchestration inbox --terminal run:<runId> --limit 50` shows mail `check` handled.
 
 ## What you are not told
 
@@ -211,8 +213,7 @@ orca orchestration worker-release --dispatch <dispatchId> --json
 Closes launched chats/terminals and archives the transcript (`worker-read` still works). Stop an unsettled worker
 with `worker-stop --dispatch <dispatchId> --json` first; it stays `terminalState: "retained"` until released.
 An external `--terminal` stays open after release; close it below. In `finish` step 5, remove an Orca-created task
-worktree with `orca worktree rm --worktree <selector> --delete-branch --json`; a branch Orca cannot prove merged
-(e.g. squash-merged) stays, for `git branch -D` once step 5 proves it landed.
+worktree per [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-finish).
 
 ### Terminal tab (`terminal create`)
 
