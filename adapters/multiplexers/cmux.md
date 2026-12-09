@@ -105,14 +105,15 @@ question dialog moves from question to question is in its adapter § Gotchas.
 
 ## How you learn a session finished
 
-From the worker's own report. Copy this into the brief's report block as the worker's send, with your surface UUID
-written out as text:
+Choose by receiving harness. For local Codex use [its queue](../harnesses/codex.md#how-a-worker-reports-back)
+alone where reachable *(read, not run on cmux)*. Otherwise use § Message a session's guarded submit for Codex;
+an inbox entry alone will not wake it. For a recipient whose hooks wake it, give the worker this send with its UUID:
 
 ```
 The send:
     cmux agent message <Laima's surface UUID> - < '<message file>'
 It answers `Queued message ... for <a workspace title>` and can add `No agent activity seen on that surface
-yet`: both mean the message is on its way. Keep the message short, since the full report is in the file.
+yet`: neither proves that the visible agent received it. Keep the message short; check for its response or action.
 ```
 
 A worker can take that answer for a failed or misdirected send, as under a title the lead's conversation has given
@@ -129,8 +130,7 @@ you only once you have, and a foreground wait keeps the user out of your session
 list your sessions and read the screen of one that is `idle` without having reported. To wait on a session that will
 not report, run the wait of `cmux/gotchas.md` § Waiting on one session's turn end in the background.
 
-A lead on Codex is not woken by a message (`cmux/gotchas.md` § An idle Codex is not woken by a message). Look with
-`cmux agent inbox --surface "$CMUX_SURFACE_ID" --state queued --json` at the start of each turn.
+For a missing hook message, inspect `cmux agent inbox --surface "$CMUX_SURFACE_ID" --state queued --json` for recovery.
 
 ## What you are not told
 
@@ -147,21 +147,21 @@ the visible screen. Name the surface, not only the workspace; for a Codex sessio
 
 ## Message a session
 
+Use the live recipient's exact surface UUID, not a workspace title or ref (those can select its first agent).
 `cmux agent message <surface-uuid> '<text>'` hands the text to the agent's hooks and types nothing (single quotes keep
 your shell off its backticks and `$`; with `-` in place of the text it reads stdin), so a draft at its prompt is safe. A
-workspace title or ref works too and reaches that workspace's first agent. Long content travels as a file path
-(`cmux/gotchas.md` § A message over about 3.5 KB given as an argument is lost). An idle Codex is not woken by it: start
-a Codex's next turn with `cmux paste --surface <surface-uuid> --submit '<text>'` alone, which refuses while someone has
-a draft there or a dialog is open (`cmux/gotchas.md` § An idle Codex is not woken by a message). Delivery waits while a
-dialog is open.
+long report travels as a file path (`cmux/gotchas.md` § A message over about 3.5 KB given as an argument is lost).
+For a local Codex use the queue in § How you learn a session finished. If that route is unavailable **before sending**,
+at its verified main prompt use `cmux paste --surface <surface-uuid> --submit '<text>'` alone. Respect a draft/dialog
+refusal; no `--force`. Never follow an ambiguous enqueue with a paste.
 
 `cmux agent inbox --surface <target> --json` shows each message `queued`, `delivered`, `read` or `failed`, those you
 sent as well as those you got (yours to read have your surface as `recipient_surface_id`); `delivered` is not proof that
 the agent read it (`cmux/gotchas.md` § A busy Claude Code sees a message between tool calls or at its turn's end), and
 for a Codex, check its screen as well. A message still queued when its session is closed is never delivered. Once the
 surface is closed its inbox answers `not_found`, so read the inbox before the close when you need to know. Each
-delivered message ends with the line `Reply with: cmux agent message --reply-to <message-id> "<text>"`. Sent that way, a
-reply reaches the sender without an address, under an `In reply to:` line.
+delivered message suggests `cmux agent message --reply-to <message-id> "<text>"`. Use that shortcut only when hooks
+wake the original sender. For a reply to Codex use its assigned return route instead.
 
 ## Close a session
 

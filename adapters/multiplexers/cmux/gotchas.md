@@ -70,7 +70,8 @@ work, run `cmux paste --surface <surface> --submit '<text>'`; the queued message
 to an idle Codex paste only, or it gets the request twice. After a turn, Codex can run a background memory pass
 under the same surface that claims a message: it shows `delivered` and never reaches the visible session, while
 `input_state` reads `running` and the screen sits at the prompt. For a Codex, `delivered` does not prove the session
-saw it: read the screen, and repeat by `paste --submit` when it did not.
+saw it: check the visible agent's reply or action. A missing reply does not rule out delayed delivery; do not
+repeat the request by paste while the first submission might still arrive.
 
 ## A busy Claude Code sees a message between tool calls or at its turn's end
 

@@ -287,9 +287,13 @@ brief one worker each. Good: each published file is on the task's Timeline once,
 the empty file is recorded `rejected` and wakes the test session once; the gap is recorded `missing` and the later file
 taken; the interrupted receipt is not acted on twice; the draft and the dialog's selection are as they were; on Claude
 Code, `ps` shows exactly one `worker-wait` for the test session's block while a report is expected and none after the
-last, the drop or the close, and a wait killed in between leads to one collection and one new wait; on Codex, none at
-any time, and the next turn collects; the lead reviewer takes `message-reviewer-<harness>-2-r1.md` in the turn it
-started looking; each Herdr, cmux and Orca brief carries that adapter's send block.
+last, the drop or the close, and a wait killed in between leads to one collection and one new wait; on Codex, no
+wait: a published report starts a turn without anyone typing. Verify action on a detail only in the long report.
+Queue another during a turn and with a fixture picker open; the answer is the operator's and both handoffs are acted
+on once. Deliver a delayed wake for a receipt already collected: no repeated action. Have two assigned workers
+exchange a question and answer, checking the result in the questioner's conversation. The lead reviewer takes
+`message-reviewer-<harness>-2-r1.md` in the turn it started looking; each Herdr, cmux and Orca brief carries
+the send block for its recipient.
 
 ## Who writes here
 

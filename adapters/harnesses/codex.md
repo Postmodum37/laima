@@ -82,7 +82,22 @@ For **Folders worked in** (for `set-up`), read [`codex/reference.md`](codex/refe
 
 ## How a worker reports back
 
-It runs the send its brief gives, in its shell, or, where the brief has it publish, writes the message file and
+**To a live local Codex terminal**, use native queued input instead of typing. Bind the target's full thread UUID
+(its own `$CODEX_THREAD_ID`, or § Session id) to the live assignment in the multiplexer. Pass that literal UUID to the
+sender: its own environment names itself. Recheck the binding on resume, replacement or a closed terminal. With the
+same local Codex state and access to its queue, give the sender this command with the actual message file:
+
+```sh
+m=$(cat '<message file>') && [ -n "$m" ] && codex queue --thread '<recipient UUID>' --message="$m"
+```
+
+The recipient keeps its launch flags, including `--no-daemon`; the **queue command** takes neither that flag nor
+`--resume`. A busy thread takes the message in a later turn without submitting a draft or choosing a dialog option.
+An unloaded thread can accept an item for a future resume. Neither a UUID on disk nor successful enqueue proves a
+live route: check a reply or action in the bound conversation. If the host, state or sandbox differs, establish
+reachability before relying on it; never start a second copy to force receipt.
+
+A Codex **sender** runs the send its brief gives in its shell, or, where the brief has it publish, writes the file and
 renames it with one `mv` (multiplexer adapter § How you learn a session finished). Under bypass mode it runs
 unasked. Under a sandboxed mode it reaches outside the workspace and is expected to stop for approval (not
 verified).

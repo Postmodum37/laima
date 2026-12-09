@@ -96,9 +96,16 @@ Check the typed answer on screen before confirming with `rex send-key -s <sessio
 From the worker's own report, published as a file in the task folder, so that nothing is typed into your input and
 a draft or dialog there stays as it is. Copy this block into the brief whole, in place of `launch` § The brief item
 8's block, with `<report file>`, `<task folder>`, `<message stem>` (`message-` and the brief's stem from `launch` step
-3, as in `message-builder-2`), task id and role written out. In the publish command, which holds the paths in
-single quotes, write each `'` in a path as `'\''`. It holds no address and no `rex`: any worker that can write the
-task folder uses it as it stands.
+3, as in `message-builder-2`), task id and role written out. Quote each `'` in a shell path as `'\''`.
+Fill the delivery line for the **recipient** before issuing the brief:
+
+- Local Codex terminal: insert [Codex § How a worker reports back](../harnesses/codex.md#how-a-worker-reports-back)'s
+  queue command with the recipient UUID and the **final** message file. On wake collect the numbered file (`launch`
+  step 7); a queued copy after collection is the same handoff, not another action.
+- Claude Code or agy: arm the recipient's background wait below and use “The recipient's wait wakes on publication.”
+  Give a worker receiving peer reports the wait command as well as the expected path.
+- Without a reachable queue or waking wait, tell the user before launch that automatic intake is unavailable in this
+  pairing. Publication alone is recovery. Do not silently substitute a paste, app alert or next-turn collection.
 
 ```
 When you are done, blocked, or need a decision: first write your full report to <report file>
@@ -108,19 +115,20 @@ the first is <message stem>-r1.md, the next r2, and so on. For each handoff, wri
 file tool, not through a shell, to <task folder>/<message stem>-r<n>.md.tmp, then publish it as a
 command of its own:
     [ ! -e '<task folder>/<message stem>-r<n>.md' ] && mv '<task folder>/<message stem>-r<n>.md.tmp' '<task folder>/<message stem>-r<n>.md'
-An existing final file for this handoff counts as published. If it holds an earlier handoff, use the next number.
-If the rename fails, check the two paths before retrying and record any unresolved error in the report. Then stop.
+An existing final file for this handoff counts as published. On recovery, do not repeat its wake unless you know
+it was never sent. If the file holds an earlier handoff, use the next number for the new one.
+If the rename fails, check the two paths before retrying. Without the final file, record the error and stop.
+After publication: <delivery line>. On error or uncertain submission, record it in the full report; do not resend.
 The message:
     [report <task-id> <role>] done | blocked | question
     <what you did or found, in at most five lines>
-    Evidence: <commands with results; where the change is (files, commit, pull request); the report file's path>
+    Evidence: <commands and results; change location; absolute report path; this message's numbered filename>
     Needs: <the decision or input you need, or "nothing">
 Publish one message per handoff, complete in itself, and no progress updates. Start no other agent
 sessions; the subagents of your own harness, such as a review skill's, are not sessions.
 ```
 
-On Codex and agy, receipts wait for your next turn (`launch` step 7). On Claude Code, a background wait wakes
-the lead without typing into its prompt.
+For a background wait, use the receiving session's own harness tool so its completion starts a turn there.
 
 Use the script's full path and your full block id (from `$REX_BLOCK`), with one `receipt=<path>` per outstanding
 brief's next receipt (`launch` § Collect published reports). Quote both paths as above and sort the receipt paths
@@ -133,9 +141,10 @@ for comparison. Reconcile after launch, intake, turn start and compaction.
 Check `ps -axww -o pid=,command=` for a Bash command starting with that exact script path and your block id.
 Keep one wait with the current targets. For a changed target list or duplicate waits, send `kill -TERM <pid>` to
 each verified wait of yours and confirm it exited before replacing it. If a possible wait cannot be verified,
-leave it in place and defer replacement. Start with the Bash tool's `run_in_background: true` when there are
-targets. If the last target is dropped, settled or released, retire the wait. The script checks at entry and
-every 15 seconds. When it exits and starts a turn, collect the files and rearm for the remaining targets.
+leave it in place and defer replacement. Start with Claude Code's Bash tool (`run_in_background: true`) or agy's
+shell tool (short `WaitMsBeforeAsync`; let the turn finish normally, since an interrupted turn does not wake).
+If the last target is dropped, settled or released, retire the wait. It checks at entry and every 15 seconds.
+When it exits and starts a turn, collect the files and rearm for the remaining targets.
 
 A brief issued with a send block still types its tagged report into the lead's input. Treat text before the tag as
 the user's draft (`rex/gotchas.md` § A send types after any draft at the prompt). If you give the worker a new
@@ -158,7 +167,14 @@ with `tail -n <lines>`.
 
 ## Message a session
 
-Check `program_status` (§ See all sessions) and pause on root `blocked`. Read `rex capture --trim` with the target
+For an addressed message to local Codex use [its queue](../harnesses/codex.md#how-a-worker-reports-back).
+For a Claude Code or agy recipient use its waking wait for the **first** question, instruction or blocker as well as
+an answer or report. In each receiving brief assign a distinct next message path per sender and recipient; have it
+arm the wait above before going idle, read the short message when woken and rearm for the next expected number.
+Give the sender the matching publish command. A file with no armed recipient is not this route.
+
+For a task-owned prompt with no concurrent human input, a terminal send is also possible. Check `program_status`
+(§ See all sessions) and pause on root `blocked`. Read `rex capture --trim` with the target
 ids (§ Read a session) even when there is no root record. Send only at the intended harness's clear main prompt,
 with no dialog, picker, user activity or draft. If the capture is ambiguous, leave input alone. For a clear
 prompt, write the text to a file in the task folder and send it as one command:

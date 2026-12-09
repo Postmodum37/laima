@@ -22,6 +22,7 @@ Near misses, with what handles each:
 - Cross-family reviewer after builder fallback.
 - `Today's rule` overriding a project pin.
 - Resume usage refresh.
+- Resume held at an account dialog.
 - Moved setup, registry and private roles.
 - Project-kept worktree.
 - Refused worker send.
@@ -36,7 +37,8 @@ Near misses, with what handles each:
 - Recreated worktree at resume.
 - Typed-first command with follow-up brief, rule-derived launch/resume flags, deferred-send retry and combined
   readiness check.
-- Late tagged copy after file recovery.
+- Late tagged copy after file recovery on a non-Rex transport.
+- Addressed exchanges on cmux and Orca; queue delivery across sandbox or host boundaries.
 - Scoped authority across handoffs.
 - Prospective build comparison for caller-grounded briefs.
 - Published reports: a replacement or resumed assignment's next stem; an agy lead's turn-start collection; a lead

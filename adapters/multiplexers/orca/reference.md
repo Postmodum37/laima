@@ -59,6 +59,8 @@ address.
 Her handle comes from `echo "$ORCA_TERMINAL_HANDLE"` in her own session:
 
 ```
+This wake types into the terminal. Use it only when nobody can be typing there concurrently; if shared or
+uncertain, record the wake as unavailable and do not send. An empty screen alone does not establish that.
 Before each send, run:
     orca terminal read --terminal <Laima's handle> --screen --json
 Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
@@ -91,6 +93,8 @@ draft hazard (`escalation`'s wake of a terminal *(read, not run)*). Put this ahe
 `orca.md` § How you learn a session finished, with her literal handle:
 
 ```
+This wake types into the terminal. If concurrent human input cannot be ruled out, do not send or settle the
+dispatch; report the pending handoff. The rendered screen checks below do not exclude a race with typing.
 Before `worker_done`, `ask` or `escalation`, run:
     orca terminal read --terminal <Laima's handle> --screen --json
 Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at

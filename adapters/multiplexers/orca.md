@@ -124,7 +124,9 @@ text, read [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-au
 
 ## How you learn a session finished
 
-From the worker's report via Orca mail.
+From the worker's report via Orca mail. Keep supervised settlement and replies on the dispatch that owns them;
+a peer exchange is not a second `worker_done`. Prefer native chat for a lead that shares its input with the user:
+terminal mail types a wake. A queued or held warning is not receipt; do not chase it with a terminal send.
 
 - **Supervised workers (`worker-start`):** the preamble's `ask` and `worker_done` are already addressed to you. Copy
   this block; in an Orca terminal, prepend the check in
@@ -140,8 +142,9 @@ wakes you with the answer. Confirm `"ok": true` in the JSON output; on a refusal
 it prints. Then stop.
 ```
 
-- **Plain terminal workers (`terminal create`):** copy the block for your surface from
-  [`orca/reference.md`](orca/reference.md#report-blocks-for-plain-terminal-workers) with your literal address (a
+- **Plain terminal workers (`terminal create`):** to a plain local Codex terminal, use § Message a session's queue
+  route where reachable. Otherwise copy the block for the recipient's surface from
+  [`orca/reference.md`](orca/reference.md#report-blocks-for-plain-terminal-workers) with its literal address (a
   shell variable would expand to the worker's own session).
 
 In an Orca terminal, Orca wakes you with `You have 1 orchestration message. Run orca orchestration check --terminal
@@ -173,7 +176,7 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
 
 ## Message a session
 
-- **Supervised worker (active or settled follow-up):**
+- **Owning lead to its supervised worker (active or authorized settled follow-up):**
   ```sh
   orca orchestration send --to dispatch:<dispatchId> --subject '<topic>' --body-file '<file>' --json
   ```
@@ -187,10 +190,15 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
   It refuses on `agent_prompt_blocked`; `result.send.prompt.stages` of `["input_accepted", "turn_started"]` proves
   the turn began, not that the result landed. For retries and the `agy` trust-prompt case, read
   [`orca/reference.md`](orca/reference.md#direct-prompt-sends).
-- **Structured mail (peer terminal or native chat):**
+- **Structured mail (peer terminal or native chat):** address the live terminal or native session, not a dispatch:
+  a dispatch that settles before a peer send could start a follow-up that peer does not own.
   ```sh
   orca orchestration send --to <handle|orca_session_id:id> --subject '<topic>' --body-file '<file>' --json
   ```
+  For a terminal, apply the rendered-screen check in
+  [the plain report block](orca/reference.md#laima-in-an-orca-terminal) in either direction; `draft: null` is not
+  a check of the TUI. For a plain local Codex terminal, use
+  [Codex's queue](../harnesses/codex.md#how-a-worker-reports-back) instead where reachable *(read, not run on Orca)*.
   Never mail a terminal whose agent has exited
   ([held mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
 - **Orca bot (a helper the user runs):** read its chats, automation runs and items first (no tokens, wakes nothing);
