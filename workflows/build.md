@@ -15,7 +15,9 @@ agreeing first, use Planned build.
    ran, with each finding fixed or answered. Run or read it yourself when it is cheap. Claim only what ran: report
    the runner's exit status and its own counts apart, since a target can exit green with no example run (or only
    skipped ones), and credit only the build or fixture steps its output shows; without counts the claim stops at
-   the target's status. A gap in what the user asked for or the done condition requires goes back to the builder; any
+   the target's status. If the change touches tests, fixtures, or what selects tests, inspect that delta before
+   crediting a pass; send back any out-of-scope weakening, removal, skip, or deselection even when the runner is
+   green. A gap in what the user asked for or the done condition requires goes back to the builder; any
    other gap goes to the user named, with the test that would close it offered as new work.
    Write into the record where the change is and what the builder made for it (a branch, a worktree: the
    record's `branch` and `worktree` fields).
