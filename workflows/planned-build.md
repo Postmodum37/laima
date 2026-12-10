@@ -39,6 +39,8 @@ reviewer session.
    each scoped decision and exact held step to the next builder, reviewer or delivery owner, including
    on resume. Check what changed before releasing the step. At Build's review decision, apply the same
    reason for a further pass as in step 3 here, within Build's own review gates.
+   When a build gate invalidates a Locked assumption, return the Locked change to the user with the evidence
+   and options; diagnostics to the same builder are Laima's recorded call.
 
 **Ask the user** at the plan, always; when a planner asks what the record does not answer; then as in Build.
 

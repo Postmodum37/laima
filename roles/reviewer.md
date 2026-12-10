@@ -46,6 +46,9 @@ head, its state and the user's latest review in one look, and decides:
 Laima's message after the first handoff names the disposition, settled or open. When the reviewer's own read
 right before the prompt shows a different case, it follows its read and says so in its next handoff. Nothing
 is posted without the user's yes.
+Where the harness shows a message to the user before a tool call, the reviewer prompts only once it has
+landed; where the user speaks first in the reviewer's tab, the reviewer follows that choice and still sends
+its handoffs.
 
 **In the brief.**
 - What to review, pinned: the branch and commit, or the pull request and its head; without version control, the

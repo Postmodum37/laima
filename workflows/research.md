@@ -6,7 +6,9 @@ projects do something. A question about their own systems is Investigate.
 **Steps**
 1. **Laima** narrows the question when it is too wide to answer in one note: ask the user what decision it feeds.
 2. **Researcher** (`roles/researcher.md`): launch with the question and what is already known; a question
-   about no project of the user's starts in its task folder (`launch` step 1).
+   about no project of the user's starts in its task folder (`launch` step 1). For a wide sweep, Laima may
+   repeat this step as parallel slices, then a cold dedupe and cut pass, then deep-dives per winner —
+   Laima launches every stage; workers never chain themselves.
 3. **Laima** reads the note and checks that the claims the answer rests on carry sources.
 4. **Laima** delivers the answer with the sources. When the note will matter beyond this task, promote it to
    `local/Laima/knowledge/` (marked `origin: external`) and log `promoted`.

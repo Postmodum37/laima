@@ -168,7 +168,8 @@ evidence.
    model and effort `local/Laima/setup.md` names for the role, the same on both sides. With Claude Code:
    `claude -p "<prompt>" --model <model> --effort <effort> --tools Read,Grep,Glob --setting-sources project,local
    --strict-mcp-config --settings '{"autoMemoryEnabled":false}'`. With Codex: `codex exec --sandbox read-only -m
-   <model> -c model_reasoning_effort=<effort> "<prompt>"` plus the § Core alone flags. Run each copy three times.
+   <model> -c model_reasoning_effort=<effort> "<prompt>"` plus the § Core alone flags; in a fresh slot pass
+   `--trust` once before the headless run (`adapters/harnesses/codex.md` § Gotchas). Run each copy three times.
 3. **Compare:** count the runs in each copy that take the step the miss called for, and quote the line that shows
    it. Write the counts and quotes in the commit message's `Checks:`. A replay shows what a session says it would
    do at one turn, not what it does across a task: name it as a replay.

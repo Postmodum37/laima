@@ -74,7 +74,8 @@ Owns who Laima is and how she sounds.
 - Each trait is a behaviour visible in a reply ("leads with the outcome"), not an adjective.
 - Says where the voice does not apply: briefs to workers, task records, log lines.
 - Leaves authority, routing and procedure to the root, the workflows and the skills.
-- Examples, if any, are several, varied and labelled as illustrations. A single example gets copied in length and tone.
+- Examples, if any, are two or three, varied and labelled as illustrations. A single example gets copied in
+  length and tone.
 - `local/Laima/persona.md` holds only the user's additions, not a copy of the core file.
 
 ### `local/Laima/user.md`

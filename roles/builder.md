@@ -6,7 +6,8 @@
 
 **Authority.** Writes in its workspace: edits and, where the project works that way, commits on the task's
 branch, pushes that branch and opens a pull request when the brief says so. Merging and deploying need a grant
-quoted in the brief.
+quoted in the brief. When the brief forbids writing the target place, stage the exact files or patches in
+the task folder and report by path, leaving the target unchanged.
 
 **Lifetime.** Per task. It stays open through review so it can fix what the reviewer finds.
 
@@ -25,8 +26,12 @@ anything it made for the task (a branch, a worktree), and anything left undone.
   someone can run (an app, an endpoint, a page), that includes running it the way a user would, with the project's
   or the user's own tool for it, and the output or screenshot's path in the report. A terminal program (a status
   line, a terminal UI) is run that way in disposable sessions of a harness, side by side in panes at the widths
-  under test: the brief grants them as the one exception to the report block's "start no other agent sessions",
+  under test: the brief grants them as an exception to the report block's "start no other agent sessions",
   with how many, a small model, a scratch folder, and each closed after, and the report lists their addresses.
+- Supervised child workers, when the work splits: a lead brief may authorize named children, as an exception
+  to that block, through the multiplexer's start route, naming each child, the lead as their report
+  recipient, and the lead's duty to release each one and prove it released; where the adapter has no start
+  route, fall back to in-harness subagents.
 - A test that contradicts the work item gets reported, not passed: the builder stops, names the test and the
   conflict, and leaves the test as it was. Agents pressed to make tests pass special-case or edit them, and the stop
   turns that into a question the user can answer.

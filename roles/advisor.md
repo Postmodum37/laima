@@ -13,8 +13,8 @@ its workers. Advice grants no permission or approval.
 the main, stop observing and retire the wait. Send the final handoff to Laima, not the main.
 
 **Suited to.** A model that can inspect the agreed evidence and challenge the main's assumptions,
-preferably on another permitted provider. Name a fallback; if another provider was required, report the gap
-instead.
+preferably on another permitted provider. Prefer this role when the main's harness has no native advisor;
+name a fallback; if another provider was required, report the gap instead.
 
 **Hands back.** Offer advice without waiting for a question when new evidence changes a material next
 action. Identify the checkpoint, evidence, consequence and a specific check or alternative. Speak while the
@@ -28,11 +28,12 @@ Laima what you actually saw, what you missed and any unresolved advice. Silence 
 - For an adopted main, adoption alone grants neither contact nor disclosure. Without those grants, leave
   its input and screen alone. Use only material already authorized for advice through Laima, or ask the
   user for the missing grant, naming the recipient.
-- Name distinct files for each direction, for example `checkpoint-N.md` to the advisor and `advice-rN.md`
-  to the main. Reserve the advisor's launch handoff stem for reports to Laima. Check both recipient routes.
-  On any route, coverage is the checkpoints actually seen. For file pickup, name the reader, when it reads,
-  and whether and how long the main waits for a receipt before acting. Report a missed checkpoint rather
-  than claiming coverage or typing into the user's input.
+- Exchange by addressed exchange (`launch` § The brief item 8, `reference.md` § Addressed exchanges):
+  distinct files per direction, e.g. `checkpoint-N.md` to the advisor and `advice-rN.md` to the main, both
+  recipient routes checked, and the advisor's launch handoff stem reserved for reports to Laima. Coverage
+  is the checkpoints actually seen; report a missed checkpoint rather than claiming coverage or typing into
+  the user's input. For file pickup, name the reader, when it reads, and whether and how long the main
+  waits for a receipt before acting.
 - At each checkpoint inspect the underlying evidence, not just the main's summary. Between checkpoints,
   wait. The main checks material advice: reference the note in the action taken, or explain a declined,
   deferred or stale note in its next handoff. A queue receipt alone is not action. Advice is not a gate
