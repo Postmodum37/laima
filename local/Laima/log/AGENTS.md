@@ -10,7 +10,7 @@ Write each line with `.agents/skills/wrap-up/scripts/log-event`, which stamps th
 
 - `<detail>` is one short clause, about 100 characters: what happened. Every session reads today's log at the
   start, so further counts, commands and reasons go in the task record the line links. What an event's own row
-  below asks for (a `usage` line's figures, a `launched` line's row and reason) stays on the line.
+  below asks for (a `launched` line's row and reason) stays on the line.
 - `(<role> <harness:id>)` names the session involved; leave it out when none is, and leave the id out of a
   `launched` line when the harness has not issued it yet: the record takes it once known.
 - `→ <evidence>` is a commit, pull request, command result or record section; leave it out when there is none.
@@ -29,7 +29,6 @@ Write each line with `.agents/skills/wrap-up/scripts/log-event`, which stamps th
 | `promoted` | A lesson, preference or fact moves into `knowledge/`, `user.md` or a project note |
 | `wrap-up` | A wrap-up ran; say what it found |
 | `set-up` | Set-up changed the vault; say what |
-| `usage` | You read the remaining usage for a launch: the provider's figures, and whether it is running short |
 
 **Worker dispositions (`finish` step 4):** on any `handed-off` line, and on any event line that releases or
 changes a held worker's disposition (`answered`, `finished`, `dropped`, `wrap-up`), end the line with each

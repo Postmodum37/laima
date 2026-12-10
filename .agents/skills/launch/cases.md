@@ -22,6 +22,9 @@ Near misses, with what handles each:
 - Cross-family reviewer after builder fallback.
 - `Today's rule` overriding a project pin.
 - Resume usage refresh.
+- Budget gate before an `xhigh`/`max` or paid-pool launch on a stale reading; ground check (host timezone, live
+  precondition, exit states) in a brief; a long user wait defaulting to done-and-stop; `check-vault --record` at
+  launch catching a missing session id.
 - Resume held at an account dialog.
 - Moved setup, registry and private roles.
 - Project-kept worktree.
@@ -33,7 +36,7 @@ Near misses, with what handles each:
 - Numbered second brief.
 - Distinct handoff references in repeated cmux sends.
 - Untrusted-folder `agy` launch without brief.
-- Single-provider usage read and fresh-session reuse of today's usage line.
+- Single-provider usage read for the budget check.
 - Recreated worktree at resume.
 - Typed-first command with follow-up brief, rule-derived launch/resume flags, deferred-send retry and combined
   readiness check.

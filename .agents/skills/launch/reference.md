@@ -203,7 +203,8 @@ Extended rules and illustrations for `SKILL.md` § The brief:
 
 1. Run `SKILL.md` step 1's search for rules again in the recorded starting folder. Add its flags to the recorded
    flags, with current rules taking precedence.
-2. Refresh the session's pool usage first when today's reading is missing, stale or post-limit.
+2. When resuming onto an `xhigh`/`max` or paid-pool route, take the budget check in `SKILL.md` § Which harness,
+   model and effort first.
 3. Prepare the new instruction in the next brief, with its report block if the worker is to report again.
    Start in the recorded folder by `SKILL.md` step 4, using argv from harness adapter § Resume from a session id.
 4. As soon as start returns, record the new address and brief path on a Timeline line saying `"resumed"`. Include

@@ -43,7 +43,6 @@ VALID_EVENTS = (
     "promoted",
     "wrap-up",
     "set-up",
-    "usage",
 )
 
 # Patterns are used with fullmatch: "$" would let a trailing newline through.
