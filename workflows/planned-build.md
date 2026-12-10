@@ -15,9 +15,10 @@ reviewer session.
    user. Record the question and cue before asking and record the answer before relaying it to the planner,
    as `local/work/AGENTS.md` describes.
 3. **Laima** reads the plan: is it ready to hand to a builder who has none of the planner's context? The user's
-   answers are applied, and each decision still open names who decides it and the step it holds. After an
-   interview, copy its questions and answers from the plan into the record. Send the plan back with specific gaps
-   when it is not ready. For a risky or revised design, check the shape and proof called for by
+   answers are applied, the representative case shows how to verify the result, and each decision still open
+   names who decides it and the step it holds. After an interview, copy its questions and answers from the plan
+   into the record. Send the plan back with specific gaps when it is not ready.
+   For a risky or revised design, check the shape and proof called for by
    `roles/planner.md`, and confirm Locked constraints are separated from the Proposed approach. For a risky plan, or
    one the user's setup sends to review before approval, launch a
    reviewer on the plan first, chosen against the actual author of the pinned plan. On a framework or platform,
@@ -32,8 +33,8 @@ reviewer session.
 4. **The user approves** the plan, changes it, or drops the task. Ask with the plan's summary in the question and
    the file's path, and your recommendation. Record the decision question and its cue before asking. Record the
    answer, pass any requested changes to the planner and repeat.
-5. **Laima** checks the approved plan and copies its decisions and reasons into the record. Once she has the
-   verified plan and decisions for the builder handoff, apply `finish` step 4 to the planner.
+5. **Laima** checks the approved plan and copies its decisions and reasons into the record. Put the agreed check
+   and its prerequisites in "Done when" and the builder handoff. Then apply `finish` step 4 to the planner.
 6. **Laima** continues with `workflows/build.md` from its step 1. Give the builder the plan's path and what changed
    since it was written. Apply `launch` § The brief, Authority, using the plan and the task record. Carry
    each scoped decision and exact held step to the next builder, reviewer or delivery owner, including

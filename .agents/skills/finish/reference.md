@@ -52,7 +52,7 @@ When a merge sets off a release or deploy on the target branch (`SKILL.md` step 
      `git merge-base --is-ancestor <merge sha> <deployed sha>` after a fetch (on GitHub, also
      `gh api repos/<owner>/<repo>/compare/<merge sha>...<deployed sha>` showing `ahead` or `identical`). Take the
      run's own commit as the published revision only where the project says its deploy publishes exactly that.
-     Add any live check the project note's § Done means names.
+     Include the project's live checks and any post-delivery check in the task's "Done when" per `SKILL.md` step 2.
    - **Finding the run:** start from the branch's recent runs (on GitHub, `gh run list --branch <branch> --limit 5`).
      When no qualifying release shows, look up the release workflow and its prerequisite for the merge commit and
      newer ones (on GitHub, `gh run list --workflow <name> --commit <sha>`, or a wider `--limit`).
@@ -68,11 +68,12 @@ When a merge sets off a release or deploy on the target branch (`SKILL.md` step 
      GitHub, `gh run view <id> --log-failed`) into the record, log `failed`, remove that repository's entry, and
      ask the user to fix (a new build from the updated target branch), rerun (a deploy, so their word) or revert,
      with your recommendation, per `SKILL.md` step 2's question rule. Other repositories' entries stay as they are.
-     The task closes `delivered` once a fix or rerun is verified; after a revert it closes `failed`, and `dropped`
+     After a fix or rerun, apply the close condition below. After a revert the task closes `failed`, and `dropped`
      only on the user's word.
-4. **Close** only when every required release is verified (or the user has taken it over) and `waiting_on` and
-   `not_before` are empty: go on to `SKILL.md` step 6, outcome `delivered`.
-5. **No release on merge,** or the user takes over watching it: delivery is the merge, as before.
+4. **Close** after every required release and outcome check passes (or the user takes over). When `waiting_on`
+   and `not_before` are empty, go on to `SKILL.md` step 6, outcome `delivered`.
+5. **No release on merge:** use the project's delivery target and `SKILL.md` step 2 for any remaining outcome check.
+   If the user takes over watching the release, record the handoff.
 
 ## Dropped, adopted and unrecorded sessions
 

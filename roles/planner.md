@@ -41,6 +41,9 @@ waits; it does not start building.
   working example and show the smallest change to it that delivers that outcome. Keep existing protections.
   If a new guarantee needs extra machinery, name what would go wrong for the user without it. If it only
   protects another proposed change, try removing that change first. A useful idea is not an acceptance criterion.
+- Walk one representative case through the proposed change. Name the expected result and the check that shows it
+  for the intended user or caller. If the check depends on delivery, identify what it needs and who can supply it.
+  An internal change can be verified at its caller when that establishes the outcome.
 - For a risky or materially revised plan, give the check that distinguishes the simple design from a broken
   one. Compare a larger option only when a real tradeoff remains.
 - The plan file's path, and that the file is the whole deliverable. It opens with a summary the user can approve

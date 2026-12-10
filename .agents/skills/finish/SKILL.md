@@ -8,8 +8,8 @@ description: Use when a task's last step has reported, when the user says a task
 A task is finished when every step below is done. Stopping before step 6 is normal while delivery waits on the user,
 others or a release; the task stays open until you return here.
 
-1. **Verify the work** against the record's "Done when" (excluding delivery itself). Check facts directly: change in
-   place (commit on branch, files in folder), check results, and reviewer verdict on that state (or the prior one
+1. **Verify the work** against the conditions in "Done when" observable before delivery. Check the change in place
+   (commit on branch, files in folder), check results, and reviewer verdict on that state (or the prior one
    if you read the diff and it changed no blocking logic). Done when each condition is verified with evidence
    noted; if any is unmet, take the next workflow step or ask the user. A dropped task skips to step 3 with the
    reason.
@@ -31,8 +31,11 @@ others or a release; the task stays open until you return here.
    Use project/user skills, commands and templates for delivery (PR text, release, issue updates) and satisfy the
    project note's § Done means and § Obligations. A step needing the user's word becomes a question with a
    recommendation naming the commit or files: record `needs_user` (`local/work/AGENTS.md`), log `asked`, and ask. While
-   delivery waits, run step 4 alone on any worker with a verified result or hold to recheck. Resume closure once
-   delivery is shown (user has the answer, change is live at the project's done target, or user took over).
+   delivery waits, run step 4 alone on any worker with a verified result or hold to recheck. Once delivered, run or
+   read back any check in "Done when" that required delivery. Record the expected and observed result and where to
+   verify it. Limit the conclusion to the audience and behavior the evidence covers. If the check fails or cannot
+   run, report the gap and keep the task open with its next step and owner,
+   unless the user takes it over.
 3. **Copy out** before removing anything. Copy from workspace and reports into the record: outcome with evidence,
    decisions with reasons, verification commands with results, each review finding in a line with its resolution, and
    follow-ups. Move any user deliverable named in "Done when" out of the task folder (to the user's stated location,
@@ -104,4 +107,4 @@ others or a release; the task stays open until you return here.
    `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
 8. **Tell the user** in a line or two: what was delivered, where it is, and what follows.
 
-Verified: 2026-11-27, Claude Code 2.1.332 and Codex 0.172.0 on Herdr. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-10, Claude Code 2.1.341 on Rex (post-delivery outcome check, read-only replay). Not yet run: unrun cases in cases.md.
