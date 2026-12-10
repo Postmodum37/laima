@@ -1,0 +1,164 @@
+"""Subprocess and in-process tests for .agents/skills/hygiene/scripts/measure-context."""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import List
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = REPO_ROOT / ".agents" / "skills" / "hygiene" / "scripts" / "measure-context"
+
+
+def load_module():
+    loader = importlib.machinery.SourceFileLoader("measure_context", str(SCRIPT))
+    spec = importlib.util.spec_from_loader("measure_context", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+class MeasureContextTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.home = self.root / "home"
+        self.repo = self.root / "repo"
+        self.home.mkdir()
+        self.repo.mkdir()
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write(self, base: Path, rel: str, text: str) -> Path:
+        path = base / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def run_measure(self, *extra: str, direct: bool = False) -> subprocess.CompletedProcess:
+        cmd: List[str] = [str(SCRIPT)] if direct else [sys.executable, str(SCRIPT)]
+        cmd.extend(["--repo", str(self.repo), "--home", str(self.home), *extra])
+        return subprocess.run(cmd, text=True, capture_output=True)
+
+    def test_global_and_laima_totals_with_missing(self) -> None:
+        self.write(self.home, ".codex/AGENTS.md", "a" * 10)
+        self.write(self.home, ".claude/CLAUDE.md", "b" * 5)
+        self.write(self.repo, "AGENTS.md", "c" * 20)
+        self.write(self.repo, "persona.md", "d" * 7)
+        self.write(self.repo, "local/Laima/user.md", "e" * 3)
+
+        proc = self.run_measure()
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("10  ~/.codex/AGENTS.md", proc.stdout)
+        self.assertIn("~/.gemini/GEMINI.md (missing)", proc.stdout)
+        self.assertIn("15 (2 files, 2 unique)", proc.stdout)
+        self.assertIn("30 (3 files, 3 unique)", proc.stdout)
+        self.assertNotIn("setup.md", proc.stdout)
+
+    def test_symlinked_global_file_counted_once_in_total(self) -> None:
+        target = self.write(self.home, ".codex/AGENTS.md", "a" * 10)
+        link = self.home / ".claude" / "CLAUDE.md"
+        link.parent.mkdir(parents=True)
+        try:
+            link.symlink_to(target)
+        except OSError as exc:
+            self.skipTest(f"symlinks unavailable: {exc}")
+
+        proc = self.run_measure()
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("10 (2 files, 1 unique)", proc.stdout)
+
+    def test_skill_description_totals_and_largest(self) -> None:
+        self.write(
+            self.home,
+            ".agents/skills/alpha/SKILL.md",
+            '---\nname: alpha\ndescription: "Alpha desc"\n---\nBody\n',
+        )
+        self.write(
+            self.home,
+            ".agents/skills/beta/SKILL.md",
+            "---\nname: beta\ndescription: Beta longer desc\n---\nBody\n",
+        )
+        self.write(
+            self.home,
+            ".agents/skills/gamma/SKILL.md",
+            "---\nname: gamma\n---\nBody\n",
+        )
+        self.write(
+            self.repo,
+            ".agents/skills/core-one/SKILL.md",
+            "---\nname: core-one\ndescription: Core\n---\nBody\n",
+        )
+
+        proc = self.run_measure()
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        global_line = next(line for line in proc.stdout.splitlines() if "global" in line)
+        self.assertIn("3 files", global_line)
+        self.assertIn(f"{len('Alpha desc') + len('Beta longer desc')} bytes", global_line)
+        self.assertIn("largest: beta", global_line)
+        laima_line = next(line for line in proc.stdout.splitlines() if "laima" in line.strip().split()[0:1])
+        self.assertIn("1 files", laima_line)
+        self.assertIn("core-one 4", laima_line)
+
+    def test_symlinked_skill_counted_once(self) -> None:
+        alpha = self.home / ".agents" / "skills" / "alpha"
+        self.write(
+            self.home,
+            ".agents/skills/alpha/SKILL.md",
+            "---\nname: alpha\ndescription: Alpha\n---\nBody\n",
+        )
+        try:
+            (self.home / ".agents" / "skills" / "alias").symlink_to(alpha, target_is_directory=True)
+        except OSError as exc:
+            self.skipTest(f"symlinks unavailable: {exc}")
+
+        proc = self.run_measure()
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        global_line = next(line for line in proc.stdout.splitlines() if "global" in line)
+        self.assertIn("1 files", global_line)
+
+    def test_missing_repo_dir_exits_2(self) -> None:
+        cmd = [sys.executable, str(SCRIPT), "--repo", str(self.root / "nope"), "--home", str(self.home)]
+        proc = subprocess.run(cmd, text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--repo", proc.stderr)
+
+    def test_direct_execution(self) -> None:
+        if not os.access(SCRIPT, os.X_OK):
+            self.skipTest("script is not executable")
+        proc = self.run_measure(direct=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Global instructions", proc.stdout)
+
+    def test_parse_description_variants(self) -> None:
+        mod = load_module()
+        self.assertEqual(
+            mod.parse_description('---\ndescription: "Quoted desc"\n---\n'),
+            "Quoted desc",
+        )
+        self.assertEqual(
+            mod.parse_description("---\ndescription: 'Single quoted'\n---\n"),
+            "Single quoted",
+        )
+        self.assertEqual(
+            mod.parse_description("---\ndescription: >\n  folded one\n  folded two\n---\n"),
+            "folded one folded two",
+        )
+        self.assertEqual(mod.parse_description("no frontmatter\n"), "")
+        self.assertEqual(mod.parse_description("---\nname: x\n---\n"), "")
+        self.assertEqual(mod.parse_description("---\ndescription: unclosed\n"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

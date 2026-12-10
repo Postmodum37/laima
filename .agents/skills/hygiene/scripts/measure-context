@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Measure always-loaded context sizes for a hygiene audit baseline.
+
+Usage:
+  measure-context [--repo DIR] [--home DIR]
+
+Prints byte totals for the global instruction files, Laima's startup files
+(skipping any that are absent), and the skill catalog frontmatter
+descriptions. Symlinks are resolved, and a resolved file is counted once in
+a section total even when several paths point at it. Read-only.
+
+Exit codes:
+  0  measured
+  2  invalid CLI usage or a --repo/--home directory that does not exist
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+from typing import List, Optional, Sequence, Tuple
+
+GLOBAL_FILES = (
+    ".codex/AGENTS.md",
+    ".claude/CLAUDE.md",
+    ".gemini/GEMINI.md",
+)
+LAIMA_STARTUP = (
+    "AGENTS.md",
+    "persona.md",
+    "local/Laima/AGENTS.md",
+    "local/Laima/persona.md",
+    "local/Laima/user.md",
+    "local/Laima/setup.md",
+    "local/Laima/index.md",
+)
+DESCRIPTION_RE = re.compile(r"^description:[ \t]*(.*)$")
+BLOCK_SCALAR_RE = re.compile(r"^[>|][+-]?\d*\s*(?:#.*)?$")
+
+
+def default_repo() -> Path:
+    return Path(__file__).resolve().parents[4]
+
+
+def file_size(path: Path) -> int:
+    return path.resolve().stat().st_size
+
+
+def measure_section(title: str, rows: Sequence[Tuple[str, Path]], skip_missing: bool) -> None:
+    print(title)
+    total = 0
+    seen = set()
+    shown = 0
+    for label, path in rows:
+        if not path.is_file():
+            if not skip_missing:
+                print(f"{'-':>8}  {label} (missing)")
+            continue
+        size = file_size(path)
+        shown += 1
+        resolved = path.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            total += size
+        print(f"{size:>8}  {label}")
+    print(f"{'total':>8}  {total} ({shown} files, {len(seen)} unique)")
+
+
+def strip_quotes(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        inner = value[1:-1]
+        if value[0] == "'":
+            inner = inner.replace("''", "'")
+        else:
+            inner = inner.replace('\\"', '"').replace("\\\\", "\\")
+        return inner.strip()
+    return value
+
+
+def parse_description(text: str) -> str:
+    """Return the frontmatter `description` value, or "" when there is none."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return ""
+    end = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            end = i
+            break
+    if end is None:
+        return ""
+    for i in range(1, end):
+        match = DESCRIPTION_RE.match(lines[i])
+        if not match:
+            continue
+        value = match.group(1).strip()
+        if BLOCK_SCALAR_RE.match(value):
+            parts = []
+            j = i + 1
+            while j < end and (lines[j].startswith((" ", "\t")) and lines[j].strip()):
+                parts.append(lines[j].strip())
+                j += 1
+            return " ".join(parts)
+        parts = [value]
+        j = i + 1
+        while j < end and lines[j].startswith((" ", "\t")) and lines[j].strip():
+            if re.match(r"^\S[^:]*:", lines[j].strip()):
+                break
+            parts.append(lines[j].strip())
+            j += 1
+        return strip_quotes(" ".join(parts))
+    return ""
+
+
+def scan_catalog(skills_dir: Path) -> List[Tuple[str, int]]:
+    """Return (skill name, description bytes) per SKILL.md, sorted by name."""
+    results: List[Tuple[str, int]] = []
+    if not skills_dir.is_dir():
+        return results
+    seen = set()
+    for skill_md in sorted(skills_dir.glob("*/SKILL.md"), key=lambda p: p.parent.name):
+        if not skill_md.is_file():
+            continue
+        resolved = skill_md.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        try:
+            text = resolved.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        desc = parse_description(text)
+        results.append((skill_md.parent.name, len(desc.encode("utf-8"))))
+    return results
+
+
+def largest(catalog: List[Tuple[str, int]]) -> str:
+    top = sorted(catalog, key=lambda item: (-item[1], item[0]))[:3]
+    if not top:
+        return "none"
+    return ", ".join(f"{name} {size}" for name, size in top)
+
+
+def print_catalog(label: str, catalog: List[Tuple[str, int]]) -> None:
+    total = sum(size for _name, size in catalog)
+    print(f"  {label:<8} {len(catalog)} files  {total} bytes  largest: {largest(catalog)}")
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="measure-context",
+        description="Print global, Laima startup, and skill-description byte totals.",
+    )
+    parser.add_argument("--repo", type=Path, default=None, help="Laima folder (default: script's repo)")
+    parser.add_argument("--home", type=Path, default=None, help="home folder for global files (default: ~)")
+    args = parser.parse_args(argv)
+
+    repo = args.repo if args.repo is not None else default_repo()
+    home = args.home if args.home is not None else Path.home()
+    for label, path in (("--repo", repo), ("--home", home)):
+        if not path.is_dir():
+            parser.error(f"{label} directory does not exist: {path}")
+
+    measure_section(
+        "Global instructions",
+        [(f"~/{rel}", home / rel) for rel in GLOBAL_FILES],
+        skip_missing=False,
+    )
+    print()
+    measure_section(
+        "Laima startup",
+        [(rel, repo / rel) for rel in LAIMA_STARTUP],
+        skip_missing=True,
+    )
+    print()
+    print("Skill descriptions")
+    print_catalog("global", scan_catalog(home / ".agents" / "skills"))
+    print_catalog("laima", scan_catalog(repo / ".agents" / "skills"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

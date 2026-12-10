@@ -19,6 +19,7 @@ State the audit scope up front: a full multi-surface pass (instructions, vault s
 MCP tools) or a targeted single-surface check, plus which installed harnesses and tracked repositories are in scope.
 
 Measure actual load before proposing changes:
+Run `.agents/skills/hygiene/scripts/measure-context` for the byte baseline.
 - **Instruction files per harness and repository:** read each installed harness adapter's `§ Instruction files it loads`
   to check what auto-loads in each tracked repository and in a bare non-repo task folder. Record exact byte sizes,
   ancestor walks, local overlays, nested subfolder loading, per-file and aggregate truncation ceilings, and
