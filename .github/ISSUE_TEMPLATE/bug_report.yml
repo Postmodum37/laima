@@ -1,0 +1,50 @@
+name: Bug report
+description: Something went wrong when running Laima or one of its sessions
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. Please say where it happened, as `CONTRIBUTING.md` asks:
+        the request, what the session did instead, and the tools it ran on.
+  - type: input
+    id: harness
+    attributes:
+      label: Harness and version
+      description: The harness that ran the session showing the bug, and its version (`<harness> --version`).
+      placeholder: "e.g. Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.27"
+    validations:
+      required: true
+  - type: input
+    id: multiplexer
+    attributes:
+      label: Multiplexer and version
+      description: The multiplexer the session ran in, and its version. Write "none" for a plain terminal.
+      placeholder: "e.g. Herdr (herdr-app 0.1.20, hc 0.1.23), Rex 1.0.1, cmux 0.65.2, Orca 1.4.301"
+    validations:
+      required: true
+  - type: input
+    id: models
+    attributes:
+      label: Lead and worker models
+      description: The model running Laima's own session, and the model of any worker session involved.
+      placeholder: "e.g. lead: <model>; worker: <model>"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: |
+        What you asked for, what the session did instead, and when. Quote the session's
+        own words where they matter; leave out anything private to your machine.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened instead.
+    validations:
+      required: true
