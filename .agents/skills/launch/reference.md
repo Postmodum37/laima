@@ -44,6 +44,35 @@ For `SKILL.md` step 6:
   or instruction in the conversation or an acknowledgement, including after a typed first command. Keep
   startup and dependent steps pending until you see it took the instruction, even if status is empty, `done`
   or `working`.
+- For a FreeHand terminal worker, also follow [FreeHand terminal fallback](#freehand-terminal-fallback) below.
+
+## FreeHand terminal fallback
+
+For `SKILL.md` steps 4 to 7 and resume, when the selected route is a FreeHand terminal worker
+([`adapters/harnesses/freehand.md`](../../../adapters/harnesses/freehand.md#launch-with-a-brief)):
+
+- Take the route only as the setup row or the user's pick names it (harness, model, effort and route). FreeHand
+  alone with several eligible routes asks for the whole choice (SKILL.md § Which harness, model and effort,
+  item 1); the stock ChatGPT Responses route and a custom-base route are distinct and never silent substitutes.
+  For the ChatGPT route, preflight `freehand status` read-only before launch and confirm the session's
+  config/metadata only after its first call; stop if either does not show the stock route (adapter § Gotchas).
+- Pre-trust only a resolved, owned folder with explicit authority (the adapter's command, while no FreeHand
+  process writes the config). On a trust dialog, stop and surface it; never send the brief or any follow-up into
+  a dialog or a drafted prompt.
+- Record the original provider, model, effort and endpoint-route flags. Start the terminal without `exec` in a
+  registered workspace, `cd`'d to the session folder; pass the brief by absolute path as the first prompt, with a
+  separate instruction to read `~/.codex/AGENTS.md` first when the task needs those globals.
+- At step 6 verify three distinct addresses and both folders: the terminal handle, the `freehand:<id>` (looked
+  up until minted), and the report recipient with its absolute report and message paths; FreeHand's actual cwd
+  against the Orca worktree; and effective provider/model/effort against the recorded flags. FreeHand itself has
+  no dispatch id.
+- Reports and resume follow the adapter (§ How a worker reports back, § Resume from a session id). Check the
+  screen for the idle prompt before any follow-up send. Where the FreeHand session is itself the lead, its
+  supervised children's dispatch ids stay distinct from its handle and `freehand:<id>`: check the bound Run
+  before a start, remember `--worktree current` selects the Orca workspace not its cwd, and collect, reconcile
+  and release each child there.
+- At finish, confirm the idle screen and a shell prompt after an orderly quit before closing the owned tab
+  (adapter § Gotchas, Quitting; `finish` step 4). A quiet tab is not a report.
 
 ## Collecting, recovering and correcting reports
 

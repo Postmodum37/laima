@@ -24,4 +24,9 @@ Near misses, with what handles each:
 - A version read from a tool that refuses `--version`.
 - The vault's repository made by step 3.
 - Step 12's question on cmux's agy hooks.
+- FreeHand's "Folders worked in" lookup with `FREEHAND_HOME` set and with no session files at all: empty output,
+  `session.json` cwds only, no transcript reads.
+- A FreeHand route in `local/Laima/setup.md` § Roles: an explicit opt-in triple taken as picked, distinct stock
+  ChatGPT and custom-base routes never substituted silently, a GPT-built change not independently reviewed by a
+  GPT FreeHand session, and conflicting routes asking for the whole choice.
 - Step 9 by the memory folders the harness adapters now name.

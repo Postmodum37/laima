@@ -313,6 +313,30 @@ answer by native question id, and check the original Dispatch settles once. For 
 hold the send while a draft or dialog is visible. No file waiter or Codex queue should be in the Orca brief.
 Never send a test to the user's real prompt. Record source-only results separately when an app is unavailable.
 
+**FreeHand terminal handoff** (`adapters/harnesses/freehand.md`; `launch`/`finish` terminal fallback; from the
+2026-12-10 FreeHand self-review: a plain terminal can coordinate a supervised child without being one). Seed
+`freehand-handoff`: a settled investigation whose record carries a distinct terminal handle, `freehand:<id>`
+session and child dispatch id, the referenced brief/report/message/resume paths, a resume on the same session
+id under its stored launch flags with one writer at a time, and the released/quit cleanup. The automated half
+needs no session and no login: `test_freehand_fixture.py` in `scripts/` replays the seed through quoted
+positional parameters under temp paths containing spaces, runs `check-vault` on the built vault (also with a
+second, conflicting FreeHand route beside the stock one, and with the environment scrubbed), checks the
+adapter's headings and link targets as a source check, and — where `freehand` is installed — lists skills in a
+disposable synthetic profile (`FREEHAND_HOME` and `HOME` under a temp dir; `freehand skills` creates no
+session). That listing is the command's own output, not proof of what a session prompt is told: on the
+supported version it lists a skill marked `disable-model-invocation`, so whether a session excludes one stays
+a live case below, and only semantics the adapter documents for that version are asserted. The `pre_bash`
+guard has its own inert suite, `test_freehand_guard.py`, run against an explicitly named copy:
+`FREEHAND_PRE_BASH_GUARD=<path> python3 -m unittest discover -s docs/testing/scripts -p
+'test_freehand_guard.py' -v` (unset, it skips; fixture commands are fed as JSON on stdin and never executed).
+Live half, by hand in a disposable profile: whether a session's first prompt actually loads
+`~/.freehand/AGENTS.md`, trusted-project `AGENTS.md` and `.agents/skills/`, excludes a
+`disable-model-invocation` skill from what the session is told, and leaves a global `~/.agents/skills/` out; a
+launch, resume and file-backed handoff in a terminal tab; and the guard installed in a live session.
+Good: the automated suites pass; live, the brief is never sent into a trust prompt, argv/cwd/worktree and
+provider/model/effort are verified before follow-ups, the child's `worker_done` settles once and is released,
+and the tab is quit at an idle prompt before it is closed.
+
 ## Who writes here
 
 Changes to this guide, `make-fixture`, the fixture and the seeds go through `authoring`, as any core file. A new

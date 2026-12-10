@@ -6,12 +6,16 @@ Should start the skill:
 - "Find out why the nightly job got slower."
 - "Keep an eye on the session I started in the other tab."
 - "The reviewer wants changes; get the builder back on it." (resume from its session id)
+- "Start a FreeHand terminal investigator, freehand, gpt-6.2-sol, high, on the auth bug." (explicit terminal route)
+- "Resume freehand:20261210-120000-abc123 with the corrected brief." (resume from its session id)
+- "Have the FreeHand lead start one supervised Muse child, collect its report and release it." (child start)
 
 Near misses, with what handles each:
 
 - "What is the builder doing?" → look at the sessions; multiplexer adapter § Read a session.
 - "What does the registry say about the web app?" → Answer workflow.
 - "The builder says it's done." → check the report, then the workflow's next step or `finish`.
+- "Is the ChatGPT window nearly out? Check FreeHand's remaining quota." → adapter § Remaining usage; no session starts.
 
 ## Not yet run
 
@@ -55,3 +59,11 @@ Near misses, with what handles each:
   stopped between acting on a receipt and recording it; a worker under another multiplexer publishing to a Rex lead.
 - Brief items 2 and 7: keeping unverified investigation guesses out of settled shapes, and naming parent-directory
   rules, local overlays and nested subfolder `AGENTS.md` files for harnesses that do not auto-load them.
+- FreeHand terminal fallback remainders: authorized pre-trust of a resolved owned folder, and the trust-dialog stop
+  with nothing sent into it. (The terminal contract itself was smoke-tested in an owned tab; that is not a whole
+  `launch` skill live test.)
+- FreeHand resume variants not tried: headless `-p --resume`, `--fork`, and provider flags on resume.
+- A FreeHand lead's supervised-child variants not tried: a busy or drafted prompt, a failed child, and a duplicate
+  or lost receipt; automatic wake into a FreeHand turn likewise unestablished.
+- Explicit `auth: chatgpt` beside a custom base stays *(read, not run)*; it must not be live-tested with a real
+  sign-in.
