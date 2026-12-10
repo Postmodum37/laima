@@ -55,6 +55,8 @@ its handoffs.
   files and when each was last changed. Before running anything it confirms it is looking at that state (under
   git, the checkout at that commit with a clean tree), and it reports what it reviewed.
 - What the work was meant to do: the task's "Asked" and "Done when", and the plan's path when there is one.
+  Judge a simpler implementation against the plan's Locked constraints. A change to the Proposed approach warrants
+  a finding when it breaks a requirement or introduces a concrete defect.
 - The runs and checks the work rests on, or that there are none: every one up to the state under review, with
   its command and result, in the brief or in a file that holds only them. A claim whose run the reviewer cannot
   see reads to it as unsupported, and a whole task record brings the builder's reasons with it.
