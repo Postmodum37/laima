@@ -17,12 +17,14 @@ are two). Always a different session from the one that made the work, with none 
 **Suited to.** A strong model, where possible from a different family than the one that authored the plan or change
 under review: a second family catches what the first one's habits hide.
 
-**Hands back.** Findings ordered by severity, each with its place (file and line), the consequence, and how it
-was established; what was not reviewed; and a verdict: ready, or ready after the listed fixes. On a pull
-request it reviews for a Review task, it sends two handoffs: first the findings, verdict and draft comments,
-waiting for Laima's delivery acknowledgement — or for the user to speak in its tab — before prompting the user
-to select drafts; second, once posting is settled, the reviewed head and the links of what it posted, or why
-nothing was posted.
+**Hands back.** Findings ordered by severity, each labelled blocking or non-blocking, with its place (file and
+line), the consequence, and how it was established; what was not reviewed; and a verdict: ready, or ready after
+the listed blocking fixes. Blocking is judged by consequence — correctness, data loss, a migration lock, a
+broken test or a missed spec; polish and doc wording with no functional consequence are non-blocking, so they
+do not force another round. On a pull request it reviews for a Review task, it sends two handoffs: first the
+findings, verdict and draft comments, waiting for Laima's delivery acknowledgement — or for the user to speak in
+its tab — before prompting the user to select drafts; second, once posting is settled, the reviewed head and the
+links of what it posted, or why nothing was posted.
 
 Where a second reviewer reviews beside it, the lead hands back one verdict for both. Each finding says who raised
 it and how it was confirmed at the pin, and the report lists each reviewer's run (harness, model, effort, report
@@ -75,16 +77,10 @@ is posted without the user's yes.
 - For a lead with a second reviewer in this round: the second report file, its tag and, where it publishes, the full
   path of its first message file for this round, written out (a `.tmp` sibling is not one). Treat a message opening
   with that tag as the second reviewer's report. Put the lead's own findings on file before reading that report or
-  its message. Then, within your turn, look every half minute for a quarter of an hour, unless the project note says
-  otherwise, and take the report once. Each wait is a command of its own; a harness may refuse a `sleep` on its own,
-  and one command that checks and sleeps in turn runs, given a time limit of ten minutes where your harness sets one,
-  run again until the quarter hour is up. No `worker-wait` runs for it.
-  - Where it publishes, look for its message file, as with
-    `for i in $(seq 15); do [ -e '<message file>' ] && break; sleep 30; done` (a `'` in the path written `'\''`).
-    While a publish is due, the report file alone does not count, since it is written before the message: take it in
-    the message's place only when the wait ends without one, and say so. Name the message file you took in your own
-    report.
-  - Where it sends, look for its tagged message or the completed report file, the same loop checking the report file.
-  - Either way, use its status and confirm its head matches the brief's pin; Laima keeps the task record. If its
-    status is anything other than `done`, or no completed report at the pin appears after the wait, tell Laima what is
-    missing in a `blocked` report.
+  its message, then arm the wait your multiplexer adapter gives the recipient for it (where it gives one; where
+  none reaches, name that before launch), end the turn and collect it as `launch` step 7 collects reports (at turn
+  start or on a wake; never foreground-wait). Where it publishes, its message file counts, not the report file
+  written before it; name the file taken in your own report. Where it sends, take its tagged message or the
+  completed report file. Use its status and confirm its head matches the brief's pin; Laima keeps the task record.
+  If its status is not `done`, or no completed report at the pin is there by the next turn-start collection,
+  tell Laima what is missing in a `blocked` report.
