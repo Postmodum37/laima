@@ -5,10 +5,9 @@ sessions across your projects, checks their reports against the facts, and bring
 each with a recommendation. She is plain Markdown files only — no daemon, no database, nothing running
 when you close the tab.
 
-Status (2026-12-10): early, macOS only today; daily use on Herdr and Orca. Rex has run live Codex and
-Claude Code sessions; cmux has had task and adapter smoke tests. See [Requirements](#requirements).
+> Early, macOS only today — see [Requirements](#requirements) for supported harnesses and multiplexers.
 
-*The name is the Baltic goddess of fate and good fortune; in Lithuanian, kin to *laimė*: luck, happiness.*
+*The name is the Baltic goddess of fate and good fortune; in Lithuanian, kin to laimė: luck, happiness.*
 
 ```text
 you -> Laima (lead session)
