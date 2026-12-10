@@ -14,8 +14,8 @@ takes real digging. Nothing is changed. A question about the outside world is Re
    or surface you checked, and name the next check if a relevant one is still open.
 3. **Laima** delivers the findings to the user, with the investigator's recommendation and her own.
 
-**Ask the user** when a decision comes out of it: fix now (open a Build task with `source` pointing here), later
-(a follow-up in the record), or leave.
+**Ask the user** when a follow-up goes beyond the original request. If they want a fix now, open a Build or
+Planned build task with `source` pointing here. Otherwise record whether to return to it later or leave it.
 
 **Done when** the user has the findings, and each follow-up is either a new task or written in the record.
 Outcome `answered`.
