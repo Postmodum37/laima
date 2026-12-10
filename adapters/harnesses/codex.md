@@ -162,6 +162,11 @@ Codex reports status only inside a turn, so read the screen once after launch an
   quits the trust prompt *(read, not run)*: until a run shows the status, read the screen. `1. Trust and continue` (`›`)
   is selected first and saved in `~/.codex/config.toml`. Apply `AGENTS.md` § Authority and multiplexer adapter § Waiting
   on the user.
+- **Headless `codex exec`/`codex review`** in an untrusted dir runs with project `.codex/config.toml` and MCP
+  disabled (warning only), even with `--sandbox workspace-write` (Codex 0.169.0+): pass `--trust` once before a
+  headless run in a new repo (it persists in `~/.codex/config.toml`, even with `--ephemeral`); never `--trust` a
+  fork or untrusted checkout. Never use `codex exec --cloud` on private/local-only repos (7-day VM retention;
+  GitHub-origin only) *(read, not run)*.
 - **Told to wait for messages,** Codex can stay `working` with an unbroken timer while accepting messages; take its
   report instead of waiting for turn end.
 - **As Laima's own session:** [`.codex/config.toml`](../../.codex/config.toml) sets `personality = "none"` and a
