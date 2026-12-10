@@ -137,6 +137,7 @@ until one is written — see the [authoring guide](docs/authoring.md#adapter-doc
 | [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | Worker and scoped lead use run; delivery varies with prompt and multiplexer. |
 | [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker and plain-`agy` lead use run; default-permission path unverified. |
 | [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | Worker only so far (Orca, local model); lead/plain-terminal use unverified. |
+| [FreeHand](https://github.com/microsoft/FreeHand) (`freehand`) · [adapter](adapters/harnesses/freehand.md) | Worker in an Orca terminal tab run; no approvals or sandbox; lead, ACP and other multiplexers unverified. |
 
 ### Multiplexers
 

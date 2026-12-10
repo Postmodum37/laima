@@ -62,6 +62,7 @@ Fall back to `terminal create` only for:
 5. A detached worktree made outside Orca and absent from `orca worktree list --json`.
 6. A worker whose report goes to a session other than yours (`launch` § The brief item 8): `worker_done` and
    `ask` reach only the starter. *(read, not run)*
+7. A harness `orca agent installed --json` does not list.
 
 Open a background tab (no `--focus`) in a registered workspace
 ([registered workspace](orca/gotchas.md#every-terminal-belongs-to-a-registered-workspace)), e.g. your own.
