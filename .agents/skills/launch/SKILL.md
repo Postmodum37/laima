@@ -10,7 +10,8 @@ multiplexer/harness adapters (`local/Laima/setup.md`), section names below their
 
 ## Steps
 
-1. **Read the ground:** read `roles/<role>.md` (`local/Laima/roles/<role>.md` for user roles), the project's row in
+1. **Read the ground:** read `roles/<role>.md` (`local/Laima/roles/<role>.md` for user roles; for `roles/lead.md`,
+   [`reference.md`](reference.md#lead-briefs-and-their-children)), the project's row in
    `local/Laima/projects/registry.md` and its note (`project: none` has neither and starts in its task folder), and
    the session row (§ Which harness, model and effort). Check project/user provision (project instructions/skills,
    harness globals per adapter § Instruction files it loads, ancestor files, `local/Laima/user.md` § Their rules,
@@ -134,7 +135,9 @@ The message:
     Needs: <the decision or input you need, or "nothing">
 Send or publish one complete message per handoff and no progress updates. On uncertainty record the error in
 your full report; don't repeat the send unless confirmed not sent or the adapter provides an idempotent retry.
-End your turn. Start no other agent sessions; the subagents of your own harness, such as a review skill's, are not sessions.
+End your turn. Start no other agent sessions (a `roles/lead.md` brief names its authorized children instead,
+with the lead as their report recipient and release duty); the subagents of your own harness,
+such as a review skill's, are not sessions.
 ```
 
 ## Resume a closed session

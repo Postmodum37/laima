@@ -81,7 +81,8 @@ orca terminal create --worktree <workspace-selector> --title "<name> [laima task
 
 For `processId` argv checks, `worker-start --terminal` or shell wrappers, read
 [`orca/reference.md`](orca/reference.md#terminal-tab-details); for split panes, sidebar cards/PR links or adoption,
-[`orca/reference.md`](orca/reference.md#split-panes-sidebar-cards-and-adoption).
+[`orca/reference.md`](orca/reference.md#split-panes-sidebar-cards-and-adoption); for lead-launched children,
+[`orca/reference.md`](orca/reference.md#lead-launched-children).
 
 ## See all sessions
 

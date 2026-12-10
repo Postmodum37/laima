@@ -33,6 +33,8 @@ Near misses, with what handles each:
 - Worker wait for Laima's dialog in a real brief.
 - Exclusive Herdr terminal prompt fallback and cmux hook send block.
 - Report block's subagents line.
+- A lead brief authorizing named children with the lead as report recipient and release duty; a missing
+  `lead` setup row held and asked, not substituted with `builder`.
 - Numbered second brief.
 - Distinct handoff references in repeated cmux sends.
 - Untrusted-folder `agy` launch without brief.

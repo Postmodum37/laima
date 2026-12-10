@@ -10,6 +10,13 @@ agreeing first, use Planned build.
    when it is one command or API call the user approved in that form (a merge, closing an issue, one setting),
    followed by a read-back that shows it took effect: a session would cost more than the change. The record's
    Timeline says she made it and why, and the project's documentation rules still apply to it.
+
+   When the work splits into parallel child sessions or repeated waves worth supervising, step 1
+   is a **Lead** (`roles/lead.md`) instead: the brief authorizes named children with their launch
+   bounds quoted from the setup rows, the lead briefs and supervises them, integrates their work
+   and reports each wave. Steps 2 to 5 then apply with the lead in the builder's place: check its
+   integrated report, return gaps and review findings to the lead (which briefs its children), and
+   deliver on your word to the lead.
 2. **Laima** checks the report against facts: the change is where the report says (the commit on its branch, or
    the files in the folder), the verification named in "Done when" was run and passed, and the builder's review
    ran, with each finding fixed or answered. Run or read it yourself when it is cheap. Claim only what ran: report

@@ -21,6 +21,7 @@ optional. A project note may pin a row for that project.
 | Laima | | | |
 | planner | | | |
 | builder | | | |
+| lead | | | |
 | investigator | | | |
 | <optional: role (step, and when it applies), such as investigator (bounded sweep)> | | | |
 | researcher | | | |

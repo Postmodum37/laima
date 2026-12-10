@@ -56,6 +56,12 @@ A helper program to watch beside a session (`pane.split`), a pane for a worker's
 tagging a user-started session (`laima.adopted=1`) is in
 [`herdr/reference.md`](herdr/reference.md#helper-panes-watching-worker-helpers-and-adoption).
 
+A lead session (`roles/lead.md`) starts its authorized children by this same route from its own
+terminal, with itself as recipient: peer tabs in its own space (its `herdr.space` label), the same
+`laima.task` label and `<name>`. Their reports reach it by § How you learn a session finished with
+the lead as recipient *(read, not run)*. It closes each child here (§ Close a session) and proves
+`hc ls --all --json --label laima.task=<task-id>` lists only itself before reporting.
+
 ## See all sessions
 
 ```sh

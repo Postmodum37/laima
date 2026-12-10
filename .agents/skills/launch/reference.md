@@ -84,6 +84,16 @@ depending on it. Keep native inbox delivery and its surface-specific guards. A d
 substitute for an inbox; a screen check cannot make a paste atomic with human typing. Record failed wakes and their
 errors in the report. An adapter's user alert can call for attention; neither alert nor report wakes the agent.
 
+## Lead briefs and their children
+
+For a `roles/lead.md` brief: name the lead's children and bounds (setup rows quoted in the
+brief), the wave stop condition and concurrency cap, and each writing child's place or base.
+Children report to the lead by the recipient route for the lead's surface (item 8, filled for the
+lead as recipient); the lead collects their numbered messages as step 7 does, verifies each
+against facts, and records them in its own report — the task record stays Laima's to write. A
+missing setup row for `lead` leaves no eligible candidate: hold and ask
+([When a row does not hold](#when-a-row-does-not-hold)), do not substitute the builder row.
+
 ## Publish a handoff
 
 For a publication route in `launch` item 8, copy the following preparation with absolute paths and the sender's

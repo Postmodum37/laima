@@ -99,6 +99,15 @@ wait 30 seconds as a command of its own (`sleep 30` or your harness's timer) and
 prompt never clears or stays unclear, stop and leave the report file for her.
 ```
 
+## Lead-launched children
+
+A lead session starts its authorized children as supervised workers ([`orca.md`](../orca.md)
+§ Start a task session) with itself as starter, so their `worker_done` and `ask` reach it; the
+draft-guard block above applies with the lead's literal handle when it runs in an Orca terminal.
+It releases each child by dispatch and proves the `worker-list` clean before reporting. Parallel
+mutable slices start with `--worktree new-top-level` (with the creation flags in [`orca.md`](../orca.md)
+§ Start a task session); supervision keeps their dispatches and mail grouped under the lead as starter.
+
 ## Split panes, sidebar cards and adoption
 
 ### Split helper panes

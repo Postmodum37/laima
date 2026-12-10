@@ -28,10 +28,6 @@ anything it made for the task (a branch, a worktree), and anything left undone.
   line, a terminal UI) is run that way in disposable sessions of a harness, side by side in panes at the widths
   under test: the brief grants them as an exception to the report block's "start no other agent sessions",
   with how many, a small model, a scratch folder, and each closed after, and the report lists their addresses.
-- Supervised child workers, when the work splits: a lead brief may authorize named children, as an exception
-  to that block, through the multiplexer's start route, naming each child, the lead as their report
-  recipient, and the lead's duty to release each one and prove it released; where the adapter has no start
-  route, fall back to in-harness subagents.
 - A test that contradicts the work item gets reported, not passed: the builder stops, names the test and the
   conflict, and leaves the test as it was. Agents pressed to make tests pass special-case or edit them, and the stop
   turns that into a question the user can answer.
