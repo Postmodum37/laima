@@ -8,8 +8,9 @@ Usage:
             [--no-disposition] [--timeline "<text>"] [--vault <dir>]
 
 Writes "- HH:MM [[<task-id>]] <event> — <detail>[ (<session>)][ → <evidence>][; <disposition>]..."
-to <vault>/Laima/log/YYYY-MM-DD.md, and with --timeline also adds "- HH:MM <text>" (dated when the
-record was opened on an earlier day) at the end of "## Timeline" in <vault>/work/<task-id>.md.
+to <vault>/Laima/log/YYYY-MM-DD.md (a brand-new log starts with "# YYYY-MM-DD" and a blank line), and
+with --timeline also adds "- HH:MM <text>" (dated when the record was opened on an earlier day) at the
+end of "## Timeline" in <vault>/work/<task-id>.md.
 Date and time come from one clock read; there is deliberately no flag to set them. Prints the daily log
 line it wrote. Nothing is written when any check fails.
 
@@ -241,7 +242,7 @@ def last_log_time(path: Path) -> str:
     return times[-1] if times else ""
 
 
-def append_line(path: Path, line: str) -> None:
+def append_line(path: Path, line: str, date: str) -> None:
     """Append line; on failure put the log back to its old length (or remove it if new)."""
     data = line.encode("utf-8") + b"\n"
     try:
@@ -258,6 +259,8 @@ def append_line(path: Path, line: str) -> None:
                 fh.seek(size - 1)
                 if fh.read(1) != b"\n":
                     prefix = b"\n"
+            else:
+                prefix = f"# {date}\n\n".encode("utf-8")
             fh.seek(0, os.SEEK_END)
             fh.write(prefix + data)
             fh.flush()
@@ -371,7 +374,7 @@ def run(argv: List[str]) -> int:
         except OSError as exc:
             raise TargetError(f"cannot write {record}, nothing written: {exc}")
     try:
-        append_line(log_path, line)
+        append_line(log_path, line, now.strftime("%Y-%m-%d"))
     except AppendError as err:
         left = []
         if not err.log_restored:

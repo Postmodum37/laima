@@ -1,6 +1,7 @@
 # local/Laima/log/: what happened, by day
 
-One file per day, `YYYY-MM-DD.md`, append-only. One line per write moment, added in the turn it happens:
+One file per day, `YYYY-MM-DD.md`, append-only. A new file starts with a `# YYYY-MM-DD` heading and a blank
+line, written by `log-event`. One line per write moment, added in the turn it happens:
 
 ```
 - HH:MM [[task-id]] <event> — <detail> (<role> <harness:id>) → <evidence>

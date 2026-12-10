@@ -149,7 +149,9 @@ class LogEventTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         expected = f"- 18:05 [[{TASK}]] opened — build the demo"
         self.assertEqual(res.stdout, expected + "\n")
-        self.assertEqual(self.log.read_text(encoding="utf-8"), expected + "\n")
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"), "# 2026-12-03\n\n" + expected + "\n"
+        )
 
     def test_appends_after_missing_trailing_newline(self) -> None:
         self.log.parent.mkdir(parents=True)
@@ -164,12 +166,13 @@ class LogEventTests(unittest.TestCase):
 
     def test_appends_to_existing_log_unchanged(self) -> None:
         self.log.parent.mkdir(parents=True)
-        self.log.write_text("- 17:00 [[laima]] usage — 40% left\n", encoding="utf-8")
-        res = self.run_log("laima", "usage", "35% left")
+        self.log.write_text("- 17:00 [[laima]] set-up — added a project\n", encoding="utf-8")
+        res = self.run_log("laima", "set-up", "added a second project")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(
             self.log.read_text(encoding="utf-8"),
-            "- 17:00 [[laima]] usage — 40% left\n- 18:05 [[laima]] usage — 35% left\n",
+            "- 17:00 [[laima]] set-up — added a project\n"
+            "- 18:05 [[laima]] set-up — added a second project\n",
         )
 
     def test_session_evidence_and_dispositions_format(self) -> None:
@@ -192,7 +195,9 @@ class LogEventTests(unittest.TestCase):
             " held t42 until review; released t43"
         )
         self.assertEqual(res.stdout, expected + "\n")
-        self.assertEqual(self.log.read_text(encoding="utf-8"), expected + "\n")
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"), "# 2026-12-03\n\n" + expected + "\n"
+        )
 
     def test_launched_session_without_id(self) -> None:
         res = self.run_log(TASK, "launched", "builder", "--session", "builder claude")
@@ -317,9 +322,10 @@ class LogEventTests(unittest.TestCase):
         logs = list((self.vault / "Laima" / "log").glob("*.md"))
         self.assertEqual(len(logs), 1)
         line = logs[0].read_text(encoding="utf-8")
-        self.assertEqual(line, res.stdout)
+        self.assertTrue(line.startswith(f"# {logs[0].stem}\n\n"))
+        self.assertTrue(line.endswith(res.stdout))
         self.assertRegex(logs[0].name, r"^\d{4}-\d{2}-\d{2}\.md$")
-        self.assertRegex(line, r"^- \d{2}:\d{2} \[\[laima\]\] set-up — x\n$")
+        self.assertRegex(line, r"^# \d{4}-\d{2}-\d{2}\n\n- \d{2}:\d{2} \[\[laima\]\] set-up — x\n$")
 
     def test_missing_vault_rejected(self) -> None:
         res = subprocess.run(
@@ -437,12 +443,14 @@ class LogEventTests(unittest.TestCase):
 
     def test_earlier_time_than_last_line_warns_but_writes(self) -> None:
         self.log.parent.mkdir(parents=True)
-        self.log.write_text("- 18:30 [[laima]] usage — 40% left\n", encoding="utf-8")
-        res = self.run_log("laima", "usage", "35% left")
+        self.log.write_text("- 18:30 [[laima]] set-up — first change\n", encoding="utf-8")
+        res = self.run_log("laima", "set-up", "second change")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("after a 18:30 line", res.stderr)
-        self.assertTrue(self.log.read_text(encoding="utf-8").endswith("- 18:05 [[laima]] usage — 35% left\n"))
-        quiet = self.run_log("laima", "usage", "30% left", clock_now="2026-12-03 18:30")
+        self.assertTrue(
+            self.log.read_text(encoding="utf-8").endswith("- 18:05 [[laima]] set-up — second change\n")
+        )
+        quiet = self.run_log("laima", "set-up", "third change", clock_now="2026-12-03 18:30")
         self.assertEqual(quiet.stderr, "")
 
     def test_narrow_stdout_encoding_still_succeeds(self) -> None:
@@ -478,13 +486,18 @@ class LogEventTests(unittest.TestCase):
 
         guide = REPO_ROOT / "local" / "Laima" / "log" / "AGENTS.md"
         listed = events(guide, r"(?m)^\| `([a-z-]+)` \|")
-        self.assertEqual(len(listed), 12)
+        self.assertEqual(len(listed), 11)
+        found = {}
         for script in (SCRIPT, CHECK_VAULT):
             source = script.read_text(encoding="utf-8")
             block = re.search(r"VALID_EVENTS = [^)]*\)", source)
             assert block is not None
             with self.subTest(script=script.name):
-                self.assertEqual(sorted(re.findall(r'"([a-z-]+)"', block.group(0))), listed)
+                found[script] = sorted(re.findall(r'"([a-z-]+)"', block.group(0)))
+                expected = listed if script is SCRIPT else sorted(set(listed) | {"usage"})
+                self.assertEqual(found[script], expected)
+        # check-vault keeps "usage" so historical logs using it still validate; log-event no longer writes it.
+        self.assertEqual(found[CHECK_VAULT], sorted(set(found[SCRIPT]) | {"usage"}))
 
     def run_faulty(self, mode: str, *args: str) -> subprocess.CompletedProcess:
         driver = self.vault.parent / f"{self.vault.name}-driver.py"
