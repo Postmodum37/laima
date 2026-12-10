@@ -142,6 +142,12 @@ Owns the procedure for one kind of step.
 - `cases.md` beside it holds at least three requests that should start the skill and three near misses that should not
   (the description alone sorts every one correctly), plus `## Not yet run` for the full granular edge-case backlog.
   Live sessions do not load `cases.md`, and `docs/testing/make-fixture` excludes it from test copies.
+- When reviewing or comparing skills, judge them on the SkillLens rubric (arXiv:2605.23899), not on prose quality:
+  (1) the skill encodes a concrete failure mechanism, so a reader can tell what goes wrong without it; (2) its advice
+  is executable and specific enough to carry out as written; and (3) it blacklists high-risk actions — a ban only for
+  an observed failure, per the Writing rules above — naming what the skill must not do. Plausible prose is weak
+  evidence: on 151 high-gap pairs, LLM judges picked the better skill only 46.4% of the time, against 73.8% with
+  this rubric.
 - The last line is `Verified: YYYY-MM-DD, <harness> <version>. Not yet run: <what>`. Until the skill has run on a real
   case, the line says so. Keep it concise (about 120–220 bytes): the latest date, verified harness and multiplexer
   versions, and at most two or three hot-path unverified risks (or `Not yet run: unrun cases in cases.md.`). Move

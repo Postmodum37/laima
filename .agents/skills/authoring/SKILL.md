@@ -64,6 +64,8 @@ be repeated, in a fresh session where you can, because you wrote the text and wi
 case cannot be repeated now, the next real use is the run. For a rule in any other instruction file, test it as
 `docs/testing.md` § When to test says (a replay of the miss before and after the change, or a scenario): reading your
 own text tells you what you meant, and runs show what a session takes from it.
+When a check compares two versions of a skill, score them with the rubric in `docs/authoring.md` § Skill rather than
+by prose quality.
 
 Done when: each check you ran shows what its "Passes when" column says, and for a skill the real case came out as step 1
 said it should. A check you could not run, because it needs the user or costs model runs, is reported as not run.
@@ -96,4 +98,4 @@ Done when: `.agents/skills/authoring/scripts/check-core` exits 0; for every unpu
 and message and confirmed one revertible change per commit, the publishing author identity matches the user, and each
 `Not run:` reason holds; and the user has been told. Check a worker's commits the same way before asking to publish.
 
-Verified: 2026-12-03, Codex 0.173.0 (skill listing; check-core unit suite on Python 3.9.6 and 3.15.2); 2026-11-23, Claude Code 2.1.330 and Codex 0.170.0. Not yet run: a new core skill; step 6 moving an adapter's line to a newer version; step 7 check-core inside a live Laima authoring session.
+Verified: 2026-12-03, Codex 0.173.0 (skill listing; check-core unit suite on Python 3.9.6 and 3.15.2); 2026-11-23, Claude Code 2.1.330 and Codex 0.170.0. Not yet run: step 6 moving an adapter's line to a newer version; step 7 check-core inside a live Laima authoring session; SkillLens rubric on a real comparison.

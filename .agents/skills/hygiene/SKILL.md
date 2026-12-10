@@ -59,6 +59,7 @@ Audit global, workspace and `local/Laima/` startup instruction files line by lin
 - Move project- or tool-specific rules out of global files into their owning repository, project note or skill.
 - Archive historical transcripts, trial logs and superseded quotes out of startup files into logs or linked notes.
 - Cut duplicate copies, stale tables and facts that a quick look at the folder or `--help` answers.
+- When the audit judges a skill itself, use the review rubric in `docs/authoring.md` § Skill rather than prose quality.
 
 Verify every proposed deletion, merge or transport change firsthand against live configs, matchers, permission guards
 and recent usage before executing or recommending it:
