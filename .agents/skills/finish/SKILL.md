@@ -9,9 +9,10 @@ A task is finished when every step below is done. Stopping before step 6 is norm
 others or a release; the task stays open until you return here.
 
 1. **Verify the work** against the record's "Done when" (excluding delivery itself). Check facts directly: change in
-   place (commit on branch, files in folder), check results, and reviewer verdict on that state (or the prior one if
-   you read the diff and it changed no logic). Done when each condition is verified with evidence noted; if any is
-   unmet, take the next workflow step or ask the user. A dropped task skips to step 3 with the reason.
+   place (commit on branch, files in folder), check results, and reviewer verdict on that state (or the prior one
+   if you read the diff and it changed no blocking logic). Done when each condition is verified with evidence
+   noted; if any is unmet, take the next workflow step or ask the user. A dropped task skips to step 3 with the
+   reason.
 2. **Deliver** per workflow, `AGENTS.md` § Authority and the project note (workflows add only what is specific to
    them):
    - Answers or findings go to the user.

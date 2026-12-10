@@ -16,7 +16,7 @@ multiplexer/harness adapters (`local/Laima/setup.md`), section names below their
    harness globals per adapter § Instruction files it loads, ancestor files, `local/Laima/user.md` § Their rules,
    `local/Laima/setup.md` § Tools found), note its skills/commands/gates for changes, tests, review, commits, PRs
    and issues, and confirm the folder exists. Done when folder, harness, model and effort are named with reason,
-   where/how changes happen, and which project/user rules the brief will name.
+   where/how changes happen, and which rules the brief will name.
 2. **Prepare the workspace.**
    - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports/
      messages and plans only.
@@ -38,18 +38,19 @@ multiplexer/harness adapters (`local/Laima/setup.md`), section names below their
    that adapter says (after the binary if unspecified). Keep § Which harness, model and effort's mode/model/effort.
    Naming/collisions/grouping/tagging/folder: [`reference.md`](reference.md#starting-a-session-naming-and-grouping);
    trust-prompt/typed-only first command: [`reference.md`](reference.md#deferred-brief-and-typed-first-launches).
-   Done when the session is started under its task name/tag in the intended place; step 6 verifies placement/flags.
-5. **Record it** as soon as the start returns: Timeline line with role, address, harness, model, effort, mode,
-   added flags, starting folder, report recipient (Codex queue: full thread UUID), report/message paths. Set
-   `worktree` once a task-only place exists (now, or from builder's report) and `branch` when applicable; log
+   Done when the session is started under its task name/tag where intended; step 6 verifies placement/flags.
+5. **Record it** on return: Timeline line with role, address, harness, model, effort, mode,
+   flags, folder, report recipient (Codex queue: its UUID), report/message paths. Set
+   `worktree` once a task-only place exists and `branch` when applicable; log
    `launched` with model, effort and why that row. Add session id (adapter § Session id) to `sessions` and the
-   Timeline line once known (step 6 lookup if minted at first turn), then run
-   `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix any error before advancing, so a
-   missing id surfaces now. Done when record, log and check show it.
+   Timeline line once known (step 6 lookup if minted at first turn; `id pending` until then, check re-run
+   there), then run `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors
+   before advancing. Done when record, log and check show it.
 6. **See it working:** read the worker's screen (multiplexer adapter § Read a session); surface questions per
-   `AGENTS.md` § Authority and harness adapter § Gotchas. Verify startup directory, required flags, and brief
-   receipt per [`reference.md`](reference.md#verifying-placement-and-receipt-at-startup). Done when these checks
-   pass. Record any unverified check; log a failed start as `failed` in log and record.
+   `AGENTS.md` § Authority and harness adapter § Gotchas. Verify directory, flags and brief receipt per
+   [`reference.md`](reference.md#verifying-placement-and-receipt-at-startup). Done when these checks pass and
+   any `id pending` is looked up, recorded and cleared, with `check-vault` re-run. Record any unverified
+   check; log a failed start as `failed` in log and record.
 7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished), sent to its
    recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a
    background wait only where that adapter gives your harness one). Collect published messages at turn start, on
