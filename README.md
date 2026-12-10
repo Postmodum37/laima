@@ -124,28 +124,28 @@ She is built on four goals:
 
 macOS is the only system she has run on; Linux is untried. One harness and one multiplexer is enough:
 with one provider a review runs in a fresh session, and with several a reviewer can use another
-provider. Versions below are each adapter's `Version checked:` line; adapters hold the deep mechanics.
+provider. Each adapter holds its `Version checked:` line and the deep mechanics.
 
 `set-up` lists a harness or multiplexer without an adapter (tmux, Zellij, …) as found and unusable
 until one is written — see the [authoring guide](docs/authoring.md#adapter-document).
 
 ### Harnesses
 
-| Tool | Version checked | Limits |
-|---|---|---|
-| [Claude Code](https://claude.com/product/claude-code) · [adapter](adapters/harnesses/claude-code.md) | 2.1.341 | Lead and worker use run; skills/permissions follow your setup. |
-| [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | 0.175.0 | Worker and scoped lead use run; delivery varies with prompt and multiplexer. |
-| [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | 1.5.27 | Worker and plain-`agy` lead use run; default-permission path unverified. |
-| [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | 19.4.11 | Worker only so far (Orca, local model); lead/plain-terminal use unverified. |
+| Tool | Limits |
+|---|---|
+| [Claude Code](https://claude.com/product/claude-code) · [adapter](adapters/harnesses/claude-code.md) | Lead and worker use run; skills/permissions follow your setup. |
+| [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | Worker and scoped lead use run; delivery varies with prompt and multiplexer. |
+| [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker and plain-`agy` lead use run; default-permission path unverified. |
+| [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | Worker only so far (Orca, local model); lead/plain-terminal use unverified. |
 
 ### Multiplexers
 
-| Tool | Version checked | Limits |
-|---|---|---|
-| [Herdr](https://github.com/herdrdev/herdr-app) · [adapter](adapters/multiplexers/herdr.md) | herdr-app 0.1.20, hc 0.1.23 | Suggested first run; some harnesses wait on report publication. |
-| [Rex](https://www.superlogical.com/rex/docs/installation) · [adapter](adapters/multiplexers/rex.md) | rex 1.0.1 (API revision 31), Rex for Mac 1.0.0 (2275) | Live Codex/Claude Code sessions run; notification/reboot paths read, not run; paste is not draft-safe. |
-| [cmux](https://github.com/manaflow-ai/cmux) · [adapter](adapters/multiplexers/cmux.md) | 0.65.2 | Smoke tests incl. a request-to-finish fixture; start in a cmux terminal. |
-| [Orca](https://github.com/stablyai/orca) · [adapter](adapters/multiplexers/orca.md) | 1.4.301 | Supervised workers/native-chat lead run; reboot recovery, supervised ask/reply, bot handoff not yet run. |
+| Tool | Limits |
+|---|---|
+| [Herdr](https://github.com/herdrdev/herdr-app) · [adapter](adapters/multiplexers/herdr.md) | Suggested first run; some harnesses wait on report publication. |
+| [Rex](https://www.superlogical.com/rex/docs/installation) · [adapter](adapters/multiplexers/rex.md) | Live Codex/Claude Code sessions run; notification/reboot paths read, not run; paste is not draft-safe. |
+| [cmux](https://github.com/manaflow-ai/cmux) · [adapter](adapters/multiplexers/cmux.md) | Smoke tests incl. a request-to-finish fixture; start in a cmux terminal. |
+| [Orca](https://github.com/stablyai/orca) · [adapter](adapters/multiplexers/orca.md) | Supervised workers/native-chat lead run; reboot recovery, supervised ask/reply, bot handoff not yet run. |
 
 Those checks cover the named paths. Combined harness and multiplexer behaviour, lead recovery and
 prompt handling have narrower coverage.
