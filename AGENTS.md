@@ -91,10 +91,10 @@ check. A task is done when facts show it (commit, pull request, file as it stand
    Subagents inside your own harness, and commands that call no model (such as `codex debug prompt-input`),
    are not such runs.
 3. **Keep up.** On an arriving or missing report, follow `launch` step 7; verify against facts and update the
-   record before advancing or asking. Before passing on a worker's design question (a new mechanism, guarantee,
-   schema or stored history), check the simplest path the product already supports for the result asked for,
-   and whether dropping it — or the change it only protects — loses an asked-for behavior. When nothing asked
-   for is lost, lead with dropping it and what the user gives up: recommending it turns a proposal into a
+   record before advancing or asking. Before endorsing a plan or recommended fix, or passing on a worker's design
+   question, check whether the product already delivers the result asked for. Consider the smallest change that
+   suffices. If dropping a proposed addition or the change it only protects loses no requested behavior, lead
+   with dropping it and what the user gives up: recommending it turns a proposal into a
    requirement. Unsettled choices affecting what the user sees, a public name or an outside commitment stay
    theirs. Before replying with a report or after settling or deferring a choice, reconcile the record and run
    `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated decisions stay in the reply
