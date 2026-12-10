@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.4.10
+Version checked: OMP (oh-my-pi) 19.4.11
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -148,4 +148,7 @@ ones included *(read, not run)*.
   environment, so a profile reaches only terminal sessions. `defaultThinkingLevel` takes `minimal` to `max` and reads
   `off` as `high`; a role's model takes a level suffix, and `<provider>/<id>:off` turns that role's thinking off *(read,
   not run)*.
+- **`--from-agy` / `/resume @agy` limits:** imports prompts, replies, thinking, paired tool results, user images and
+  compactions, but drops subagent/side-question transcripts, `RUNNING` backgrounded tools, assistant images, the
+  separate thought level, and MCP/approval/Orca state *(read, not run)*.
 - `/exit` ends an interactive session *(read, not run)*; release a supervised Orca worker through Orca.
