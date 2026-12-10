@@ -109,5 +109,8 @@ Under cmux with cmux's agy hooks off, prefix `CMUX_ANTIGRAVITY_HOOKS_DISABLED=1`
   custom agent (`AGENTS.md` loads in `<user_rules>` with full built-in tools; custom primary agents with a fixed
   `tools` list strip omitted tools and an unknown tool name may hang `agy` *(read, not run)*).
 - `/exit` ends a session *(read, not run)*; closing its pane/tab ends it too.
+- **Orca native chat `schedule`:** Antigravity's built-in `schedule` tool leaves `Working... / 1 worker` active and
+  Orca queues incoming prompts until the timer fires. Never use `schedule` in Orca native chat; use Orca automations
+  or turn-start reads instead. Terminal `agy`, Herdr included, is unaffected.
 - For cross-multiplexer status/OSC 7501 details, consumer Google AI plan FAQ/terms note, and 10 s `WaitMsBeforeAsync`
   / Esc / SIGKILL background-task behavior, read [`agy/reference.md`](agy/reference.md#extended-gotchas).
