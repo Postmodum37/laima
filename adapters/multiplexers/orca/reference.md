@@ -107,6 +107,9 @@ draft-guard block above applies with the lead's literal handle when it runs in a
 It releases each child by dispatch and proves the `worker-list` clean before reporting. Parallel
 mutable slices start with `--worktree new-top-level` (with the creation flags in [`orca.md`](../orca.md)
 § Start a task session); supervision keeps their dispatches and mail grouped under the lead as starter.
+For `>=2` dependent slices, a lead may track readiness inside its Run with
+`orca orchestration task-create --deps '["<taskId>",...]'` and `orca orchestration task-list --ready --json`;
+skip for single-worker tasks (the task record stays the ledger).
 
 ## Split panes, sidebar cards and adoption
 
@@ -120,7 +123,9 @@ orca terminal split --terminal <worker-handle> --direction vertical --command 'c
 
 `terminal split --json` returns `.result.split.{handle, tabId, paneRuntimeId, leafId}` (without `processId`). The
 split pane shares the worker's tagged `tabId`, so it appears under the task's tab in `orca.md` § See all sessions;
-record its handle and close it with its worker.
+record its handle and close it with its worker. On a timed-out split, re-run the same command with
+`--retry-split <leafId>` from the error instead of splitting again; a worker-spawned split closes with its worker
+unless started with `--keep-open`.
 
 ### Sidebar status cards and PR/issue references
 
@@ -128,10 +133,24 @@ Where a task runs in its own Orca workspace, mirror short checkpoints onto the s
 
 ```sh
 orca worktree set --worktree <selector> --comment "<short status>" --workspace-status in-progress|in-review|completed --json
+orca worktree set --worktree <selector> --pr <n> [--issue <n>] --json
+orca worktree create --repo <selector> --name <name> [--pr <n>] [--reference <url-or-jira-key>] --json
 orca reference add <pr-or-issue-url> --worktree <selector> --json
+orca reference list --worktree <selector> --json
+orca reference find <url-or-issue-key> --json   # reverse lookup: which workspace owns this PR/issue
+orca reference remove <url> --worktree <selector> --json
 ```
 
-`reference add` accepts PR, MR and issue URLs (bare repository URLs are rejected).
+`reference add` accepts PR, MR and issue URLs (bare repository URLs are rejected); `reference list` shows a
+workspace's refs before adding, `reference find` is the wrap-up lookup for PR ownership, and `remove` detaches.
+
+**PR-open ritual:** link the PR and set the card (`orca worktree set --worktree <selector> --pr <n>
+--workspace-status in-review --comment "<summary>" --json`), check `orca bot item list --bot "<bot>" --link <pr-url>
+--json` for an existing item, then arm a watch on the bot that owns CI watches (per `local/Laima/setup.md`):
+`orca automations watch-pr <owner/repo#n> --bot "<bot>" --json`. It is a one-shot wait (fires once on the first of
+CI finished/failed, conflict, merge/close, review or comment, or at its deadline — default 2h; re-arm to keep
+watching). Before promising any custom event watch, check
+`orca automations trigger-options [--bot "<bot>"] --source github --json` for the live triggers and filters.
 
 ### Adopting a user-started session
 
@@ -168,8 +187,43 @@ prompt guard, so use them only on dialogs within your authority.
 - **Accumulated history paging:** `orca terminal read --terminal <handle> --limit <n> --json` returns a strip-escaped
   stream (page with `--cursor <nextCursor>`). Unsuitable for TUIs that repaint; prefer `--screen`.
 - **Cross-harness session search:** when Agent Session Search is enabled (`orca search --index-status --json` shows
-  `enabled: true`), `orca search "<phrase>" --path <dir> --json` searches past conversations across indexed harnesses
-  and returns each hit's `resumeCommand`.
+  `enabled: true` — there is no CLI way to turn it on; if `false`, say so and stop), quote multi-word queries and
+  search for a distinctive phrase or identifier:
+  ```sh
+  orca search "<phrase>" [--scope conversation|all] [--agent <agent-id>] [--path <dir>] [--since <iso>] [--sort relevance|newest] [--fresh] [--cursor <cursor>] --json
+  ```
+  It searches one host's indexed user and assistant turns (both `--scope all` and `--scope conversation` exclude tool
+  output; `--path` is a literal host path) and returns each hit's snippet and `resumeCommand`. Results can be
+  incomplete while `phase: indexing` (`--fresh` waits up to 5s for catch-up, then searches anyway), and
+  `truncated.candidates: true` means narrow the query. Use it first in `investigate`/`answer` work before scanning
+  raw transcripts.
+
+## Delivery files, browser ladder, visuals and workspace utilities
+
+- **Delivery files:** at delivery/review, open the diffs natively instead of pasting paths:
+  ```sh
+  orca file open-changed --worktree <selector> --mode diff --json
+  orca file diff <path> [--staged] [--worktree <selector>] --json
+  orca file open <path> --line <n> [--worktree <selector>] --json
+  ```
+  View-preserving by default; omit `--focus` unless the user asked to view them.
+- **Browser cheap ladder:** pin `--page <browserPageId>` on every command that acts on a page, then go cheap first:
+  `orca snapshot --page <id> --interactive` -> `orca snapshot --page <id> --interactive --delta` for a second look,
+  rely on an action's `result.effects` before re-snapshotting (snapshot again only when truncated, after a `wait` or
+  tab switch, on `browser_stale_ref`, or when a result has no `effects`), `orca screenshot --page <id> --annotate`,
+  `orca console --page <id> --limit 50`, `orca network --page <id> --limit 50`, then `orca pdf`/`orca full-screenshot`
+  only when needed. Check `orca tab annotations [--page <id>] --json` when the user has a preview tab open (their
+  unsent notes). Full rules: `orca skills get orca-cli --reference references/browser.md`.
+- **Inline chat visuals (native chat only):** when `$ORCA_CHAT_SCRATCH_DIR` is set, a compact chart or comparison
+  table can beat prose via `::orca-visual{file="<name>.html"}` (bare filename saved in that folder) — self-contained
+  HTML `<512 KB`, `<=8/reply`, allowlisted CDNs only with no runtime network requests, and no CDN libraries or scripts
+  on pages that reference local images. Use narrowly, never as default prose.
+- **Utilities:** `orca ports [--worktree <selector>] [--all] --json` (dev-server discovery without `lsof`; folder
+  workspaces need `--all`); `orca chat rename [--session <id>] --name "<title>" --json` (native-chat tabs);
+  `orca workspace cleanup preview|report --json` (Settings-rule evaluations and run history; never `cleanup run`
+  unsupervised); `orca host list --json` (verify live connectivity before promising remote execution or `--on` workers
+  — never assume a paired server exists); `orca orchestration request-show --request <requestId> --json` (check whether
+  a dropped mutation receipt took effect; `--retry-request` replays it, while `absent` is not proof nothing happened).
 
 ## Helper bots
 

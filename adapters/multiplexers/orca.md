@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.301
+Version checked: Orca 1.4.305
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -16,8 +16,10 @@ Orca is an Electron agent workspace app backed by a local daemon and driven by `
 Start task workers as a **supervised worker** (`orca orchestration worker-start`) by default: Orca carries
 readiness, mail, transcripts, follow-ups and teardown. Use a **terminal tab** (`terminal create`) only as § Start a
 task session's fallback. `orchestration send` needs a live sender session
-(`$ORCA_TERMINAL_HANDLE`, `$ORCA_AGENT_SESSION_ID` or `--from`). `*(read, not run)*` marks unverified guide/schema
-facts. Orca ships its own skills (`orca skills list`), so Laima ships none.
+(`$ORCA_TERMINAL_HANDLE`, `$ORCA_AGENT_SESSION_ID` or `--from`). Most commands accept `--environment local` (this
+machine); orchestration mutations, `worktree create` and `terminal send` accept `--retry-request <requestId>` to
+replay a dropped receipt (`orca status --json` checks runtime readiness). `*(read, not run)*` marks unverified
+guide/schema facts. Orca ships its own skills (`orca skills list`), so Laima ships none.
 
 ## Start a task session
 
@@ -34,23 +36,30 @@ orca orchestration worker-start --environment local --worktree <id:<repoId>::<pa
   --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
 ```
 
-- `--agent` (`claude`, `codex`, `antigravity` or `omp`), `--model` and `--effort` (needs `--model`) replace harness
-  argv. Surface and permission mode follow Orca's settings for new agent tabs (no flag); under full access,
-  Antigravity runs `agy acp --dangerously-skip-permissions`, Codex runs unrestricted, approval `never`, and OMP runs
+- `--agent` (e.g. `claude`, `codex`, `antigravity`, `omp`), `--model` and `--effort` (needs `--model`) replace harness
+  argv; `agent installed` also lists ids such as `gemini`, `copilot` and `claude-agent-teams` — installed is not
+  Laima-usable without a harness adapter. Surface and permission mode follow Orca's settings for new agent tabs
+  (no flag); under full access, Antigravity runs `agy acp --dangerously-skip-permissions`, Codex runs
+  unrestricted, approval `never`, and OMP runs
   `omp acp` (`adapters/harnesses/omp.md` § Launch with a brief). `worker-show --full`
   shows `startOptions.mode` (surface) and `launch.effective`.
 - Before a start, `orca agent installed --json` lists the valid `--agent` ids. When a setup row changes
   the model, `orca agent models --agent <id> --json` lists the valid `--model` ids for that agent.
 - `worker-start` does not pre-check CLI installation: a missing CLI fails as an `agent_readiness` timeout,
-  not as a start error.
+  not as a start error. Recover a failed start with
+  `worker-start --retry-of <dispatchId> --task <taskId>` (same workspace unless `--worktree`/`--terminal` is set;
+  agent/model/effort carry as a unit; repeat `--on` on a paired server) instead of a fresh start. Three failed
+  starts in one `--retry-of` chain trip `circuit_broken` (`worker_done --outcome failed` does not count); report
+  and stop rather than routing around it.
 - Creation flags (`--name`, `--repo`, `--base-branch`, `--display-name`, `--comment`, `--setup`) are refused on an
   existing selector. For an exact branch name, run `orca worktree create --repo id:<repoId> --name <name> --branch
   <branch> --base-branch <ref> --no-parent --json` first, check the branch its receipt names, and pass its selector.
-- `--keep-open` prevents Orca's 2-minute auto-close before `finish` step 4.
-- Ready (`launch` step 6) on exit `0` with `result.state: "ready"`. Exit `0` without it is an unobserved start: pending
-  until `worker-show --dispatch <dispatchId> --json` (`state`, `stage`, `waitingOnHuman`) shows the turn accepted or
-  `worker-read` shows the brief; `liveness: "live"` alone is not enough. Record `result.runId`, `taskId`,
-  `dispatchId`, `mode`, `terminal` and `workspace`.
+- `--keep-open` (or `worker-keep-open --dispatch <dispatchId>` afterwards) cancels Orca's ~2-minute auto-release
+  (`autoReleaseAt` in `worker-show`) so the worker stays open until `finish` step 4.
+- Ready (`launch` step 6) on exit `0` with `result.state: "ready"`. Concise exit `0` without it is an unobserved
+  start (`--full` exits `1` for anything but `ready`): pending until `worker-show --dispatch <dispatchId> --json`
+  (`state`, `stage`, `waitingOnHuman`) shows the turn accepted or `worker-read` shows the brief; `liveness: "live"`
+  alone is not enough. Record `result.runId`, `taskId`, `dispatchId`, `mode`, `terminal` and `workspace`.
 
 ### Terminal tab (fallback)
 
@@ -82,7 +91,10 @@ orca terminal create --worktree <workspace-selector> --title "<name> [laima task
 For `processId` argv checks, `worker-start --terminal` or shell wrappers, read
 [`orca/reference.md`](orca/reference.md#terminal-tab-details); for split panes, sidebar cards/PR links or adoption,
 [`orca/reference.md`](orca/reference.md#split-panes-sidebar-cards-and-adoption); for lead-launched children,
-[`orca/reference.md`](orca/reference.md#lead-launched-children).
+[`orca/reference.md`](orca/reference.md#lead-launched-children); for delivery files
+(`orca file open/diff/open-changed`), browser tabs, native-chat inline visuals or workspace utilities
+(`ports`, `chat rename`, `host list`, `request-show`),
+[`orca/reference.md`](orca/reference.md#delivery-files-browser-ladder-visuals-and-workspace-utilities).
 
 ## See all sessions
 
@@ -121,6 +133,9 @@ For zero-token live usage before a launch, read [`orca/reference.md`](orca/refer
 
 On a trust, permission or question prompt, `orca worktree ps --agent-wait --json` reports `state: waiting`
 (`programStatus.state: blocked`, with `kind` and `message`), and `terminal show` populates `agentWait`.
+For supervised workers, `worker-show` `observation.agentWait` names a proven human wait (with its evidence; a waiting
+worker is healthy, not failed); `null` means Orca looked and found none, while an absent field means it did not look
+— check screen/transcript before declaring a hang.
 `terminal send --text … --enter` refuses with `agent_prompt_blocked`, and `orchestration send` queues and holds its
 wake note. Apply root `AGENTS.md` § Authority; to answer a dialog in your authority with raw escape bytes or free
 text, read [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
@@ -197,6 +212,11 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
   ```
   Never mail a terminal whose agent has exited
   ([held mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
+- Queued delivery is the default. `--delivery immediate` refuses busy, held or settled local workers instead of
+  queueing, `--interrupt` stops a busy worker's turn so the message is its next input, and `--to @<group>`
+  reaches live dispatches in your own Run. `orchestration deny` (listed) refuses a permission prompt once;
+  `orchestration approve` (hidden from the command list, Settings-gated) stays unused unless the user changes
+  root `AGENTS.md` § Authority.
 - **Orca bot (a helper the user runs):** read its chats, automation runs and items first (no tokens, wakes nothing);
   mail it (`--type question` or `--type handoff`) only when that leaves the need open.
   Commands: [`orca/reference.md`](orca/reference.md#helper-bots).
@@ -214,8 +234,14 @@ orca orchestration worker-release --dispatch <dispatchId> --json
 ```
 Closes launched chats/terminals and archives the transcript (`worker-read` still works). Stop an unsettled worker
 with `worker-stop --dispatch <dispatchId> --json` first; it stays `terminalState: "retained"` until released.
-An external `--terminal` stays open after release; close it below. In `finish` step 5, remove an Orca-created task
-worktree per [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-finish).
+For explicit intentional abandonment only (never silently in place of a confirmed stop),
+`worker-abandon --dispatch <dispatchId> --json` fences the dispatch without claiming the process stopped (it retains
+possibly-live resources and takes no process or filesystem action). Orca's `workspace cleanup` evaluates
+Settings-defined pruning rules (`preview`/`report` in
+[`orca/reference.md`](orca/reference.md#delivery-files-browser-ladder-visuals-and-workspace-utilities)); never
+duplicate its pruning or run `cleanup run` unsupervised. An external `--terminal` stays open after release; close
+it below. In `finish` step 5, remove an Orca-created task worktree per
+[`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-finish).
 
 ### Terminal tab (`terminal create`)
 

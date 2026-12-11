@@ -93,3 +93,5 @@ Antigravity chats without editing `~/.gemini/config/mcp_config.json`) and restar
 stops in-chat subagents and background tasks while leaving separate Orca terminal tabs untouched. Importing a server
 from Claude Code moves it out of `~/.claude.json` top-level `mcpServers`, so standalone `claude` terminal sessions no
 longer load it unless configured separately. Orca bots keep `hostMcpServers: false` unless explicitly granted.
+Verify the live set with `orca mcp list --json`; `enabledWorkspaceCount: 0` is normal for servers injected into
+native chats rather than enabled per workspace.
