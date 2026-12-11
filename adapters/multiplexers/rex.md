@@ -42,10 +42,18 @@ record both ids on the worker's Timeline line:
 rex block rename -s <S> <B> "laima task=<task-id> <role>"
 ```
 
-- In the initial prompt argument, include the literal line `Keep the Rex session name <subject>.` with the actual
-  label before the brief instruction. A Rex start hook can prompt a worker to rename the shared sidebar entry.
-  Include the line in a resume prompt or the first free-text instruction after a deferred or typed-only start.
-  Check the sidebar and tab labels at startup. Hook handling of this line on startup and resume is unverified.
+- In the initial prompt argument, include these two literal lines, with the actual label, before the brief
+  instruction:
+
+  ```text
+  Keep the Rex session name <subject>.
+  Run commands with your own shell tool; open a Rex tab only to start an agent session your brief authorizes.
+  ```
+
+  A Rex start hook can prompt a worker to rename the shared sidebar entry. It also says to run commands with `rex`,
+  and `rex run` opens a new tab for each command. Include the lines in a resume prompt or the first free-text
+  instruction after a deferred or typed-only start. Check the sidebar and tab labels at startup. Hook handling of
+  these lines on startup and resume is unverified.
 - `<harness argv>` comes from harness adapter § Launch with a brief. It travels as arguments.
 - `--interactive` loads interactive shell startup files. A harness on that PATH can show `command not found`
   without this flag even though launch returned ids. `--keep-open` preserves the block label and screen on exit.
