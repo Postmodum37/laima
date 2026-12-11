@@ -11,6 +11,7 @@ real multiplexer, judged by a reader against the goals below.
 | `fixture/toy/` | The toy project, `tallyfile`: a word counter with tests |
 | `fixture/seeds/` | A scenario's starting state, one file each, given to `make-fixture --seed` |
 | `scripts/` | Unit tests for core helper scripts (`python3 -m unittest discover -s docs/testing/scripts`) |
+| `laima-eval` | The fitness scoreboard: one command grading the core, budget, vault, tests and triggers |
 
 ## When to test
 
@@ -30,6 +31,23 @@ real multiplexer, judged by a reader against the goals below.
 - **A doubtful result** is run twice more before it is called a defect.
 - **A new scenario** comes only from a miss on record: a log line, a task record or the user's correction. Name
   it in the scenario.
+
+## Regression ladder
+
+Every miss on record becomes a permanent check at the cheapest rung that catches its class, proven
+Red (failing on the old code) then Green after the fix:
+
+- **Rung 1, deterministic lint or unit check:** a script or test in `docs/testing/scripts/` run by
+  `docs/testing/laima-eval` on every run. A vault, log, frontmatter or path bug belongs here.
+- **Rung 2, trigger case:** a positive case or near miss in the skill's `cases.md`, linted on every
+  `laima-eval` run and scored with `--triggers` when a change touches skill selection.
+- **Rung 3, behavioral replay or seed:** a 3x before-and-after replay (§ Replaying a miss) or a
+  reusable seed in `fixture/seeds/`, for a multi-turn miss no static check can catch.
+
+Before sharpening prose for a miss, run `git log -p` on the file: if that line was already sharpened
+once for the same miss, stop editing wording and use Rung 1, or propose a guard. `laima-eval` rates
+startup growth as a failure (`delta > 0` against `--base-ref`) unless waived with
+`--allow-budget-growth`.
 
 ## Goals
 

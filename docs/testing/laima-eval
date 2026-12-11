@@ -1,0 +1,1553 @@
+#!/usr/bin/env python3
+"""Laima fitness scoreboard: five deterministic gates, one JSON verdict.
+
+Usage:
+  laima-eval [--repo DIR] [--home DIR] [--base-ref REF] [--vault DIR]
+             [--vault-strict] [--allow-dirty] [--allow-budget-growth REASON]
+             [--extra-tests DIR]... [--freehand-guard PATH]
+             [--triggers] [--triggers-base-compare]
+             [--triggers-api-base URL] [--triggers-api-key-env VAR]
+             [--triggers-model ID] [--triggers-concurrency N]
+             [--triggers-reasoning-effort LEVEL] [--json]
+
+Gates: core (check-core), budget (measure-context byte ceilings and the
+net-delta ratchet against --base-ref), vault (check-vault + open-tasks on a
+live vault or an ephemeral make-fixture vault), tests (unittest discovery),
+triggers (cases.md lint, plus opt-in closed-set classification).
+
+Exit codes:
+  0  every enabled gate passes
+  1  one or more gates fail
+  2  CLI/config/environment usage error
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+CORE_STARTUP_FILES = ("AGENTS.md", "persona.md", "local/Laima/AGENTS.md")
+VAULT_STARTUP_FILES = (
+    "Laima/persona.md",
+    "Laima/user.md",
+    "Laima/setup.md",
+    "Laima/index.md",
+)
+AGENTS_CEILING = 20000
+CORE_STARTUP_CEILING = 26000
+VAULT_STARTUP_CEILING = 32000
+COMBINED_CEILING = 56000
+SKILL_DESC_CEILING = 2048
+ADAPTER_WARN_BYTES = 20000
+ADAPTER_FAIL_BYTES = 24000
+TRIGGER_THRESHOLD = 0.95
+
+CHECK_CORE_REL = ".agents/skills/authoring/scripts/check-core"
+MEASURE_REL = ".agents/skills/hygiene/scripts/measure-context"
+CHECK_VAULT_REL = ".agents/skills/wrap-up/scripts/check-vault"
+OPEN_TASKS_REL = ".agents/skills/wrap-up/scripts/open-tasks"
+MAKE_FIXTURE_REL = "docs/testing/make-fixture"
+
+
+def run_cmd(
+    cmd: Sequence[str],
+    cwd: Optional[Path] = None,
+    env: Optional[Dict[str, str]] = None,
+    timeout: int = 600,
+) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        list(cmd),
+        cwd=str(cwd) if cwd else None,
+        env=env,
+        text=True,
+        capture_output=True,
+        timeout=timeout,
+    )
+
+
+def git_out(repo: Path, *args: str) -> Optional[str]:
+    proc = run_cmd(["git", "-C", str(repo), *args])
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip() or None
+
+
+def git_bytes(repo: Path, *args: str) -> Optional[bytes]:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, timeout=60
+    )
+    if proc.returncode != 0:
+        return None
+    return proc.stdout
+
+
+def default_repo() -> Path:
+    here = Path(__file__).resolve().parent
+    top = git_out(here, "rev-parse", "--show-toplevel")
+    if top:
+        return Path(top)
+    return Path(__file__).resolve().parents[2]
+
+
+def ref_exists(repo: Path, ref: str) -> bool:
+    return (
+        run_cmd(["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", ref])
+        .returncode
+        == 0
+    )
+
+
+def resolve_base_ref(repo: Path, requested: Optional[str]) -> Optional[str]:
+    if requested:
+        return requested if ref_exists(repo, requested) else None
+    if ref_exists(repo, "main"):
+        return "main"
+    if ref_exists(repo, "HEAD~1"):
+        return "HEAD~1"
+    return None
+
+
+def head_short(repo: Path) -> str:
+    return git_out(repo, "rev-parse", "--short", "HEAD") or "unknown"
+
+
+# ---------------------------------------------------------------- Gate 1: core
+
+
+def gate_core(repo: Path, base_ref: str, allow_dirty: bool) -> Dict:
+    script = repo / CHECK_CORE_REL
+    result: Dict = {"ok": False, "errors": 0, "warnings": 0, "findings": []}
+    if not script.is_file():
+        result["findings"].append(f"missing {CHECK_CORE_REL}")
+        return result
+    cmd = [sys.executable, str(script), "--repo", str(repo)]
+    if allow_dirty:
+        cmd.append("--files-only")
+    else:
+        ahead = git_out(repo, "rev-list", "--count", f"{base_ref}..HEAD")
+        if ahead and ahead.isdigit() and int(ahead) > 0:
+            cmd.extend(["--range", f"{base_ref}..HEAD"])
+        else:
+            cmd.append("--files-only")
+    proc = run_cmd(cmd)
+    text = proc.stdout + proc.stderr
+    findings = [
+        line
+        for line in text.splitlines()
+        if line.startswith(("ERROR", "WARN"))
+    ]
+    result["findings"] = findings
+    match = None
+    for m in re.finditer(r"\((\d+) error\(s\), (\d+) warning\(s\)\)", text):
+        match = m
+    if match:
+        result["errors"] = int(match.group(1))
+        result["warnings"] = int(match.group(2))
+    else:
+        result["errors"] = sum(1 for ln in findings if ln.startswith("ERROR"))
+        result["warnings"] = sum(1 for ln in findings if ln.startswith("WARN"))
+    result["ok"] = proc.returncode == 0 and result["errors"] == 0
+    if proc.returncode == 2 and not findings:
+        result["findings"].append(text.strip()[:500])
+    return result
+
+
+# -------------------------------------------------------------- Gate 2: budget
+
+
+def file_size_or_zero(path: Path) -> int:
+    try:
+        return path.stat().st_size if path.is_file() else 0
+    except OSError:
+        return 0
+
+
+def vault_startup_bytes(vault: Path) -> Optional[int]:
+    present = [vault / rel for rel in VAULT_STARTUP_FILES if (vault / rel).is_file()]
+    if not present:
+        return None
+    return sum(file_size_or_zero(p) for p in present)
+
+
+def delta_against_git(
+    repo: Path, ref: str, rel_paths: Sequence[str], current: Dict[str, int]
+) -> int:
+    base_total = 0
+    for rel in rel_paths:
+        blob = git_bytes(repo, "show", f"{ref}:{rel}")
+        base_total += len(blob) if blob is not None else 0
+    return sum(current.values()) - base_total
+
+
+def gate_budget(
+    repo: Path,
+    home: Path,
+    base_ref: str,
+    vault: Optional[Path],
+    vault_mode: str,
+    waiver: Optional[str],
+) -> Dict:
+    result: Dict = {
+        "ok": False,
+        "core_startup_bytes": 0,
+        "delta_core_startup_bytes": None,
+        "vault_startup_bytes": None,
+        "delta_vault_startup_bytes": None,
+        "combined_startup_bytes": 0,
+        "skill_desc_bytes": 0,
+        "waiver": waiver,
+        "violations": [],
+        "warnings": [],
+    }
+    violations: List[str] = result["violations"]
+    warnings: List[str] = result["warnings"]
+
+    sizes: Dict[str, int] = {}
+    skill_desc = 0
+    script = repo / MEASURE_REL
+    if not script.is_file():
+        violations.append(f"missing {MEASURE_REL}")
+    else:
+        proc = run_cmd(
+            [
+                sys.executable,
+                str(script),
+                "--repo",
+                str(repo),
+                "--home",
+                str(home),
+                "--json",
+            ]
+        )
+        try:
+            data = json.loads(proc.stdout)
+        except ValueError:
+            violations.append(f"measure-context --json failed: {proc.stderr.strip()[:300]}")
+            data = {}
+        by_path = data.get("laima_startup", {}).get("bytes_by_path", {})
+        for rel in CORE_STARTUP_FILES:
+            val = by_path.get(rel)
+            sizes[rel] = int(val) if isinstance(val, int) else file_size_or_zero(repo / rel)
+        skill_desc = int(
+            data.get("skill_descriptions", {}).get("laima", {}).get("total_bytes", 0)
+        )
+    if not sizes:
+        for rel in CORE_STARTUP_FILES:
+            sizes[rel] = file_size_or_zero(repo / rel)
+
+    core_total = sum(sizes.values())
+    result["core_startup_bytes"] = core_total
+    result["skill_desc_bytes"] = skill_desc
+
+    if sizes.get("AGENTS.md", 0) >= AGENTS_CEILING:
+        violations.append(
+            f"AGENTS.md {sizes['AGENTS.md']} B meets/exceeds {AGENTS_CEILING} B ceiling"
+        )
+    if core_total > CORE_STARTUP_CEILING:
+        violations.append(
+            f"core_startup_bytes {core_total} B exceeds {CORE_STARTUP_CEILING} B ceiling"
+        )
+    if skill_desc > SKILL_DESC_CEILING:
+        violations.append(
+            f"skill_desc_bytes {skill_desc} B exceeds {SKILL_DESC_CEILING} B ceiling"
+        )
+
+    for sub in ("adapters/harnesses", "adapters/multiplexers"):
+        folder = repo / sub
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.glob("*.md")):
+            size = file_size_or_zero(path)
+            rel = path.relative_to(repo).as_posix()
+            if size > ADAPTER_FAIL_BYTES:
+                violations.append(
+                    f"{rel} {size} B exceeds {ADAPTER_FAIL_BYTES} B adapter ceiling"
+                )
+            elif size > ADAPTER_WARN_BYTES:
+                warnings.append(
+                    f"{rel} {size} B exceeds {ADAPTER_WARN_BYTES} B adapter warning"
+                )
+
+    # Vault startup bytes come from the resolved vault itself, so an external
+    # --vault outside <repo>/local is measured too.
+    vbytes: Optional[int] = None
+    if vault is not None:
+        vbytes = vault_startup_bytes(vault)
+    result["vault_startup_bytes"] = vbytes
+    if vbytes is not None:
+        if vbytes > VAULT_STARTUP_CEILING:
+            violations.append(
+                f"vault_startup_bytes {vbytes} B exceeds {VAULT_STARTUP_CEILING} B ceiling"
+            )
+        combined = core_total + vbytes
+        if combined > COMBINED_CEILING:
+            violations.append(
+                f"combined_startup_bytes {combined} B exceeds {COMBINED_CEILING} B ceiling"
+            )
+    result["combined_startup_bytes"] = core_total + (vbytes or 0)
+
+    delta_core = delta_against_git(repo, base_ref, CORE_STARTUP_FILES, sizes)
+    result["delta_core_startup_bytes"] = delta_core
+    if delta_core > 0 and not waiver:
+        violations.append(
+            f"delta_core_startup_bytes {delta_core} B > 0 (waive with --allow-budget-growth)"
+        )
+
+    delta_vault: Optional[int] = None
+    if vault_mode == "live" and vault is not None and (vault / ".git").exists():
+        current = {
+            (vault / rel).as_posix(): file_size_or_zero(vault / rel)
+            for rel in VAULT_STARTUP_FILES
+        }
+        base_total = 0
+        ok = True
+        for rel in VAULT_STARTUP_FILES:
+            blob = git_bytes(vault, "show", f"HEAD:{rel}")
+            if blob is None:
+                ok = False
+                break
+            base_total += len(blob)
+        if ok:
+            delta_vault = sum(current.values()) - base_total
+    result["delta_vault_startup_bytes"] = delta_vault
+    if delta_vault is not None and delta_vault > 0 and not waiver:
+        violations.append(
+            f"delta_vault_startup_bytes {delta_vault} B > 0 (waive with --allow-budget-growth)"
+        )
+
+    result["ok"] = not violations
+    return result
+
+
+# -------------------------------------------------------------- Gate 3: vault
+
+
+class VaultContext:
+    def __init__(self, mode: str, path: Optional[Path], strict: bool):
+        self.mode = mode
+        self.path = path
+        self.strict = strict
+        self._tempdir: Optional[str] = None
+        self.error: Optional[str] = None
+
+    def cleanup(self) -> None:
+        if self._tempdir:
+            shutil.rmtree(self._tempdir, ignore_errors=True)
+            self._tempdir = None
+
+
+def is_live_vault(vault: Path) -> bool:
+    return (
+        (vault / "work").is_dir()
+        and (vault / "Laima").is_dir()
+        and (vault / "Laima" / "index.md").is_file()
+    )
+
+
+def resolve_vault(repo: Path, requested: Optional[Path], strict_flag: bool) -> VaultContext:
+    if requested is not None:
+        return VaultContext("live", requested, strict_flag)
+    candidate = repo / "local"
+    if is_live_vault(candidate):
+        return VaultContext("live", candidate, strict_flag)
+    ctx = VaultContext("fixture", None, True)
+    script = repo / MAKE_FIXTURE_REL
+    if not script.is_file():
+        ctx.error = f"missing {MAKE_FIXTURE_REL}"
+        return ctx
+    try:
+        ctx._tempdir = tempfile.mkdtemp(prefix="laima-eval-fixture-")
+    except OSError as exc:
+        ctx.error = f"cannot create fixture tempdir: {exc}"
+        return ctx
+    env = os.environ.copy()
+    env["LAIMA_TESTING_HOME"] = ctx._tempdir
+    proc = run_cmd(
+        [str(script), "99", "--multiplexer", "orca"], cwd=repo, env=env, timeout=300
+    )
+    lines = [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
+    slot = Path(lines[-1]) if lines else None
+    vault = slot / "laima" / "local" if slot else None
+    if proc.returncode != 0 or vault is None or not vault.is_dir():
+        ctx.error = (
+            f"make-fixture failed (exit {proc.returncode}): "
+            f"{(proc.stderr or proc.stdout).strip()[:300]}"
+        )
+        return ctx
+    ctx.path = vault
+    return ctx
+
+
+CHECK_VAULT_LINE_RE = re.compile(
+    r"^(ERROR|WARN)\s+([^:]+(?::\d+)?):\s+([a-z0-9-]+)\s+\u2014\s+(.+)$"
+)
+
+
+CHECK_VAULT_FOOTER_RE = re.compile(r"^(OK|FAIL) \((\d+) errors, (\d+) warnings\)\s*$")
+
+
+def parse_check_vault_footer(text: str) -> Optional[Tuple[str, int, int]]:
+    """Footer only counts as the LAST nonblank line (check-vault prints it last)."""
+    nonblank = [ln for ln in text.splitlines() if ln.strip()]
+    if not nonblank:
+        return None
+    m = CHECK_VAULT_FOOTER_RE.match(nonblank[-1].strip())
+    if not m:
+        return None
+    return (m.group(1), int(m.group(2)), int(m.group(3)))
+
+
+def parse_check_vault(text: str) -> Tuple[int, int, int, int]:
+    """Count by exact rule token; return (errors, non_archive, needs_archive, unstructured)."""
+    errors = 0
+    non_archive = 0
+    needs_archive = 0
+    unstructured = 0
+    for line in text.splitlines():
+        m = CHECK_VAULT_LINE_RE.match(line)
+        if m:
+            level, _loc, rule = m.group(1), m.group(2), m.group(3)
+            if level == "ERROR":
+                errors += 1
+            elif rule == "needs-archive":
+                needs_archive += 1
+            else:
+                non_archive += 1
+        elif line.startswith(("ERROR", "WARN")):
+            unstructured += 1
+            if line.startswith("ERROR"):
+                errors += 1
+            else:
+                non_archive += 1
+    return errors, non_archive, needs_archive, unstructured
+
+
+def gate_vault(repo: Path, ctx: VaultContext) -> Dict:
+    result: Dict = {
+        "ok": False,
+        "mode": ctx.mode,
+        "strict": ctx.strict,
+        "errors": 0,
+        "non_archive_warnings": 0,
+        "needs_archive_warnings": 0,
+        "open_tasks_ok": False,
+        "needs_user_count": 0,
+        "findings": [],
+    }
+    if ctx.error or ctx.path is None:
+        result["findings"].append(ctx.error or "no vault resolved")
+        return result
+    vault = ctx.path
+    findings: List[str] = result["findings"]
+
+    cv_script = repo / CHECK_VAULT_REL
+    check_vault_ok = True
+    if not cv_script.is_file():
+        findings.append(f"missing {CHECK_VAULT_REL}")
+        check_vault_ok = False
+    else:
+        cmd = [
+            sys.executable,
+            str(cv_script),
+            "--vault",
+            str(vault),
+            "--include-archive",
+        ]
+        if ctx.strict:
+            cmd.append("--strict")
+        try:
+            proc = run_cmd(cmd)
+        except (OSError, subprocess.SubprocessError) as exc:
+            findings.append(f"check-vault cannot execute: {str(exc)[:200]}")
+            check_vault_ok = False
+            proc = None
+        if proc is not None:
+            text = proc.stdout + proc.stderr
+            errors, non_archive, needs_archive, unstructured = parse_check_vault(text)
+            result["errors"] = errors
+            result["non_archive_warnings"] = non_archive
+            result["needs_archive_warnings"] = needs_archive
+            result["check_vault_exit"] = proc.returncode
+            for line in text.splitlines():
+                if line.startswith(("ERROR", "WARN")):
+                    findings.append(line)
+            if unstructured:
+                check_vault_ok = False
+                findings.append(
+                    f"{unstructured} unstructured ERROR/WARN line(s) in check-vault output"
+                )
+            footer = parse_check_vault_footer(proc.stdout)
+            result["check_vault_summary"] = (
+                {"status": footer[0], "errors": footer[1], "warnings": footer[2]}
+                if footer
+                else None
+            )
+            if footer is None:
+                check_vault_ok = False
+                findings.append("check-vault output missing terminal summary footer")
+            elif proc.returncode == 0 and footer[0] != "OK":
+                check_vault_ok = False
+                findings.append(
+                    f"check-vault summary status {footer[0]} with exit 0"
+                )
+            elif footer[1] != errors or footer[2] != non_archive + needs_archive:
+                check_vault_ok = False
+                findings.append(
+                    f"check-vault summary mismatch: footer reports {footer[1]} errors, "
+                    f"{footer[2]} warnings; parsed {errors} errors, "
+                    f"{non_archive + needs_archive} warnings"
+                )
+            if proc.returncode != 0:
+                check_vault_ok = False
+                if errors == 0 and non_archive == 0 and needs_archive == 0:
+                    tail = [ln.strip() for ln in text.splitlines() if ln.strip()]
+                    detail = tail[-1][:200] if tail else f"exit {proc.returncode}"
+                    findings.append(
+                        f"check-vault exited {proc.returncode} without structured findings: {detail}"
+                    )
+            if non_archive and not errors:
+                findings.append(f"{non_archive} non-archive warning(s) in check-vault")
+            elif ctx.strict and needs_archive and not errors and not non_archive:
+                findings.append(f"{needs_archive} needs-archive warning(s) under --vault-strict")
+    result["check_vault_ok"] = check_vault_ok
+
+    ot_script = repo / OPEN_TASKS_REL
+    open_ok = True
+    needs_count = 0
+    if not ot_script.is_file():
+        findings.append(f"missing {OPEN_TASKS_REL}")
+        open_ok = False
+    else:
+        work = vault / "work"
+        proc = run_cmd([str(ot_script), str(work)])
+        if proc.returncode != 0:
+            open_ok = False
+            findings.append(f"open-tasks failed: {(proc.stdout + proc.stderr).strip()[:300]}")
+        if "unreadable" in (proc.stdout + proc.stderr):
+            open_ok = False
+            findings.append("open-tasks reported unreadable record(s)")
+        proc2 = run_cmd([str(ot_script), "--needs-user", str(work)])
+        if proc2.returncode != 0:
+            open_ok = False
+            findings.append(
+                f"open-tasks --needs-user failed: {(proc2.stdout + proc2.stderr).strip()[:300]}"
+            )
+        ids = [ln.strip() for ln in proc2.stdout.splitlines() if ln.strip()]
+        needs_count = len(ids)
+        for task_id in ids:
+            if not (work / f"{task_id}.md").is_file():
+                open_ok = False
+                findings.append(f"needs-user id lacks record: {task_id}")
+    result["open_tasks_ok"] = open_ok
+    result["needs_user_count"] = needs_count
+
+    result["ok"] = (
+        result.get("check_vault_ok", False)
+        and result["errors"] == 0
+        and result["non_archive_warnings"] == 0
+        and (not ctx.strict or result["needs_archive_warnings"] == 0)
+        and open_ok
+        and not ctx.error
+    )
+    return result
+
+
+# -------------------------------------------------------------- Gate 4: tests
+
+SUITE_RAN_RE = re.compile(r"Ran (\d+) tests?")
+SUITE_SKIPPED_RE = re.compile(r"skipped=(\d+)")
+SUITE_FAILURES_RE = re.compile(r"failures=(\d+)")
+SUITE_ERRORS_RE = re.compile(r"errors=(\d+)")
+
+
+def parse_suite_output(text: str) -> Dict:
+    ran = 0
+    m = SUITE_RAN_RE.search(text)
+    if m:
+        ran = int(m.group(1))
+    skipped = int(SUITE_SKIPPED_RE.search(text).group(1)) if SUITE_SKIPPED_RE.search(text) else 0
+    failures = (
+        int(SUITE_FAILURES_RE.search(text).group(1)) if SUITE_FAILURES_RE.search(text) else 0
+    )
+    errors = int(SUITE_ERRORS_RE.search(text).group(1)) if SUITE_ERRORS_RE.search(text) else 0
+    return {"run": ran, "skipped": skipped, "failures": failures, "errors": errors}
+
+
+def suite_guard_skipped(text: str) -> bool:
+    for line in text.splitlines():
+        if "test_freehand_guard" in line and "skipped" in line:
+            return True
+    return False
+
+
+def run_suite(
+    name: str,
+    start_dir: Path,
+    cwd: Path,
+    env: Optional[Dict[str, str]] = None,
+    guard_set: bool = False,
+) -> Dict:
+    cmd = [sys.executable, "-m", "unittest", "discover", "-s", str(start_dir), "-v"]
+    suite_env = os.environ.copy()
+    if env:
+        suite_env.update(env)
+    proc = run_cmd(cmd, cwd=cwd, env=suite_env)
+    text = proc.stdout + proc.stderr
+    parsed = parse_suite_output(text)
+    suite: Dict = {
+        "name": name,
+        "run": parsed["run"],
+        "skipped": parsed["skipped"],
+        "failures": parsed["failures"],
+        "errors": parsed["errors"],
+        "ok": True,
+    }
+    if proc.returncode != 0:
+        suite["ok"] = False
+        suite["error"] = f"exit {proc.returncode}"
+    if parsed["run"] == 0:
+        suite["ok"] = False
+        suite["error"] = "ran 0 tests"
+    if guard_set and suite_guard_skipped(text):
+        suite["ok"] = False
+        suite["error"] = "test_freehand_guard.py skipped tests with guard set"
+    if not suite["ok"]:
+        suite["output_tail"] = "\n".join(text.splitlines()[-15:])
+    return suite
+
+
+def gate_tests(
+    repo: Path,
+    extra_dirs: Sequence[Path],
+    freehand_guard: Optional[Path],
+) -> Dict:
+    suites: List[Dict] = []
+    env: Dict[str, str] = {}
+    guard_set = False
+    if freehand_guard is not None:
+        env["FREEHAND_PRE_BASH_GUARD"] = str(freehand_guard)
+        guard_set = True
+    elif os.environ.get("FREEHAND_PRE_BASH_GUARD"):
+        guard_set = True
+
+    core_dir = repo / "docs" / "testing" / "scripts"
+    if core_dir.is_dir():
+        suites.append(run_suite("core", core_dir, repo, env=env, guard_set=guard_set))
+    else:
+        suites.append(
+            {
+                "name": "core",
+                "run": 0,
+                "skipped": 0,
+                "failures": 0,
+                "errors": 0,
+                "ok": False,
+                "error": f"missing {core_dir}",
+            }
+        )
+
+    for extra in extra_dirs:
+        name = f"extra:{extra.name}"
+        if not extra.is_dir():
+            suites.append(
+                {
+                    "name": name,
+                    "run": 0,
+                    "skipped": 0,
+                    "failures": 0,
+                    "errors": 1,
+                    "ok": False,
+                    "error": f"extra-tests dir does not exist: {extra}",
+                }
+            )
+            continue
+        suites.append(run_suite(name, extra, repo, env=env, guard_set=guard_set))
+
+    return {
+        "ok": all(s["ok"] for s in suites) and bool(suites),
+        "suites": suites,
+        "total_run": sum(s["run"] for s in suites),
+        "total_skipped": sum(s["skipped"] for s in suites),
+    }
+
+
+# ---------------------------------------------------------- Gate 5: triggers
+
+POS_HEADING = "Should start the skill:"
+NEG_HEADING = "Near misses, with what handles each:"
+
+
+def core_skill_names(repo: Path) -> List[str]:
+    skills_dir = repo / ".agents" / "skills"
+    if not skills_dir.is_dir():
+        return []
+    names = []
+    for entry in sorted(skills_dir.iterdir(), key=lambda p: p.name):
+        if not entry.is_dir():
+            continue
+        if entry.name.startswith(".") or entry.name.startswith("my-"):
+            continue
+        names.append(entry.name)
+    return names
+
+
+def skills_table_section(agents_text: str) -> str:
+    """Only the markdown table rows under `## Skills`, nothing after the table."""
+    lines = agents_text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if line.strip() == "## Skills":
+            start = i
+            break
+    if start is None:
+        return ""
+    out = []
+    in_table = False
+    for line in lines[start + 1 :]:
+        if re.match(r"^ {0,3}#{1,6}(?:\s|$)", line):
+            break
+        if line.lstrip().startswith("|"):
+            in_table = True
+            out.append(line)
+        elif in_table:
+            break
+    return "\n".join(out)
+
+
+def skill_in_table(section: str, name: str) -> bool:
+    """True iff `name` appears in the Skill column of a Skills-table row."""
+    rows = [ln for ln in section.splitlines() if ln.lstrip().startswith("|")]
+    if len(rows) < 2:
+        return False
+
+    def cells(row: str) -> List[str]:
+        parts = row.strip().split("|")
+        if parts and parts[0].strip() == "":
+            parts = parts[1:]
+        if parts and parts[-1].strip() == "":
+            parts = parts[:-1]
+        return [p.strip() for p in parts]
+
+    header = cells(rows[0])
+    col = None
+    for i, cell in enumerate(header):
+        if cell.lower() in ("skill", "skills"):
+            col = i
+            break
+    if col is None:
+        return False
+    for row in rows[1:]:
+        row_cells = cells(row)
+        if row_cells and all(re.fullmatch(r":?-{2,}:?", c or "-") for c in row_cells):
+            continue
+        if col < len(row_cells) and row_cells[col] in (f"`{name}`", name):
+            return True
+    return False
+
+
+def clean_prompt(candidate: str) -> str:
+    text = candidate.strip()
+    if text.startswith('"'):
+        end = text.find('"', 1)
+        if end > 0:
+            return text[1:end].strip()
+    # Strip trailing parenthetical commentary, repeatedly.
+    while True:
+        m = re.search(r"\s*\([^()]*\)\s*$", text)
+        if not m:
+            break
+        text = text[: m.start()].rstrip()
+    return text.strip()
+
+
+def parse_case_bullet(bullet: str, kind: str, skill: str) -> Dict:
+    text = re.sub(r"\s+", " ", bullet).strip()
+    handler = ""
+    left = text
+    if " → " in text:
+        left, handler = text.split(" → ", 1)
+        handler = handler.strip()
+    return {
+        "skill": skill,
+        "kind": kind,
+        "prompt": clean_prompt(left),
+        "handler": handler,
+        "raw": text,
+    }
+
+
+def parse_cases_text(text: str, skill: str) -> Tuple[List[Dict], List[Dict], List[str]]:
+    """Return (positive cases, near-miss cases, lint violations)."""
+    violations: List[str] = []
+    section: Optional[str] = None
+    bullets: Dict[str, List[str]] = {"pos": [], "neg": []}
+    current: Optional[List[str]] = None
+
+    def flush() -> None:
+        nonlocal current
+        if current is not None and section in ("pos", "neg"):
+            joined = re.sub(r"\s+", " ", " ".join(current)).strip()
+            if joined:
+                bullets[section].append(joined)
+        current = None
+
+    for raw_line in text.splitlines():
+        line = raw_line.rstrip()
+        stripped = line.strip()
+        if stripped == POS_HEADING:
+            flush()
+            section = "pos"
+            continue
+        if stripped == NEG_HEADING:
+            flush()
+            section = "neg"
+            continue
+        if line.startswith("## "):
+            flush()
+            section = None
+            continue
+        if section is None:
+            continue
+        if stripped.startswith("- "):
+            flush()
+            current = [stripped[2:]]
+        elif current is not None and stripped and line[:1] in (" ", "\t"):
+            current.append(stripped)
+        elif not stripped:
+            flush()
+    flush()
+
+    pos = [parse_case_bullet(b, "positive", skill) for b in bullets["pos"]]
+    neg = []
+    for b in bullets["neg"]:
+        case = parse_case_bullet(b, "near-miss", skill)
+        neg.append(case)
+        if "→" not in b or not case["handler"]:
+            violations.append(f"{skill}: near miss without handler after →: {b[:80]}")
+    if len(pos) < 3:
+        violations.append(f"{skill}: only {len(pos)} positive case(s), need >= 3")
+    if len(neg) < 3:
+        violations.append(f"{skill}: only {len(neg)} near-miss case(s), need >= 3")
+    return pos, neg, violations
+
+
+DESCRIPTION_RE = re.compile(r"^description:[ \t]*(.*)$")
+BLOCK_SCALAR_RE = re.compile(r"^[>|][+-]?\d*\s*(?:#.*)?$")
+
+
+def strip_quotes(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        inner = value[1:-1]
+        if value[0] == "'":
+            inner = inner.replace("''", "'")
+        else:
+            inner = inner.replace('\\"', '"').replace("\\\\", "\\")
+        return inner.strip()
+    return value
+
+
+def parse_description(text: str) -> str:
+    """Frontmatter `description`, same semantics as measure-context."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return ""
+    end = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            end = i
+            break
+    if end is None:
+        return ""
+    for i in range(1, end):
+        match = DESCRIPTION_RE.match(lines[i])
+        if not match:
+            continue
+        value = match.group(1).strip()
+        if BLOCK_SCALAR_RE.match(value):
+            parts = []
+            j = i + 1
+            while j < end and (lines[j].startswith((" ", "\t")) and lines[j].strip()):
+                parts.append(lines[j].strip())
+                j += 1
+            return " ".join(parts)
+        parts = [value]
+        j = i + 1
+        while j < end and lines[j].startswith((" ", "\t")) and lines[j].strip():
+            if re.match(r"^\S[^:]*:", lines[j].strip()):
+                break
+            parts.append(lines[j].strip())
+            j += 1
+        return strip_quotes(" ".join(parts))
+    return ""
+
+
+def collect_trigger_cases(repo: Path) -> Tuple[List[str], List[Dict], List[str]]:
+    names = core_skill_names(repo)
+    violations: List[str] = []
+    cases: List[Dict] = []
+    agents_path = repo / "AGENTS.md"
+    table = ""
+    if agents_path.is_file():
+        table = skills_table_section(agents_path.read_text(encoding="utf-8", errors="replace"))
+    else:
+        violations.append("AGENTS.md missing")
+    for name in names:
+        cases_path = repo / ".agents" / "skills" / name / "cases.md"
+        if not cases_path.is_file():
+            violations.append(f"{name}: missing cases.md")
+            continue
+        pos, neg, v = parse_cases_text(
+            cases_path.read_text(encoding="utf-8", errors="replace"), name
+        )
+        violations.extend(v)
+        cases.extend(pos)
+        cases.extend(neg)
+        if not skill_in_table(table, name):
+            violations.append(f"{name}: not in AGENTS.md Skills table")
+    return names, cases, violations
+
+
+def build_system_prompt(table: str, skill_entries: Sequence[Tuple[str, str]]) -> str:
+    parts = ["You classify which skill, if any, a user request should start."]
+    parts.append(
+        'Answer with JSON only: {"skill": "<name or none>"}. '
+        "Use only the skills listed below."
+    )
+    if table:
+        parts.append("Skills table from AGENTS.md:\n" + table.strip())
+    if skill_entries:
+        lines = ["Core skills (name: description):"]
+        for name, desc in skill_entries:
+            lines.append(f"- {name}: {desc}")
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
+def current_skill_entries(repo: Path, names: Sequence[str]) -> List[Tuple[str, str]]:
+    entries = []
+    for name in names:
+        skill_md = repo / ".agents" / "skills" / name / "SKILL.md"
+        desc = ""
+        if skill_md.is_file():
+            desc = parse_description(
+                skill_md.read_text(encoding="utf-8", errors="replace")
+            )
+        entries.append((name, desc))
+    return entries
+
+
+def base_skill_entries(
+    repo: Path, base_ref: str, names: Sequence[str]
+) -> Tuple[str, List[Tuple[str, str]]]:
+    agents_blob = git_bytes(repo, "show", f"{base_ref}:AGENTS.md")
+    table = ""
+    if agents_blob is not None:
+        table = skills_table_section(agents_blob.decode("utf-8", errors="replace"))
+    entries: List[Tuple[str, str]] = []
+    for name in names:
+        blob = git_bytes(repo, "show", f"{base_ref}:.agents/skills/{name}/SKILL.md")
+        desc = ""
+        if blob is not None:
+            desc = parse_description(blob.decode("utf-8", errors="replace"))
+        entries.append((name, desc))
+    return table, entries
+
+
+CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*\n(.*?)\n```\s*$", re.DOTALL)
+
+
+def extract_predicted_raw(text: str) -> Optional[str]:
+    """Strict: optional complete fence, then a JSON object with a string skill."""
+    if not text:
+        return None
+    candidate = text.strip()
+    m = CODE_FENCE_RE.match(candidate)
+    if m:
+        candidate = m.group(1).strip()
+    try:
+        obj = json.loads(candidate)
+    except ValueError:
+        return None
+    if not isinstance(obj, dict):
+        return None
+    skill = obj.get("skill")
+    if not isinstance(skill, str) or not skill.strip():
+        return None
+    return skill.strip()
+
+
+def extract_predicted(text: str) -> str:
+    return extract_predicted_raw(text) or "none"
+
+
+def bounded(text: object) -> str:
+    return re.sub(r"\s+", " ", str(text)).strip()[:160]
+
+
+def validate_label(label: Optional[str], valid: set) -> Tuple[Optional[str], Optional[str]]:
+    if label is None:
+        return None, "unparseable model output"
+    if label not in valid:
+        return None, f"out-of-catalog label: {label}"
+    return label, None
+
+
+def _post_json(url: str, payload: Dict, api_key: Optional[str]) -> Dict:
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method="POST")
+    req.add_header("Content-Type", "application/json")
+    if api_key:
+        req.add_header("Authorization", f"Bearer {api_key}")
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
+def _content_to_text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, dict):
+                if isinstance(item.get("text"), str):
+                    parts.append(item["text"])
+                elif isinstance(item.get("content"), str):
+                    parts.append(item["content"])
+        return "\n".join(parts)
+    if isinstance(content, dict):
+        if isinstance(content.get("text"), str):
+            return content["text"]
+    return ""
+
+
+def _classify_responses(
+    prompt: str,
+    system: str,
+    base: str,
+    model: str,
+    api_key: Optional[str],
+    valid: set,
+    reasoning_effort: str,
+) -> Tuple[Optional[str], Optional[str]]:
+    variants = [True, False] if reasoning_effort != "omit" else [False]
+    for with_reasoning in variants:
+        payload: Dict = {
+            "model": model,
+            "temperature": 0,
+            "max_output_tokens": 1024,
+            "instructions": system,
+            "input": prompt,
+        }
+        if with_reasoning:
+            payload["reasoning"] = {"effort": reasoning_effort}
+        try:
+            data = _post_json(f"{base}/responses", payload, api_key)
+        except urllib.error.HTTPError as exc:
+            try:
+                exc.read()
+            except Exception:
+                pass
+            if exc.code == 400 and with_reasoning:
+                continue
+            return None, f"responses http {exc.code}"
+        except ValueError:
+            return None, "malformed JSON in responses response"
+        except Exception as exc:
+            return None, f"responses request failed: {bounded(exc)}"
+        if not isinstance(data, dict):
+            return None, "non-object responses response"
+        if data.get("status") not in (None, "completed"):
+            return None, f"responses status={data.get('status')}"
+        text = ""
+        output_text = data.get("output_text")
+        if output_text is not None and not isinstance(output_text, str):
+            return None, "invalid output_text envelope in responses response"
+        if isinstance(output_text, str) and output_text.strip():
+            text = output_text
+        else:
+            output = data.get("output")
+            if output is not None and not isinstance(output, list):
+                return None, "invalid output envelope in responses response"
+            parts = []
+            for item in output or []:
+                if not isinstance(item, dict):
+                    return None, "invalid output item in responses response"
+                content = item.get("content")
+                if content is None:
+                    continue
+                if not isinstance(content, list):
+                    return None, "invalid content envelope in responses response"
+                parts.append(_content_to_text(content))
+            text = "\n".join(p for p in parts if p)
+        if not text.strip():
+            return None, "empty responses output"
+        return validate_label(extract_predicted_raw(text), valid)
+    return None, "responses http 400 (reasoning rejected)"
+
+
+def classify_once(
+    prompt: str,
+    system: str,
+    api_base: str,
+    model: str,
+    api_key: Optional[str],
+    valid_labels: Optional[set] = None,
+    reasoning_effort: str = "minimal",
+) -> Tuple[Optional[str], Optional[str]]:
+    """Return (predicted, error); exactly one is not None for a valid/error attempt."""
+    valid = valid_labels if valid_labels is not None else {"none"}
+    base = api_base.rstrip("/")
+    variants = [True, False] if reasoning_effort != "omit" else [False]
+    for with_reasoning in variants:
+        chat_payload: Dict = {
+            "model": model,
+            "temperature": 0,
+            "max_tokens": 1024,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        if with_reasoning:
+            chat_payload["reasoning_effort"] = reasoning_effort
+        try:
+            data = _post_json(f"{base}/chat/completions", chat_payload, api_key)
+        except urllib.error.HTTPError as exc:
+            try:
+                exc.read()
+            except Exception:
+                pass
+            if exc.code in (404, 405):
+                return _classify_responses(
+                    prompt, system, base, model, api_key, valid, reasoning_effort
+                )
+            if exc.code == 400 and with_reasoning:
+                continue
+            return None, f"chat http {exc.code}"
+        except ValueError:
+            return None, "malformed JSON in chat response"
+        except Exception as exc:
+            return None, f"chat request failed: {bounded(exc)}"
+        if not isinstance(data, dict):
+            return None, "non-object chat response"
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            return None, "invalid choices envelope in chat response"
+        choice = choices[0]
+        msg = choice.get("message") or {}
+        text = _content_to_text(msg.get("content")) if isinstance(msg, dict) else ""
+        if not text.strip():
+            if choice.get("finish_reason") == "length":
+                return _classify_responses(
+                    prompt, system, base, model, api_key, valid, reasoning_effort
+                )
+            return None, "empty chat completion content"
+        if choice.get("finish_reason") not in (None, "stop"):
+            return None, f"chat finish_reason={choice.get('finish_reason')}"
+        return validate_label(extract_predicted_raw(text), valid)
+    return None, "chat http 400 (reasoning rejected)"
+
+
+def case_passes(case: Dict, predicted: str) -> bool:
+    if case["kind"] == "positive":
+        return predicted == case["skill"]
+    return predicted != case["skill"]
+
+
+def case_id(case: Dict) -> str:
+    return f"{case['skill']}|{case['kind']}|{case['prompt']}"
+
+
+def attempt_ok(case: Dict, predicted: Optional[str], error: Optional[str]) -> bool:
+    if error is not None or predicted is None:
+        return False
+    return case_passes(case, predicted)
+
+
+def score_cases(
+    cases: Sequence[Dict],
+    system: str,
+    api_base: str,
+    model: str,
+    api_key: Optional[str],
+    concurrency: int,
+    valid_labels: Optional[set] = None,
+    reasoning_effort: str = "minimal",
+) -> Dict[str, Dict]:
+    """Per-case records; flake defense votes on the pass condition (2 of 3)."""
+    valid = valid_labels if valid_labels is not None else (
+        {"none"} | {c["skill"] for c in cases}
+    )
+
+    def attempt(case: Dict) -> Dict:
+        pred, err = classify_once(
+            case["prompt"], system, api_base, model, api_key, valid, reasoning_effort
+        )
+        return {
+            "predicted": pred,
+            "error": err,
+            "attempt_ok": attempt_ok(case, pred, err),
+        }
+
+    records: Dict[str, Dict] = {}
+    with ThreadPoolExecutor(max_workers=max(1, concurrency)) as pool:
+        first = list(pool.map(attempt, cases))
+    for case, first_attempt in zip(cases, first):
+        attempts = [first_attempt]
+        if not first_attempt["attempt_ok"]:
+            attempts.append(attempt(case))
+            attempts.append(attempt(case))
+        valid_pass = [a for a in attempts if a["attempt_ok"]]
+        valid_fail = [
+            a for a in attempts if a["error"] is None and not a["attempt_ok"]
+        ]
+        error_attempts = [a for a in attempts if a["error"] is not None]
+        if len(attempts) == 1:
+            passed = bool(valid_pass)
+            protocol_error = False
+            settled_error: Optional[str] = None
+        elif len(valid_pass) >= 2:
+            passed, protocol_error, settled_error = True, False, None
+        elif len(valid_fail) >= 2:
+            passed, protocol_error, settled_error = False, False, None
+        else:
+            passed, protocol_error = False, True
+            settled_error = (
+                error_attempts[0]["error"] if error_attempts else "unsettled vote"
+            )
+        winning = valid_pass if passed else valid_fail
+        if winning:
+            predicted_label = winning[0]["predicted"]
+        else:
+            valid_preds = [
+                a["predicted"] for a in attempts if a["predicted"] is not None
+            ]
+            predicted_label = valid_preds[0] if valid_preds else None
+        records[case_id(case)] = {
+            "predicted": predicted_label,
+            "attempts": attempts,
+            "passed": passed,
+            "error": settled_error,
+            "protocol_error": protocol_error,
+            "invalid_attempts": len(error_attempts),
+        }
+    return records
+
+
+def extract_redirect_target(handler: str, skill_names: Sequence[str]) -> Optional[str]:
+    names = set(skill_names)
+    for token in re.findall(r"`([^`]+)`", handler):
+        if token.strip() in names:
+            return token.strip()
+    best: Optional[str] = None
+    best_pos = None
+    for name in skill_names:
+        m = re.search(rf"\b{re.escape(name)}\b", handler)
+        if m and (best_pos is None or m.start() < best_pos):
+            best, best_pos = name, m.start()
+    return best
+
+
+def evaluate_predictions(
+    cases: Sequence[Dict],
+    records: Dict[str, Dict],
+    skill_names: Optional[Sequence[str]] = None,
+) -> Tuple[float, List[Dict], List[Dict]]:
+    misses: List[Dict] = []
+    redirect_mismatches: List[Dict] = []
+    passed = 0
+    for case in cases:
+        record = records.get(case_id(case)) or {
+            "predicted": None,
+            "attempts": [],
+            "passed": False,
+            "error": "missing record",
+            "protocol_error": True,
+            "invalid_attempts": 0,
+        }
+        if record["passed"]:
+            passed += 1
+        else:
+            expected = case["skill"] if case["kind"] == "positive" else "not-" + case["skill"]
+            miss = {
+                "skill": case["skill"],
+                "kind": case["kind"],
+                "expected": expected,
+                "predicted": record["predicted"],
+                "prompt": case["prompt"],
+                "attempts": [
+                    {"predicted": a["predicted"], "error": a["error"]}
+                    for a in record["attempts"]
+                ],
+                "error": record["error"],
+            }
+            if case.get("handler"):
+                miss["handler"] = case["handler"]
+            misses.append(miss)
+        if case["kind"] == "near-miss" and record["passed"] and skill_names:
+            documented = extract_redirect_target(case.get("handler", ""), skill_names)
+            if documented and record["predicted"] != documented:
+                redirect_mismatches.append(
+                    {
+                        "skill": case["skill"],
+                        "kind": case["kind"],
+                        "prompt": case["prompt"],
+                        "expected_redirect": documented,
+                        "predicted": record["predicted"],
+                    }
+                )
+    accuracy = (passed / len(cases)) if cases else 0.0
+    return accuracy, misses, redirect_mismatches
+
+
+def gate_triggers(
+    repo: Path,
+    base_ref: str,
+    opts: Dict,
+) -> Dict:
+    names, cases, violations = collect_trigger_cases(repo)
+    pos = sum(1 for c in cases if c["kind"] == "positive")
+    neg = sum(1 for c in cases if c["kind"] == "near-miss")
+    result: Dict = {
+        "ok": not violations,
+        "lint_ok": not violations,
+        "violations": violations,
+        "skills": len(names),
+        "cases_pos": pos,
+        "cases_neg": neg,
+        "eval_run": False,
+        "accuracy": None,
+        "misses": [],
+        "protocol_errors": 0,
+        "invalid_attempts": 0,
+        "redirect_mismatches": [],
+        "retried_cases": [],
+    }
+    if not opts.get("triggers"):
+        return result
+    result["eval_run"] = True
+    valid_labels = {"none"} | set(names)
+    effort = opts.get("reasoning_effort", "minimal")
+    agents_path = repo / "AGENTS.md"
+    table = ""
+    if agents_path.is_file():
+        table = skills_table_section(agents_path.read_text(encoding="utf-8", errors="replace"))
+    system = build_system_prompt(table, current_skill_entries(repo, names))
+    records = score_cases(
+        cases, system, opts["api_base"], opts["model"], opts.get("api_key"),
+        opts["concurrency"], valid_labels, effort,
+    )
+    accuracy, misses, redirects = evaluate_predictions(cases, records, names)
+    protocol_errors = sum(1 for r in records.values() if r["protocol_error"])
+    invalid_attempts = sum(r.get("invalid_attempts", 0) for r in records.values())
+    result["accuracy"] = accuracy
+    result["misses"] = misses
+    result["redirect_mismatches"] = redirects
+    result["protocol_errors"] = protocol_errors
+    result["invalid_attempts"] = invalid_attempts
+    result["retried_cases"] = [
+        {
+            "skill": c["skill"],
+            "kind": c["kind"],
+            "prompt": c["prompt"],
+            "predicted": records[case_id(c)]["predicted"],
+            "passed": records[case_id(c)]["passed"],
+            "attempts": [
+                {"predicted": a["predicted"], "error": a["error"]}
+                for a in records[case_id(c)]["attempts"]
+            ],
+        }
+        for c in cases
+        if len(records[case_id(c)]["attempts"]) > 1
+    ]
+    ok = result["lint_ok"] and accuracy >= TRIGGER_THRESHOLD and protocol_errors == 0
+    if opts.get("base_compare"):
+        base_table, base_entries = base_skill_entries(repo, base_ref, names)
+        base_system = build_system_prompt(base_table, base_entries)
+        base_records = score_cases(
+            cases, base_system, opts["api_base"], opts["model"], opts.get("api_key"),
+            opts["concurrency"], valid_labels, effort,
+        )
+        base_accuracy, _, _ = evaluate_predictions(cases, base_records, names)
+        base_protocol = sum(1 for r in base_records.values() if r["protocol_error"])
+        result["base_invalid_attempts"] = sum(
+            r.get("invalid_attempts", 0) for r in base_records.values()
+        )
+        regressions = []
+        for case in cases:
+            cid = case_id(case)
+            if base_records[cid]["passed"] and not records[cid]["passed"]:
+                regressions.append(cid)
+        result["base_accuracy"] = base_accuracy
+        result["base_protocol_errors"] = base_protocol
+        result["regressions"] = regressions
+        if accuracy < base_accuracy or regressions or base_protocol:
+            ok = False
+    result["ok"] = ok
+    return result
+
+
+# --------------------------------------------------------------------- output
+
+
+def print_text(payload: Dict) -> None:
+    print(f"repo {payload['repo']} head {payload['head']} base {payload['base_ref']}")
+    for name, gate in payload["gates"].items():
+        status = "PASS" if gate.get("ok") else "FAIL"
+        print(f"{status} {name}")
+        for key in ("findings", "violations", "warnings"):
+            for item in gate.get(key, []) or []:
+                print(f"  {item}")
+        if name == "budget":
+            print(
+                f"  core={gate.get('core_startup_bytes')} "
+                f"delta_core={gate.get('delta_core_startup_bytes')} "
+                f"vault={gate.get('vault_startup_bytes')} "
+                f"delta_vault={gate.get('delta_vault_startup_bytes')} "
+                f"combined={gate.get('combined_startup_bytes')} "
+                f"skill_desc={gate.get('skill_desc_bytes')}"
+            )
+            if gate.get("waiver"):
+                print(f"  waiver: {gate['waiver']}")
+        if name == "tests":
+            for suite in gate.get("suites", []):
+                print(
+                    f"  {suite['name']}: run={suite['run']} skipped={suite['skipped']} "
+                    f"failures={suite['failures']} errors={suite['errors']}"
+                )
+        if name == "triggers":
+            print(
+                f"  skills={gate.get('skills')} pos={gate.get('cases_pos')} "
+                f"neg={gate.get('cases_neg')} eval_run={gate.get('eval_run')} "
+                f"accuracy={gate.get('accuracy')}"
+            )
+            for miss in gate.get("misses", []):
+                print(
+                    f"  miss {miss['skill']} ({miss['kind']}): "
+                    f"expected {miss['expected']} predicted {miss['predicted']} "
+                    f"prompt={miss['prompt']!r}"
+                )
+    print("PASS" if payload["ok"] else "FAIL")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="laima-eval", description="Laima fitness scoreboard (5 gates).")
+    p.add_argument("--repo", type=Path, default=None)
+    p.add_argument("--home", type=Path, default=None)
+    p.add_argument("--base-ref", default=None)
+    p.add_argument("--vault", type=Path, default=None)
+    p.add_argument("--vault-strict", action="store_true")
+    p.add_argument("--allow-dirty", action="store_true")
+    p.add_argument("--allow-budget-growth", default=None, metavar="REASON")
+    p.add_argument("--extra-tests", type=Path, action="append", default=[])
+    p.add_argument("--freehand-guard", type=Path, default=None)
+    p.add_argument("--triggers", action="store_true")
+    p.add_argument("--triggers-base-compare", action="store_true")
+    p.add_argument("--triggers-api-base", default=None)
+    p.add_argument("--triggers-api-key-env", default=None)
+    p.add_argument("--triggers-model", default=None)
+    p.add_argument("--triggers-concurrency", type=int, default=6)
+    p.add_argument("--triggers-reasoning-effort", default="minimal")
+    p.add_argument("--json", action="store_true")
+    return p
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    repo = (args.repo or default_repo()).resolve()
+    home = (args.home or Path.home()).resolve()
+    if not repo.is_dir():
+        parser.error(f"--repo directory does not exist: {repo}")
+    if not home.is_dir():
+        parser.error(f"--home directory does not exist: {home}")
+    if git_out(repo, "rev-parse", "--git-dir") is None:
+        parser.error(f"--repo is not a git repository: {repo}")
+    # Resolve every path flag against the caller's cwd now: subprocesses below
+    # run with cwd=repo, where a relative path would point elsewhere.
+    if args.vault is not None:
+        args.vault = args.vault.resolve()
+        if not args.vault.is_dir():
+            parser.error(f"--vault directory does not exist: {args.vault}")
+    args.extra_tests = [p.resolve() for p in args.extra_tests]
+    if args.freehand_guard is not None:
+        args.freehand_guard = args.freehand_guard.resolve()
+        if not args.freehand_guard.is_file():
+            parser.error(f"--freehand-guard file does not exist: {args.freehand_guard}")
+    if not args.triggers_reasoning_effort:
+        parser.error("--triggers-reasoning-effort must not be empty")
+    if args.triggers_concurrency < 1:
+        parser.error("--triggers-concurrency must be >= 1")
+    if args.triggers_base_compare and not args.triggers:
+        parser.error("--triggers-base-compare requires --triggers")
+
+    base_ref = resolve_base_ref(repo, args.base_ref)
+    if base_ref is None:
+        parser.error(f"--base-ref does not exist: {args.base_ref or '(no main or HEAD~1)'}")
+
+    trigger_opts: Dict = {"triggers": args.triggers, "base_compare": args.triggers_base_compare}
+    if args.triggers:
+        api_base = args.triggers_api_base or os.environ.get("LAIMA_EVAL_API_BASE")
+        model = args.triggers_model or os.environ.get("LAIMA_EVAL_MODEL")
+        if not api_base or not model:
+            parser.error(
+                "--triggers requires an API base and model "
+                "(--triggers-api-base/$LAIMA_EVAL_API_BASE and "
+                "--triggers-model/$LAIMA_EVAL_MODEL)"
+            )
+        key_env_name = args.triggers_api_key_env or os.environ.get("LAIMA_EVAL_API_KEY_ENV")
+        api_key = os.environ.get(key_env_name) if key_env_name else None
+        if key_env_name and not api_key:
+            parser.error(
+                "--triggers-api-key-env names a variable that is unset or empty: "
+                f"{key_env_name}"
+            )
+        trigger_opts["api_base"] = api_base
+        trigger_opts["model"] = model
+        trigger_opts["api_key"] = api_key
+        trigger_opts["concurrency"] = args.triggers_concurrency
+        trigger_opts["reasoning_effort"] = args.triggers_reasoning_effort
+
+    vault_ctx = resolve_vault(repo, args.vault, args.vault_strict)
+    try:
+        gates = {
+            "core": gate_core(repo, base_ref, args.allow_dirty),
+            "budget": gate_budget(
+                repo, home, base_ref, vault_ctx.path, vault_ctx.mode, args.allow_budget_growth
+            ),
+            "vault": gate_vault(repo, vault_ctx),
+            "tests": gate_tests(repo, args.extra_tests, args.freehand_guard),
+            "triggers": gate_triggers(repo, base_ref, trigger_opts),
+        }
+        payload: Dict = {
+            "ok": all(g.get("ok") for g in gates.values()),
+            "repo": str(repo),
+            "head": head_short(repo),
+            "base_ref": base_ref,
+            "gates": gates,
+        }
+    finally:
+        vault_ctx.cleanup()
+
+    if args.json:
+        print(json.dumps(payload))
+    else:
+        print_text(payload)
+    return 0 if payload["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

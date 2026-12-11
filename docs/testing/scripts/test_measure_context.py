@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -140,6 +141,123 @@ class MeasureContextTests(unittest.TestCase):
         proc = self.run_measure(direct=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Global instructions", proc.stdout)
+
+    def test_json_output_structure_and_totals(self) -> None:
+        self.write(self.home, ".codex/AGENTS.md", "a" * 10)
+        self.write(self.home, ".claude/CLAUDE.md", "b" * 5)
+        self.write(self.repo, "AGENTS.md", "c" * 20)
+        self.write(self.repo, "persona.md", "d" * 7)
+        self.write(self.repo, "local/Laima/AGENTS.md", "e" * 4)
+        self.write(self.repo, "local/Laima/user.md", "f" * 3)
+        self.write(
+            self.home,
+            ".agents/skills/alpha/SKILL.md",
+            '---\nname: alpha\ndescription: "Alpha desc"\n---\nBody\n',
+        )
+        self.write(
+            self.repo,
+            ".agents/skills/core-one/SKILL.md",
+            "---\nname: core-one\ndescription: Core\n---\nBody\n",
+        )
+
+        proc = self.run_measure("--json")
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        glob = data["global_instructions"]
+        self.assertEqual(glob["bytes_by_path"]["~/.codex/AGENTS.md"], 10)
+        self.assertEqual(glob["bytes_by_path"]["~/.claude/CLAUDE.md"], 5)
+        self.assertIsNone(glob["bytes_by_path"]["~/.gemini/GEMINI.md"])
+        self.assertEqual(glob["total_bytes"], 15)
+        self.assertEqual(glob["file_count"], 2)
+        self.assertEqual(glob["unique_count"], 2)
+        missing = [f for f in glob["files"] if f["missing"]]
+        self.assertEqual([f["path"] for f in missing], ["~/.gemini/GEMINI.md"])
+        laima = data["laima_startup"]
+        self.assertEqual(laima["total_bytes"], 34)
+        self.assertEqual(laima["bytes_by_path"]["AGENTS.md"], 20)
+        self.assertEqual(laima["bytes_by_path"]["local/Laima/user.md"], 3)
+        self.assertIsNone(laima["bytes_by_path"]["local/Laima/setup.md"])
+        skills = data["skill_descriptions"]
+        self.assertEqual(skills["global"]["skills"], {"alpha": len("Alpha desc")})
+        self.assertEqual(skills["global"]["total_bytes"], len("Alpha desc"))
+        self.assertEqual(skills["global"]["count"], 1)
+        self.assertEqual(skills["laima"]["skills"], {"core-one": 4})
+        self.assertEqual(skills["laima"]["total_bytes"], 4)
+        # Text output must stay available and unchanged in shape.
+        text = self.run_measure()
+        self.assertIn("Global instructions", text.stdout)
+        self.assertNotIn("{", text.stdout.splitlines()[1])
+
+    def test_json_symlink_counted_once_in_total(self) -> None:
+        target = self.write(self.home, ".codex/AGENTS.md", "a" * 10)
+        link = self.home / ".claude" / "CLAUDE.md"
+        link.parent.mkdir(parents=True)
+        try:
+            link.symlink_to(target)
+        except OSError as exc:
+            self.skipTest(f"symlinks unavailable: {exc}")
+
+        proc = self.run_measure("--json")
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        glob = data["global_instructions"]
+        self.assertEqual(glob["total_bytes"], 10)
+        self.assertEqual(glob["file_count"], 2)
+        self.assertEqual(glob["unique_count"], 1)
+
+    def test_json_missing_files_and_empty_catalogs(self) -> None:
+        proc = self.run_measure("--json")
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["global_instructions"]["total_bytes"], 0)
+        self.assertEqual(data["global_instructions"]["file_count"], 0)
+        self.assertTrue(
+            all(f["missing"] for f in data["global_instructions"]["files"])
+        )
+        self.assertEqual(data["laima_startup"]["total_bytes"], 0)
+        self.assertEqual(
+            data["skill_descriptions"]["laima"],
+            {"skills": {}, "total_bytes": 0, "total": 0, "count": 0},
+        )
+
+    def test_json_symlinked_skill_counted_once(self) -> None:
+        alpha = self.home / ".agents" / "skills" / "alpha"
+        self.write(
+            self.home,
+            ".agents/skills/alpha/SKILL.md",
+            "---\nname: alpha\ndescription: Alpha\n---\nBody\n",
+        )
+        try:
+            (self.home / ".agents" / "skills" / "alias").symlink_to(
+                alpha, target_is_directory=True
+            )
+        except OSError as exc:
+            self.skipTest(f"symlinks unavailable: {exc}")
+
+        proc = self.run_measure("--json")
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["skill_descriptions"]["global"]["count"], 1)
+        self.assertEqual(list(data["skill_descriptions"]["global"]["skills"].values()), [5])
+
+    def test_json_missing_home_exits_2(self) -> None:
+        cmd = [
+            sys.executable,
+            str(SCRIPT),
+            "--repo",
+            str(self.repo),
+            "--home",
+            str(self.root / "nope"),
+            "--json",
+        ]
+        proc = subprocess.run(cmd, text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--home", proc.stderr)
+        self.assertNotIn("{", proc.stdout)
 
     def test_parse_description_variants(self) -> None:
         mod = load_module()

@@ -2,12 +2,13 @@
 """Measure always-loaded context sizes for a hygiene audit baseline.
 
 Usage:
-  measure-context [--repo DIR] [--home DIR]
+  measure-context [--repo DIR] [--home DIR] [--json]
 
 Prints byte totals for the global instruction files, Laima's startup files
 (skipping any that are absent), and the skill catalog frontmatter
 descriptions. Symlinks are resolved, and a resolved file is counted once in
-a section total even when several paths point at it. Read-only.
+a section total even when several paths point at it. Read-only. With
+--json, prints one JSON object with the same counts instead of the text.
 
 Exit codes:
   0  measured
@@ -17,10 +18,11 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 GLOBAL_FILES = (
     ".codex/AGENTS.md",
@@ -48,15 +50,15 @@ def file_size(path: Path) -> int:
     return path.resolve().stat().st_size
 
 
-def measure_section(title: str, rows: Sequence[Tuple[str, Path]], skip_missing: bool) -> None:
-    print(title)
+def compute_section(rows: Sequence[Tuple[str, Path]]) -> Dict:
+    """Per-file sizes with symlink deduplication, as a JSON-ready dict."""
+    files: List[Dict] = []
     total = 0
     seen = set()
     shown = 0
     for label, path in rows:
         if not path.is_file():
-            if not skip_missing:
-                print(f"{'-':>8}  {label} (missing)")
+            files.append({"path": label, "bytes": None, "missing": True})
             continue
         size = file_size(path)
         shown += 1
@@ -64,8 +66,30 @@ def measure_section(title: str, rows: Sequence[Tuple[str, Path]], skip_missing: 
         if resolved not in seen:
             seen.add(resolved)
             total += size
-        print(f"{size:>8}  {label}")
-    print(f"{'total':>8}  {total} ({shown} files, {len(seen)} unique)")
+        files.append({"path": label, "bytes": size, "missing": False})
+    return {
+        "files": files,
+        "bytes_by_path": {f["path"]: f["bytes"] for f in files},
+        "total_bytes": total,
+        "total": total,
+        "file_count": shown,
+        "unique_count": len(seen),
+    }
+
+
+def measure_section(title: str, rows: Sequence[Tuple[str, Path]], skip_missing: bool) -> None:
+    print(title)
+    section = compute_section(rows)
+    for entry in section["files"]:
+        if entry["missing"]:
+            if not skip_missing:
+                print(f"{'-':>8}  {entry['path']} (missing)")
+            continue
+        print(f"{entry['bytes']:>8}  {entry['path']}")
+    print(
+        f"{'total':>8}  {section['total_bytes']} "
+        f"({section['file_count']} files, {section['unique_count']} unique)"
+    )
 
 
 def strip_quotes(value: str) -> str:
@@ -149,6 +173,16 @@ def print_catalog(label: str, catalog: List[Tuple[str, int]]) -> None:
     print(f"  {label:<8} {len(catalog)} files  {total} bytes  largest: {largest(catalog)}")
 
 
+def catalog_dict(catalog: List[Tuple[str, int]]) -> Dict:
+    total = sum(size for _name, size in catalog)
+    return {
+        "skills": {name: size for name, size in catalog},
+        "total_bytes": total,
+        "total": total,
+        "count": len(catalog),
+    }
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="measure-context",
@@ -156,6 +190,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     parser.add_argument("--repo", type=Path, default=None, help="Laima folder (default: script's repo)")
     parser.add_argument("--home", type=Path, default=None, help="home folder for global files (default: ~)")
+    parser.add_argument("--json", action="store_true", help="emit one JSON object instead of text")
     args = parser.parse_args(argv)
 
     repo = args.repo if args.repo is not None else default_repo()
@@ -163,6 +198,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for label, path in (("--repo", repo), ("--home", home)):
         if not path.is_dir():
             parser.error(f"{label} directory does not exist: {path}")
+
+    if args.json:
+        payload = {
+            "global_instructions": compute_section(
+                [(f"~/{rel}", home / rel) for rel in GLOBAL_FILES]
+            ),
+            "laima_startup": compute_section(
+                [(rel, repo / rel) for rel in LAIMA_STARTUP]
+            ),
+            "skill_descriptions": {
+                "global": catalog_dict(scan_catalog(home / ".agents" / "skills")),
+                "laima": catalog_dict(scan_catalog(repo / ".agents" / "skills")),
+            },
+        }
+        print(json.dumps(payload))
+        return 0
 
     measure_section(
         "Global instructions",

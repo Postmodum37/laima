@@ -1,0 +1,1119 @@
+"""Tests for docs/testing/laima-eval.
+
+Integration tests run the real script against a synthetic fake repo (stub
+check-core/check-vault/open-tasks/make-fixture and a copy of the real
+measure-context), so Gate 4 never recurses into this suite. Tier 5B tests
+use a local http.server stub; no real network calls are made.
+"""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Dict, List, Optional
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = REPO_ROOT / "docs" / "testing" / "laima-eval"
+MEASURE_SRC = (
+    REPO_ROOT / ".agents" / "skills" / "hygiene" / "scripts" / "measure-context"
+)
+
+
+def load_module():
+    loader = importlib.machinery.SourceFileLoader("laima_eval", str(SCRIPT))
+    spec = importlib.util.spec_from_loader("laima_eval", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+CHECK_CORE_STUB = '''#!/usr/bin/env python3
+import os, sys
+if os.environ.get("FAKE_CHECK_CORE_EXIT") == "1":
+    print("ERROR fake: boom - broken")
+    print("FAIL (1 error(s), 0 warning(s))")
+    sys.exit(1)
+print("PASS (0 error(s), 0 warning(s))")
+'''
+
+CHECK_VAULT_STUB = '''#!/usr/bin/env python3
+import sys
+from pathlib import Path
+repo = Path(__file__).resolve().parents[4]
+control = repo / "check-vault-output.txt"
+if not control.is_file():
+    control = None
+if control is None:
+    print("OK (0 errors, 0 warnings)")
+    sys.exit(0)
+text = control.read_text()
+print(text, end="" if text.endswith("\\n") else "\\n")
+sys.exit(1 if "ERROR" in text else 0)
+'''
+
+OPEN_TASKS_STUB = '''#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+needs = "--needs-user" in sys.argv
+name = "fake-open-tasks-needs-user.txt" if needs else "fake-open-tasks.txt"
+control = Path(__file__).resolve().parents[4] / name
+if control.is_file():
+    sys.stdout.write(control.read_text())
+if os.environ.get("FAKE_OPEN_TASKS_EXIT") == "1":
+    sys.exit(1)
+'''
+
+MAKE_FIXTURE_STUB = '''#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+home = Path(os.environ["LAIMA_TESTING_HOME"])
+slot = home / "slot-99"
+local = slot / "laima" / "local"
+(local / "work").mkdir(parents=True, exist_ok=True)
+(local / "Laima").mkdir(parents=True, exist_ok=True)
+for rel in ("persona.md", "user.md", "setup.md", "index.md"):
+    (local / "Laima" / rel).write_text("# canned\\n", encoding="utf-8")
+print(slot)
+'''
+
+
+def skill_files(name: str, marker: str = "") -> Dict[str, str]:
+    return {
+        f".agents/skills/{name}/SKILL.md": (
+            f"---\nname: {name}\n"
+            f"description: Use for {name} tasks.{marker}\n---\nBody for {name}.\n"
+        ),
+        f".agents/skills/{name}/cases.md": (
+            f"# Trigger cases: {name}\n\n"
+            "Should start the skill:\n\n"
+            f'- "{name} task one."\n'
+            f'- "{name} task two."\n'
+            f'- "{name} task three."\n\n'
+            "Near misses, with what handles each:\n\n"
+            f'- "other near one" \u2192 `other`.\n'
+            f'- "other near two" \u2192 `other`.\n'
+            f'- "unrelated thing" \u2192 Answer workflow.\n'
+        ),
+    }
+
+
+class FakeRepo:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.repo = root / "repo"
+        self.home = root / "home"
+        self.repo.mkdir(parents=True)
+        self.home.mkdir(parents=True)
+        self.build()
+
+    def write(self, rel: str, text: str, executable: bool = False) -> Path:
+        path = self.repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        if executable:
+            path.chmod(0o755)
+        return path
+
+    def build(self) -> None:
+        agents = (
+            "# Laima\n\n## Skills\n\n"
+            "| When | Skill |\n|-|-|\n"
+            "| Alpha tasks | `alpha` |\n"
+            "| Beta tasks | `beta` |\n"
+            "| Authoring tasks | `authoring` |\n"
+            "| Hygiene tasks | `hygiene` |\n"
+            "| Wrap-up tasks | `wrap-up` |\n\n"
+            "## Other\n\nText.\n"
+        )
+        self.write("AGENTS.md", agents)
+        self.write("persona.md", "Persona.\n")
+        self.write("local/Laima/AGENTS.md", "Local guide.\n")
+        for name in ("alpha", "beta", "authoring", "hygiene", "wrap-up"):
+            for rel, text in skill_files(name).items():
+                self.write(rel, text)
+        self.write(
+            ".agents/skills/authoring/scripts/check-core", CHECK_CORE_STUB, True
+        )
+        self.write(".agents/skills/wrap-up/scripts/check-vault", CHECK_VAULT_STUB, True)
+        self.write(".agents/skills/wrap-up/scripts/open-tasks", OPEN_TASKS_STUB, True)
+        self.write("docs/testing/make-fixture", MAKE_FIXTURE_STUB, True)
+        self.write(
+            ".agents/skills/hygiene/scripts/measure-context",
+            MEASURE_SRC.read_text(encoding="utf-8"),
+            True,
+        )
+        self.write("adapters/harnesses/tool.md", "# Tool\n")
+        self.write("adapters/multiplexers/tool.md", "# Tool\n")
+        self.write(
+            "docs/testing/scripts/test_fake.py",
+            "import unittest\n\n"
+            "class FakeTests(unittest.TestCase):\n"
+            "    def test_ok(self):\n        self.assertTrue(True)\n",
+        )
+        self.git("init", "-b", "main", "-q")
+        self.git("config", "user.email", "t@example.invalid")
+        self.git("config", "user.name", "Tester")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "init")
+
+    def git(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", "-C", str(self.repo), *args], text=True, capture_output=True, check=True
+        )
+
+    def run_eval(
+        self, *extra: str, env_extra: Optional[Dict[str, str]] = None
+    ) -> subprocess.CompletedProcess:
+        env = os.environ.copy()
+        for key in list(env):
+            if key.startswith("LAIMA_EVAL_") or key == "FREEHAND_PRE_BASH_GUARD":
+                del env[key]
+        if env_extra:
+            env.update(env_extra)
+        cmd = [
+            sys.executable,
+            str(SCRIPT),
+            "--repo",
+            str(self.repo),
+            "--home",
+            str(self.home),
+            "--base-ref",
+            "main",
+            "--json",
+            *extra,
+        ]
+        return subprocess.run(cmd, text=True, capture_output=True, env=env)
+
+    def payload(self, *extra: str, env_extra: Optional[Dict[str, str]] = None) -> Dict:
+        proc = self.run_eval(*extra, env_extra=env_extra)
+        return proc, json.loads(proc.stdout)
+
+
+class LaimaEvalIntegrationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.fake = FakeRepo(Path(self._tmp.name))
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_happy_path_fixture_vault(self) -> None:
+        proc, data = self.fake.payload()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["base_ref"], "main")
+        self.assertEqual(
+            set(data["gates"]), {"core", "budget", "vault", "tests", "triggers"}
+        )
+        budget = data["gates"]["budget"]
+        self.assertEqual(budget["delta_core_startup_bytes"], 0)
+        self.assertIsNone(budget["waiver"])
+        vault = data["gates"]["vault"]
+        self.assertEqual(vault["mode"], "fixture")
+        self.assertEqual(vault["errors"], 0)
+        self.assertEqual(vault["non_archive_warnings"], 0)
+        self.assertEqual(vault["needs_archive_warnings"], 0)
+        tests = data["gates"]["tests"]
+        self.assertGreaterEqual(tests["total_run"], 1)
+        trig = data["gates"]["triggers"]
+        self.assertTrue(trig["lint_ok"], trig)
+        self.assertFalse(trig["eval_run"])
+        self.assertEqual(trig["skills"], 5)
+        self.assertEqual(trig["cases_pos"], 15)
+        self.assertEqual(trig["cases_neg"], 15)
+
+    def test_cli_usage_errors_exit_2(self) -> None:
+        cases = [
+            ["--repo", str(Path(self._tmp.name) / "nope")],
+            ["--repo", str(self.fake.repo), "--vault", str(Path(self._tmp.name) / "nope")],
+            [
+                "--repo",
+                str(self.fake.repo),
+                "--base-ref",
+                "no-such-ref",
+            ],
+            [
+                "--repo",
+                str(self.fake.repo),
+                "--triggers-base-compare",
+            ],
+            ["--repo", str(self.fake.repo), "--triggers"],
+            ["--repo", str(self.fake.repo), "--bogus-flag"],
+        ]
+        for argv in cases:
+            with self.subTest(argv=argv):
+                env = os.environ.copy()
+                for key in list(env):
+                    if key.startswith("LAIMA_EVAL_"):
+                        del env[key]
+                proc = subprocess.run(
+                    [sys.executable, str(SCRIPT), *argv],
+                    text=True,
+                    capture_output=True,
+                    env=env,
+                )
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+
+    def test_gate1_core_fail(self) -> None:
+        proc, data = self.fake.payload(env_extra={"FAKE_CHECK_CORE_EXIT": "1"})
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["ok"])
+        self.assertFalse(data["gates"]["core"]["ok"])
+        self.assertGreaterEqual(data["gates"]["core"]["errors"], 1)
+
+    def test_budget_positive_delta_fails_without_waiver_passes_with(self) -> None:
+        persona = self.fake.repo / "persona.md"
+        persona.write_text(persona.read_text() + "Extra growth line.\n")
+
+        proc, data = self.fake.payload()
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["budget"]["ok"])
+        self.assertGreater(data["gates"]["budget"]["delta_core_startup_bytes"], 0)
+
+        proc, data = self.fake.payload("--allow-budget-growth", "test waiver")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertTrue(data["gates"]["budget"]["ok"])
+        self.assertEqual(data["gates"]["budget"]["waiver"], "test waiver")
+
+    def test_budget_negative_delta_passes(self) -> None:
+        persona = self.fake.repo / "persona.md"
+        persona.write_text("P.\n")
+        proc, data = self.fake.payload()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertLess(data["gates"]["budget"]["delta_core_startup_bytes"], 0)
+
+    def test_budget_ceiling_enforced_even_with_waiver(self) -> None:
+        agents = self.fake.repo / "AGENTS.md"
+        agents.write_text(agents.read_text() + "x\n" * 12000)
+        proc, data = self.fake.payload("--allow-budget-growth", "test waiver")
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["budget"]["ok"])
+        self.assertTrue(
+            any("AGENTS.md" in v for v in data["gates"]["budget"]["violations"])
+        )
+
+    def test_adapter_warn_and_fail(self) -> None:
+        tool = self.fake.repo / "adapters" / "harnesses" / "tool.md"
+        tool.write_text("x" * 21000)
+        proc, data = self.fake.payload()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertTrue(data["gates"]["budget"]["warnings"])
+        self.assertTrue(data["gates"]["budget"]["ok"])
+
+        tool.write_text("x" * 25000)
+        proc, data = self.fake.payload("--allow-budget-growth", "w")
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["budget"]["ok"])
+
+    def make_live_vault(self) -> Path:
+        vault = Path(self._tmp.name) / "livevault"
+        (vault / "work").mkdir(parents=True)
+        (vault / "Laima").mkdir(parents=True)
+        (vault / "Laima" / "index.md").write_text("# Index\n")
+        for rel in ("persona.md", "user.md", "setup.md"):
+            (vault / "Laima" / rel).write_text("small\n")
+        return vault
+
+    def test_vault_live_needs_archive_warn_passes_unless_strict(self) -> None:
+        vault = self.make_live_vault()
+        (self.fake.repo / "check-vault-output.txt").write_text(
+            "WARN work/old.md: needs-archive \u2014 closed today\n"
+            "OK (0 errors, 1 warnings)\n"
+        )
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(data["gates"]["vault"]["mode"], "live")
+        self.assertEqual(data["gates"]["vault"]["needs_archive_warnings"], 1)
+        self.assertTrue(data["gates"]["vault"]["ok"])
+
+        proc, data = self.fake.payload("--vault", str(vault), "--vault-strict")
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["ok"])
+
+    def test_vault_live_non_archive_warn_and_error_fail(self) -> None:
+        vault = self.make_live_vault()
+        (self.fake.repo / "check-vault-output.txt").write_text(
+            "WARN work/x.md: unanswered-question \u2014 Q open\nOK (0 errors, 1 warnings)\n"
+        )
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(data["gates"]["vault"]["non_archive_warnings"], 1)
+
+        (self.fake.repo / "check-vault-output.txt").write_text(
+            "ERROR work/x.md: id-mismatch \u2014 bad\nFAIL (1 errors, 0 warnings)\n"
+        )
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(data["gates"]["vault"]["errors"], 1)
+
+    def test_vault_open_tasks_unreadable_and_ghost_id_fail(self) -> None:
+        vault = self.make_live_vault()
+        (vault / "work" / "2020-01-01-real.md").write_text("record\n")
+        (self.fake.repo / "check-vault-output.txt").write_text("OK (0 errors, 0 warnings)\n")
+        (self.fake.repo / "fake-open-tasks.txt").write_text(
+            "unreadable  work/bad.md  (empty file)\n"
+        )
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["open_tasks_ok"])
+
+        (self.fake.repo / "fake-open-tasks.txt").write_text("")
+        (self.fake.repo / "fake-open-tasks-needs-user.txt").write_text(
+            "2020-01-01-real\n2020-01-01-ghost\n"
+        )
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["open_tasks_ok"])
+        self.assertEqual(data["gates"]["vault"]["needs_user_count"], 2)
+
+    def test_vault_vacuous_output_fails_closed(self) -> None:
+        vault = self.make_live_vault()
+        (self.fake.repo / "check-vault-output.txt").write_text("no report\n")
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["ok"])
+        self.assertTrue(
+            any("summary" in f or "footer" in f for f in data["gates"]["vault"]["findings"]),
+            data["gates"]["vault"]["findings"],
+        )
+
+    def test_vault_footer_must_be_last_line_and_ok(self) -> None:
+        vault = self.make_live_vault()
+        control = self.fake.repo / "check-vault-output.txt"
+        control.write_text(
+            "OK (0 errors, 0 warnings)\nchecker stopped before vault walk\n"
+        )
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["ok"])
+
+        control.write_text("FAIL (0 errors, 0 warnings)\n")
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["ok"])
+        self.assertTrue(
+            any("status FAIL" in f for f in data["gates"]["vault"]["findings"]),
+            data["gates"]["vault"]["findings"],
+        )
+
+    def test_vault_missing_check_vault_fails(self) -> None:
+        vault = self.make_live_vault()
+        (self.fake.repo / ".agents/skills/wrap-up/scripts/check-vault").unlink()
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["ok"])
+        self.assertTrue(
+            any("missing" in f for f in data["gates"]["vault"]["findings"]),
+            data["gates"]["vault"]["findings"],
+        )
+
+    def test_vault_crashed_check_vault_fails_closed(self) -> None:
+        vault = self.make_live_vault()
+        crash = self.fake.repo / ".agents/skills/wrap-up/scripts/check-vault"
+        crash.write_text(
+            "#!/usr/bin/env python3\nraise RuntimeError('boom crash')\n"
+        )
+        crash.chmod(0o755)
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["ok"])
+        self.assertTrue(
+            any("exited" in f or "boom" in f for f in data["gates"]["vault"]["findings"]),
+            data["gates"]["vault"]["findings"],
+        )
+
+    def test_vault_rule_parsing_ignores_detail_text(self) -> None:
+        vault = self.make_live_vault()
+        (self.fake.repo / "check-vault-output.txt").write_text(
+            "WARN work/x.md: unanswered-question \u2014 mentions needs-archive here\n"
+            "OK (0 errors, 1 warnings)\n"
+        )
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 1)
+        gate = data["gates"]["vault"]
+        self.assertEqual(gate["non_archive_warnings"], 1)
+        self.assertEqual(gate["needs_archive_warnings"], 0)
+        self.assertFalse(gate["ok"])
+
+    def test_relative_paths_resolve_against_caller_cwd(self) -> None:
+        ext = Path(self._tmp.name) / "exttests"
+        ext.mkdir()
+        (ext / "test_ext.py").write_text(
+            "import unittest\nclass T(unittest.TestCase):\n"
+            "    def test_x(self):\n        self.assertTrue(True)\n"
+        )
+        env = os.environ.copy()
+        for key in list(env):
+            if key.startswith("LAIMA_EVAL_"):
+                del env[key]
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                "repo",
+                "--home",
+                "home",
+                "--base-ref",
+                "main",
+                "--extra-tests",
+                "exttests",
+                "--json",
+            ],
+            cwd=self._tmp.name,
+            text=True,
+            capture_output=True,
+            env=env,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertTrue(data["ok"], data["gates"]["tests"])
+
+    def test_extra_tests_missing_and_empty_fail(self) -> None:
+        proc, data = self.fake.payload(
+            "--extra-tests", str(Path(self._tmp.name) / "missing-tests")
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["tests"]["ok"])
+
+        empty = Path(self._tmp.name) / "empty-tests"
+        empty.mkdir()
+        proc, data = self.fake.payload("--extra-tests", str(empty))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["tests"]["ok"])
+
+    def test_extra_tests_passing_dir(self) -> None:
+        extra = Path(self._tmp.name) / "more-tests"
+        extra.mkdir()
+        (extra / "test_more.py").write_text(
+            "import unittest\nclass T(unittest.TestCase):\n"
+            "    def test_x(self):\n        self.assertEqual(1, 1)\n"
+        )
+        proc, data = self.fake.payload("--extra-tests", str(extra))
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertGreaterEqual(data["gates"]["tests"]["total_run"], 2)
+
+    def test_freehand_guard_anti_skip(self) -> None:
+        guard = Path(self._tmp.name) / "guard.py"
+        guard.write_text("# guard\n")
+        skip_file = self.fake.repo / "docs" / "testing" / "scripts" / "test_freehand_guard.py"
+        skip_file.write_text(
+            "import unittest\nclass T(unittest.TestCase):\n"
+            "    def test_skip(self):\n        self.skipTest('no guard')\n"
+        )
+        proc, data = self.fake.payload()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+
+        proc, data = self.fake.payload("--freehand-guard", str(guard))
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertFalse(data["gates"]["tests"]["ok"])
+
+
+class TriggerUnitTests(unittest.TestCase):
+    def test_clean_prompt_and_case_parsing(self) -> None:
+        mod = load_module()
+        text = (
+            "Should start the skill:\n\n"
+            '- "Do the thing." (hint that must not leak)\n'
+            "- Do a thing without quotes (note)\n"
+            '- "Close that tab." about a thing\n'
+            '- "Third." -> step 4 only.\n\n'
+            "Near misses, with what handles each:\n\n"
+            '- "Not this." \u2192 `other`.\n'
+            '- "Also not." \u2192 Answer workflow.\n'
+            '- Plain near miss \u2192 adapter.\n'
+        )
+        pos, neg, violations = mod.parse_cases_text(text, "alpha")
+        self.assertEqual(violations, [])
+        self.assertEqual(
+            [c["prompt"] for c in pos],
+            ["Do the thing.", "Do a thing without quotes", "Close that tab.", "Third."],
+        )
+        self.assertEqual(neg[0]["handler"], "`other`.")
+        self.assertEqual(neg[2]["prompt"], "Plain near miss")
+
+    def test_lint_counts_and_handler_required(self) -> None:
+        mod = load_module()
+        text = (
+            "Should start the skill:\n\n"
+            '- "One."\n- "Two."\n\n'
+            "Near misses, with what handles each:\n\n"
+            '- "Near one."\n'
+            '- "Near two." \u2192 `other`.\n'
+            '- "Near three." \u2192 `other`.\n'
+        )
+        _pos, _neg, violations = mod.parse_cases_text(text, "alpha")
+        self.assertTrue(any("positive" in v for v in violations), violations)
+        self.assertTrue(any("handler" in v for v in violations), violations)
+
+    def test_extract_predicted_fences(self) -> None:
+        mod = load_module()
+        self.assertEqual(mod.extract_predicted('```json\n{"skill": "alpha"}\n```'), "alpha")
+        self.assertEqual(mod.extract_predicted('{"skill": "none"}'), "none")
+        self.assertEqual(mod.extract_predicted("no json here"), "none")
+
+    def test_parse_check_vault_exact_rule(self) -> None:
+        mod = load_module()
+        errors, non_archive, needs_archive, unstructured = mod.parse_check_vault(
+            "WARN work/x.md: unanswered-question \u2014 mentions needs-archive\n"
+            "WARN work/old.md: needs-archive \u2014 closed today\n"
+            "ERROR work/y.md: id-mismatch \u2014 bad\n"
+            "OK (1 errors, 2 warnings)\n"
+        )
+        self.assertEqual((errors, non_archive, needs_archive), (1, 1, 1))
+        self.assertEqual(unstructured, 0)
+
+    def test_folded_and_literal_description_parsing(self) -> None:
+        mod = load_module()
+        folded = "---\nname: x\ndescription: >-\n  folded one\n  folded two\n---\nBody\n"
+        self.assertEqual(mod.parse_description(folded), "folded one folded two")
+        literal = "---\nname: x\ndescription: |-\n  line one\n  line two\n---\n"
+        self.assertEqual(mod.parse_description(literal), "line one line two")
+        plain_fold = "---\nname: x\ndescription: >\n  a b\n  c\n---\n"
+        self.assertEqual(mod.parse_description(plain_fold), "a b c")
+
+    def test_skills_table_bounded_by_next_heading_and_skill_column(self) -> None:
+        mod = load_module()
+        no_table = "## Skills\nNo table here\n## Other\n| Instruction | `hygiene` |\n"
+        self.assertEqual(mod.skills_table_section(no_table), "")
+        self.assertFalse(mod.skill_in_table("", "hygiene"))
+        wrong_column = (
+            "| When | Skill |\n|-|-|\n| `hygiene` tasks | `alpha` |\n"
+        )
+        self.assertFalse(mod.skill_in_table(wrong_column, "hygiene"))
+        self.assertTrue(mod.skill_in_table(wrong_column, "alpha"))
+        indented_heading = "## Skills\n\n  ## Other\n| When | Skill |\n|-|-|\n| x | `hygiene` |\n"
+        self.assertEqual(mod.skills_table_section(indented_heading), "")
+        self.assertFalse(mod.skill_in_table("", "hygiene"))
+        no_skill_header = "| When | Other |\n|-|-|\n| x | `hygiene` |\n"
+        self.assertFalse(mod.skill_in_table(no_skill_header, "hygiene"))
+
+    def test_skills_table_excludes_trailing_prose(self) -> None:
+        mod = load_module()
+        text = (
+            "# X\n\n## Skills\n\n| When | Skill |\n|-|-|\n| A | `alpha` |\n\n"
+            "Trailing prose mentioning `gamma` and `beta`.\n\n## Next\n\n| `delta` |\n"
+        )
+        section = mod.skills_table_section(text)
+        self.assertIn("`alpha`", section)
+        self.assertNotIn("gamma", section)
+        self.assertNotIn("beta", section)
+        self.assertNotIn("delta", section)
+        self.assertEqual(
+            mod.extract_redirect_target("see `beta` now", ["alpha", "beta"]), "beta"
+        )
+
+    def test_parse_suite_output(self) -> None:
+        mod = load_module()
+        parsed = mod.parse_suite_output("Ran 12 tests in 0.1s\nOK (skipped=2)\n")
+        self.assertEqual(parsed, {"run": 12, "skipped": 2, "failures": 0, "errors": 0})
+        parsed = mod.parse_suite_output(
+            "Ran 3 tests\nFAILED (failures=1, errors=1, skipped=1)\n"
+        )
+        self.assertEqual(parsed, {"run": 3, "skipped": 1, "failures": 1, "errors": 1})
+        self.assertTrue(
+            mod.suite_guard_skipped("test_x (test_freehand_guard.T.test_x) ... skipped 'no'\n")
+        )
+        self.assertFalse(mod.suite_guard_skipped("test_y (test_fake.T.test_y) ... skipped\n"))
+
+
+class StubHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):  # silence
+        pass
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) or b"{}"
+        server = self.server
+        if not hasattr(server, "seen"):
+            server.seen = []
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            body = {}
+        server.seen.append((self.path, body))
+        if not hasattr(server, "auth_seen"):
+            server.auth_seen = []
+        server.auth_seen.append(self.headers.get("Authorization"))
+        custom = getattr(server, "custom", None)
+        if custom is not None:
+            status, payload = custom(self.path, body)
+            data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if self.path.endswith("/chat/completions"):
+            if getattr(server, "responses_only", False):
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(b'{"error": "nope"}')
+                return
+            prompt = body["messages"][-1]["content"]
+            system = body["messages"][0]["content"]
+            pred = server.predict(prompt, system)
+            payload = {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
+        elif self.path.endswith("/responses"):
+            prompt = body.get("input", "")
+            system = body.get("instructions", "")
+            pred = server.predict(prompt, system)
+            payload = {
+                "output": [
+                    {"content": [{"type": "output_text", "text": json.dumps({"skill": pred})}]}
+                ]
+            }
+        else:
+            self.send_response(404)
+            self.end_headers()
+            return
+        data = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def default_predict(prompt: str, system: str) -> str:
+    first = prompt.split(" ", 1)[0]
+    if first in ("alpha", "beta", "authoring", "hygiene", "wrap-up"):
+        return first
+    return "none"
+
+
+class TriggerEvalTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.fake = FakeRepo(Path(self._tmp.name))
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), StubHandler)
+        self.server.daemon_threads = True
+        self.server.predict = default_predict
+        self.server.responses_only = False
+        self.server.custom = None
+        self.server.seen = []
+        self.server.auth_seen = []
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base_url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self._tmp.cleanup()
+
+    def run_triggers(self, *extra: str):
+        return self.fake.payload(
+            "--triggers",
+            "--triggers-api-base",
+            self.base_url,
+            "--triggers-model",
+            "test-model",
+            "--triggers-concurrency",
+            "2",
+            *extra,
+            env_extra={
+                "LAIMA_EVAL_API_KEY_ENV": "LAIMA_EVAL_TEST_KEY",
+                "LAIMA_EVAL_TEST_KEY": "test-key",
+            },
+        )
+
+    def test_triggers_chat_completions_pass(self) -> None:
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        trig = data["gates"]["triggers"]
+        self.assertTrue(trig["eval_run"])
+        self.assertEqual(trig["accuracy"], 1.0)
+        self.assertEqual(trig["misses"], [])
+        self.assertEqual(trig["protocol_errors"], 0)
+        chat_bodies = [b for p, b in self.server.seen if p.endswith("/chat/completions")]
+        self.assertTrue(chat_bodies)
+        self.assertEqual(chat_bodies[0].get("reasoning_effort"), "minimal")
+        self.assertEqual(chat_bodies[0].get("max_tokens"), 1024)
+
+    def test_triggers_responses_fallback(self) -> None:
+        self.server.responses_only = True
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(data["gates"]["triggers"]["accuracy"], 1.0)
+
+    def test_triggers_flake_defense_majority(self) -> None:
+        calls: Dict[str, int] = {}
+
+        def flaky(prompt: str, system: str) -> str:
+            calls[prompt] = calls.get(prompt, 0) + 1
+            if prompt == "alpha task one." and calls[prompt] == 1:
+                return "beta"
+            return default_predict(prompt, system)
+
+        self.server.predict = flaky
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(data["gates"]["triggers"]["accuracy"], 1.0)
+        self.assertEqual(calls.get("alpha task one."), 3)
+
+    def test_triggers_threshold_fail_and_misses(self) -> None:
+        self.server.predict = lambda prompt, system: "none"
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 1)
+        trig = data["gates"]["triggers"]
+        self.assertLess(trig["accuracy"], 0.95)
+        self.assertTrue(trig["misses"])
+        for miss in trig["misses"]:
+            for key in ("skill", "kind", "expected", "predicted", "prompt"):
+                self.assertIn(key, miss)
+
+    def test_http403_is_protocol_error_never_none(self) -> None:
+        self.server.custom = lambda path, body: (403, {"error": "forbidden"})
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 1)
+        trig = data["gates"]["triggers"]
+        self.assertGreaterEqual(trig["protocol_errors"], 1)
+        self.assertGreater(trig["invalid_attempts"], trig["protocol_errors"])
+        self.assertEqual(trig["accuracy"], 0.0)
+        for miss in trig["misses"]:
+            self.assertIsNone(miss["predicted"])
+            self.assertTrue(
+                any("403" in (a["error"] or "") for a in miss["attempts"]), miss
+            )
+
+    def test_malformed_json_is_protocol_error(self) -> None:
+        self.server.custom = lambda path, body: (200, b"not json at all")
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 1)
+        trig = data["gates"]["triggers"]
+        self.assertGreaterEqual(trig["protocol_errors"], 1)
+        self.assertEqual(trig["accuracy"], 0.0)
+
+    def test_length_null_then_incomplete_is_protocol_error(self) -> None:
+        def custom(path, body):
+            if path.endswith("/chat/completions"):
+                return 200, {
+                    "choices": [
+                        {"finish_reason": "length", "message": {"content": None}}
+                    ]
+                }
+            return 200, {"status": "incomplete", "output": []}
+
+        self.server.custom = custom
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 1)
+        trig = data["gates"]["triggers"]
+        self.assertGreaterEqual(trig["protocol_errors"], 1)
+        self.assertEqual(trig["accuracy"], 0.0)
+        self.assertTrue(
+            any(p.endswith("/responses") for p, _b in self.server.seen),
+            "length-truncated chat must fall back to /responses",
+        )
+
+    def test_out_of_catalog_label_is_protocol_error(self) -> None:
+        def custom(path, body):
+            return 200, {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps({"skill": "not-in-catalog"})
+                        }
+                    }
+                ]
+            }
+
+        self.server.custom = custom
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 1)
+        trig = data["gates"]["triggers"]
+        self.assertGreaterEqual(trig["protocol_errors"], 1)
+        self.assertEqual(trig["accuracy"], 0.0)
+
+    def test_real_none_is_valid_and_passes_near_misses(self) -> None:
+        def custom(path, body):
+            return 200, {
+                "choices": [
+                    {"message": {"content": json.dumps({"skill": "none"})}}
+                ]
+            }
+
+        self.server.custom = custom
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 1)  # positives fail, accuracy < 0.95
+        trig = data["gates"]["triggers"]
+        self.assertEqual(trig["protocol_errors"], 0)
+        self.assertTrue(trig["misses"])
+        self.assertTrue(all(m["kind"] == "positive" for m in trig["misses"]))
+
+    def test_reasoning_effort_400_retries_without_field(self) -> None:
+        def custom(path, body):
+            if "reasoning_effort" in body:
+                return 400, {"error": "unknown field reasoning_effort"}
+            prompt = body["messages"][-1]["content"]
+            return 200, {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {"skill": default_predict(prompt, "")}
+                            )
+                        }
+                    }
+                ]
+            }
+
+        self.server.custom = custom
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(data["gates"]["triggers"]["accuracy"], 1.0)
+
+    def test_omitted_api_key_env_works_unauthenticated(self) -> None:
+        proc, data = self.fake.payload(
+            "--triggers",
+            "--triggers-api-base",
+            self.base_url,
+            "--triggers-model",
+            "test-model",
+            "--triggers-concurrency",
+            "2",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(data["gates"]["triggers"]["accuracy"], 1.0)
+        self.assertTrue(self.server.auth_seen)
+        self.assertTrue(all(a is None for a in self.server.auth_seen))
+
+    def test_named_missing_api_key_env_exits_2(self) -> None:
+        proc = self.fake.run_eval(
+            "--triggers",
+            "--triggers-api-base",
+            self.base_url,
+            "--triggers-model",
+            "test-model",
+            "--triggers-api-key-env",
+            "LAIMA_EVAL_UNSET_VAR_XYZ",
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+
+    def test_flake_vote_on_pass_condition_unit(self) -> None:
+        mod = load_module()
+        seq = ["hygiene", "authoring", "none"]
+        calls: List[str] = []
+
+        def predict(prompt: str, system: str) -> str:
+            label = seq[len(calls) % len(seq)]
+            calls.append(label)
+            return label
+
+        self.server.predict = predict
+        case = {
+            "skill": "hygiene",
+            "kind": "near-miss",
+            "prompt": "hygiene near thing",
+            "handler": "`authoring`",
+        }
+        records = mod.score_cases(
+            [case], "system", self.base_url, "test-model", "k", 1,
+            {"none", "hygiene", "authoring"}, "minimal",
+        )
+        record = records[mod.case_id(case)]
+        self.assertTrue(record["passed"])
+        self.assertEqual(record["predicted"], "authoring")
+        self.assertEqual(
+            [a["predicted"] for a in record["attempts"]],
+            ["hygiene", "authoring", "none"],
+        )
+        accuracy, misses, redirects = mod.evaluate_predictions(
+            [case], records, ["hygiene", "authoring"]
+        )
+        self.assertEqual(accuracy, 1.0)
+        self.assertEqual(misses, [])
+        self.assertEqual(redirects, [])
+
+    def test_flake_vote_in_base_compare(self) -> None:
+        cases_path = (
+            self.fake.repo / ".agents" / "skills" / "hygiene" / "cases.md"
+        )
+        cases_path.write_text(
+            cases_path.read_text().replace(
+                '"other near one"', '"hygiene near special"', 1
+            )
+        )
+        seq = ["hygiene", "authoring", "none"]
+        counts: Dict[str, int] = {}
+
+        def predict(prompt: str, system: str) -> str:
+            if prompt.startswith("hygiene near special"):
+                n = counts.get(prompt, 0)
+                counts[prompt] = n + 1
+                return seq[n % len(seq)]
+            return default_predict(prompt, system)
+
+        self.server.predict = predict
+        proc, data = self.run_triggers("--triggers-base-compare")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        trig = data["gates"]["triggers"]
+        self.assertEqual(trig["base_accuracy"], 1.0)
+        retried = [
+            r for r in trig["retried_cases"] if r["prompt"] == "hygiene near special"
+        ]
+        self.assertTrue(retried, trig["retried_cases"])
+        self.assertEqual(
+            [a["predicted"] for a in retried[0]["attempts"]],
+            ["hygiene", "authoring", "none"],
+        )
+        self.assertTrue(retried[0]["passed"])
+
+    def test_invalid_envelopes_and_truncated_replies_are_protocol_errors(self) -> None:
+        cases = {
+            "truncated json": (
+                200,
+                {"choices": [{"message": {"content": '{"skill":"none"'}}]},
+            ),
+            "finish length parseable": (
+                200,
+                {
+                    "choices": [
+                        {
+                            "finish_reason": "length",
+                            "message": {"content": '{"skill":"none"}'},
+                        }
+                    ]
+                },
+            ),
+            "finish content_filter": (
+                200,
+                {
+                    "choices": [
+                        {
+                            "finish_reason": "content_filter",
+                            "message": {"content": '{"skill":"none"}'},
+                        }
+                    ]
+                },
+            ),
+            "body list": (200, []),
+            "choices true": (200, {"choices": True}),
+        }
+        for label, response in cases.items():
+            with self.subTest(label=label):
+                self.server.custom = lambda path, body, r=response: r
+                proc, data = self.run_triggers()
+                self.assertEqual(proc.returncode, 1, proc.stdout)
+                trig = data["gates"]["triggers"]
+                self.assertGreaterEqual(trig["protocol_errors"], 1, label)
+                self.assertEqual(trig["accuracy"], 0.0, label)
+
+    def test_split_vote_is_unsettled_protocol_error(self) -> None:
+        mod = load_module()
+        state = {"n": 0}
+
+        def custom(path, body):
+            state["n"] += 1
+            if state["n"] == 1:
+                return 403, {"error": "forbidden"}
+            label = ["none", "hygiene"][state["n"] - 2]
+            return 200, {
+                "choices": [
+                    {"message": {"content": json.dumps({"skill": label})}}
+                ]
+            }
+
+        self.server.custom = custom
+        case = {
+            "skill": "hygiene",
+            "kind": "near-miss",
+            "prompt": "split vote thing",
+            "handler": "`authoring`",
+        }
+        records = mod.score_cases(
+            [case], "system", self.base_url, "test-model", "k", 1,
+            {"none", "hygiene", "authoring"}, "minimal",
+        )
+        record = records[mod.case_id(case)]
+        self.assertFalse(record["passed"])
+        self.assertTrue(record["protocol_error"])
+        self.assertIsNotNone(record["error"])
+        self.assertEqual(record["invalid_attempts"], 1)
+        self.assertEqual(
+            [a["predicted"] for a in record["attempts"]],
+            [None, "none", "hygiene"],
+        )
+
+    def test_recovered_transient_failure_passes_gate(self) -> None:
+        lock = threading.Lock()
+        state = {"first": True}
+
+        def custom(path, body):
+            with lock:
+                if state["first"]:
+                    state["first"] = False
+                    return 500, {"error": "transient"}
+            prompt = body["messages"][-1]["content"]
+            return 200, {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {"skill": default_predict(prompt, "")}
+                            )
+                        }
+                    }
+                ]
+            }
+
+        self.server.custom = custom
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        trig = data["gates"]["triggers"]
+        self.assertEqual(trig["protocol_errors"], 0)
+        self.assertEqual(trig["invalid_attempts"], 1)
+
+    def test_responses_malformed_output_envelope_is_protocol_error(self) -> None:
+        for bad_output in (True, 42):
+            with self.subTest(output=bad_output):
+                def custom(path, body, bad=bad_output):
+                    if path.endswith("/chat/completions"):
+                        return 404, {"error": "no chat here"}
+                    return 200, {"status": "completed", "output": bad}
+
+                self.server.custom = custom
+                proc, data = self.run_triggers()
+                self.assertEqual(proc.returncode, 1, proc.stdout)
+                trig = data["gates"]["triggers"]
+                self.assertGreaterEqual(trig["protocol_errors"], 1)
+                self.assertEqual(trig["accuracy"], 0.0)
+
+    def test_triggers_base_compare_regression(self) -> None:
+        # Passes when base and current agree.
+        proc, data = self.run_triggers("--triggers-base-compare")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(data["gates"]["triggers"].get("base_accuracy"), 1.0)
+
+        # Current descriptions carry a marker; stub predicts wrong only then.
+        skill_md = self.fake.repo / ".agents" / "skills" / "alpha" / "SKILL.md"
+        skill_md.write_text(
+            skill_md.read_text().replace("alpha tasks.", "alpha tasks. CURRENTMARKER")
+        )
+
+        def marker_predict(prompt: str, system: str) -> str:
+            if "CURRENTMARKER" in system and prompt.startswith("alpha"):
+                return "beta"
+            return default_predict(prompt, system)
+
+        self.server.predict = marker_predict
+        proc, data = self.run_triggers("--triggers-base-compare", "--allow-budget-growth", "w")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        trig = data["gates"]["triggers"]
+        self.assertEqual(trig["base_accuracy"], 1.0)
+        self.assertLess(trig["accuracy"], 1.0)
+        self.assertTrue(trig["regressions"])
+
+
+if __name__ == "__main__":
+    unittest.main()

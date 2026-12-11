@@ -1,0 +1,282 @@
+"""Subprocess tests for .agents/skills/wrap-up/scripts/open-tasks."""
+
+from __future__ import annotations
+
+import subprocess
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Dict, List, Optional
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "scripts" / "open-tasks"
+
+
+def stamp(moment: datetime) -> str:
+    return moment.strftime("%Y-%m-%d %H:%M")
+
+
+class OpenTasksTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.work = Path(self._tmp.name) / "work"
+        self.work.mkdir()
+        self.now = datetime.now().replace(second=0, microsecond=0)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write_record(
+        self,
+        task_id: str,
+        fields: Optional[Dict[str, str]] = None,
+        body: str = "",
+        raw: Optional[str] = None,
+    ) -> Path:
+        path = self.work / f"{task_id}.md"
+        if raw is not None:
+            path.write_text(raw, encoding="utf-8")
+            return path
+        merged: Dict[str, str] = {
+            "id": task_id,
+            "project": "demo",
+            "workflow": "build",
+            "opened": stamp(self.now - timedelta(days=3)),
+            "not_before": "",
+            "due": "",
+            "waiting_on": "",
+            "needs_user": "",
+            "closed": "",
+            "outcome": "",
+            "worktree": "",
+            "sessions": "[]",
+        }
+        if fields:
+            merged.update(fields)
+        lines = ["---"] + [f"{key}: {value}" for key, value in merged.items()] + ["---", body]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
+    def run_open(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([str(SCRIPT), *args], text=True, capture_output=True)
+
+    def default_lines(self) -> List[str]:
+        proc = self.run_open(str(self.work))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return [ln for ln in proc.stdout.splitlines() if ln.strip()]
+
+    def test_empty_dir_message(self) -> None:
+        proc = self.run_open(str(self.work))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(f"no task records in {self.work}", proc.stdout)
+
+    def test_default_scan_ranking(self) -> None:
+        today = self.now.strftime("%Y-%m-%d")
+        yesterday = stamp(self.now - timedelta(days=1))
+        tomorrow_stamp = stamp(self.now + timedelta(days=1))
+        self.write_record("2020-01-01-later", {"not_before": tomorrow_stamp})
+        self.write_record("2020-01-02-waiting", {"waiting_on": "the builder"})
+        self.write_record(
+            "2020-01-03-arrived", {"not_before": stamp(self.now.replace(hour=0, minute=0))}
+        )
+        self.write_record("2020-01-04-open")
+        self.write_record("2020-01-05-duetoday", {"due": today})
+        self.write_record("2020-01-06-overdue", {"due": yesterday})
+        self.write_record(
+            "2020-01-07-closed",
+            {"due": yesterday, "closed": stamp(self.now), "outcome": "delivered"},
+        )
+
+        lines = self.default_lines()
+
+        ids = [ln.split()[1] for ln in lines]
+        self.assertEqual(
+            ids,
+            [
+                "2020-01-06-overdue",
+                "2020-01-05-duetoday",
+                "2020-01-03-arrived",
+                "2020-01-04-open",
+                "2020-01-02-waiting",
+                "2020-01-01-later",
+            ],
+        )
+        states = [ln.split()[0] for ln in lines]
+        self.assertEqual(
+            states, ["overdue", "due-today", "arrived", "open", "waiting", "later"]
+        )
+        self.assertNotIn("closed", proc_text(lines))
+
+    def test_needs_user_ordering_and_exclusions(self) -> None:
+        future = stamp(self.now + timedelta(days=2))
+        self.write_record(
+            "2020-02-01-due-later",
+            {"needs_user": stamp(self.now), "due": stamp(self.now + timedelta(days=5))},
+        )
+        self.write_record(
+            "2020-02-02-due-soon",
+            {"needs_user": stamp(self.now), "due": stamp(self.now + timedelta(days=1))},
+        )
+        self.write_record(
+            "2020-02-03-nodue-old",
+            {"needs_user": stamp(self.now - timedelta(days=2))},
+        )
+        self.write_record(
+            "2020-02-04-nodue-new",
+            {"needs_user": stamp(self.now - timedelta(days=1))},
+        )
+        self.write_record(
+            "2020-02-05-closed",
+            {
+                "needs_user": stamp(self.now - timedelta(days=3)),
+                "closed": stamp(self.now),
+                "outcome": "answered",
+            },
+        )
+        self.write_record(
+            "2020-02-06-future",
+            {"needs_user": stamp(self.now - timedelta(days=3)), "not_before": future},
+        )
+        self.write_record(
+            "2020-02-07-parked",
+            {"needs_user": stamp(self.now - timedelta(days=3))},
+            body="## Follow-ups\nparked: later\n",
+        )
+        self.write_record(
+            "2020-02-08-parked-bullet",
+            {"needs_user": stamp(self.now - timedelta(days=3))},
+            body="## Follow-ups\n- parked: later\n",
+        )
+
+        proc = self.run_open("--needs-user", str(self.work))
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(
+            [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()],
+            [
+                "2020-02-02-due-soon",
+                "2020-02-01-due-later",
+                "2020-02-03-nodue-old",
+                "2020-02-04-nodue-new",
+            ],
+        )
+
+    def test_parked_only_under_followups_heading(self) -> None:
+        asked = stamp(self.now - timedelta(days=1))
+        self.write_record(
+            "2020-03-01-fenced",
+            {"needs_user": asked},
+            body="## Follow-ups\n```\nparked: not real\n```\n",
+        )
+        self.write_record(
+            "2020-03-02-commented",
+            {"needs_user": asked},
+            body="## Follow-ups\n<!-- parked: not real -->\n",
+        )
+        self.write_record(
+            "2020-03-03-other-heading",
+            {"needs_user": asked},
+            body="## Notes\nparked: not real\n",
+        )
+        self.write_record(
+            "2020-03-04-then-other",
+            {"needs_user": asked},
+            body="## Follow-ups\nSome text.\n## Notes\nparked: not real\n",
+        )
+
+        proc = self.run_open("--needs-user", str(self.work))
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        got = {ln.strip() for ln in proc.stdout.splitlines() if ln.strip()}
+        self.assertEqual(
+            got,
+            {
+                "2020-03-01-fenced",
+                "2020-03-02-commented",
+                "2020-03-03-other-heading",
+                "2020-03-04-then-other",
+            },
+        )
+
+    def test_frontmatter_quotes_nulls_and_comments(self) -> None:
+        yesterday = (self.now - timedelta(days=1)).strftime("%Y-%m-%d")
+        self.write_record(
+            "2020-04-01-nulls",
+            {"waiting_on": "null", "due": "~", "not_before": '""'},
+        )
+        self.write_record(
+            "2020-04-02-quoted-wait",
+            {"waiting_on": '"pull request #12"'},
+        )
+        self.write_record(
+            "2020-04-03-trailing-comment",
+            {"waiting_on": "the builder  # note"},
+        )
+        self.write_record(
+            "2020-04-04-hash-value",
+            {"waiting_on": "pull request #12"},
+        )
+        self.write_record(
+            "2020-04-05-due-comment",
+            {"due": f"{yesterday} # past due"},
+        )
+        self.write_record(
+            "2020-04-06-single-quoted",
+            {"waiting_on": "'the reviewer'"},
+        )
+
+        lines = self.default_lines()
+        by_id = {}
+        for ln in lines:
+            parts = ln.split(None, 2)
+            by_id[parts[1]] = ln
+
+        self.assertIn("open", by_id["2020-04-01-nulls"])
+        self.assertNotIn("waiting on", by_id["2020-04-01-nulls"])
+        self.assertIn("waiting on pull request #12", by_id["2020-04-02-quoted-wait"])
+        self.assertIn("waiting on the builder", by_id["2020-04-03-trailing-comment"])
+        self.assertNotIn("# note", by_id["2020-04-03-trailing-comment"])
+        self.assertIn("waiting on pull request #12", by_id["2020-04-04-hash-value"])
+        self.assertTrue(by_id["2020-04-05-due-comment"].startswith("overdue"))
+        self.assertNotIn("# past due", by_id["2020-04-05-due-comment"])
+        self.assertIn("waiting on the reviewer", by_id["2020-04-06-single-quoted"])
+
+    def test_unreadable_records(self) -> None:
+        (self.work / "2020-05-01-empty.md").write_text("", encoding="utf-8")
+        (self.work / "2020-05-02-no-frontmatter.md").write_text(
+            "# Title\n\nNo frontmatter.\n", encoding="utf-8"
+        )
+        self.write_record("2020-05-03-good", {"needs_user": stamp(self.now)})
+
+        proc = self.run_open(str(self.work))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("unreadable", proc.stdout)
+        self.assertIn("empty file", proc.stdout)
+        self.assertIn("no frontmatter", proc.stdout)
+        self.assertIn("2020-05-03-good", proc.stdout)
+
+        proc2 = self.run_open("--needs-user", str(self.work))
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        self.assertEqual(
+            [ln.strip() for ln in proc2.stdout.splitlines() if ln.strip()],
+            ["2020-05-03-good"],
+        )
+        self.assertNotIn("unreadable", proc2.stdout)
+
+    def test_extra_args_exit_2(self) -> None:
+        proc = self.run_open(str(self.work), str(self.work))
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("Usage", proc.stderr)
+
+    def test_missing_dir_nonzero(self) -> None:
+        proc = self.run_open(str(self.work / "nope"))
+        self.assertNotEqual(proc.returncode, 0)
+
+
+def proc_text(lines: List[str]) -> str:
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    unittest.main()
