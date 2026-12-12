@@ -17,10 +17,12 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
 ```
 
 - `-i` starts interactively with that first turn (`-p` exits after one answer).
-- In a folder missing from `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json` (§ Gotchas), omit `-i` and
-  its prompt: a first turn with `-i` runs behind an unanswered trust prompt. Answer the trust prompt (`AGENTS.md`
-  § Authority), wait until `idle`, then send `Read <brief-file> and carry it out.` (multiplexer adapter § Message a
-  session).
+- In a folder missing from `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json` (§ Gotchas): when
+  `AGENTS.md` § Authority authorizes trusting that folder (a task folder you created, a registered project folder or
+  its worktree), pre-add its exact path to `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json` before
+  launching so `-i` starts immediately with zero trust prompt. Otherwise omit `-i` and its prompt: a first turn with
+  `-i` runs behind an unanswered trust prompt — answer it (`AGENTS.md` § Authority), wait until `idle`, then send
+  `Read <brief-file> and carry it out.` (multiplexer adapter § Message a session).
 - Bypass mode is the worker default. Without it, `agy` uses the user's default mode (`auto` where allowed, which may
   stop for permissions *(read, not run)*). `--mode plan` is unused: an open issue reports it executes too *(read, not
   run)*.
