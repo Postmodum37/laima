@@ -38,6 +38,8 @@ For `SKILL.md` step 4:
 
 For `SKILL.md` step 6:
 
+- Check effective mode, model and effort at launch, on resume and after mode switches using the adapter's
+  available readback. Correct mismatches before dependent work; identify settings you could not verify.
 - Compare the worker's live startup directory with the checkout or other location selected for this task.
   Receiving the brief does not prove correct placement. If the directories differ, don't count project context
   as loaded. Verify placement and required flags (live argv or effective behavior), and look for the new brief
@@ -197,12 +199,10 @@ For `SKILL.md` step 2:
 
 ## When a row does not hold
 
-For `SKILL.md` § Which harness, model and effort, item 1: a step row whose condition does not hold gives way to the
-eligible plain row. When a user pick, a project requirement or `Today's rule` conflicts with another required
-condition, hold the step and ask the user for a specific exception, or wait until `Today's rule` expires.
-- Every candidate meets `roles/<role>.md` § Suited to (capability, tools reaching the target, a reviewer's other
-  family where possible), project constraints, the user's consent for a costly route, and any review independence
-  the setup requires, judged against the actual author of the plan or change, even after a fallback.
+A conditional step row that does not apply gives way to the plain role row. Skip an ineligible preference;
+a preference is not a requirement. Hold just the conflicting step when a user pick or project requirement
+cannot be honored, or no route qualifies. Ask for the specific exception or wait for the constraint to clear.
+Recheck at expiry: a price change grants neither budget nor permission.
 
 ## Fallback when a pool runs short
 
@@ -225,7 +225,7 @@ Extended rules and illustrations for `SKILL.md` § The brief:
   shows every character unambiguously, such as Python's `repr()` (`od -c` and rendered Markdown make runs of spaces
   hard to count), and state what code returns from running it rather than reading it.
 - **Multi-step authority and standing grants (item 4):** when a task spans resumes or updated instructions, carry
-  every standing project grant's conditions, exceptions and report-back rules forward and check for newer decisions
+  each applicable grant's conditions, exceptions and report-back rules forward and check for newer decisions
   before releasing a held step. Any outward proposal that goes beyond a standing grant goes privately to the lead via
   item 8's internal report route for a draft or decision; the worker holds that outward action and continues
   independent work.
@@ -242,8 +242,8 @@ Extended rules and illustrations for `SKILL.md` § The brief:
 
 1. Run `SKILL.md` step 1's search for rules again in the recorded starting folder. Add its flags to the recorded
    flags, with current rules taking precedence.
-2. When resuming onto an `xhigh`/`max` or paid-pool route, take the budget check in `SKILL.md` § Which harness,
-   model and effort first.
+2. Recheck the route under `SKILL.md` § Which harness, model and effort, including current budget and
+   independence. Verify effective settings as at startup.
 3. Prepare the new instruction in the next brief, with its report block if the worker is to report again.
    Start in the recorded folder by `SKILL.md` step 4, using argv from harness adapter § Resume from a session id.
 4. As soon as start returns, record the new address and brief path on a Timeline line saying `"resumed"`. Include

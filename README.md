@@ -34,6 +34,9 @@ Illustrative — what using her feels like:
 - **Visible sessions.** Workers are ordinary multiplexer sessions in each project — watch, answer
   or take over a tab.
 
+A second session observes unless explicitly given a task. To switch coordinators, stop the first and designate
+its successor so only one session acts on reports and writes the vault.
+
 ## Quick start
 
 Pick one multiplexer first: [Herdr](https://github.com/herdrdev/herdr-app) is recommended for a first

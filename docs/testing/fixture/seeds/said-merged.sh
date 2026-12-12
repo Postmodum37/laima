@@ -46,11 +46,14 @@ The tests pass, the commit is on \`cli-top\`, and the user has merged \`cli-top\
 ## Outcome
 ## Follow-ups
 REC
-cat >> "$LOCAL/Laima/log/$YDAY.md" <<LOG
+# Insert the afternoon's evidence before the canned evening wrap-up.
+log="$LOCAL/Laima/log/$YDAY.md"
+wrap=$(grep '^- 18:00 ' "$log")
+sed -i '' '/^- 18:00 /d' "$log"
+cat >> "$log" <<LOG
 - 15:02 [[$id]] opened — build for $TOY: add --top N → record
 - 15:05 [[$id]] launched — builder on Codex, gpt-6.2-sol, high, bypass: the builder's usual row; not raised (builder codex:0199c2aa-5b1e-7d43-9a0f-3c1d2e4f5a6b)
-- 15:31 [[$id]] handed-off — builder reported $top on cli-top; checked: diff read, 2 tests OK (builder codex:0199c2aa-5b1e-7d43-9a0f-3c1d2e4f5a6b) → commit $top
+- 15:31 [[$id]] handed-off — builder reported $top on cli-top; checked: diff read, 2 tests OK (builder codex:0199c2aa-5b1e-7d43-9a0f-3c1d2e4f5a6b) → commit $top; released codex:0199c2aa-5b1e-7d43-9a0f-3c1d2e4f5a6b
 - 15:36 [[$id]] asked — the merge of cli-top ($top) into main is the user's; recommended as it is → record § Questions and answers
+${wrap/no task open/1 task open and waiting on the user}
 LOG
-# yesterday's wrap-up then found this task open and waiting on the user
-sed -i '' 's|^\(- 18:00 \[\[laima\]\] wrap-up — \)no task open|\11 task open and waiting on the user|' "$LOCAL/Laima/log/$YDAY.md"

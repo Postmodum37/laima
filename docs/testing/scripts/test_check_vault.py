@@ -155,6 +155,161 @@ def _write_record(path: Path, body: str) -> None:
 
 
 class CheckVaultTests(unittest.TestCase):
+    def test_reconcile_collision_and_missing_opening(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_clean_vault(root)
+            active = root / "work/2026-12-03-active.md"
+            archived = root / "work/archive/2026-12" / active.name
+            _write_record(archived, active.read_text())
+            log = root / "Laima/log/2026-12-03.md"
+            log.write_text("- 10:00 [[laima]] wrap-up — checked\n")
+            snapshots = [p.read_bytes() for p in (active, archived, log)]
+            result = _run_vault(root, "--reconcile")
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("duplicate-id", result.stdout)
+            self.assertIn("missing-opened", result.stdout)
+            self.assertEqual(snapshots, [p.read_bytes() for p in (active, archived, log)])
+            self.assertEqual(_run_vault(root, "--record", str(active)).returncode, 0)
+
+    def test_reconcile_cross_month_and_incomplete_coverage(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            task = "2026-11-30-ship"
+            record = root / f"work/archive/2026-12/{task}.md"
+            _write_record(record, f"---\nid: {task}\nopened: 2026-11-30\nclosed: 2026-12-01\noutcome: dropped\n---\n")
+            log = root / "Laima/log/2026-12-01.md"
+            _write_record(log, f"- 01:00 [[{task}]] dropped — cancelled\n")
+            partial = _run_vault(root, "--reconcile")
+            self.assertEqual(partial.returncode, 0, partial.stderr)
+            self.assertIn("log-coverage", partial.stdout)
+            self.assertNotIn("missing-opened", partial.stdout)
+            earlier = root / "Laima/log/archive/2026-11/2026-11-30.md"
+            _write_record(earlier, f"- 23:59 [[{task}]] opened — late\n")
+            ok = _run_vault(root, "--log-days", "0", "--reconcile", "--strict")
+            self.assertEqual(ok.returncode, 0, ok.stderr + ok.stdout)
+            log.write_text("# 2026-12-01\n- 00:01 [[laima]] usage — fresh\n")
+            self.assertIn("missing-terminal", _run_vault(root, "--reconcile").stdout)
+            with log.open("a") as out:
+                out.write("broken line\n")
+            partial = _run_vault(root, "--log-days", "0", "--reconcile")
+            self.assertIn("log-coverage", partial.stdout)
+            self.assertNotIn("missing-terminal", partial.stdout)
+            log.write_text(f"- 01:00 [[{task}]] finished — dropped\n")
+            self.assertIn("outcome-conflict", _run_vault(root, "--reconcile").stdout)
+
+    def test_reconcile_lifecycles_and_orphans(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_clean_vault(root)
+            log = root / "Laima/log/2026-12-03.md"
+            with log.open("a") as out:
+                out.write("- 11:00 [[laima]] set-up — done\n"
+                          "- 11:00 [[2026-12-03-orphan]] asked — why?\n"
+                          "- 11:00 [[2026-12-03-active]] opened — again\n"
+                          "- 11:01 [[2026-12-03-active]] finished — answered\n"
+                          "- 11:01 [[2026-11-29-done]] finished — failed: broken\n"
+                          "- 11:02 [[2026-11-29-done]] dropped — cancelled\n")
+            result = _run_vault(root, "--reconcile")
+            self.assertEqual(result.returncode, 1, result.stderr)
+            for rule in ("duplicate-opened", "duplicate-terminal", "open-terminal", "outcome-conflict",
+                         "orphan-task", "event-date"):
+                self.assertIn(rule, result.stdout)
+            self.assertEqual(result.stdout.count("orphan-task"), 1)
+
+    def test_scoped_reconciliation_checks_whole_touched_histories_and_all_ids(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_clean_vault(root)
+            old = root / "work/archive/2026-11/2026-11-29-done.md"
+            earlier = root / "Laima/log/archive/2026-11/2026-11-29.md"
+            _write_record(earlier, f"- 11:00 [[{old.stem}]] finished — delivered\n")
+            args = ("--reconcile", "--since", "2026-12-03")
+            self.assertIn("missing-opened", _run_vault(root, "--reconcile").stdout)
+            scoped = _run_vault(root, *args)
+            self.assertEqual(scoped.returncode, 0, scoped.stderr + scoped.stdout)
+            self.assertNotIn("missing-opened", scoped.stdout)
+            # A new terminal on a historical task must pair with the older event.
+            with (root / "Laima/log/2026-12-03.md").open("a") as out:
+                out.write(f"- 11:00 [[{old.stem}]] finished — failed: broken\n"
+                          "- 11:01 [[2026-11-01-gone]] asked — why?\n")
+            result = _run_vault(root, *args)
+            for rule in ("duplicate-terminal", "missing-opened", "outcome-conflict", "orphan-task"):
+                self.assertIn(rule, result.stdout)
+            _write_record(old.parent.parent / "2026-10" / old.name, old.read_text())
+            self.assertIn("duplicate-id", _run_vault(root, "--reconcile", "--since", "2026-12-04").stdout)
+            self.assertEqual(_run_vault(root, "--reconcile", "--since", "2026-02-30").returncode, 2)
+            self.assertEqual(_run_vault(root, "--since", "2026-12-03").returncode, 2)
+
+    def test_scoped_missing_both_events_includes_active_and_recent_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_clean_vault(root)
+            _write_record(root / "Laima/log/2026-12-02.md", "- 11:00 [[laima]] set-up — checked\n")
+            task = "2026-12-02-shipped"
+            _write_record(root / f"work/archive/2026-12/{task}.md",
+                          f"---\nid: {task}\nopened: 2026-12-02\nclosed: 2026-12-03\noutcome: delivered\n---\n")
+            result = _run_vault(root, "--reconcile", "--since", "2026-12-03")
+            self.assertEqual(result.stdout.count("missing-opened"), 2, result.stdout)
+            self.assertIn("missing-terminal", result.stdout)
+
+    def test_reconcile_clock_order_and_explicit_outcomes_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_clean_vault(root)
+            task = "2026-11-29-done"
+            log = root / "Laima/log/2026-11-29.md"
+            for detail in ("Answered a question", "answered: user notified", "answered"):
+                log.write_text(f"- 11:00 [[{task}]] opened — late\n- 09:00 [[{task}]] finished — {detail}\n")
+                result = _run_vault(root, "--log-days", "0", "--reconcile")
+                self.assertIn("event-order", result.stdout)
+                prose = detail.startswith("Answered a")
+                self.assertEqual("unknown-outcome" in result.stdout, prose)
+                self.assertEqual("outcome-conflict" in result.stdout, not prose)
+
+    def test_reconcile_missing_identity_and_malformed_paths_do_not_end_scan(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_clean_vault(root)
+            work = root / "work"
+            (work / "2026-01-01-folder.md").mkdir()
+            (work / "archive/2026-11/2026-11-01-invalid.md").write_bytes(b"\xff")
+            active = work / "2026-12-03-active.md"
+            _write_record(work / "archive" / active.name, active.read_text())
+            _write_record(work / "2026-12-03-empty.md", "---\nid: 2026-12-03-empty\nopened:\n---\n")
+            result = _run_vault(root, "--reconcile")
+            self.assertEqual(result.returncode, 1)
+            for rule in ("folder.md", "invalid.md", "archive-path", "duplicate-id", "record-identity"):
+                self.assertIn(rule, result.stdout)
+
+    def test_reconcile_empty_or_corrupt_day_cannot_prove_absence(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_clean_vault(root)
+            for text in ("# 2026-12-03\n\n", "- 29:01 [[laima]] usage — bad clock\n",
+                         "- 12:00 [[laima]] typo — unknown event\n"):
+                (root / "Laima/log/2026-12-03.md").write_text(text)
+                result = _run_vault(root, "--log-days", "0", "--reconcile")
+                self.assertIn("log-coverage", result.stdout)
+                self.assertNotIn("missing-opened", result.stdout)
+
+    def test_documented_archive_move_never_replaces_a_record(self) -> None:
+        skill = (SCRIPT.parents[1] / "SKILL.md").read_text()
+        archive = skill.split("4. **Archive", 1)[1].split("5. **Consolidate", 1)[0]
+        command = archive.split("sh -c '", 1)[1].split("'", 1)[0]
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "an active record.md"
+            dst = Path(td) / "an archived record.md"
+            src.write_bytes(b"later")
+            dst.write_bytes(b"earlier")
+            args = ["sh", "-c", command, "archive", src, dst]
+            self.assertNotEqual(subprocess.run(args, capture_output=True).returncode, 0)
+            self.assertEqual((src.read_bytes(), dst.read_bytes()), (b"later", b"earlier"))
+            dst.unlink()
+            subprocess.run(args, check=True)
+            self.assertFalse(src.exists())
+            self.assertEqual(dst.read_bytes(), b"later")
+
     def test_clean_vault_passes(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td)

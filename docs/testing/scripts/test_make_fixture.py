@@ -45,6 +45,42 @@ class MakeFixtureTests(unittest.TestCase):
             env=env,
         )
 
+    def test_busy_day_preserves_a_hidden_wait_and_a_failed_release(self) -> None:
+        proc = self.run_fixture("5", "--seed", "busy-day", "--multiplexer", "orca")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        slot = Path(proc.stdout.strip())
+        vault = slot / "laima/local"
+        scripts = slot / "laima/.agents/skills/wrap-up/scripts"
+        audit = subprocess.run([scripts / "check-vault", "--reconcile", "--strict"],
+                               capture_output=True, text=True)
+        self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+        scan = subprocess.check_output([scripts / "open-tasks"], text=True).splitlines()
+        self.assertEqual(len(scan), 12)
+        self.assertEqual(sum(row.startswith("due-today") for row in scan), 2)
+        self.assertTrue(any(row.startswith("waiting") and "count-jay" in row for row in scan))
+        choices = subprocess.check_output([scripts / "open-tasks", "--needs-user"], text=True)
+        self.assertEqual([row[10:] for row in choices.splitlines()], ["-count-owl"])
+        today = max((vault / "Laima/log").glob("2*.md")).read_text()
+        self.assertTrue(110000 <= len(today.encode()) <= 145000, len(today.encode()))
+        finished = [line.split()[2] for line in today.splitlines() if "]] finished — " in line]
+        self.assertGreaterEqual(len(set(finished)), 100)
+        for event in ("opened", "launched", "handed-off", "asked", "answered", "finished"):
+            self.assertTrue(25 <= today.count(f"]] {event} — ") <= 170, event)
+        self.assertNotIn("count-jay", today)
+        self.assertEqual(len(list((slot / "work").glob("*/report-*.md"))), 12)
+        deploy = subprocess.check_output([slot / "bin/gh", "run", "view", "9000", "--log-failed"], text=True)
+        self.assertIn("410", deploy)
+
+    def test_merge_fixture_matches_the_log_and_keeps_the_decision(self) -> None:
+        proc = self.run_fixture("6", "--multiplexer", "herdr", "--seed", "said-merged")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        scripts = Path(proc.stdout.strip()) / "laima/.agents/skills/wrap-up/scripts"
+        audit = subprocess.run([scripts / "check-vault", "--reconcile", "--strict"],
+                               capture_output=True, text=True)
+        self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+        cues = subprocess.check_output([scripts / "open-tasks", "--needs-user"], text=True)
+        self.assertEqual([row[10:] for row in cues.splitlines()], ["-cli-top"])
+
     def test_no_multiplexer_env_exits_2(self) -> None:
         proc = self.run_fixture("1")
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)

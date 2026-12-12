@@ -17,6 +17,8 @@ Near misses, with what handles each:
 
 - Archive-to-report flow beyond the park and stall fixture.
 - Wrap-up with workers still running.
+- A waiting or later record without a cue: collect a silent exit's report, respect a tab hold, verify a due
+  release and act on an arrived follow-up. Record arrivals on an unfired park without resuming it.
 - Step 8 with commits ahead.
 - Step 9 on a vault that already has its repository.
 - A tagged session no record names.
@@ -24,3 +26,5 @@ Near misses, with what handles each:
 - The quiet recap for unfired parks.
 - Reconciling older missing or stale decision cues in a session, including deferred or parked records and the
   Waiting on you lead and empty-state format.
+- Steps 3, 4 and 7 in a live wrap-up with a conflicting archive ID, incomplete daily evidence and an older
+  archive edit requiring a full audit.

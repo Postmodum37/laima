@@ -3,7 +3,7 @@
 
 Usage:
   check-vault [--vault <dir>] [--record <path>] [--log-days <N>]
-              [--all-logs] [--include-archive] [--strict]
+              [--all-logs] [--include-archive] [--reconcile [--since YYYY-MM-DD]] [--strict]
 
 Exit codes:
   0  0 errors (and 0 warnings under --strict)
@@ -14,7 +14,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
+from datetime import date, datetime
 import os
 import re
 import sys
@@ -212,7 +212,11 @@ def check_record(
     archive_month: Optional[str],
     findings: List[Finding],
 ) -> None:
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        raw = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
+        return
     lines = [ln.rstrip("\r") for ln in raw.splitlines()]
 
     scan_placeholder_times(rel, lines, findings)
@@ -467,7 +471,11 @@ def check_daily_log(
     enforce_all_dispositions: bool,
     findings: List[Finding],
 ) -> None:
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        raw = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
+        return
     lines = [ln.rstrip("\r") for ln in raw.splitlines()]
 
     scan_placeholder_times(rel, lines, findings)
@@ -597,6 +605,141 @@ def detect_archive_info(
     return False, None
 
 
+def valid_day(day: str) -> bool:
+    try:
+        return date.fromisoformat(day).isoformat() == day
+    except ValueError:
+        return False
+
+
+def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
+    """Scope by task, not by log file: a new event can contradict a much older one."""
+    work, logs = vault / "work", vault / "Laima/log"
+    records = {}
+    events = {}
+    covered = set()
+    touched = set()
+
+    def location(path):
+        return path.relative_to(vault).as_posix()
+
+    def entries(folder):
+        # glob suppresses directory scan errors; a failed inventory is not an empty archive.
+        try:
+            return sorted(folder.iterdir())
+        except FileNotFoundError:
+            if folder == work:
+                findings.append(Finding("ERROR", location(folder), "incomplete-scan", "missing directory"))
+            return []
+        except OSError as exc:
+            findings.append(Finding("ERROR", location(folder), "incomplete-scan", str(exc)))
+            return []
+
+    def inventory(folder, pattern):
+        paths = entries(folder)
+        for month in entries(folder / "archive"):
+            if month.is_dir():
+                if not valid_day(month.name + "-01"):
+                    findings.append(Finding("ERROR", location(month), "archive-path", "expected YYYY-MM"))
+                paths.extend(entries(month))
+            elif month.suffix == ".md":
+                findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
+                paths.append(month)
+        for path in paths:
+            archived_record = folder == work and path.parent != work and path.suffix == ".md"
+            if not archived_record and not pattern.fullmatch(path.name):
+                continue
+            if not path.is_file():
+                findings.append(Finding("ERROR", location(path), "incomplete-scan", "expected a file"))
+                continue
+            try:
+                yield path, path.read_text(encoding="utf-8").splitlines()
+            except (OSError, UnicodeError) as exc:
+                findings.append(Finding("ERROR", location(path), "incomplete-scan", str(exc)))
+
+    for path, lines in inventory(work, re.compile(r"[0-9].*\.md")):
+        loc = location(path)
+        fields, _, _ = parse_frontmatter(lines)
+        if not fields or not fields.get("id"):
+            findings.append(Finding("ERROR", loc, "record-identity", "cannot establish task id"))
+            continue
+        task = fields["id"]
+        opened, closed = fields.get("opened", "")[:10], fields.get("closed", "")[:10]
+        if not valid_day(opened) or (closed and not valid_day(closed)):
+            findings.append(Finding("ERROR", loc, "record-identity", "missing opened or invalid lifecycle date"))
+        if path.parent == work or not closed or max(opened, closed) >= since:
+            touched.add(task)
+        if task != path.stem:
+            findings.append(Finding("ERROR", loc, "record-identity", f"unexpected id {task}"))
+        if task in records:
+            findings.append(Finding("ERROR", loc, "duplicate-id", f"{task} also in {records[task][0]}"))
+            continue
+        records[task] = loc, fields
+
+    incomplete = set()
+    for path, lines in inventory(logs, DAILY_LOG_NAME_RE):
+        for number, line in enumerate(lines, 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            match = LOG_LINE_RE.fullmatch(line)
+            where = f"{location(path)}:{number}"
+            if (not match or match[1][:2] > "23" or match[1][3:] > "59"
+                    or match[3] not in VALID_EVENTS or re.search(r"""['"]""", match[2])):
+                incomplete.add(path.stem)
+                if path.stem >= since:
+                    findings.append(Finding("WARN", where, "log-coverage", "invalid event or time"))
+                continue
+            # A header alone may be an interrupted first append.
+            covered.add(path.stem)
+            hhmm, task, event, detail = match.groups()
+            if task == "laima":
+                continue
+            if path.stem >= since:
+                touched.add(task)
+                if task not in records:
+                    findings.append(Finding("ERROR", where, "orphan-task", task))
+            if event in ("opened", "finished", "dropped"):
+                events.setdefault(task, []).append((path.stem, (hhmm, number), where, event, detail))
+
+    for task, (loc, fields) in records.items():
+        if task not in touched:
+            continue
+        history = sorted(events.get(task, []))
+        opened = fields.get("opened", "")[:10]
+        closed = fields.get("closed", "")[:10]
+        for kind, day in (("opened", opened), ("terminal", closed)):
+            matches = [row for row in history if (row[3] == "opened") == (kind == "opened")]
+            if len(matches) > 1:
+                sites = ", ".join(row[2] for row in matches)
+                findings.append(Finding("ERROR", loc, f"duplicate-{kind}", sites))
+            if kind == "opened" and not valid_day(day):
+                continue
+            if kind == "terminal" and not day:
+                if matches:
+                    findings.append(Finding("ERROR", loc, "open-terminal", matches[0][2]))
+                continue
+            if not matches:
+                if day not in covered or day in incomplete:
+                    findings.append(Finding("WARN", loc, "log-coverage", f"{kind}: incomplete daily evidence for {day!r}"))
+                else:
+                    findings.append(Finding("ERROR", loc, f"missing-{kind}", day))
+            for actual, _, where, event, detail in matches:
+                if actual != day:
+                    findings.append(Finding("ERROR", where, "event-date", f"{task}: expected {kind} on {day}"))
+                if event == "opened":
+                    continue
+                outcome = fields.get("outcome", "")
+                label = re.match(r"(delivered|answered|failed|dropped)(?=$|[:;]|\s+(?:--|—|→)\s)", detail, re.I)
+                if (event == "dropped") != (outcome == "dropped") or (
+                    event == "finished" and label and label[1].lower() != outcome
+                ):
+                    findings.append(Finding("ERROR", where, "outcome-conflict", f"{task}: record says {outcome!r}"))
+                elif event == "finished" and not label:
+                    findings.append(Finding("WARN", where, "unknown-outcome", f"{task}: no explicit outcome"))
+        if history and history[0][3] != "opened" and any(row[3] == "opened" for row in history):
+            findings.append(Finding("ERROR", loc, "event-order", "terminal precedes opening"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="check-vault",
@@ -606,9 +749,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--vault",
         help="Vault root directory (default: <repo>/local).",
     )
-    parser.add_argument(
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--reconcile",
+        action="store_true",
+        help="Compare active and archived task IDs and lifecycle events across all available daily logs.",
+    )
+    scope.add_argument(
         "--record",
         help="Check a single task record file (skips log and index scan).",
+    )
+    parser.add_argument(
+        "--since", metavar="YYYY-MM-DD",
+        help="With --reconcile, pair unarchived tasks and those opened, closed or referenced "
+             "since this day inclusive. IDs stay global.",
     )
     parser.add_argument(
         "--log-days",
@@ -640,6 +794,8 @@ def main(argv: List[str]) -> int:
 
     if args.log_days < 0:
         return die_usage("--log-days must be >= 0")
+    if args.since is not None and (not args.reconcile or not valid_day(args.since)):
+        return die_usage("--since requires --reconcile and a date YYYY-MM-DD")
 
     now = get_clock_now()
     findings: List[Finding] = []
@@ -717,6 +873,12 @@ def main(argv: List[str]) -> int:
             for log_date, log_path in selected:
                 rel = log_path.relative_to(vault).as_posix()
                 check_daily_log(log_path, rel, log_date, args.all_logs, findings)
+
+        if args.reconcile:
+            try:
+                reconcile(vault, findings, args.since or "")
+            except (OSError, UnicodeError) as exc:
+                findings.append(Finding("ERROR", str(vault), "incomplete-scan", str(exc)))
 
     for f in findings:
         tag = "ERROR" if f.level == "ERROR" else "WARN "
