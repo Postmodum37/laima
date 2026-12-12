@@ -72,7 +72,7 @@ delegated steps and recipient (root session entry); leave record and log updates
    § Remaining usage), including before switching pools. Never commit scarce capacity on missing or stale data.
 3. **Rank eligible routes:** user's pick, unexpired `Today's rule`, project pin, raised cell if applicable and
    filled, usual cell. Prefer free capacity within a choice. A model alone takes tier effort capped at its max;
-   if a named harness has several eligible routes for the tier, ask for the full choice. For a short pool
+   a harness alone takes its one eligible route for the tier. If several fit, ask for the full choice. For a short pool
    use [fallback](reference.md#fallback-when-a-pool-runs-short).
 4. **Visibility:** give row and reason at plan approval and in `launched`; recommend better value when warranted.
 
