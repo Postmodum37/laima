@@ -26,4 +26,5 @@ Near misses, with what handles each:
 - The quiet recap for unfired parks.
 - Reconciling older missing or stale decision cues in a session, including deferred or parked records and the
   Waiting on you lead and empty-state format.
-- Steps 3, 4 and 7 in a live wrap-up with a conflicting archive ID and incomplete daily evidence.
+- Steps 3, 4 and 7 in a live wrap-up with a conflicting archive ID, incomplete daily evidence and an older
+  archive edit requiring a full audit.

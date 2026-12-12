@@ -25,7 +25,7 @@ Write each line with `.agents/skills/wrap-up/scripts/log-event`, which stamps th
 | `asked` | A question is sent to the user. For a task question, record the question and cue before sending as `local/work/AGENTS.md` describes. |
 | `answered` | The user answers and the task is updated; end with any changed worker disposition when the answer releases a hold (below). Also log when you answer a session's dialog under the root's § Authority, with the session and where the answer came from. |
 | `failed` | A session or a step fails; the task stays open |
-| `finished` | A task closes as delivered, answered or failed; the detail opens with the outcome |
+| `finished` | A task closes; start the detail with `delivered:`, `answered:` or `failed:` so the outcome is distinct from prose |
 | `dropped` | A task closes without delivery; say why |
 | `promoted` | A lesson, preference or fact moves into `knowledge/`, `user.md` or a project note |
 | `wrap-up` | A wrap-up ran; say what it found |
