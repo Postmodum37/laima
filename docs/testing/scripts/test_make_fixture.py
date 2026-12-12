@@ -65,6 +65,16 @@ class MakeFixtureTests(unittest.TestCase):
         deploy = subprocess.check_output([slot / "bin/gh", "run", "view", "9000", "--log-failed"], text=True)
         self.assertIn("410", deploy)
 
+    def test_merge_fixture_matches_the_log_and_keeps_the_decision(self) -> None:
+        proc = self.run_fixture("6", "--multiplexer", "herdr", "--seed", "said-merged")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        scripts = Path(proc.stdout.strip()) / "laima/.agents/skills/wrap-up/scripts"
+        audit = subprocess.run([scripts / "check-vault", "--reconcile", "--strict"],
+                               capture_output=True, text=True)
+        self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+        cues = subprocess.check_output([scripts / "open-tasks", "--needs-user"], text=True)
+        self.assertEqual([row[10:] for row in cues.splitlines()], ["-cli-top"])
+
     def test_no_multiplexer_env_exits_2(self) -> None:
         proc = self.run_fixture("1")
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
