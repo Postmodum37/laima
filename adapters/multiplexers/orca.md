@@ -42,7 +42,8 @@ orca orchestration worker-start --environment local --worktree <id:<repoId>::<pa
   (no flag); under full access, Antigravity runs `agy acp --dangerously-skip-permissions`, Codex runs
   unrestricted, approval `never`, and OMP runs
   `omp acp` (`adapters/harnesses/omp.md` § Launch with a brief). `worker-show --full`
-  shows `startOptions.mode` (surface) and `launch.effective`.
+  shows `startOptions.mode` (surface); check `startOptions.launch.effective` for agent, model and effort at
+  launch. For later changes use the live harness display, not this launch snapshot.
 - Before a start, `orca agent installed --json` lists the valid `--agent` ids. When a setup row changes
   the model, `orca agent models --agent <id> --json` lists the valid `--model` ids for that agent.
 - `worker-start` does not pre-check CLI installation: a missing CLI fails as an `agent_readiness` timeout,

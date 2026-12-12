@@ -5,19 +5,18 @@ description: Use when a workflow step needs a worker session started, when a clo
 
 # Launch
 
-One session, one step, one task. Task record exists first (`local/work/AGENTS.md`); tool actions in
-multiplexer/harness adapters (`local/Laima/setup.md`), section names below theirs.
+For coordinator launches create the record first (`local/work/AGENTS.md`). A bounded observer uses only the
+delegated steps and recipient (root session entry); leave record and log updates to the coordinator.
 
 ## Steps
 
 1. **Read the ground:** read `roles/<role>.md` (`local/Laima/roles/<role>.md` for user roles; for `roles/lead.md`,
    [`reference.md`](reference.md#lead-briefs-and-their-children)), the project's row in
    `local/Laima/projects/registry.md` and its note (`project: none` has neither and starts in its task folder), and
-   the session row (§ Which harness, model and effort). Check project/user provision (project instructions/skills,
-   harness globals per adapter § Instruction files it loads, ancestor files, `local/Laima/user.md` § Their rules,
-   `local/Laima/setup.md` § Tools found), note its skills/commands/gates for changes, tests, review, commits, PRs
-   and issues, and confirm the folder exists. Done when folder, harness, model and effort are named with reason,
-   where/how changes happen, and which rules the brief will name.
+   § Which harness, model and effort. Check project and ancestor instructions, globals (adapter § Instruction
+   files it loads), `local/Laima/user.md` § Their rules and `local/Laima/setup.md` § Tools found. Done when you
+   confirm the folder exists and can name the route and reason, where changes happen, and skills, commands
+   and gates for changes, tests, review, commits, PRs and issues.
 2. **Prepare the workspace.**
    - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports/
      messages and plans only.
@@ -36,7 +35,8 @@ multiplexer/harness adapters (`local/Laima/setup.md`), section names below their
    `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII (Rex `❯`/`›` expected).
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch
    with a brief plus step 1 launch flags for this harness (e.g. a second folder, on resume too), placed where
-   that adapter says (after the binary if unspecified). Keep § Which harness, model and effort's mode/model/effort.
+   that adapter says (after the binary if unspecified). Use configured access unless overridden or restricted.
+   Read-only authority limits actions, not sandbox settings; planning never grants implementation.
    Naming/collisions/grouping/tagging/folder: [`reference.md`](reference.md#starting-a-session-naming-and-grouping);
    trust-prompt/typed-only first command: [`reference.md`](reference.md#deferred-brief-and-typed-first-launches).
    Done when the session is started under its task name/tag where intended; step 6 verifies placement/flags.
@@ -64,19 +64,17 @@ multiplexer/harness adapters (`local/Laima/setup.md`), section names below their
 `local/Laima/setup.md` § Roles defines each role/step row, usual/raised cells (`Raise when`), fallback order and
 `Today's rule`.
 
-1. **Row and precedence:** name role, step and whether `Raise when` applies; take the step's row when one matches,
-   otherwise the role's plain row. First match wins: user pick for this launch, `Today's rule`, project note pin,
-   raised cell (when `Raise when` applies; blank means usual), usual cell. A named model without an effort takes
-   the step's usual or raised effort, capped at the model's max. A harness named alone takes its one eligible
-   route for the step/tier; with several, ask for the whole choice rather than mixing cells. Candidate, row and
-   conflict conditions: [`reference.md`](reference.md#when-a-row-does-not-hold).
-2. **Budget check:** before an `xhigh`/`max` or paid-pool launch, take a live headroom reading (multiplexer
-   native usage if available, else adapter § Remaining usage). Prefer a free/headroom pool serving the row;
-   never commit a scarce window pool on a stale/absent reading. Read a fallback pool before moving there.
-3. **Fallback:** when the selected pool actually runs short (spend limit included), follow
-   [`reference.md`](reference.md#fallback-when-a-pool-runs-short).
-4. **Visibility:** state the row and reason in plan approvals and the `launched` log line. Recommend a stronger or
-   cheaper row when warranted; the user's pick wins.
+1. **Eligibility first:** take the matching step row, else the role row. Apply `AGENTS.md` § Authority, project
+   requirements, capabilities (`roles/<role>.md` § Suited to), independence from actual authors, provider limits
+   and item 2's budget to every candidate, including children and fallbacks. For conflicts or a missing route:
+   [When a row does not hold](reference.md#when-a-row-does-not-hold).
+2. **Budget:** before paid-pool or `xhigh`/`max` launches check live headroom (native usage, else harness
+   § Remaining usage), including before switching pools. Never commit scarce capacity on missing or stale data.
+3. **Rank eligible routes:** user's pick, unexpired `Today's rule`, project pin, raised cell if applicable and
+   filled, usual cell. Prefer free capacity within a choice. A model alone takes tier effort capped at its max;
+   if a named harness has several eligible routes for the tier, ask for the full choice. For a short pool
+   use [fallback](reference.md#fallback-when-a-pool-runs-short).
+4. **Visibility:** give row and reason at plan approval and in `launched`; recommend better value when warranted.
 
 ## The brief
 
@@ -151,4 +149,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-09, Codex 0.175.0 and Claude Code 2.1.340 on Rex 1.0.1; earlier agy 1.5.25 on Rex. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-12, Codex CLI 0.177.3 (listing), Orca 1.4.308 (launch readback); 2026-12-09, Codex 0.175.0 and Claude Code 2.1.340 on Rex. Not yet run: unrun cases in cases.md.

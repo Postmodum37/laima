@@ -165,8 +165,9 @@ Codex reports status only inside a turn, so read the screen once after launch an
 - **Headless `codex exec`/`codex review`** in an untrusted dir runs with project `.codex/config.toml` and MCP
   disabled (warning only), even with `--sandbox workspace-write` (Codex 0.169.0+): pass `--trust` once before a
   headless run in a new repo (it persists in `~/.codex/config.toml`, even with `--ephemeral`); never `--trust` a
-  fork or untrusted checkout. Never use `codex exec --cloud` on private/local-only repos (7-day VM retention;
-  GitHub-origin only) *(read, not run)*.
+  fork or untrusted checkout. Treat `codex exec --cloud` as sending the checkout to a remote VM
+  (GitHub-origin only, seven-day retention) *(read, not run)*. Keep private and local-only repos off that route. This is
+  distinct from using a hosted model on a local checkout.
 - **Told to wait for messages,** Codex can stay `working` with an unbroken timer while accepting messages; take its
   report instead of waiting for turn end.
 - **As Laima's own session:** [`.codex/config.toml`](../../.codex/config.toml) sets `personality = "none"` and a
@@ -181,4 +182,6 @@ Codex reports status only inside a turn, so read the screen once after launch an
 - **Rex input paste timing:** under Rex, `rex send` then `send-key enter` can stay unsent; read
   [`codex/reference.md`](codex/reference.md#rex-input-paste-timing).
 - **Hooks need review** opens after hooks file changes with no status; it is the user's.
-- **Implement this plan?** and plain-prose questions show as `done` *(read, not run)*; plan mode is not used.
+- **Implement this plan?** and plain-prose questions show as `done` *(read, not run)*.
+  After switching Plan/Default, check the active mode and reasoning effort in the session UI; the switch can
+  reset effort. A launch flag does not verify the new setting.
