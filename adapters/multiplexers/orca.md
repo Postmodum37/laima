@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.305
+Version checked: Orca 1.4.308
 
 Release notes: https://github.com/stablyai/orca/releases
 

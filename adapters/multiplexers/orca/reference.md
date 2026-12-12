@@ -213,7 +213,9 @@ prompt guard, so use them only on dialogs within your authority.
   tab switch, on `browser_stale_ref`, or when a result has no `effects`), `orca screenshot --page <id> --annotate`,
   `orca console --page <id> --limit 50`, `orca network --page <id> --limit 50`, then `orca pdf`/`orca full-screenshot`
   only when needed. Check `orca tab annotations [--page <id>] --json` when the user has a preview tab open (their
-  unsent notes). Full rules: `orca skills get orca-cli --reference references/browser.md`.
+  unsent notes). For authenticated sites already signed into another browser, `orca cookie sources|import|refresh`
+  brings over or refreshes a single site's cookies into Orca's browser profile. Full rules:
+  `orca skills get orca-cli --reference references/browser.md`.
 - **Inline chat visuals (native chat only):** when `$ORCA_CHAT_SCRATCH_DIR` is set, a compact chart or comparison
   table can beat prose via `::orca-visual{file="<name>.html"}` (bare filename saved in that folder) — self-contained
   HTML `<512 KB`, `<=8/reply`, allowlisted CDNs only with no runtime network requests, and no CDN libraries or scripts
