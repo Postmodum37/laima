@@ -42,7 +42,7 @@ nothing else. A project's files, the harnesses' global settings and the core are
    git -C local config user.email laima@localhost`. The core's `git status`, `git pull` and its tracked
    tracked guides in `local/` work as before with it there. The `AGENTS.md` files in `local/` come with the
    core. For each folder in `local/Laima/skills/` that lacks its two links, as on a machine `local/` was copied to,
-   make them as shown in `local/Laima/AGENTS.md` § The user's own workflows, roles and skills. The first hop is
+   make them as shown in `docs/authoring.md` § Core or local. The first hop is
    from `.agents/skills/my-<name>` to `../../local/Laima/skills/my-<name>`.
 4. **Ask about the user:** what to call them; their timezone when the clock does not settle it; anything in
    their global rules Laima should leave aside; any change to the persona; which folders hold their

@@ -23,16 +23,7 @@ The core's workflows, roles and skills are the same for every user. One that onl
 that an update of the core never touches it. These add to the core. To change how a core workflow runs, write
 the rule in `user.md` or in a project note: a local copy of a core file would miss every later fix to it.
 
-- **A workflow** is `local/Laima/workflows/<name>.md`, under a name no core workflow has, with the headings the core's
-  `workflows/AGENTS.md` lists. Add its line to `setup.md` § Own workflows: that line is how a session learns
-  the workflow exists.
-- **A role** is `local/Laima/roles/<name>.md`, under a name no core role has, with the headings the core's
-  `roles/AGENTS.md` lists, and with its row in `setup.md` § Roles.
-- **A skill** is `local/Laima/skills/my-<name>/SKILL.md`, written as `docs/authoring.md` § Skill says. A harness lists
-  skills only from the Laima folder's two skill folders, so link it from both, from the Laima folder:
-  `ln -s ../../local/Laima/skills/my-<name> .agents/skills/my-<name>` and
-  `ln -s ../../.agents/skills/my-<name> .claude/skills/my-<name>`. Git ignores links whose name starts with
-  `my-`. A session started before the links were made does not list the skill.
+To add or repair a local workflow, role or skill, follow `docs/authoring.md` § Core or local.
 
 Make and change them with the `authoring` skill. They may name the user's projects and tools, which a core file
 may not.

@@ -13,18 +13,24 @@ no longer brings it back:
    - Before queuing or running a merge, run `SKILL.md` step 2's target-branch check first (what the merge sets off and
      `gh run list --branch <branch> --limit 5` passing now); a failing target branch is a gate outside auto-merge, so
      queue nothing and record it as an outside gate below.
-   - When the target branch is clean on GitHub, run:
+   - When the target branch is clean on GitHub and every remaining gate is project-enforced, run:
      ```sh
      gh pr merge <pr> --auto <project merge method flag> --match-head-commit <reviewed sha>
      gh pr view <pr> --json state,mergeCommit,autoMergeRequest,headRefOid
      ```
-   - It can merge at once or queue. Because the head SHA is checked only when the command runs (not on later pushes),
-     record a queued merge in `waiting_on` with a `not_before`, and on recheck compare `headRefOid` with the reviewed
-     SHA; queued is not shipped.
+   - It can merge at once or queue. `--match-head-commit` checks the head SHA only when the command runs, and GitHub
+     auto-merge does not cancel on a writer's later push unless project rules or a merge queue enforce re-review on
+     new commits. Treat any review condition tied to a specific SHA as an outside gate below unless the project
+     enforces that review condition on a writer's replacement head: when unenforced, queue nothing with `--auto`, wait
+     for checks to pass, and run a direct SHA-checked merge
+     (`gh pr merge <pr> <project merge method flag> --match-head-commit <reviewed sha>`). Where queuing is allowed,
+     record the queued merge in `waiting_on` with a `not_before`, and on recheck compare `headRefOid` with the
+     reviewed SHA; queued is not shipped.
 2. **Outside gates or unqueued readback:** where a gate lives outside that mechanism (a person's answer, a condition
-   in the pull request's text, the user's word not to ship yet), or the readback shows neither a merge nor a queued
-   request, queue nothing (a queue would carry the change past that gate) and record its owner per
-   `local/work/AGENTS.md`. A delivery already shown complete needs neither.
+   in the pull request's text, the user's word not to ship yet, or a SHA-pinned review not enforced on later pushes by
+   project rules), or the readback shows neither a merge nor a queued request, queue nothing (a queue would carry the
+   change past that gate) and record its owner per `local/work/AGENTS.md`. A delivery already shown complete needs
+   neither.
 
 ## Post-merge release wait
 

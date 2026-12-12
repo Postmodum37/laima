@@ -27,6 +27,7 @@ case "$1" in
   *) die "not a slot: $1 (give N or slot-N)" ;;
 esac; shift; n=$((10#$n))
 SEED=""; MUX=""
+if [ "${TERM_PROGRAM:-}" = "Orca" ] || [ "${ORCA_STRUCTURED_SESSION:-}" = "1" ]; then MUX=orca; fi
 [ -n "${HC_TERMINAL_ID:-}" ] && MUX=herdr; [ -n "${CMUX_WORKSPACE_ID:-}" ] && MUX=cmux; [ -n "${REX_SESSION:-}" ] && MUX=rex
 while [ $# -gt 0 ]; do case "$1" in
   --seed|--multiplexer) [ $# -ge 2 ] || die "$1 needs a value"

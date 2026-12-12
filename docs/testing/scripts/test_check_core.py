@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -579,6 +580,98 @@ class CheckCoreTests(unittest.TestCase):
             self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
             self.assertIn("staged:roles/staged.md", res.stdout)
             self.assertIn("machine-path", res.stdout)
+
+    def test_files_only_catches_staged_structural_faults_hidden_by_disk(self) -> None:
+        # 1. Staged empty skill description fixed only on disk.
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            skill_md = repo / ".agents" / "skills" / "demo" / "SKILL.md"
+            good = skill_md.read_text(encoding="utf-8")
+            skill_md.write_text(
+                "---\nname: demo\ndescription:\n---\n\n# Demo\n\nVerified: 2026-01-01, Codex 0.170.0.\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", ".agents/skills/demo/SKILL.md")
+            skill_md.write_text(good, encoding="utf-8")
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("staged:.agents/skills/demo/SKILL.md", res.stdout)
+            self.assertIn("skill-description", res.stdout)
+
+        # 2. Staged CLAUDE.md deleted on disk + staged oversized AGENTS.md fixed on disk.
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            claude = repo / "CLAUDE.md"
+            claude.write_text("# Bad\n", encoding="utf-8")
+            _git(repo, "add", "CLAUDE.md")
+            claude.unlink()
+
+            agents = repo / "AGENTS.md"
+            good_agents = agents.read_text(encoding="utf-8")
+            agents.write_text(good_agents + ("\n" + "a" * 80) * 310, encoding="utf-8")
+            _git(repo, "add", "AGENTS.md")
+            agents.write_text(good_agents, encoding="utf-8")
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("staged:CLAUDE.md", res.stdout)
+            self.assertIn("claude-md", res.stdout)
+            self.assertIn("staged:AGENTS.md", res.stdout)
+            self.assertIn("agents-size", res.stdout)
+
+        # 3. Staged bad skill symlink and staged folder-map drift fixed only on disk.
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            link = repo / ".claude" / "skills" / "demo"
+            link.unlink()
+            os.symlink("../../.agents/skills/wrong", link)
+            _git(repo, "add", ".claude/skills/demo")
+            link.unlink()
+            os.symlink("../../.agents/skills/demo", link)
+
+            (repo / "workflows").mkdir()
+            (repo / "workflows" / "AGENTS.md").write_text("# Workflows\n", encoding="utf-8")
+            _git(repo, "add", "workflows/AGENTS.md")
+            agents = repo / "AGENTS.md"
+            agents.write_text(
+                agents.read_text(encoding="utf-8") + "| `workflows/` \u2605 | Workflows |\n",
+                encoding="utf-8",
+            )
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("staged:.claude/skills/demo", res.stdout)
+            self.assertIn("skill-symlink", res.stdout)
+            self.assertIn("staged:AGENTS.md", res.stdout)
+            self.assertIn("folder-map", res.stdout)
+
+        # 4. Staged broken skill and staged non-symlink .claude/skills/<name>/<file> deleted on disk.
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            ghost_dir = repo / ".agents" / "skills" / "ghost"
+            ghost_dir.mkdir(parents=True)
+            (ghost_dir / "notes.md").write_text("# Incomplete skill\n", encoding="utf-8")
+            _git(repo, "add", ".agents/skills/ghost/notes.md")
+            shutil.rmtree(ghost_dir)
+
+            bad_claude_dir = repo / ".claude" / "skills" / "ghostdir"
+            bad_claude_dir.mkdir(parents=True)
+            (bad_claude_dir / "file.md").write_text("# Stray dir\n", encoding="utf-8")
+            _git(repo, "add", ".claude/skills/ghostdir/file.md")
+            shutil.rmtree(bad_claude_dir)
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("staged:.agents/skills/ghost", res.stdout)
+            self.assertIn("skill-missing", res.stdout)
+            self.assertIn("staged:.claude/skills/ghost", res.stdout)
+            self.assertIn("staged:.claude/skills/ghostdir", res.stdout)
+            self.assertIn("skill-symlink", res.stdout)
 
     def test_yaml_folded_scalar_with_comment_and_null_description(self) -> None:
         with tempfile.TemporaryDirectory() as td:

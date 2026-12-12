@@ -42,7 +42,10 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
    choices with each record's own next actor and trigger. Done when each record has a current disposition.
 3. **Check the writes:** run `.agents/skills/wrap-up/scripts/check-vault` (flags placeholder times, frontmatter and
    lifecycle errors, `needs_user`/Q&A alignment, misplaced `Q:` lines, empty `sessions` on non-pending launches, and
-   daily log format, order and disposition findings). Also reconcile each task touched since the last wrap-up by hand:
+   daily log format, order and disposition findings). `check-vault` does not cross-check record-vs-log pairing, and
+   `log-event --timeline` rollback is best-effort: on uncertain completion or a reported undo failure, compare both
+   files by handoff or event reference and repair only the missing side rather than re-running both writes. Also
+   reconcile each task touched since the last wrap-up by hand:
    every launch has its own session id in `sessions` (once issued) and a `launched` line in the log, every affected
    owned worker has a disposition on its handoff, and each closed task has an outcome with evidence. Repair authorized
    in-place findings (task records, `index.md`, and placeholder times in daily logs—the one edit the log's append-only

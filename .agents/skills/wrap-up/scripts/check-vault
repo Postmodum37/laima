@@ -79,6 +79,8 @@ HAS_DISPOSITION_RE = re.compile(r";\s*(?:released|held)\b")
 END_DISPOSITION_RE = re.compile(
     r"(?:;\s*(?:released \S+|held \S+.*? until \S[^;→]*))+\s*$"
 )
+HAS_UNOWNED_RE = re.compile(r";\s*unowned\b")
+END_UNOWNED_RE = re.compile(r";\s*unowned\s*$")
 CLOCK_ENV_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
 
 DISPOSITION_CUTOFF_DATE = "2026-12-01"
@@ -324,7 +326,8 @@ def check_record(
 
     parked = False
     q_count = 0
-    trailing_q_open = False
+    abandoned_q = 0
+    batch_open_q = 0
     has_non_pending_launch = False
 
     for lineno in range(body_start + 1, len(lines) + 1):
@@ -371,9 +374,13 @@ def check_record(
             if qm:
                 q_count += 1
                 after_q = line[qm.end() :]
-                trailing_q_open = INLINE_A_RE.search(after_q) is None
+                if INLINE_A_RE.search(after_q) is not None:
+                    abandoned_q += batch_open_q
+                    batch_open_q = 0
+                else:
+                    batch_open_q += 1
             elif ANSWER_LINE_RE.match(line):
-                trailing_q_open = False
+                batch_open_q = 0
         elif section == "timeline":
             if TIMELINE_Q_RE.match(line):
                 findings.append(
@@ -431,13 +438,14 @@ def check_record(
                         'needs_user is set but "## Questions and answers" has no Q entry',
                     )
                 )
-    elif not closed and not parked and not future_nb and trailing_q_open:
+    elif not closed and not parked and not future_nb and (abandoned_q + batch_open_q) > 0:
+        unanswered_q = abandoned_q + batch_open_q
         findings.append(
             Finding(
                 "WARN",
                 rel,
                 "unanswered-question",
-                'trailing Q in "## Questions and answers" has no A while needs_user is empty',
+                f'{unanswered_q} unanswered Q in "## Questions and answers" while needs_user is empty',
             )
         )
 
@@ -526,27 +534,46 @@ def check_daily_log(
                 )
             )
 
-        if check_disposition and event in DISPOSITION_EVENTS:
+        if check_disposition:
             has_disp = HAS_DISPOSITION_RE.search(rest) is not None
-            if has_disp:
-                if END_DISPOSITION_RE.search(rest) is None:
+            unowned_hits = HAS_UNOWNED_RE.findall(rest)
+            if unowned_hits:
+                valid_unowned = (
+                    event == "handed-off"
+                    and not has_disp
+                    and WORKER_SESSION_RE.search(rest) is not None
+                    and len(unowned_hits) == 1
+                    and END_UNOWNED_RE.search(rest) is not None
+                )
+                if not valid_unowned:
                     findings.append(
                         Finding(
                             "ERROR",
                             f"{rel}:{lineno}",
                             "bad-disposition",
-                            'worker disposition must end the line as "; released <addr>" or "; held <addr> until <event>"',
+                            '"; unowned" is valid only once at the end of a handed-off line naming a session, without held/released',
                         )
                     )
-            elif event == "handed-off" and WORKER_SESSION_RE.search(rest):
-                findings.append(
-                    Finding(
-                        "WARN",
-                        f"{rel}:{lineno}",
-                        "missing-disposition",
-                        "handed-off with session has no trailing disposition (check if owned vs adopted)",
+            elif event in DISPOSITION_EVENTS:
+                if has_disp:
+                    if END_DISPOSITION_RE.search(rest) is None:
+                        findings.append(
+                            Finding(
+                                "ERROR",
+                                f"{rel}:{lineno}",
+                                "bad-disposition",
+                                'worker disposition must end the line as "; released <addr>" or "; held <addr> until <event>"',
+                            )
+                        )
+                elif event == "handed-off" and WORKER_SESSION_RE.search(rest):
+                    findings.append(
+                        Finding(
+                            "WARN",
+                            f"{rel}:{lineno}",
+                            "missing-disposition",
+                            "handed-off with session has no trailing disposition (check if owned vs adopted)",
+                        )
                     )
-                )
 
 
 def detect_archive_info(

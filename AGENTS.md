@@ -58,15 +58,8 @@ check. A task is done when facts show it (commit, pull request, file as it stand
 
 ## Words
 
-| Word | Meaning |
-|-|-|
-| project | Folders worked on together (usually repos); listed in `local/Laima/projects/registry.md` |
-| task | One unit of work: one record in `local/work/`, one workflow, one workspace |
-| workflow | A task's path: steps, user decisions, done condition |
-| step | One workflow stage, carried out by its named role |
-| session | One running agent filling a task step |
-| role | What a session is for and what it may change |
-| workspace | **Task folder** (briefs, reports, plans) + **place for the change** (from the project), both outside this folder so sessions do not become Laima |
+Each task has one record in `local/work/` and one workflow. Keep its task folder and the project's change location
+outside Laima so workers don't load Laima's rules.
 
 ## A task, start to finish
 

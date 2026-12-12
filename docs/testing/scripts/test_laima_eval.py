@@ -28,6 +28,11 @@ MEASURE_SRC = (
 )
 
 
+CHECK_CORE_SRC = (
+    REPO_ROOT / ".agents" / "skills" / "authoring" / "scripts" / "check-core"
+)
+
+
 def load_module():
     loader = importlib.machinery.SourceFileLoader("laima_eval", str(SCRIPT))
     spec = importlib.util.spec_from_loader("laima_eval", loader)
@@ -37,11 +42,30 @@ def load_module():
 
 
 CHECK_CORE_STUB = '''#!/usr/bin/env python3
-import os, sys
+import json, os, subprocess, sys
+from pathlib import Path
+argv = sys.argv[1:]
+repo = Path(__file__).resolve().parents[4]
+if "--repo" in argv:
+    idx = argv.index("--repo")
+    if idx + 1 < len(argv):
+        repo = Path(argv[idx + 1])
+(repo.parent / "check-core-argv.json").write_text(json.dumps(argv), encoding="utf-8")
 if os.environ.get("FAKE_CHECK_CORE_EXIT") == "1":
     print("ERROR fake: boom - broken")
     print("FAIL (1 error(s), 0 warning(s))")
     sys.exit(1)
+allow_dirty = "--allow-dirty" in argv or "--files-only" in argv
+if not allow_dirty:
+    st = subprocess.run(
+        ["git", "-C", str(repo), "status", "--porcelain"],
+        text=True,
+        capture_output=True,
+    )
+    if st.stdout.strip():
+        print("ERROR working-tree: dirty-tree — uncommitted changes present")
+        print("FAIL (1 error(s), 0 warning(s))")
+        sys.exit(1)
 print("PASS (0 error(s), 0 warning(s))")
 '''
 
@@ -49,7 +73,9 @@ CHECK_VAULT_STUB = '''#!/usr/bin/env python3
 import sys
 from pathlib import Path
 repo = Path(__file__).resolve().parents[4]
-control = repo / "check-vault-output.txt"
+control = repo.parent / "check-vault-output.txt"
+if not control.is_file():
+    control = repo / "check-vault-output.txt"
 if not control.is_file():
     control = None
 if control is None:
@@ -65,9 +91,16 @@ import os, sys
 from pathlib import Path
 needs = "--needs-user" in sys.argv
 name = "fake-open-tasks-needs-user.txt" if needs else "fake-open-tasks.txt"
-control = Path(__file__).resolve().parents[4] / name
+err_name = "fake-open-tasks-needs-user-stderr.txt" if needs else "fake-open-tasks-stderr.txt"
+repo = Path(__file__).resolve().parents[4]
+control = repo.parent / name
+if not control.is_file():
+    control = repo / name
 if control.is_file():
     sys.stdout.write(control.read_text())
+err_control = repo.parent / err_name
+if err_control.is_file():
+    sys.stderr.write(err_control.read_text())
 if os.environ.get("FAKE_OPEN_TASKS_EXIT") == "1":
     sys.exit(1)
 '''
@@ -134,6 +167,7 @@ class FakeRepo:
             "| Wrap-up tasks | `wrap-up` |\n\n"
             "## Other\n\nText.\n"
         )
+        self.write(".gitignore", "__pycache__/\n*.pyc\n")
         self.write("AGENTS.md", agents)
         self.write("persona.md", "Persona.\n")
         self.write("local/Laima/AGENTS.md", "Local guide.\n")
@@ -274,27 +308,40 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         persona = self.fake.repo / "persona.md"
         persona.write_text(persona.read_text() + "Extra growth line.\n")
 
+        # Without --allow-dirty, dirty work fails core independently of budget waiver.
         proc, data = self.fake.payload()
         self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["core"]["ok"])
         self.assertFalse(data["gates"]["budget"]["ok"])
         self.assertGreater(data["gates"]["budget"]["delta_core_startup_bytes"], 0)
 
         proc, data = self.fake.payload("--allow-budget-growth", "test waiver")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertFalse(data["gates"]["core"]["ok"])
+        self.assertTrue(data["gates"]["budget"]["ok"])
+        self.assertEqual(data["gates"]["budget"]["waiver"], "test waiver")
+
+        proc, data = self.fake.payload(
+            "--allow-dirty", "--allow-budget-growth", "test waiver"
+        )
         self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertTrue(data["gates"]["core"]["ok"])
         self.assertTrue(data["gates"]["budget"]["ok"])
         self.assertEqual(data["gates"]["budget"]["waiver"], "test waiver")
 
     def test_budget_negative_delta_passes(self) -> None:
         persona = self.fake.repo / "persona.md"
         persona.write_text("P.\n")
-        proc, data = self.fake.payload()
+        proc, data = self.fake.payload("--allow-dirty")
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assertLess(data["gates"]["budget"]["delta_core_startup_bytes"], 0)
 
     def test_budget_ceiling_enforced_even_with_waiver(self) -> None:
         agents = self.fake.repo / "AGENTS.md"
         agents.write_text(agents.read_text() + "x\n" * 12000)
-        proc, data = self.fake.payload("--allow-budget-growth", "test waiver")
+        proc, data = self.fake.payload(
+            "--allow-dirty", "--allow-budget-growth", "test waiver"
+        )
         self.assertEqual(proc.returncode, 1)
         self.assertFalse(data["gates"]["budget"]["ok"])
         self.assertTrue(
@@ -304,13 +351,16 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
     def test_adapter_warn_and_fail(self) -> None:
         tool = self.fake.repo / "adapters" / "harnesses" / "tool.md"
         tool.write_text("x" * 21000)
-        proc, data = self.fake.payload()
+        proc, data = self.fake.payload("--allow-dirty")
         self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertTrue(data["gates"]["budget"]["warnings"])
+        self.assertTrue(
+            any("adapter warning" in w for w in data["gates"]["budget"]["warnings"]),
+            data["gates"]["budget"]["warnings"],
+        )
         self.assertTrue(data["gates"]["budget"]["ok"])
 
         tool.write_text("x" * 25000)
-        proc, data = self.fake.payload("--allow-budget-growth", "w")
+        proc, data = self.fake.payload("--allow-dirty", "--allow-budget-growth", "w")
         self.assertEqual(proc.returncode, 1)
         self.assertFalse(data["gates"]["budget"]["ok"])
 
@@ -325,7 +375,7 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
 
     def test_vault_live_needs_archive_warn_passes_unless_strict(self) -> None:
         vault = self.make_live_vault()
-        (self.fake.repo / "check-vault-output.txt").write_text(
+        (self.fake.root / "check-vault-output.txt").write_text(
             "WARN work/old.md: needs-archive \u2014 closed today\n"
             "OK (0 errors, 1 warnings)\n"
         )
@@ -341,14 +391,14 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
 
     def test_vault_live_non_archive_warn_and_error_fail(self) -> None:
         vault = self.make_live_vault()
-        (self.fake.repo / "check-vault-output.txt").write_text(
+        (self.fake.root / "check-vault-output.txt").write_text(
             "WARN work/x.md: unanswered-question \u2014 Q open\nOK (0 errors, 1 warnings)\n"
         )
         proc, data = self.fake.payload("--vault", str(vault))
         self.assertEqual(proc.returncode, 1)
         self.assertEqual(data["gates"]["vault"]["non_archive_warnings"], 1)
 
-        (self.fake.repo / "check-vault-output.txt").write_text(
+        (self.fake.root / "check-vault-output.txt").write_text(
             "ERROR work/x.md: id-mismatch \u2014 bad\nFAIL (1 errors, 0 warnings)\n"
         )
         proc, data = self.fake.payload("--vault", str(vault))
@@ -358,16 +408,16 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
     def test_vault_open_tasks_unreadable_and_ghost_id_fail(self) -> None:
         vault = self.make_live_vault()
         (vault / "work" / "2020-01-01-real.md").write_text("record\n")
-        (self.fake.repo / "check-vault-output.txt").write_text("OK (0 errors, 0 warnings)\n")
-        (self.fake.repo / "fake-open-tasks.txt").write_text(
+        (self.fake.root / "check-vault-output.txt").write_text("OK (0 errors, 0 warnings)\n")
+        (self.fake.root / "fake-open-tasks.txt").write_text(
             "unreadable  work/bad.md  (empty file)\n"
         )
         proc, data = self.fake.payload("--vault", str(vault))
         self.assertEqual(proc.returncode, 1)
         self.assertFalse(data["gates"]["vault"]["open_tasks_ok"])
 
-        (self.fake.repo / "fake-open-tasks.txt").write_text("")
-        (self.fake.repo / "fake-open-tasks-needs-user.txt").write_text(
+        (self.fake.root / "fake-open-tasks.txt").write_text("")
+        (self.fake.root / "fake-open-tasks-needs-user.txt").write_text(
             "2020-01-01-real\n2020-01-01-ghost\n"
         )
         proc, data = self.fake.payload("--vault", str(vault))
@@ -377,7 +427,7 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
 
     def test_vault_vacuous_output_fails_closed(self) -> None:
         vault = self.make_live_vault()
-        (self.fake.repo / "check-vault-output.txt").write_text("no report\n")
+        (self.fake.root / "check-vault-output.txt").write_text("no report\n")
         proc, data = self.fake.payload("--vault", str(vault))
         self.assertEqual(proc.returncode, 1)
         self.assertFalse(data["gates"]["vault"]["ok"])
@@ -388,7 +438,7 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
 
     def test_vault_footer_must_be_last_line_and_ok(self) -> None:
         vault = self.make_live_vault()
-        control = self.fake.repo / "check-vault-output.txt"
+        control = self.fake.root / "check-vault-output.txt"
         control.write_text(
             "OK (0 errors, 0 warnings)\nchecker stopped before vault walk\n"
         )
@@ -408,7 +458,7 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
     def test_vault_missing_check_vault_fails(self) -> None:
         vault = self.make_live_vault()
         (self.fake.repo / ".agents/skills/wrap-up/scripts/check-vault").unlink()
-        proc, data = self.fake.payload("--vault", str(vault))
+        proc, data = self.fake.payload("--allow-dirty", "--vault", str(vault))
         self.assertEqual(proc.returncode, 1)
         self.assertFalse(data["gates"]["vault"]["ok"])
         self.assertTrue(
@@ -423,7 +473,7 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "#!/usr/bin/env python3\nraise RuntimeError('boom crash')\n"
         )
         crash.chmod(0o755)
-        proc, data = self.fake.payload("--vault", str(vault))
+        proc, data = self.fake.payload("--allow-dirty", "--vault", str(vault))
         self.assertEqual(proc.returncode, 1)
         self.assertFalse(data["gates"]["vault"]["ok"])
         self.assertTrue(
@@ -433,7 +483,7 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
 
     def test_vault_rule_parsing_ignores_detail_text(self) -> None:
         vault = self.make_live_vault()
-        (self.fake.repo / "check-vault-output.txt").write_text(
+        (self.fake.root / "check-vault-output.txt").write_text(
             "WARN work/x.md: unanswered-question \u2014 mentions needs-archive here\n"
             "OK (0 errors, 1 warnings)\n"
         )
@@ -510,12 +560,273 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T(unittest.TestCase):\n"
             "    def test_skip(self):\n        self.skipTest('no guard')\n"
         )
-        proc, data = self.fake.payload()
+        proc, data = self.fake.payload("--allow-dirty")
         self.assertEqual(proc.returncode, 0, proc.stdout)
 
-        proc, data = self.fake.payload("--freehand-guard", str(guard))
+        proc, data = self.fake.payload("--allow-dirty", "--freehand-guard", str(guard))
         self.assertEqual(proc.returncode, 1, proc.stdout)
         self.assertFalse(data["gates"]["tests"]["ok"])
+
+    def test_gate_core_forwards_range_and_allow_dirty_separately(self) -> None:
+        proc, data = self.fake.payload()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        argv = json.loads((self.fake.root / "check-core-argv.json").read_text())
+        self.assertIn("--range", argv)
+        self.assertIn("main..HEAD", argv)
+        self.assertNotIn("--files-only", argv)
+        self.assertNotIn("--allow-dirty", argv)
+        self.assertFalse(data["gates"]["budget"]["committed_growth_covered"])
+        self.assertTrue(
+            any("committed core growth" in w for w in data["gates"]["budget"]["warnings"]),
+            data["gates"]["budget"]["warnings"],
+        )
+
+        proc2, _data2 = self.fake.payload("--allow-dirty")
+        self.assertEqual(proc2.returncode, 0, proc2.stdout + proc2.stderr)
+        argv2 = json.loads((self.fake.root / "check-core-argv.json").read_text())
+        self.assertIn("--range", argv2)
+        self.assertIn("main..HEAD", argv2)
+        self.assertIn("--allow-dirty", argv2)
+        self.assertNotIn("--files-only", argv2)
+
+    def test_real_check_core_unpublished_main_and_explicit_base(self) -> None:
+        # Install the real check-core and make FakeRepo satisfy all core invariants.
+        self.fake.write(
+            ".agents/skills/authoring/scripts/check-core",
+            CHECK_CORE_SRC.read_text(encoding="utf-8"),
+            True,
+        )
+        agents = (
+            "# Laima\n\n"
+            "## Folder map\n\n"
+            "| Path | Holds |\n|-|-|\n"
+            "| `local/Laima/` \u2605 | Guide |\n\n"
+            "## Skills\n\n"
+            "| When | Skill |\n|-|-|\n"
+            "| Alpha tasks | `alpha` |\n"
+            "| Beta tasks | `beta` |\n"
+            "| Authoring tasks | `authoring` |\n"
+            "| Hygiene tasks | `hygiene` |\n"
+            "| Wrap-up tasks | `wrap-up` |\n"
+        )
+        self.fake.write("AGENTS.md", agents)
+        claude_skills = self.fake.repo / ".claude" / "skills"
+        claude_skills.mkdir(parents=True, exist_ok=True)
+        for name in ("alpha", "beta", "authoring", "hygiene", "wrap-up"):
+            skill_md = self.fake.repo / ".agents" / "skills" / name / "SKILL.md"
+            skill_md.write_text(
+                skill_md.read_text(encoding="utf-8")
+                + "\nVerified: 2026-01-01, Codex 0.170.0.\n",
+                encoding="utf-8",
+            )
+            os.symlink(f"../../.agents/skills/{name}", claude_skills / name)
+        self.fake.git("add", "-A")
+        self.fake.git(
+            "commit",
+            "-q",
+            "-m",
+            "core: align fixture with real check-core\n\n"
+            "Prepares a clean pinned main commit.\n\n"
+            "Checks: unit fixture.\n",
+        )
+        base_sha = self.fake.git("rev-parse", "HEAD").stdout.strip()
+        self.fake.git("update-ref", "refs/remotes/origin/main", base_sha)
+
+        # Add an unpublished commit on main with committed startup growth.
+        persona = self.fake.repo / "persona.md"
+        persona.write_text(persona.read_text(encoding="utf-8") + "More persona prose.\n")
+        self.fake.git("add", "persona.md")
+        self.fake.git(
+            "commit",
+            "-q",
+            "-m",
+            "persona: add unpublished growth on main\n\n"
+            "Tests implicit upstream base resolution.\n\n"
+            "Checks: unit fixture.\n",
+        )
+
+        # Implicit base on unpublished main resolves to origin/main and catches committed growth.
+        env = os.environ.copy()
+        for key in list(env):
+            if key.startswith("LAIMA_EVAL_") or key == "FREEHAND_PRE_BASH_GUARD":
+                del env[key]
+        implicit = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                str(self.fake.repo),
+                "--home",
+                str(self.fake.home),
+                "--json",
+            ],
+            text=True,
+            capture_output=True,
+            env=env,
+        )
+        self.assertEqual(implicit.returncode, 1, implicit.stdout + implicit.stderr)
+        idata = json.loads(implicit.stdout)
+        self.assertEqual(idata["base_ref"], "origin/main")
+        self.assertTrue(idata["gates"]["core"]["ok"], idata["gates"]["core"])
+        self.assertTrue(idata["gates"]["budget"]["committed_growth_covered"])
+        self.assertGreater(idata["gates"]["budget"]["delta_core_startup_bytes"], 0)
+        self.assertFalse(idata["gates"]["budget"]["ok"])
+
+        # Explicit --base-ref main preserves worktree comparison and reports missing committed coverage.
+        proc_exp, edata = self.fake.payload()
+        self.assertEqual(proc_exp.returncode, 0, proc_exp.stdout + proc_exp.stderr)
+        self.assertEqual(edata["base_ref"], "main")
+        self.assertFalse(edata["gates"]["budget"]["committed_growth_covered"])
+        self.assertEqual(edata["gates"]["budget"]["delta_core_startup_bytes"], 0)
+        self.assertTrue(
+            any("committed core growth" in w for w in edata["gates"]["budget"]["warnings"]),
+            edata["gates"]["budget"]["warnings"],
+        )
+
+        # Explicit --base-ref main still detects worktree startup growth under --allow-dirty.
+        orig_persona = persona.read_text(encoding="utf-8")
+        persona.write_text(orig_persona + "Worktree draft growth.\n")
+        try:
+            proc_wt, wtdata = self.fake.payload("--allow-dirty")
+            self.assertEqual(proc_wt.returncode, 1, proc_wt.stdout + proc_wt.stderr)
+            self.assertGreater(wtdata["gates"]["budget"]["delta_core_startup_bytes"], 0)
+            self.assertFalse(wtdata["gates"]["budget"]["ok"])
+        finally:
+            persona.write_text(orig_persona)
+
+        # A bad commit on unpublished main still fails core even when --allow-dirty is set.
+        (self.fake.repo / "adapters" / "harnesses" / "tool.md").write_text("# Tool updated\n")
+        self.fake.git("add", "adapters/harnesses/tool.md")
+        self.fake.git("commit", "-q", "-m", "bad commit without area or checks")
+        bad_implicit = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                str(self.fake.repo),
+                "--home",
+                str(self.fake.home),
+                "--allow-dirty",
+                "--allow-budget-growth",
+                "w",
+                "--json",
+            ],
+            text=True,
+            capture_output=True,
+            env=env,
+        )
+        self.assertEqual(bad_implicit.returncode, 1, bad_implicit.stdout + bad_implicit.stderr)
+        bdata = json.loads(bad_implicit.stdout)
+        self.assertEqual(bdata["base_ref"], "origin/main")
+        self.assertFalse(bdata["gates"]["core"]["ok"])
+        self.assertTrue(
+            any("checks-missing" in f or "subject-area" in f for f in bdata["gates"]["core"]["findings"]),
+            bdata["gates"]["core"]["findings"],
+        )
+
+    def test_open_tasks_unreadable_slug_passes_and_stderr_preferred(self) -> None:
+        vault = self.make_live_vault()
+        (vault / "work" / "2026-01-01-fix-unreadable.md").write_text("record\n")
+        (self.fake.root / "check-vault-output.txt").write_text("OK (0 errors, 0 warnings)\n")
+        (self.fake.root / "fake-open-tasks.txt").write_text(
+            "open       2026-01-01-fix-unreadable  none, build\n"
+        )
+        (self.fake.root / "fake-open-tasks-needs-user.txt").write_text(
+            "2026-01-01-fix-unreadable\n"
+        )
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(data["gates"]["vault"]["open_tasks_ok"])
+        self.assertEqual(data["gates"]["vault"]["needs_user_count"], 1)
+
+        # On nonzero exit, stderr is preferred over ordinary stdout rows and partial count is kept.
+        (self.fake.root / "fake-open-tasks-stderr.txt").write_text(
+            "open-tasks: cannot read work/dangling.md\n"
+        )
+        (self.fake.root / "fake-open-tasks-needs-user-stderr.txt").write_text(
+            "open-tasks: cannot read work/dangling.md\n"
+        )
+        proc_err, data_err = self.fake.payload(
+            "--vault", str(vault), env_extra={"FAKE_OPEN_TASKS_EXIT": "1"}
+        )
+        self.assertEqual(proc_err.returncode, 1)
+        self.assertFalse(data_err["gates"]["vault"]["open_tasks_ok"])
+        self.assertEqual(data_err["gates"]["vault"]["needs_user_count"], 1)
+        self.assertTrue(
+            any("cannot read work/dangling.md" in f for f in data_err["gates"]["vault"]["findings"]),
+            data_err["gates"]["vault"]["findings"],
+        )
+
+    def test_missing_core_and_vault_startup_files_fail(self) -> None:
+        # 1. Explicit incomplete --vault (only Laima/index.md) fails both budget and vault.
+        partial = Path(self._tmp.name) / "partial-vault"
+        (partial / "work").mkdir(parents=True)
+        (partial / "Laima").mkdir(parents=True)
+        (partial / "Laima" / "index.md").write_text("# Index\n")
+        proc, data = self.fake.payload("--vault", str(partial))
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["budget"]["ok"])
+        self.assertIsNone(data["gates"]["budget"]["vault_startup_bytes"])
+        self.assertTrue(
+            any("missing vault startup file: Laima/setup.md" in v for v in data["gates"]["budget"]["violations"]),
+            data["gates"]["budget"]["violations"],
+        )
+        self.assertFalse(data["gates"]["vault"]["ok"])
+        self.assertTrue(
+            any("missing vault startup file: Laima/setup.md" in f for f in data["gates"]["vault"]["findings"]),
+            data["gates"]["vault"]["findings"],
+        )
+
+        # 2. Partially populated auto-detected local/ missing index.md does NOT fall back to fixture.
+        local = self.fake.repo / "local"
+        (local / "work").mkdir(parents=True, exist_ok=True)
+        for rel in ("persona.md", "user.md", "setup.md"):
+            (local / "Laima" / rel).write_text("content\n")
+        proc2, data2 = self.fake.payload("--allow-dirty")
+        self.assertEqual(proc2.returncode, 1)
+        self.assertEqual(data2["gates"]["vault"]["mode"], "live")
+        self.assertFalse(data2["gates"]["vault"]["ok"])
+        self.assertFalse(data2["gates"]["budget"]["ok"])
+        self.assertTrue(
+            any("missing vault startup file: Laima/index.md" in v for v in data2["gates"]["budget"]["violations"]),
+            data2["gates"]["budget"]["violations"],
+        )
+
+        # 3. Missing core startup file (persona.md) fails budget instead of reporting a negative delta.
+        for rel in ("persona.md", "user.md", "setup.md"):
+            (local / "Laima" / rel).unlink()
+        (self.fake.repo / "persona.md").unlink()
+        proc3, data3 = self.fake.payload("--allow-dirty")
+        self.assertEqual(proc3.returncode, 1)
+        self.assertFalse(data3["gates"]["budget"]["ok"])
+        self.assertIsNone(data3["gates"]["budget"]["delta_core_startup_bytes"])
+        self.assertTrue(
+            any("missing core startup file: persona.md" in v for v in data3["gates"]["budget"]["violations"]),
+            data3["gates"]["budget"]["violations"],
+        )
+
+    def test_all_skipped_suite_fails_and_mixed_passes(self) -> None:
+        all_skip = Path(self._tmp.name) / "all-skipped-tests"
+        all_skip.mkdir()
+        (all_skip / "test_only_skip.py").write_text(
+            "import unittest\nclass T(unittest.TestCase):\n"
+            "    def test_s(self):\n        self.skipTest('skipped')\n"
+        )
+        proc, data = self.fake.payload("--extra-tests", str(all_skip))
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertFalse(data["gates"]["tests"]["ok"])
+        extra_suite = [s for s in data["gates"]["tests"]["suites"] if s["name"].startswith("extra:")][0]
+        self.assertFalse(extra_suite["ok"])
+        self.assertIn("skipped", extra_suite.get("error", ""))
+
+        # Adding one real passing test turns it into a valid mixed suite.
+        (all_skip / "test_real.py").write_text(
+            "import unittest\nclass T2(unittest.TestCase):\n"
+            "    def test_ok(self):\n        self.assertTrue(True)\n"
+        )
+        proc2, data2 = self.fake.payload("--extra-tests", str(all_skip))
+        self.assertEqual(proc2.returncode, 0, proc2.stdout)
+        self.assertTrue(data2["gates"]["tests"]["ok"])
 
 
 class TriggerUnitTests(unittest.TestCase):
@@ -577,9 +888,34 @@ class TriggerUnitTests(unittest.TestCase):
         folded = "---\nname: x\ndescription: >-\n  folded one\n  folded two\n---\nBody\n"
         self.assertEqual(mod.parse_description(folded), "folded one folded two")
         literal = "---\nname: x\ndescription: |-\n  line one\n  line two\n---\n"
-        self.assertEqual(mod.parse_description(literal), "line one line two")
+        self.assertEqual(mod.parse_description(literal), "line one\nline two")
         plain_fold = "---\nname: x\ndescription: >\n  a b\n  c\n---\n"
         self.assertEqual(mod.parse_description(plain_fold), "a b c")
+
+        # Folded block scalar with blank paragraph matches check-core and measure-context.
+        second_para = "a" * 860
+        folded_blank_sample = (
+            "---\nname: x\ndescription: >-\n  Use when first.\n\n"
+            f"  {second_para}\n---\nBody\n"
+        )
+        mc_loader = importlib.machinery.SourceFileLoader("mc_blank_para", str(MEASURE_SRC))
+        mc_spec = importlib.util.spec_from_loader("mc_blank_para", mc_loader)
+        mc_mod = importlib.util.module_from_spec(mc_spec)
+        mc_loader.exec_module(mc_mod)
+        cc_path = REPO_ROOT / ".agents" / "skills" / "authoring" / "scripts" / "check-core"
+        cc_loader = importlib.machinery.SourceFileLoader("cc_blank_para", str(cc_path))
+        cc_spec = importlib.util.spec_from_loader("cc_blank_para", cc_loader)
+        cc_mod = importlib.util.module_from_spec(cc_spec)
+        cc_loader.exec_module(cc_mod)
+
+        eval_desc = mod.parse_description(folded_blank_sample)
+        mc_desc = mc_mod.parse_description(folded_blank_sample)
+        cc_desc = (cc_mod.parse_frontmatter(folded_blank_sample)[0] or {}).get("description", "")
+        self.assertEqual(eval_desc, cc_desc)
+        self.assertEqual(mc_desc, cc_desc)
+        self.assertEqual(len(eval_desc.encode("utf-8")), 876)
+        self.assertEqual(len(mc_desc.encode("utf-8")), 876)
+        self.assertEqual(len(cc_desc.encode("utf-8")), 876)
 
     def test_skills_table_bounded_by_next_heading_and_skill_column(self) -> None:
         mod = load_module()
@@ -955,7 +1291,7 @@ class TriggerEvalTests(unittest.TestCase):
             return default_predict(prompt, system)
 
         self.server.predict = predict
-        proc, data = self.run_triggers("--triggers-base-compare")
+        proc, data = self.run_triggers("--allow-dirty", "--triggers-base-compare")
         self.assertEqual(proc.returncode, 0, proc.stdout)
         trig = data["gates"]["triggers"]
         self.assertEqual(trig["base_accuracy"], 1.0)
@@ -1107,7 +1443,9 @@ class TriggerEvalTests(unittest.TestCase):
             return default_predict(prompt, system)
 
         self.server.predict = marker_predict
-        proc, data = self.run_triggers("--triggers-base-compare", "--allow-budget-growth", "w")
+        proc, data = self.run_triggers(
+            "--allow-dirty", "--triggers-base-compare", "--allow-budget-growth", "w"
+        )
         self.assertEqual(proc.returncode, 1, proc.stdout)
         trig = data["gates"]["triggers"]
         self.assertEqual(trig["base_accuracy"], 1.0)

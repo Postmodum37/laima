@@ -277,6 +277,47 @@ class MeasureContextTests(unittest.TestCase):
         self.assertEqual(mod.parse_description("---\nname: x\n---\n"), "")
         self.assertEqual(mod.parse_description("---\ndescription: unclosed\n"), "")
 
+    def test_parse_description_matches_check_core_on_blank_paragraph_and_edge_cases(self) -> None:
+        mc = load_module()
+        cc_path = REPO_ROOT / ".agents" / "skills" / "authoring" / "scripts" / "check-core"
+        cc_loader = importlib.machinery.SourceFileLoader("check_core_blank_para", str(cc_path))
+        cc_spec = importlib.util.spec_from_loader("check_core_blank_para", cc_loader)
+        cc = importlib.util.module_from_spec(cc_spec)
+        cc_loader.exec_module(cc)
+
+        second_para = "x" * 860
+        folded_blank = (
+            "---\nname: sample\ndescription: >-\n"
+            "  Use when first.\n\n"
+            f"  {second_para}\n---\nBody\n"
+        )
+        self.assertEqual(mc.parse_description(folded_blank), f"Use when first.\n{second_para}")
+        self.assertEqual(len(mc.parse_description(folded_blank).encode("utf-8")), 876)
+
+        cases = [
+            folded_blank,
+            "---\nname: sample\ndescription: |-\n  line one\n\n  line two\n---\n",
+            "---\nname: sample\ndescription: > # comment\n  part a\n  part b\n\n  part c\n---\n",
+            '---\nname: sample\ndescription: "Say \\"hi\\" \\\\ ok" # note\n---\n',
+            "---\nname: sample\ndescription: 'It''s fine' # note\n---\n",
+            "---\nname: sample\ndescription: null\n---\n",
+            "---\nname: sample\ndescription: ~\n---\n",
+            "---\nname: sample\nnote: |\n  description: fake\ndescription: Real\n---\n",
+        ]
+        for sample in cases:
+            cc_fields, _inv, _body = cc.parse_frontmatter(sample)
+            cc_desc = (cc_fields or {}).get("description", "")
+            mc_desc = mc.parse_description(sample)
+            self.assertEqual(mc_desc, cc_desc, sample)
+            self.assertEqual(len(mc_desc.encode("utf-8")), len(cc_desc.encode("utf-8")), sample)
+
+        # Also verify end-to-end JSON byte reporting for the 876-byte folded scalar.
+        self.write(self.repo, ".agents/skills/sample/SKILL.md", folded_blank)
+        proc = self.run_measure("--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["skill_descriptions"]["laima"]["skills"]["sample"], 876)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -364,7 +364,12 @@ def parse_frontmatter(
         qm = re.match(r"""^("([^"\\]|\\.)*"|'([^']|'')*')(?:[ \t]+#.*)?$""", raw_val)
         if qm:
             qval = qm.group(1)
-            fields[key] = qval[1:-1]
+            inner = qval[1:-1]
+            if qval[0] == "'":
+                inner = inner.replace("''", "'")
+            else:
+                inner = inner.replace('\\"', '"').replace("\\\\", "\\")
+            fields[key] = inner
             i += 1
             continue
 
@@ -400,13 +405,131 @@ def parse_frontmatter(
     return fields, invalid_keys, body
 
 
+def git_index_entries(repo: Path) -> Dict[str, Tuple[str, str]]:
+    """Return {path: (mode, oid)} from the git index (`git ls-files -s -z`)."""
+    proc = run_git_bytes(repo, ["ls-files", "-s", "-z"])
+    if proc.returncode != 0:
+        return {}
+    entries: Dict[str, Tuple[str, str]] = {}
+    for raw in proc.stdout.split(b"\0"):
+        if not raw or b"\t" not in raw:
+            continue
+        meta, path_b = raw.split(b"\t", 1)
+        parts = meta.decode("ascii", errors="replace").split()
+        if len(parts) < 3:
+            continue
+        mode, oid, stage = parts[0], parts[1], parts[2]
+        path = path_b.decode("utf-8", errors="surrogateescape")
+        if stage == "0" or path not in entries:
+            entries[path] = (mode, oid)
+    return entries
+
+
+def check_agents_size(loc: str, size: int, findings: List[Finding]) -> None:
+    if size >= AGENTS_ERROR_BYTES:
+        findings.append(
+            Finding(
+                "ERROR",
+                loc,
+                "agents-size",
+                f"{size} bytes meets/exceeds {AGENTS_ERROR_BYTES}-byte agy limit",
+            )
+        )
+    elif size >= AGENTS_WARN_BYTES:
+        findings.append(
+            Finding(
+                "WARN",
+                loc,
+                "agents-size",
+                f"{size} bytes approaches {AGENTS_ERROR_BYTES}-byte agy limit",
+            )
+        )
+
+
+def check_skill_md_text(
+    loc: str, name: str, text: str, findings: List[Finding]
+) -> None:
+    fm, invalid_keys, body = parse_frontmatter(text)
+    if fm is None:
+        findings.append(
+            Finding(
+                "ERROR",
+                loc,
+                "skill-frontmatter",
+                "missing or unclosed YAML frontmatter",
+            )
+        )
+    else:
+        fm_name = fm.get("name", "")
+        if fm_name != name:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    loc,
+                    "skill-name",
+                    f'frontmatter name "{fm_name}" does not match folder "{name}"',
+                )
+            )
+        desc = fm.get("description", "")
+        if "description" in invalid_keys:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    loc,
+                    "skill-description",
+                    "unsupported non-scalar frontmatter description",
+                )
+            )
+        elif not desc:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    loc,
+                    "skill-description",
+                    "missing or empty frontmatter description",
+                )
+            )
+        elif len(desc) >= SKILL_DESC_LIMIT:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    loc,
+                    "skill-description-len",
+                    f"description is {len(desc)} chars (must be < {SKILL_DESC_LIMIT})",
+                )
+            )
+
+    if len(body) >= SKILL_BODY_LIMIT:
+        findings.append(
+            Finding(
+                "ERROR",
+                loc,
+                "skill-size",
+                f"{len(body)} chars exceeds {SKILL_BODY_LIMIT}-char compaction limit",
+            )
+        )
+
+    non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not non_empty or not re.match(r"^Verified:\s+\S", non_empty[-1]):
+        findings.append(
+            Finding(
+                "ERROR",
+                loc,
+                "skill-verified",
+                'last non-empty line must start with "Verified: "',
+            )
+        )
+
+
 def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
     # 1. Zero CLAUDE*.md files anywhere in the repo (skip .git).
+    disk_claude: Set[str] = set()
     for dirpath, dirnames, filenames in os.walk(repo):
         dirnames[:] = [d for d in dirnames if d != ".git"]
         for fname in filenames:
             if fname.startswith("CLAUDE") and fname.endswith(".md"):
                 rel = (Path(dirpath) / fname).relative_to(repo).as_posix()
+                disk_claude.add(rel)
                 findings.append(
                     Finding(
                         "ERROR",
@@ -418,26 +541,10 @@ def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
 
     # 2. Root AGENTS.md byte budget.
     root_agents = repo / "AGENTS.md"
+    disk_agents_bytes: Optional[bytes] = None
     if root_agents.is_file():
-        size = root_agents.stat().st_size
-        if size >= AGENTS_ERROR_BYTES:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    "AGENTS.md",
-                    "agents-size",
-                    f"{size} bytes meets/exceeds {AGENTS_ERROR_BYTES}-byte agy limit",
-                )
-            )
-        elif size >= AGENTS_WARN_BYTES:
-            findings.append(
-                Finding(
-                    "WARN",
-                    "AGENTS.md",
-                    "agents-size",
-                    f"{size} bytes approaches {AGENTS_ERROR_BYTES}-byte agy limit",
-                )
-            )
+        disk_agents_bytes = root_agents.read_bytes()
+        check_agents_size("AGENTS.md", len(disk_agents_bytes), findings)
 
     # 3. Skills in .agents/skills/<name>/SKILL.md and .claude/skills/<name> symlinks.
     agents_skills = repo / ".agents" / "skills"
@@ -465,76 +572,7 @@ def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
                 )
             else:
                 text = skill_md.read_text(encoding="utf-8", errors="replace")
-                fm, invalid_keys, body = parse_frontmatter(text)
-                if fm is None:
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            rel_skill,
-                            "skill-frontmatter",
-                            "missing or unclosed YAML frontmatter",
-                        )
-                    )
-                else:
-                    fm_name = fm.get("name", "")
-                    if fm_name != name:
-                        findings.append(
-                            Finding(
-                                "ERROR",
-                                rel_skill,
-                                "skill-name",
-                                f'frontmatter name "{fm_name}" does not match folder "{name}"',
-                            )
-                        )
-                    desc = fm.get("description", "")
-                    if "description" in invalid_keys:
-                        findings.append(
-                            Finding(
-                                "ERROR",
-                                rel_skill,
-                                "skill-description",
-                                "unsupported non-scalar frontmatter description",
-                            )
-                        )
-                    elif not desc:
-                        findings.append(
-                            Finding(
-                                "ERROR",
-                                rel_skill,
-                                "skill-description",
-                                "missing or empty frontmatter description",
-                            )
-                        )
-                    elif len(desc) >= SKILL_DESC_LIMIT:
-                        findings.append(
-                            Finding(
-                                "ERROR",
-                                rel_skill,
-                                "skill-description-len",
-                                f"description is {len(desc)} chars (must be < {SKILL_DESC_LIMIT})",
-                            )
-                        )
-
-                if len(body) >= SKILL_BODY_LIMIT:
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            rel_skill,
-                            "skill-size",
-                            f"{len(body)} chars exceeds {SKILL_BODY_LIMIT}-char compaction limit",
-                        )
-                    )
-
-                non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
-                if not non_empty or not re.match(r"^Verified:\s+\S", non_empty[-1]):
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            rel_skill,
-                            "skill-verified",
-                            'last non-empty line must start with "Verified: "',
-                        )
-                    )
+                check_skill_md_text(rel_skill, name, text, findings)
 
             # Check matching .claude/skills/<name> symlink.
             link_path = claude_skills / name
@@ -587,14 +625,175 @@ def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
                 )
 
     # 4. Folder-map parity in root AGENTS.md.
+    disk_actual_folders: Set[str] = set()
     if root_agents.is_file():
-        check_folder_map_parity(repo, root_agents, findings)
+        disk_actual_folders = check_folder_map_parity(repo, root_agents, findings)
+
+    # 5. Staged index structural parity: staged faults must not hide behind disk edits.
+    check_staged_structural_invariants(
+        repo, disk_claude, disk_agents_bytes, core_skills, disk_actual_folders, findings
+    )
 
 
-def check_folder_map_parity(
-    repo: Path, root_agents: Path, findings: List[Finding]
+def check_staged_structural_invariants(
+    repo: Path,
+    disk_claude: Set[str],
+    disk_agents_bytes: Optional[bytes],
+    core_skills: Set[str],
+    disk_actual_folders: Set[str],
+    findings: List[Finding],
 ) -> None:
-    text = root_agents.read_text(encoding="utf-8", errors="replace")
+    index_entries = git_index_entries(repo)
+    if not index_entries:
+        return
+
+    # 5a. Staged CLAUDE*.md files removed or absent on disk.
+    for rel in sorted(index_entries):
+        fname = Path(rel).name
+        if fname.startswith("CLAUDE") and fname.endswith(".md") and rel not in disk_claude:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"staged:{rel}",
+                    "claude-md",
+                    "staged CLAUDE*.md switches off AGENTS.md in Claude Code",
+                )
+            )
+
+    # 5b. Staged root AGENTS.md byte budget when index differs from disk.
+    staged_agents = (
+        git_blob_bytes(repo, ":AGENTS.md") if "AGENTS.md" in index_entries else None
+    )
+    if staged_agents is not None and staged_agents != disk_agents_bytes:
+        check_agents_size("staged:AGENTS.md", len(staged_agents), findings)
+
+    # 5c. Staged skills and .claude/skills/ symlinks.
+    staged_skill_dirs: Set[str] = set()
+    staged_claude_links: Dict[str, Tuple[str, str]] = {}
+    for rel, meta in index_entries.items():
+        if rel.startswith(".agents/skills/"):
+            parts = rel.split("/")
+            if len(parts) >= 4 and not parts[2].startswith((".", "my-")):
+                staged_skill_dirs.add(parts[2])
+        elif rel.startswith(".claude/skills/"):
+            parts = rel.split("/")
+            if len(parts) >= 3 and not parts[2].startswith((".", "my-")):
+                if len(parts) == 3:
+                    staged_claude_links[parts[2]] = meta
+                else:
+                    staged_claude_links.setdefault(parts[2], ("040000", ""))
+
+    for name in sorted(staged_skill_dirs):
+        rel_skill = f".agents/skills/{name}/SKILL.md"
+        disk_skill = repo / rel_skill
+        if rel_skill not in index_entries:
+            if not (name in core_skills and not disk_skill.is_file()):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"staged:.agents/skills/{name}",
+                        "skill-missing",
+                        "missing staged SKILL.md",
+                    )
+                )
+        else:
+            staged_blob = git_blob_bytes(repo, f":{rel_skill}")
+            disk_blob = (
+                disk_skill.read_bytes()
+                if (disk_skill.is_file() and not disk_skill.is_symlink())
+                else None
+            )
+            if staged_blob is not None and staged_blob != disk_blob:
+                check_skill_md_text(
+                    f"staged:{rel_skill}",
+                    name,
+                    staged_blob.decode("utf-8", errors="replace"),
+                    findings,
+                )
+
+        rel_link = f".claude/skills/{name}"
+        expected_target = f"../../.agents/skills/{name}"
+        link_path = repo / rel_link
+        if name not in staged_claude_links:
+            if not (name in core_skills and not os.path.lexists(link_path)):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"staged:{rel_link}",
+                        "skill-symlink",
+                        f"missing staged symlink -> {expected_target}",
+                    )
+                )
+        else:
+            mode, _oid = staged_claude_links[name]
+            if mode != "120000":
+                if not (name in core_skills and os.path.lexists(link_path) and not os.path.islink(link_path)):
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            f"staged:{rel_link}",
+                            "skill-symlink",
+                            f"expected staged relative symlink -> {expected_target}",
+                        )
+                    )
+            else:
+                target_bytes = git_blob_bytes(repo, f":{rel_link}")
+                staged_target = (
+                    target_bytes.decode("utf-8", errors="replace")
+                    if target_bytes is not None
+                    else ""
+                )
+                disk_target = (
+                    os.readlink(link_path) if os.path.islink(link_path) else None
+                )
+                if staged_target != expected_target and not (
+                    name in core_skills and staged_target == disk_target
+                ):
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            f"staged:{rel_link}",
+                            "skill-symlink",
+                            f'staged symlink target "{staged_target}" != "{expected_target}"',
+                        )
+                    )
+
+    for name in sorted(staged_claude_links):
+        if name not in staged_skill_dirs:
+            disk_unmatched = os.path.lexists(
+                repo / ".claude" / "skills" / name
+            ) and not (repo / ".agents" / "skills" / name).is_dir()
+            if not disk_unmatched:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"staged:.claude/skills/{name}",
+                        "skill-symlink",
+                        "dangling or unmatched staged entry in .claude/skills/",
+                    )
+                )
+
+    # 5d. Staged folder-map parity when AGENTS.md or staged */AGENTS.md set differs.
+    staged_actual: Set[str] = set()
+    for rel in index_entries:
+        if rel == "AGENTS.md" or rel.startswith("docs/testing/"):
+            continue
+        if rel.endswith("/AGENTS.md"):
+            staged_actual.add(rel[: -len("AGENTS.md")])
+    if staged_agents is not None and (
+        staged_agents != disk_agents_bytes or staged_actual != disk_actual_folders
+    ):
+        check_folder_map_text(
+            "staged:AGENTS.md",
+            staged_agents.decode("utf-8", errors="replace"),
+            staged_actual,
+            findings,
+        )
+
+
+def check_folder_map_text(
+    loc: str, text: str, actual: Set[str], findings: List[Finding]
+) -> None:
     marked: Set[str] = set()
     in_map = False
     for line in text.splitlines():
@@ -610,6 +809,30 @@ def check_folder_map_parity(
                     norm = path_str.rstrip("/") + "/"
                     marked.add(norm)
 
+    for folder in sorted(actual - marked):
+        findings.append(
+            Finding(
+                "ERROR",
+                loc,
+                "folder-map",
+                f"{folder} has AGENTS.md but is not marked ★ in Folder map",
+            )
+        )
+    for folder in sorted(marked - actual):
+        findings.append(
+            Finding(
+                "ERROR",
+                loc,
+                "folder-map",
+                f"{folder} is marked ★ in Folder map but has no AGENTS.md",
+            )
+        )
+
+
+def check_folder_map_parity(
+    repo: Path, root_agents: Path, findings: List[Finding]
+) -> Set[str]:
+    text = root_agents.read_text(encoding="utf-8", errors="replace")
     listed = git_paths_z(
         repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]
     )
@@ -622,24 +845,8 @@ def check_folder_map_parity(
         if rel.endswith("/AGENTS.md") and (repo / rel).is_file():
             actual.add(rel[: -len("AGENTS.md")])
 
-    for folder in sorted(actual - marked):
-        findings.append(
-            Finding(
-                "ERROR",
-                "AGENTS.md",
-                "folder-map",
-                f"{folder} has AGENTS.md but is not marked ★ in Folder map",
-            )
-        )
-    for folder in sorted(marked - actual):
-        findings.append(
-            Finding(
-                "ERROR",
-                "AGENTS.md",
-                "folder-map",
-                f"{folder} is marked ★ in Folder map but has no AGENTS.md",
-            )
-        )
+    check_folder_map_text("AGENTS.md", text, actual, findings)
+    return actual
 
 
 def is_prose_exempt(line: str) -> bool:

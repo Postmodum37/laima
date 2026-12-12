@@ -24,6 +24,8 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -38,6 +40,15 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 CORE_STARTUP_FILES = ("AGENTS.md", "persona.md", "local/Laima/AGENTS.md")
+CORE_LOCAL_GUIDES = frozenset(
+    {
+        "work/AGENTS.md",
+        "Laima/AGENTS.md",
+        "Laima/log/AGENTS.md",
+        "Laima/knowledge/AGENTS.md",
+        "Laima/projects/AGENTS.md",
+    }
+)
 VAULT_STARTUP_FILES = (
     "Laima/persona.md",
     "Laima/user.md",
@@ -108,10 +119,35 @@ def ref_exists(repo: Path, ref: str) -> bool:
     )
 
 
+def is_strict_ancestor(repo: Path, ancestor: str, descendant: str = "HEAD") -> bool:
+    anc = git_out(repo, "rev-parse", "--verify", "--quiet", ancestor)
+    desc = git_out(repo, "rev-parse", "--verify", "--quiet", descendant)
+    if not anc or not desc or anc == desc:
+        return False
+    return (
+        run_cmd(
+            ["git", "-C", str(repo), "merge-base", "--is-ancestor", anc, desc]
+        ).returncode
+        == 0
+    )
+
+
 def resolve_base_ref(repo: Path, requested: Optional[str]) -> Optional[str]:
     if requested:
         return requested if ref_exists(repo, requested) else None
-    if ref_exists(repo, "main"):
+    head_sha = git_out(repo, "rev-parse", "--verify", "--quiet", "HEAD")
+    main_sha = git_out(repo, "rev-parse", "--verify", "--quiet", "main")
+    if main_sha:
+        if head_sha and head_sha == main_sha:
+            upstream = git_out(
+                repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"
+            )
+            if upstream and is_strict_ancestor(repo, upstream, "HEAD"):
+                return upstream
+            if is_strict_ancestor(repo, "@{u}", "HEAD"):
+                return "@{u}"
+            if is_strict_ancestor(repo, "origin/main", "HEAD"):
+                return "origin/main"
         return "main"
     if ref_exists(repo, "HEAD~1"):
         return "HEAD~1"
@@ -131,15 +167,16 @@ def gate_core(repo: Path, base_ref: str, allow_dirty: bool) -> Dict:
     if not script.is_file():
         result["findings"].append(f"missing {CHECK_CORE_REL}")
         return result
-    cmd = [sys.executable, str(script), "--repo", str(repo)]
+    cmd = [
+        sys.executable,
+        str(script),
+        "--repo",
+        str(repo),
+        "--range",
+        f"{base_ref}..HEAD",
+    ]
     if allow_dirty:
-        cmd.append("--files-only")
-    else:
-        ahead = git_out(repo, "rev-list", "--count", f"{base_ref}..HEAD")
-        if ahead and ahead.isdigit() and int(ahead) > 0:
-            cmd.extend(["--range", f"{base_ref}..HEAD"])
-        else:
-            cmd.append("--files-only")
+        cmd.append("--allow-dirty")
     proc = run_cmd(cmd)
     text = proc.stdout + proc.stderr
     findings = [
@@ -173,11 +210,14 @@ def file_size_or_zero(path: Path) -> int:
         return 0
 
 
+def missing_vault_startup_files(vault: Path) -> List[str]:
+    return [rel for rel in VAULT_STARTUP_FILES if not (vault / rel).is_file()]
+
+
 def vault_startup_bytes(vault: Path) -> Optional[int]:
-    present = [vault / rel for rel in VAULT_STARTUP_FILES if (vault / rel).is_file()]
-    if not present:
+    if missing_vault_startup_files(vault):
         return None
-    return sum(file_size_or_zero(p) for p in present)
+    return sum(file_size_or_zero(vault / rel) for rel in VAULT_STARTUP_FILES)
 
 
 def delta_against_git(
@@ -202,6 +242,7 @@ def gate_budget(
         "ok": False,
         "core_startup_bytes": 0,
         "delta_core_startup_bytes": None,
+        "committed_growth_covered": False,
         "vault_startup_bytes": None,
         "delta_vault_startup_bytes": None,
         "combined_startup_bytes": 0,
@@ -214,7 +255,9 @@ def gate_budget(
     warnings: List[str] = result["warnings"]
 
     sizes: Dict[str, int] = {}
+    missing_core: List[str] = []
     skill_desc = 0
+    by_path: Dict = {}
     script = repo / MEASURE_REL
     if not script.is_file():
         violations.append(f"missing {MEASURE_REL}")
@@ -236,15 +279,20 @@ def gate_budget(
             violations.append(f"measure-context --json failed: {proc.stderr.strip()[:300]}")
             data = {}
         by_path = data.get("laima_startup", {}).get("bytes_by_path", {})
-        for rel in CORE_STARTUP_FILES:
-            val = by_path.get(rel)
-            sizes[rel] = int(val) if isinstance(val, int) else file_size_or_zero(repo / rel)
         skill_desc = int(
             data.get("skill_descriptions", {}).get("laima", {}).get("total_bytes", 0)
         )
-    if not sizes:
-        for rel in CORE_STARTUP_FILES:
-            sizes[rel] = file_size_or_zero(repo / rel)
+    for rel in CORE_STARTUP_FILES:
+        val = by_path.get(rel)
+        path = repo / rel
+        if isinstance(val, int):
+            sizes[rel] = val
+        elif path.is_file():
+            sizes[rel] = file_size_or_zero(path)
+        else:
+            missing_core.append(rel)
+    for rel in missing_core:
+        violations.append(f"missing core startup file: {rel}")
 
     core_total = sum(sizes.values())
     result["core_startup_bytes"] = core_total
@@ -281,8 +329,11 @@ def gate_budget(
 
     # Vault startup bytes come from the resolved vault itself, so an external
     # --vault outside <repo>/local is measured too.
+    missing_vault = missing_vault_startup_files(vault) if vault is not None else []
+    for rel in missing_vault:
+        violations.append(f"missing vault startup file: {rel}")
     vbytes: Optional[int] = None
-    if vault is not None:
+    if vault is not None and not missing_vault:
         vbytes = vault_startup_bytes(vault)
     result["vault_startup_bytes"] = vbytes
     if vbytes is not None:
@@ -297,15 +348,30 @@ def gate_budget(
             )
     result["combined_startup_bytes"] = core_total + (vbytes or 0)
 
-    delta_core = delta_against_git(repo, base_ref, CORE_STARTUP_FILES, sizes)
-    result["delta_core_startup_bytes"] = delta_core
-    if delta_core > 0 and not waiver:
-        violations.append(
-            f"delta_core_startup_bytes {delta_core} B > 0 (waive with --allow-budget-growth)"
+    base_sha = git_out(repo, "rev-parse", "--verify", "--quiet", base_ref)
+    head_sha = git_out(repo, "rev-parse", "--verify", "--quiet", "HEAD")
+    committed_growth_covered = bool(base_sha and head_sha and base_sha != head_sha)
+    result["committed_growth_covered"] = committed_growth_covered
+    if not committed_growth_covered:
+        warnings.append(
+            f"committed core growth not covered: base_ref {base_ref} resolves to HEAD (worktree delta only)"
         )
 
+    if not missing_core:
+        delta_core = delta_against_git(repo, base_ref, CORE_STARTUP_FILES, sizes)
+        result["delta_core_startup_bytes"] = delta_core
+        if delta_core > 0 and not waiver:
+            violations.append(
+                f"delta_core_startup_bytes {delta_core} B > 0 (waive with --allow-budget-growth)"
+            )
+
     delta_vault: Optional[int] = None
-    if vault_mode == "live" and vault is not None and (vault / ".git").exists():
+    if (
+        vault_mode == "live"
+        and vault is not None
+        and not missing_vault
+        and (vault / ".git").exists()
+    ):
         current = {
             (vault / rel).as_posix(): file_size_or_zero(vault / rel)
             for rel in VAULT_STARTUP_FILES
@@ -347,19 +413,30 @@ class VaultContext:
             self._tempdir = None
 
 
-def is_live_vault(vault: Path) -> bool:
-    return (
-        (vault / "work").is_dir()
-        and (vault / "Laima").is_dir()
-        and (vault / "Laima" / "index.md").is_file()
-    )
+def is_uninitialized_local(vault: Path) -> bool:
+    """True only when <repo>/local holds no private vault state."""
+    if not vault.exists():
+        return True
+    if (vault / ".git").exists():
+        return False
+    for rel in VAULT_STARTUP_FILES:
+        path = vault / rel
+        if path.exists() or path.is_symlink():
+            return False
+    for path in vault.rglob("*"):
+        if path.is_dir():
+            continue
+        rel = path.relative_to(vault).as_posix()
+        if rel not in CORE_LOCAL_GUIDES:
+            return False
+    return True
 
 
 def resolve_vault(repo: Path, requested: Optional[Path], strict_flag: bool) -> VaultContext:
     if requested is not None:
         return VaultContext("live", requested, strict_flag)
     candidate = repo / "local"
-    if is_live_vault(candidate):
+    if not is_uninitialized_local(candidate):
         return VaultContext("live", candidate, strict_flag)
     ctx = VaultContext("fixture", None, True)
     script = repo / MAKE_FIXTURE_REL
@@ -451,6 +528,10 @@ def gate_vault(repo: Path, ctx: VaultContext) -> Dict:
     vault = ctx.path
     findings: List[str] = result["findings"]
 
+    missing_vault = missing_vault_startup_files(vault)
+    for rel in missing_vault:
+        findings.append(f"missing vault startup file: {rel}")
+
     cv_script = repo / CHECK_VAULT_REL
     check_vault_ok = True
     if not cv_script.is_file():
@@ -533,16 +614,16 @@ def gate_vault(repo: Path, ctx: VaultContext) -> Dict:
         proc = run_cmd([str(ot_script), str(work)])
         if proc.returncode != 0:
             open_ok = False
-            findings.append(f"open-tasks failed: {(proc.stdout + proc.stderr).strip()[:300]}")
-        if "unreadable" in (proc.stdout + proc.stderr):
+            detail = (proc.stderr.strip() or proc.stdout.strip())[:300]
+            findings.append(f"open-tasks failed: {detail}")
+        if any(row.split()[:1] == ["unreadable"] for row in proc.stdout.splitlines()):
             open_ok = False
             findings.append("open-tasks reported unreadable record(s)")
         proc2 = run_cmd([str(ot_script), "--needs-user", str(work)])
         if proc2.returncode != 0:
             open_ok = False
-            findings.append(
-                f"open-tasks --needs-user failed: {(proc2.stdout + proc2.stderr).strip()[:300]}"
-            )
+            detail2 = (proc2.stderr.strip() or proc2.stdout.strip())[:300]
+            findings.append(f"open-tasks --needs-user failed: {detail2}")
         ids = [ln.strip() for ln in proc2.stdout.splitlines() if ln.strip()]
         needs_count = len(ids)
         for task_id in ids:
@@ -554,6 +635,7 @@ def gate_vault(repo: Path, ctx: VaultContext) -> Dict:
 
     result["ok"] = (
         result.get("check_vault_ok", False)
+        and not missing_vault
         and result["errors"] == 0
         and result["non_archive_warnings"] == 0
         and (not ctx.strict or result["needs_archive_warnings"] == 0)
@@ -600,6 +682,7 @@ def run_suite(
 ) -> Dict:
     cmd = [sys.executable, "-m", "unittest", "discover", "-s", str(start_dir), "-v"]
     suite_env = os.environ.copy()
+    suite_env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     if env:
         suite_env.update(env)
     proc = run_cmd(cmd, cwd=cwd, env=suite_env)
@@ -619,6 +702,9 @@ def run_suite(
     if parsed["run"] == 0:
         suite["ok"] = False
         suite["error"] = "ran 0 tests"
+    elif parsed["skipped"] >= parsed["run"]:
+        suite["ok"] = False
+        suite["error"] = f"all {parsed['run']} test(s) skipped"
     if guard_set and suite_guard_skipped(text):
         suite["ok"] = False
         suite["error"] = "test_freehand_guard.py skipped tests with guard set"
@@ -842,55 +928,25 @@ def parse_cases_text(text: str, skill: str) -> Tuple[List[Dict], List[Dict], Lis
     return pos, neg, violations
 
 
-DESCRIPTION_RE = re.compile(r"^description:[ \t]*(.*)$")
-BLOCK_SCALAR_RE = re.compile(r"^[>|][+-]?\d*\s*(?:#.*)?$")
-
-
-def strip_quotes(value: str) -> str:
-    value = value.strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-        inner = value[1:-1]
-        if value[0] == "'":
-            inner = inner.replace("''", "'")
-        else:
-            inner = inner.replace('\\"', '"').replace("\\\\", "\\")
-        return inner.strip()
-    return value
+_CHECK_CORE_PARSE_FRONTMATTER = None
 
 
 def parse_description(text: str) -> str:
-    """Frontmatter `description`, same semantics as measure-context."""
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
+    """Frontmatter `description`, delegated to check-core's parser."""
+    global _CHECK_CORE_PARSE_FRONTMATTER
+    if _CHECK_CORE_PARSE_FRONTMATTER is None:
+        path = Path(__file__).resolve().parents[2] / CHECK_CORE_REL
+        loader = importlib.machinery.SourceFileLoader("_laima_check_core", str(path))
+        spec = importlib.util.spec_from_loader("_laima_check_core", loader)
+        if spec is None:
+            raise RuntimeError(f"cannot load {path}")
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+        _CHECK_CORE_PARSE_FRONTMATTER = mod.parse_frontmatter
+    fields, _invalid, _body = _CHECK_CORE_PARSE_FRONTMATTER(text)
+    if not fields:
         return ""
-    end = None
-    for i in range(1, len(lines)):
-        if lines[i].strip() == "---":
-            end = i
-            break
-    if end is None:
-        return ""
-    for i in range(1, end):
-        match = DESCRIPTION_RE.match(lines[i])
-        if not match:
-            continue
-        value = match.group(1).strip()
-        if BLOCK_SCALAR_RE.match(value):
-            parts = []
-            j = i + 1
-            while j < end and (lines[j].startswith((" ", "\t")) and lines[j].strip()):
-                parts.append(lines[j].strip())
-                j += 1
-            return " ".join(parts)
-        parts = [value]
-        j = i + 1
-        while j < end and lines[j].startswith((" ", "\t")) and lines[j].strip():
-            if re.match(r"^\S[^:]*:", lines[j].strip()):
-                break
-            parts.append(lines[j].strip())
-            j += 1
-        return strip_quotes(" ".join(parts))
-    return ""
+    return fields.get("description", "")
 
 
 def collect_trigger_cases(repo: Path) -> Tuple[List[str], List[Dict], List[str]]:

@@ -16,26 +16,28 @@ a plan or a design document. A review that is a step of a Build task belongs to 
    adds). Laima starts both herself and writes the second brief from the same facts, because a reviewer briefed by
    another returns its frame, and a session she started is one the user can watch and answer. The second reviewer
    reports to the lead, and the lead to Laima. Posting authority and the two handoffs go in the lead's brief only,
-   and "the reviewer" in step 2 is the lead. After she has delivered the findings to the user, she checks that the
-   lead's report lists the second report and that it is on file, or that the verdict is marked one-sided, then
-   releases the second reviewer (`finish` step 4).
+   and "the reviewer" in step 2 is the lead. Before delivering the first handoff to the user or acknowledging the
+   lead, she checks that the lead's report lists this round's second report and that its file is on disk with status
+   `done` for the pinned head — or that the verdict is marked one-sided — and then releases the second reviewer
+   (`finish` step 4).
 
    When a provider is running short, or the second reviewer cannot finish, the review runs **one-sided**. Laima
    tells the lead, the verdict says which side is missing and why, and she offers the user that side later. For a
    lead that reports the second report missing, Laima checks the second reviewer's session (`launch` step 7).
 2. **On a pull request,** Laima tells the user, when it starts, that the reviewer's session is where they talk
-   over and approve its drafts, and keeps the task open. On the first handoff she delivers the verdict,
-   findings, recommendation and report link to the user in her own conversation first; receipt of a worker
-   message is not delivery to the user. Before she presents the draft choice, or names it again later, she
-   settles it by the posting rule in `roles/reviewer.md` § Hands back, with the record's decisions, and sends
-   the reviewer that disposition. **Settled:** she tells the user the choice is settled and why, with the
-   findings, and tells the reviewer, on any harness, not to prompt and to send its second handoff. **Open:**
-   where the head has moved, she puts posting the drafts at the reviewed head and a review of the new head
-   to the user as two choices (a re-review is a new step, below). Where her harness delivers to the user only
-   when her turn ends, she ends her turn with the findings and tells the user to reply here or go straight to
-   the reviewer's tab, then messages the reviewer if they reply here. A request to post that reaches her goes
-   to the reviewer. On the second handoff she checks the outcome on the pull request: the review's links on
-   the reviewed head, or the user's decision to post none.
+   over and approve its drafts, and keeps the task open. On the first handoff — after step 1's two-provider check
+   when applicable — she checks each serious finding against the work itself (passing on any she cannot confirm as
+   unconfirmed), then delivers the verdict, findings, recommendation and report link to the user in her own
+   conversation first before acknowledging the reviewer; receipt of a worker message is not delivery to the user.
+   Before she presents the draft choice, or names it again later, she settles it by the posting rule in
+   `roles/reviewer.md` § Hands back, with the record's decisions, and sends the reviewer that disposition.
+   **Settled:** she tells the user the choice is settled and why, with the findings, and tells the reviewer, on any
+   harness, not to prompt and to send its second handoff. **Open:** where the head has moved, she puts posting the
+   drafts at the reviewed head and a review of the new head to the user as two choices (a re-review is a new step,
+   below). Where her harness delivers to the user only when her turn ends, she ends her turn with the findings and
+   tells the user to reply here or go straight to the reviewer's tab, then messages the reviewer if they reply here.
+   A request to post that reaches her goes to the reviewer. On the second handoff she checks the outcome on the pull
+   request: the review's links on the reviewed head, or the user's decision to post none.
 3. **On other work,** Laima checks each serious finding against the work itself before passing it on; a finding
    she cannot confirm is passed on as unconfirmed. She delivers the findings to the user, most serious first.
    Comments for other people are drafts the user posts.

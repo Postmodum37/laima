@@ -60,8 +60,17 @@ def no_truncate(*args):
     raise OSError(errno.EROFS, "Read-only file system")
 
 mod.open = fake_open
-if mode == "partial-stuck":
+if mode in ("partial-stuck", "partial-stuck-record"):
     os.truncate = no_truncate
+if mode in ("record-undo-fail", "partial-stuck-record"):
+    real_replace = mod.replace_file
+    calls = {"n": 0}
+    def faulty_replace(path, content):
+        calls["n"] += 1
+        if calls["n"] >= 2:
+            raise OSError(errno.EROFS, "Read-only file system")
+        return real_replace(path, content)
+    mod.replace_file = faulty_replace
 sys.exit(mod.main(argv))
 """
 TASK = "2026-12-03-demo"
@@ -218,7 +227,72 @@ class LogEventTests(unittest.TestCase):
             TASK, "handed-off", "done", "--session", "reviewer codex:9", "--no-disposition"
         )
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] handed-off — done (reviewer codex:9)\n")
+        self.assertEqual(
+            res.stdout, f"- 18:05 [[{TASK}]] handed-off — done (reviewer codex:9); unowned\n"
+        )
+        check = self.run_check_vault("--strict")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_no_disposition_scope_and_stray_unowned_rejected(self) -> None:
+        self.assert_rejected(
+            2,
+            TASK,
+            "answered",
+            "ok",
+            "--session",
+            "reviewer codex:9",
+            "--no-disposition",
+            message="only for handed-off",
+        )
+        self.assert_rejected(
+            2,
+            TASK,
+            "handed-off",
+            "checked report",
+            "--no-disposition",
+            message="requires a named session",
+        )
+        self.assert_rejected(
+            2,
+            TASK,
+            "handed-off",
+            "checked report",
+            "--session",
+            "reviewer codex",
+            "--no-disposition",
+            message="requires a named session",
+        )
+        self.assert_rejected(
+            2,
+            TASK,
+            "handed-off",
+            "done; unowned",
+            "--session",
+            "reviewer codex:9",
+            message="pass it with --no-disposition",
+        )
+        self.assert_rejected(
+            2,
+            TASK,
+            "handed-off",
+            "done",
+            "--session",
+            "reviewer codex:9",
+            "--evidence",
+            "PR #9; unowned",
+            message="pass it with --no-disposition",
+        )
+        # Named session in detail text also satisfies --no-disposition and round-trips cleanly.
+        res = self.run_log(
+            TASK, "handed-off", "checked (reviewer codex:9)", "--evidence", "report", "--no-disposition"
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(
+            res.stdout,
+            f"- 18:05 [[{TASK}]] handed-off — checked (reviewer codex:9) → report; unowned\n",
+        )
+        check = self.run_check_vault("--strict")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
     def test_handed_off_without_session_needs_no_disposition(self) -> None:
         res = self.run_log(TASK, "handed-off", "checked the report")
@@ -532,8 +606,119 @@ class LogEventTests(unittest.TestCase):
         self.assertEqual(res.returncode, 1, res.stderr)
         self.assertIn("could not undo", res.stderr)
         self.assertIn("may end in a partial line", res.stderr)
+        self.assertIn("compare both files", res.stderr)
         self.assertNotIn("nothing written", res.stderr)
         self.assertEqual(self.record.read_bytes(), record_before)
+
+    def test_failed_record_rollback_is_reported_and_timeline_remains(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text("- 17:00 [[laima]] usage — 40% left\n", encoding="utf-8")
+        res = self.run_faulty("partial-stuck-record", TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("could not undo", res.stderr)
+        self.assertIn("may end in a partial line", res.stderr)
+        self.assertIn("the Timeline line stays in", res.stderr)
+        self.assertIn("compare both files", res.stderr)
+        self.assertNotIn("nothing written", res.stderr)
+        self.assertIn("- 18:05 y\n", self.record.read_text(encoding="utf-8"))
+
+    def test_symlinks_inside_vault_rejected_without_touching_sentinels(self) -> None:
+        with tempfile.TemporaryDirectory() as ext_td:
+            ext = Path(ext_td)
+            sentinel_log = ext / "sentinel-log.md"
+            sentinel_log.write_text("SENTINEL LOG\n", encoding="utf-8")
+            sentinel_rec = ext / "sentinel-rec.md"
+            sentinel_rec.write_text(RECORD, encoding="utf-8")
+            ext_log_dir = ext / "ext-log"
+            ext_log_dir.mkdir()
+            ext_work_dir = ext / "ext-work"
+            ext_work_dir.mkdir()
+            (ext_work_dir / f"{TASK}.md").write_text(RECORD, encoding="utf-8")
+            ext_laima = ext / "ext-laima"
+            ext_laima.mkdir()
+
+            # 1. Symlinked vault root itself is permitted (resolved once).
+            vault_link = ext / "vault-link"
+            vault_link.symlink_to(self.vault)
+            res_root = subprocess.run(
+                [sys.executable, str(SCRIPT), "laima", "set-up", "ok", "--vault", str(vault_link)],
+                env=_env(),
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(res_root.returncode, 0, res_root.stderr)
+            self.log.unlink()
+
+            # 2. Live symlink log leaf -> sentinel untouched.
+            self.log.parent.mkdir(parents=True, exist_ok=True)
+            self.log.symlink_to(sentinel_log)
+            res = self.run_log(TASK, "opened", "x", "--timeline", "y")
+            self.assertEqual(res.returncode, 1, res.stderr)
+            self.assertIn("refusing symlink", res.stderr)
+            self.assertEqual(sentinel_log.read_text(encoding="utf-8"), "SENTINEL LOG\n")
+            self.assertEqual(self.record.read_text(encoding="utf-8"), RECORD)
+            self.log.unlink()
+
+            # 3. Dangling symlink log leaf -> target not created.
+            dangling_log = ext / "dangling-log.md"
+            self.log.symlink_to(dangling_log)
+            res = self.run_log(TASK, "opened", "x")
+            self.assertEqual(res.returncode, 1, res.stderr)
+            self.assertIn("refusing symlink", res.stderr)
+            self.assertFalse(dangling_log.exists())
+            self.log.unlink()
+
+            # 4. Symlinked Laima/log/ directory -> external dir stays empty.
+            self.log.parent.rmdir()
+            self.log.parent.symlink_to(ext_log_dir)
+            res = self.run_log(TASK, "opened", "x")
+            self.assertEqual(res.returncode, 1, res.stderr)
+            self.assertIn("refusing symlink", res.stderr)
+            self.assertEqual(list(ext_log_dir.iterdir()), [])
+            self.log.parent.unlink()
+
+            # 5. Live & dangling symlink record leaf -> sentinel untouched, log not created.
+            self.record.unlink()
+            self.record.symlink_to(sentinel_rec)
+            res = self.run_log(TASK, "opened", "x", "--timeline", "y")
+            self.assertEqual(res.returncode, 1, res.stderr)
+            self.assertIn("refusing symlink", res.stderr)
+            self.assertEqual(sentinel_rec.read_text(encoding="utf-8"), RECORD)
+            self.assertFalse(self.log.exists())
+            self.record.unlink()
+
+            dangling_rec = ext / "dangling-rec.md"
+            self.record.symlink_to(dangling_rec)
+            res = self.run_log(TASK, "opened", "x", "--timeline", "y")
+            self.assertEqual(res.returncode, 1, res.stderr)
+            self.assertIn("refusing symlink", res.stderr)
+            self.assertFalse(dangling_rec.exists())
+            self.assertFalse(self.log.exists())
+            self.record.unlink()
+
+            # 6. Symlinked work/ parent: rejected WITH --timeline, allowed WITHOUT --timeline.
+            (self.vault / "work").rmdir()
+            (self.vault / "work").symlink_to(ext_work_dir)
+            res_tl = self.run_log(TASK, "opened", "x", "--timeline", "y")
+            self.assertEqual(res_tl.returncode, 1, res_tl.stderr)
+            self.assertIn("refusing symlink", res_tl.stderr)
+            self.assertEqual((ext_work_dir / f"{TASK}.md").read_text(encoding="utf-8"), RECORD)
+            self.assertFalse(self.log.exists())
+
+            res_log_only = self.run_log(TASK, "opened", "x")
+            self.assertEqual(res_log_only.returncode, 0, res_log_only.stderr)
+            self.assertTrue(self.log.is_file())
+            (self.vault / "work").unlink()
+            (self.vault / "work").mkdir()
+            self.record.write_text(RECORD, encoding="utf-8")
+
+            # 7. Symlinked Laima/ parent -> external dir untouched.
+            shutil.rmtree(self.vault / "Laima")
+            (self.vault / "Laima").symlink_to(ext_laima)
+            res_laima = self.run_log("laima", "set-up", "x")
+            self.assertEqual(res_laima.returncode, 1, res_laima.stderr)
+            self.assertIn("refusing symlink", res_laima.stderr)
+            self.assertEqual(list(ext_laima.iterdir()), [])
 
     def test_task_id_with_trailing_newline_rejected(self) -> None:
         self.assert_rejected(
@@ -583,6 +768,7 @@ class LogEventTests(unittest.TestCase):
         calls = [
             (TASK, "launched", "reviewer", "--session", "reviewer codex:9", "--timeline", "reviewer launched (codex:9)"),
             (TASK, "handed-off", "review clean", "--session", "reviewer codex:9", "--evidence", "report", "--disposition", "held t9 until merge"),
+            (TASK, "handed-off", "adopted check", "--session", "builder claude:4", "--evidence", "abc1234", "--no-disposition"),
             (TASK, "answered", "user approved merge", "--evidence", "PR #12", "--disposition", "released t9"),
             ("laima", "wrap-up", "1 open, 0 closed; 0 repaired"),
         ]

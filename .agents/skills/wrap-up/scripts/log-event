@@ -7,16 +7,19 @@ Usage:
             [--disposition "released <addr>" | "held <addr> until <event>"]...
             [--no-disposition] [--timeline "<text>"] [--vault <dir>]
 
-Writes "- HH:MM [[<task-id>]] <event> — <detail>[ (<session>)][ → <evidence>][; <disposition>]..."
+Writes "- HH:MM [[<task-id>]] <event> — <detail>[ (<session>)][ → <evidence>][; <disposition>... | ; unowned]"
 to <vault>/Laima/log/YYYY-MM-DD.md (a brand-new log starts with "# YYYY-MM-DD" and a blank line), and
 with --timeline also adds "- HH:MM <text>" (dated when the record was opened on an earlier day) at the
 end of "## Timeline" in <vault>/work/<task-id>.md.
 Date and time come from one clock read; there is deliberately no flag to set them. Prints the daily log
-line it wrote. Nothing is written when any check fails.
+line it wrote. Nothing is written when any pre-write check fails. With --timeline, record replacement
+precedes log append; an append failure attempts rollback, which is best-effort (interruption or failed
+undo can leave one side written; compare both files by handoff/event reference and repair only the
+missing side rather than re-running both writes).
 
 Exit codes:
   0  written
-  1  task record or its "## Timeline" missing, or a read/write failure
+  1  task record or its "## Timeline" missing, symlink in vault path, or a read/write failure
   2  invalid arguments (task id, event, text, session, disposition, vault)
 """
 
@@ -58,6 +61,7 @@ TEXT_SESSION_RE = re.compile(r"\([a-z-]+ [a-z0-9-]+:[^)\s]+\)")
 # The shapes check-vault accepts at the end of a line (END_DISPOSITION_RE).
 DISPOSITION_RE = re.compile(r"released [^\s;→]+|held [^\s;→]+[^;→]* until [^\s;→][^;→]*")
 STRAY_DISPOSITION_RE = re.compile(r";\s*(?:released|held)\b")
+STRAY_UNOWNED_RE = re.compile(r";\s*unowned\b")
 TIMELINE_Q_RE = re.compile(r"^Q\d*\s*(?:\([^)]*\))?\s*:")
 CLOCK_ENV_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")
 OPENED_DATE_RE = re.compile(r"""^opened:[ \t]*["']?(\d{4}-\d{2}-\d{2})(?![0-9])""")
@@ -216,15 +220,26 @@ def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str
     return original, "".join(lines), bullet
 
 
+def check_vault_path(vault: Path, *parts: str) -> Path:
+    """Join parts under a resolved vault root, refusing any symlink component."""
+    cur = vault
+    for part in parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise TargetError(f"refusing symlink in vault: {cur}")
+    return cur
+
+
 def replace_file(path: Path, content: str) -> None:
-    target = path.resolve()
-    mode = target.stat().st_mode & 0o7777
-    fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
+    if path.is_symlink():
+        raise OSError(f"refusing to replace symlink: {path}")
+    mode = path.lstat().st_mode & 0o7777
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(content.encode("utf-8"))
         os.chmod(tmp, mode)
-        os.replace(tmp, target)
+        os.replace(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -296,7 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-disposition",
         action="store_true",
-        help="handed-off from a session that is not an owned worker (e.g. adopted)",
+        help='mark a handed-off named session as unowned (writes "; unowned")',
     )
     parser.add_argument("--timeline", help="also add this line to the task record's Timeline")
     parser.add_argument("--vault", help="vault root (default: <repo>/local)")
@@ -322,7 +337,9 @@ def run(argv: List[str]) -> int:
 
     for name, value in (("detail", detail), ("--session", session), ("--evidence", evidence)):
         if value is not None and STRAY_DISPOSITION_RE.search(value):
-            raise UsageError(f'worker disposition in {name}; pass it with --disposition')
+            raise UsageError(f"worker disposition in {name}; pass it with --disposition")
+        if value is not None and STRAY_UNOWNED_RE.search(value):
+            raise UsageError(f"unowned marker in {name}; pass it with --no-disposition")
     if session is not None and not SESSION_RE.fullmatch(session):
         raise UsageError(f'--session "{session}" is not "<role> <harness[:id]>"')
     for disp in dispositions:
@@ -331,11 +348,17 @@ def run(argv: List[str]) -> int:
                 f'--disposition "{disp}" is not "released <addr>" or "held <addr> until <event>"'
                 " (without ; or →)"
             )
-    if args.no_disposition and dispositions:
-        raise UsageError("--no-disposition conflicts with --disposition")
-    names_session = session or any(
+    names_worker_session = (session is not None and ":" in session) or any(
         v and TEXT_SESSION_RE.search(v) for v in (detail, evidence)
     )
+    names_session = bool(session) or names_worker_session
+    if args.no_disposition:
+        if dispositions:
+            raise UsageError("--no-disposition conflicts with --disposition")
+        if args.event != "handed-off":
+            raise UsageError("--no-disposition is only for handed-off events")
+        if not names_worker_session:
+            raise UsageError("--no-disposition requires a named session (<role> <harness:id>)")
     if args.event == "handed-off" and names_session and not dispositions and not args.no_disposition:
         raise UsageError(
             'handed-off with a session requires --disposition ("released <addr>" or '
@@ -349,9 +372,18 @@ def run(argv: List[str]) -> int:
 
     if args.vault is not None:
         check_raw("--vault", args.vault)  # untrimmed: whitespace can be part of a path
-    vault = Path(args.vault) if args.vault is not None else Path(__file__).resolve().parents[4] / "local"
-    if not (vault / "Laima").is_dir():
-        raise UsageError(f"not a Laima vault (no Laima/ folder in {vault})")
+        raw_vault = Path(args.vault)
+    else:
+        raw_vault = Path(__file__).resolve().parents[4] / "local"
+    try:
+        vault = raw_vault.resolve()
+    except OSError as exc:
+        raise TargetError(f"cannot resolve vault {raw_vault}: {exc}")
+    laima_dir = vault / "Laima"
+    if laima_dir.is_symlink():
+        raise TargetError(f"refusing symlink in vault: {laima_dir}")
+    if not laima_dir.is_dir():
+        raise UsageError(f"not a Laima vault (no Laima/ folder in {raw_vault})")
 
     line = f"- {now.strftime('%H:%M')} [[{task_id}]] {args.event} — {detail}"
     if session:
@@ -360,15 +392,18 @@ def run(argv: List[str]) -> int:
         line += f" → {evidence}"
     for disp in dispositions:
         line += f"; {disp}"
+    if args.no_disposition:
+        line += "; unowned"
 
-    record = vault / "work" / f"{task_id}.md"
+    log_path = check_vault_path(vault, "Laima", "log", f"{now.strftime('%Y-%m-%d')}.md")
+    record: Optional[Path] = None
     planned: Optional[Tuple[str, str, str]] = None
     if timeline is not None:
+        record = check_vault_path(vault, "work", f"{task_id}.md")
         planned = plan_timeline(record, timeline, now)
 
-    log_path = vault / "Laima" / "log" / f"{now.strftime('%Y-%m-%d')}.md"
     previous = last_log_time(log_path)
-    if planned is not None:
+    if planned is not None and record is not None:
         try:
             replace_file(record, planned[1])
         except OSError as exc:
@@ -379,13 +414,16 @@ def run(argv: List[str]) -> int:
         left = []
         if not err.log_restored:
             left.append(f"{log_path} may end in a partial line")
-        if planned is not None:
+        if planned is not None and record is not None:
             try:
                 replace_file(record, planned[0])
             except OSError:
                 left.append(f"the Timeline line stays in {record}")
         if left:
-            raise TargetError(f"cannot write {log_path} ({err.cause}); could not undo: {'; '.join(left)}")
+            raise TargetError(
+                f"cannot write {log_path} ({err.cause}); could not undo: {'; '.join(left)}"
+                "; compare both files and repair only the missing side"
+            )
         raise TargetError(f"cannot write {log_path}, nothing written: {err.cause}")
 
     if previous > now.strftime("%H:%M"):

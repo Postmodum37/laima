@@ -7,10 +7,13 @@ Release notes: https://github.com/microsoft/FreeHand/releases
 Tool guide: `freehand --help` and `freehand <command> --help`, `freehand doctor`, and `docs/` in the repository (`usage.md`, `config.md`, `security.md`, `acp.md`)
 
 How a session runs on FreeHand (`freehand`), a minimal harness: one `bash` tool, a short `prompt.md` system prompt
-(plus an interactive note), no plan, todo or subagent tools, and context the model edits itself. Its docs advise a
-frontier model. The multiplexer adapter covers the terminal. Interactive launch and exact-id resume on the stock
-ChatGPT route, an already-trusted folder, file-backed reporting, a FreeHand-led supervised child, and an idle-screen
-quit to the shell are observed in an Orca terminal. Facts marked *(read, not run)* are not live-verified.
+(plus an interactive note), no plan, todo or subagent tools, no built-in review command, and context the model edits
+itself. Its docs advise a frontier model. Exclude FreeHand from standalone `roles/builder.md` builds unless the
+coordinator assigns an independent `roles/reviewer.md` step before advancing past step 2 (`workflows/build.md`);
+keep it eligible for independent reader, research, reviewer and lead roles. The multiplexer adapter covers the
+terminal. Interactive launch and exact-id resume on the stock ChatGPT route, an already-trusted folder, file-backed
+reporting, a FreeHand-led supervised child, and an idle-screen quit to the shell are observed in an Orca terminal.
+Facts marked *(read, not run)* are not live-verified.
 
 ## Launch with a brief
 
@@ -144,12 +147,13 @@ find "$home/sessions" -maxdepth 2 -name session.json -type f -exec jq -r .cwd {}
 
 ## How a worker reports back
 **As a worker,** through the multiplexer: in an Orca terminal tab, the plain-terminal report block
-(`adapters/multiplexers/orca.md` § How you learn a session finished). FreeHand has no dispatch id and no
-`worker_done` preamble of its own. It writes the full report to the absolute path in its brief first, then sends
-the numbered message file unchanged to the lead's literal address with the multiplexer adapter's send command and
-confirms `"ok": true` in FreeHand's own receipt; the lead then collects the mail (delivery, not the sender's
-receipt) and rechecks the report file. FreeHand runs the send without asking, and the send works with the
-secret-scrubbing environment policy in § Gotchas.
+(`adapters/multiplexers/orca.md` § How you learn a session finished). FreeHand has no dispatch id, no `worker_done`
+preamble and no native file tool: in its brief, replace "file tool" with a literal, non-interpolated shell write
+(such as `cat <<'EOF' > '<path>'`) so shell expansion never alters report or message text. It writes the full report
+to the absolute path in its brief first, then sends the numbered message file unchanged to the lead's literal
+address with the multiplexer adapter's send command and confirms `"ok": true` in FreeHand's own receipt; the lead
+then collects the mail (delivery, not the sender's receipt) and rechecks the report file. FreeHand runs the send
+without asking, and the send works with the secret-scrubbing environment policy in § Gotchas.
 
 **As a lead over supervised children,** a FreeHand terminal can start one without being supervised itself
 (multiplexer adapter § Supervised worker); the child's mail is addressed to the starter. Check the bound Run

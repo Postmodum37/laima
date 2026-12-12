@@ -12,7 +12,9 @@ the task folder and report by path, leaving the target unchanged.
 **Lifetime.** Per task. It stays open through review so it can fix what the reviewer finds.
 
 **Suited to.** A strong coding model at medium or high effort; reserve the highest effort tier for planning or
-review rather than implementation. Any harness; a project note may prefer one.
+review rather than implementation. Any harness with an independent in-harness review route (subagent or built-in
+review command); a project note may prefer one. Exclude harnesses without one from standalone builds unless Laima
+assigns an independent reviewer step in its place (`workflows/build.md`).
 
 **Hands back.** What changed, the verification it ran with the results, the review's findings and what became
 of each, where the change is (each file changed and how, the commit, the pull request when one was opened),
@@ -40,7 +42,9 @@ anything it made for the task (a branch, a worktree), and anything left undone.
     stop before building it, cite the `file:line` evidence and simpler alternative, and send a `question` report.
 - The review before reporting: on the finished change, by a subagent or the review command of its own harness,
   which has not seen how the change was made; with the project's or the user's review skill when there is one.
-  It fixes or answers each finding.
+  It fixes or answers each finding. When the builder's harness has no independent in-harness review route, omit
+  in-harness review from its brief and require the independent reviewer step before delivery (`workflows/build.md`);
+  never accept self-review as a substitute.
 - How far delivery goes for this task: the change in place, a commit, a push, or a pull request.
 - The machine it shares with other sessions: tests and builds run with the parallelism the project note sets,
   else a few workers rather than the tool's default of one per core; each long-running process it starts (a dev

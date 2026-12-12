@@ -33,7 +33,9 @@ Write each line with `.agents/skills/wrap-up/scripts/log-event`, which stamps th
 
 **Worker dispositions (`finish` step 4):** on any `handed-off` line, and on any event line that releases or
 changes a held worker's disposition (`answered`, `finished`, `dropped`, `wrap-up`), end the line with each
-affected owned worker's disposition: `released <address>` or `held <address> until <specific event>`.
+affected owned worker's disposition: `released <address>` or `held <address> until <specific event>`. For a
+`handed-off` line naming a session you do not own (such as an adopted session), pass `--no-disposition` to
+`log-event`, which writes `; unowned` at the end of the line.
 
 Examples:
 

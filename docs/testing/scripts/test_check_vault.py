@@ -367,6 +367,59 @@ class CheckVaultTests(unittest.TestCase):
             strict = _run_vault(vault, "--strict")
             self.assertEqual(strict.returncode, 1)
 
+    def test_earlier_unanswered_q_not_cleared_by_later_inline_answer(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            rec = vault / "work" / "2026-12-03-batch.md"
+            _write_record(
+                rec,
+                "---\n"
+                "id: 2026-12-03-batch\n"
+                "opened: 2026-12-03 10:00\n"
+                "needs_user:\n"
+                "closed:\n"
+                "outcome:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "## Questions and answers\n"
+                "- 10:05 Q1: First choice?\n"
+                '- 10:10 Q2: Second choice?  A (10:15): "Yes"\n'
+                "## Follow-ups\n",
+            )
+            warn = _run_vault(vault)
+            self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
+            self.assertIn("WARN  work/2026-12-03-batch.md: unanswered-question", warn.stdout)
+            strict = _run_vault(vault, "--strict")
+            self.assertEqual(strict.returncode, 1)
+
+            # A later Q3 + separate A discharges Q3 only, leaving abandoned Q1 flagged.
+            rec.write_text(
+                rec.read_text(encoding="utf-8").replace(
+                    "## Follow-ups\n",
+                    '- 10:20 Q3: Third?\n  A (10:25): "Done"\n## Follow-ups\n',
+                ),
+                encoding="utf-8",
+            )
+            warn2 = _run_vault(vault)
+            self.assertEqual(warn2.returncode, 0, msg=warn2.stdout + warn2.stderr)
+            self.assertIn("WARN  work/2026-12-03-batch.md: unanswered-question", warn2.stdout)
+            strict2 = _run_vault(vault, "--strict")
+            self.assertEqual(strict2.returncode, 1)
+
+            # Future not_before still exempts deferred questions.
+            rec.write_text(
+                rec.read_text(encoding="utf-8").replace(
+                    "needs_user:\n",
+                    "not_before: 2026-12-10\nneeds_user:\n",
+                ),
+                encoding="utf-8",
+            )
+            deferred = _run_vault(vault, "--strict")
+            self.assertEqual(deferred.returncode, 0, msg=deferred.stdout + deferred.stderr)
+
     def test_frontmatter_and_lifecycle_errors(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td)
@@ -668,6 +721,34 @@ class CheckVaultTests(unittest.TestCase):
             bad_res = _run_vault(vault)
             self.assertEqual(bad_res.returncode, 1)
             self.assertIn("ERROR Laima/log/2026-12-03.md:1: bad-disposition", bad_res.stdout)
+
+    def test_unowned_marker_accepted_only_in_canonical_handed_off_form(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            log_file = vault / "Laima" / "log" / "2026-12-03.md"
+            log_file.write_text(
+                "- 10:20 [[2026-12-03-active]] handed-off — checked adopted session (builder claude:123) → abc1234; unowned\n",
+                encoding="utf-8",
+            )
+            ok = _run_vault(vault, "--strict")
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+
+            bad_lines = [
+                "- 10:20 [[2026-12-03-active]] answered — ok (builder claude:123); unowned\n",
+                "- 10:20 [[2026-12-03-active]] opened — started (builder claude:123); unowned\n",
+                "- 10:20 [[2026-12-03-active]] handed-off — checked without session; unowned\n",
+                "- 10:20 [[2026-12-03-active]] handed-off — mixed (builder claude:123); released t1; unowned\n",
+                "- 10:20 [[2026-12-03-active]] handed-off — mixed (builder claude:123); unowned; held t1 until merge\n",
+                "- 10:20 [[2026-12-03-active]] handed-off — misplaced (builder claude:123); unowned → abc1234\n",
+                "- 10:20 [[2026-12-03-active]] handed-off — duplicated (builder claude:123); unowned; unowned\n",
+            ]
+            for line in bad_lines:
+                with self.subTest(line=line.strip()):
+                    log_file.write_text(line, encoding="utf-8")
+                    res = _run_vault(vault)
+                    self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+                    self.assertIn("ERROR Laima/log/2026-12-03.md:1: bad-disposition", res.stdout)
 
     def test_option_label_a_colon_not_mistaken_for_inline_answer(self) -> None:
         with tempfile.TemporaryDirectory() as td:

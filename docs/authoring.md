@@ -219,9 +219,19 @@ names. Core is written to be published; the rest of `local/` never leaves the ma
   could choose otherwise, such as the setup you just made for this user: the core says what each setting or option
   does, and which one the user picks goes in `local/Laima/setup.md` or `user.md`, where the core line may point.
 - Examples use invented names and IDs.
-- A workflow, role or skill that only this user needs is local. See `local/Laima/AGENTS.md` § The user's own
-  workflows, roles and skills for where it goes. Its checklist here applies except for the lines that keep a core
-  file generic, and a local skill needs no row in the root's Skills table.
+- A workflow, role or skill that only this user needs is local (policy in `local/Laima/AGENTS.md` § The user's own
+  workflows, roles and skills). Its checklist here applies except for the lines that keep a core file generic, and a
+  local skill needs no row in the root's Skills table:
+  - **A workflow** is `local/Laima/workflows/<name>.md`, under a name no core workflow has, with the headings the core's
+    `workflows/AGENTS.md` lists. Add its line to `setup.md` § Own workflows: that line is how a session learns
+    the workflow exists.
+  - **A role** is `local/Laima/roles/<name>.md`, under a name no core role has, with the headings the core's
+    `roles/AGENTS.md` lists, and with its row in `setup.md` § Roles.
+  - **A skill** is `local/Laima/skills/my-<name>/SKILL.md`, written as `docs/authoring.md` § Skill says. A harness lists
+    skills only from the Laima folder's two skill folders, so link it from both, from the Laima folder:
+    `ln -s ../../local/Laima/skills/my-<name> .agents/skills/my-<name>` and
+    `ln -s ../../.agents/skills/my-<name> .claude/skills/my-<name>`. Git ignores links whose name starts with
+    `my-`. A session started before the links were made does not list the skill.
 - Nothing under `local/` outside its `AGENTS.md` files is tracked or staged
   (`.agents/skills/authoring/scripts/check-core` checks both this and machine paths).
 - A change that alters what `README.md` states (the requirements, what is where, the status, what she is not) changes
