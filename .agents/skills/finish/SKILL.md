@@ -9,10 +9,10 @@ A task is finished when every step below is done. Stopping before step 6 is norm
 others or a release; the task stays open until you return here.
 
 1. **Verify the work** against the conditions in "Done when" observable before delivery. Check the change in place
-   (commit on branch, files in folder), check results, and reviewer verdict on that state (or the prior one
-   if you read the diff and it changed no blocking logic). Done when each condition is verified with evidence
-   noted; if any is unmet, take the next workflow step or ask the user. A dropped task skips to step 3 with the
-   reason.
+   (commit on branch, files in folder), check results, and review independence from the actual authors. Match the
+   verdict to the delivery revision. Credit an earlier review only after reading the diff and finding no changed
+   blocking logic, and only if workflow and grant allow it. Done when each condition has recorded evidence;
+   otherwise take the next workflow step or ask the user. A dropped task skips to step 3 with the reason.
 2. **Deliver** per workflow, `AGENTS.md` § Authority and the project note (workflows add only what is specific to
    them):
    - Answers or findings go to the user.
@@ -20,10 +20,11 @@ others or a release; the task stays open until you return here.
      For text still in a live input, use step 4's hold.
    - Reviewed changes ship the project's way: PR pushed, opened, then merged (tell the user when ready); in-place
      (tell the user what changed and what was checked); or commit/push per project rules (tell the user where the
-     change landed). Merges and deploys wait for the user's word or a project note grant. Before asking for or running
+     change landed). Apply § Authority to each effect, including automatic releases. Before asking for or running
      a merge, check what the merge triggers on the target branch (deploy, release) and whether its checks currently
      pass (on GitHub, `gh run list --branch <branch> --limit 5`): a pre-existing failure there blocks post-merge
-     release too. Put both in the merge question. A merge-triggered release must pass before the change is live:
+     release too. Include both if asking. Bind the merge to the verified head; if it moves, return to step 1.
+     A merge-triggered release must pass before the change is live:
      verify the merge commit, record `waiting_on` (repository, workflow, commit) and `not_before` (expected end)
      before steps 3 to 5, poll nothing, and tell the user: merged, not yet live. From `not_before`, check per
      [`.agents/skills/finish/reference.md`](reference.md#post-merge-release-wait); step 6 needs every release verified.
@@ -107,4 +108,4 @@ others or a release; the task stays open until you return here.
    `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
 8. **Tell the user** in a line or two: what was delivered, where it is, and what follows.
 
-Verified: 2026-12-10, Claude Code 2.1.341 on Rex (post-delivery outcome check, read-only replay). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-12, Codex CLI 0.177.3 (listing only); 2026-12-10, Claude Code 2.1.341 on Rex (outcome replay). Not yet run: unrun cases in cases.md.

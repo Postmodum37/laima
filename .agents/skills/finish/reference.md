@@ -65,15 +65,15 @@ When a merge sets off a release or deploy on the target branch (`SKILL.md` step 
    - **Pending:** a release or its prerequisite queued, running or not started yet, or a cancelled or superseded
      run whose successor (which would contain the merge) is queued or running. Set the next `not_before` from
      `date`; a cancelled run with a live successor is not a failure.
-   - **Blocked:** a run waiting on an approval or another manual gate is the user's to release, as a deploy is: ask.
+   - **Blocked:** apply `AGENTS.md` § Authority to a manual gate. Ask for approvals reserved to the user.
      A prerequisite that failed, a release that never started, a green workflow that published nothing, or one
-     still not done at about twice its window: find out why and ask, as for a failure.
+     still not done at about twice its window: investigate as for a failure.
    - **Verified:** record the release (run id or link, the deployed revision, any live check) under Outcome and
      remove that repository's entry from `waiting_on`.
    - **Failed, cancelled or timed out,** with no later release that contains the merge commit: read the failure (on
      GitHub, `gh run view <id> --log-failed`) into the record, log `failed`, remove that repository's entry, and
-     ask the user to fix (a new build from the updated target branch), rerun (a deploy, so their word) or revert,
-     with your recommendation, per `SKILL.md` step 2's question rule. Other repositories' entries stay as they are.
+     apply step 2 to the recovery decision: fix from the updated target, rerun or revert. Ask with a
+     recommendation unless already decided and authorized. Keep other repositories' entries.
      After a fix or rerun, apply the close condition below. After a revert the task closes `failed`, and `dropped`
      only on the user's word.
 4. **Close** after every required release and outcome check passes (or the user takes over). When `waiting_on`

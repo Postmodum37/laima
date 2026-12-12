@@ -51,8 +51,8 @@ agreeing first, use Planned build.
    task stays open while a pull request, a merge or its release waits. Where the project ships by pull request,
    delivery starts with your word to the builder to push the branch and open one.
 
-**Ask the user** before a merge or a deploy, unless the project note grants it; and when the reviewer and the
-builder disagree and the evidence does not settle it.
+**Ask the user** for delivery decisions left by `AGENTS.md` § Authority, and when evidence does not settle
+a disagreement between reviewer and builder.
 
 **Done when** the project's definition of done is met and verified, with any release the merge sets off verified
 (`finish` step 2), or the user has taken the work over. Without one: the user has the change where the project keeps
