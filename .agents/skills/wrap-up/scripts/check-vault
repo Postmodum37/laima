@@ -3,7 +3,7 @@
 
 Usage:
   check-vault [--vault <dir>] [--record <path>] [--log-days <N>]
-              [--all-logs] [--include-archive] [--strict]
+              [--all-logs] [--include-archive] [--reconcile] [--strict]
 
 Exit codes:
   0  0 errors (and 0 warnings under --strict)
@@ -597,6 +597,105 @@ def detect_archive_info(
     return False, None
 
 
+def reconcile(vault: Path, findings: List[Finding]) -> None:
+    """Compare lifecycle evidence independently of the ordinary lint window."""
+    work, logs = vault / "work", vault / "Laima/log"
+    records = {}
+    events = {}
+    covered = set()
+
+    def location(path):
+        return path.relative_to(vault).as_posix()
+
+    def entries(folder):
+        # glob suppresses directory scan errors; a failed inventory is not an empty archive.
+        try:
+            return sorted(folder.iterdir())
+        except FileNotFoundError:
+            return []
+
+    def inventory(folder):
+        yield from entries(folder)
+        for month in entries(folder / "archive"):
+            if re.fullmatch(r"\d{4}-\d{2}", month.name):
+                yield from entries(month)
+
+    for path in inventory(work):
+        if not re.fullmatch(r"[0-9].*\.md", path.name):
+            continue
+        loc = location(path)
+        fields, _, _ = parse_frontmatter(path.read_text(encoding="utf-8").splitlines())
+        if not fields or not fields.get("id"):
+            findings.append(Finding("ERROR", loc, "record-identity", "cannot establish task id"))
+            continue
+        task = fields["id"]
+        if task != path.stem:
+            findings.append(Finding("ERROR", loc, "record-identity", f"unexpected id {task}"))
+        if task in records:
+            findings.append(Finding("ERROR", loc, "duplicate-id", f"{task} also in {records[task][0]}"))
+            continue
+        records[task] = loc, fields
+
+    incomplete = set()
+    for path in inventory(logs):
+        if not DAILY_LOG_NAME_RE.fullmatch(path.name):
+            continue
+        valid = False
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            match = LOG_LINE_RE.fullmatch(line)
+            where = f"{location(path)}:{number}"
+            if not match:
+                incomplete.add(path.stem)
+                findings.append(Finding("WARN", where, "log-coverage", "unparsed event"))
+                continue
+            valid = True
+            _, task, event, detail = match.groups()
+            if task == "laima":
+                continue
+            if task not in records:
+                findings.append(Finding("ERROR", where, "orphan-task", task))
+            elif event in ("opened", "finished", "dropped"):
+                events.setdefault(task, []).append((path.stem, number, where, event, detail))
+        if valid:
+            covered.add(path.stem)
+
+    for task, (loc, fields) in records.items():
+        history = sorted(events.get(task, []))
+        opened = fields.get("opened", "")[:10]
+        closed = fields.get("closed", "")[:10]
+        for kind, day in (("opened", opened), ("terminal", closed)):
+            matches = [row for row in history if (row[3] == "opened") == (kind == "opened")]
+            if len(matches) > 1:
+                sites = ", ".join(row[2] for row in matches)
+                findings.append(Finding("ERROR", loc, f"duplicate-{kind}", sites))
+            if kind == "terminal" and not day:
+                if matches:
+                    findings.append(Finding("ERROR", loc, "open-terminal", matches[0][2]))
+                continue
+            if not matches:
+                if day not in covered or day in incomplete:
+                    findings.append(Finding("WARN", loc, "log-coverage", f"{kind}: incomplete daily evidence for {day!r}"))
+                else:
+                    findings.append(Finding("ERROR", loc, f"missing-{kind}", day))
+            for actual, _, where, event, detail in matches:
+                if actual != day:
+                    findings.append(Finding("ERROR", where, "event-date", f"{task}: expected {kind} on {day}"))
+                if event == "opened":
+                    continue
+                outcome = fields.get("outcome", "")
+                label = re.match(r"(delivered|answered|failed|dropped)\b", detail, re.I)
+                if (event == "dropped") != (outcome == "dropped") or (
+                    event == "finished" and label and label[1].lower() != outcome
+                ):
+                    findings.append(Finding("ERROR", where, "outcome-conflict", f"{task}: record says {outcome!r}"))
+                elif event == "finished" and not label:
+                    findings.append(Finding("WARN", where, "unknown-outcome", f"{task}: no explicit outcome"))
+        if history and history[0][3] != "opened" and any(row[3] == "opened" for row in history):
+            findings.append(Finding("ERROR", loc, "event-order", "terminal precedes opening"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="check-vault",
@@ -606,7 +705,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--vault",
         help="Vault root directory (default: <repo>/local).",
     )
-    parser.add_argument(
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--reconcile",
+        action="store_true",
+        help="Compare active and archived task IDs and lifecycle events across all available daily logs.",
+    )
+    scope.add_argument(
         "--record",
         help="Check a single task record file (skips log and index scan).",
     )
@@ -717,6 +822,12 @@ def main(argv: List[str]) -> int:
             for log_date, log_path in selected:
                 rel = log_path.relative_to(vault).as_posix()
                 check_daily_log(log_path, rel, log_date, args.all_logs, findings)
+
+        if args.reconcile:
+            try:
+                reconcile(vault, findings)
+            except (OSError, UnicodeError) as exc:
+                findings.append(Finding("ERROR", str(vault), "incomplete-scan", str(exc)))
 
     for f in findings:
         tag = "ERROR" if f.level == "ERROR" else "WARN "

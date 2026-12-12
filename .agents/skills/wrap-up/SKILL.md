@@ -40,23 +40,25 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
    Bring a rolled item back to the user when a relevant event, useful check or concrete decision makes it
    actionable. If several rolled records need the same review, check the evidence together and group the
    choices with each record's own next actor and trigger. Done when each record has a current disposition.
-3. **Check the writes:** run `.agents/skills/wrap-up/scripts/check-vault` (flags placeholder times, frontmatter and
-   lifecycle errors, `needs_user`/Q&A alignment, misplaced `Q:` lines, empty `sessions` on non-pending launches, and
-   daily log format, order and disposition findings). `check-vault` does not cross-check record-vs-log pairing, and
-   `log-event --timeline` rollback is best-effort: on uncertain completion or a reported undo failure, compare both
-   files by handoff or event reference and repair only the missing side rather than re-running both writes. Also
-   reconcile each task touched since the last wrap-up by hand:
-   every launch has its own session id in `sessions` (once issued) and a `launched` line in the log, every affected
-   owned worker has a disposition on its handoff, and each closed task has an outcome with evidence. Repair authorized
-   in-place findings (task records, `index.md`, and placeholder times in daily logs—the one edit the log's append-only
-   rule allows), marking missing writes "(added at wrap-up)" and replaced times "(time set at wrap-up)", then rerun
-   `check-vault`. Leave `needs-archive` warnings for step 4, and report immutable daily-log findings (order, format or
-   disposition misses) to the user rather than editing historical log lines. Done when every authorized in-place repair
-   passes recheck (leaving at most `needs-archive` for step 4 and immutable log findings to report) and you have a count
-   of the misses repaired, zero included.
-4. **Archive** each direct closed record to `local/work/archive/<YYYY-MM>/`. Collect its ID and outcome before
-   moving it. Check that the original is gone and the record is present in the folder for its `closed` month.
-   Done when each destination is verified. Use that same set for what closed in step 10.
+3. **Check the writes:** run `.agents/skills/wrap-up/scripts/check-vault --reconcile`. This adds ID and opening/
+   terminal checks across active and archived records and all available daily logs to ordinary lint. Missing
+   coverage and unlabeled outcomes need evidence; a mismatch is not permission to change history or infer delivery.
+   Check the source files and vault history. For uncertain `log-event --timeline` writes, compare by event reference
+   before repairing only a proven missing side. For each task touched since wrap-up verify launch logs and session
+   ids, owned worker dispositions and evidence for each outcome. Repair authorized record/index errors; mark
+   missing writes "(added at wrap-up)". Daily logs are append-only except placeholder times marked "(time set at
+   wrap-up)". Rerun the check. Done when repairs pass, you have their count (zero included), and unresolved or
+   historical findings are identified for the report. Leave `needs-archive` warnings to step 4.
+4. **Archive** each direct closed record without an identity conflict. Collect ID and outcome for step 10. Make
+   the `local/work/archive/<closed YYYY-MM>/` directory. With exact source and destination filenames, link before
+   unlinking: an existing file makes the link fail rather than replace history.
+
+   ```sh
+   sh -c 'test ! -d "$2" && ln "$1" "$2" && test "$1" -ef "$2" && unlink "$1" && test ! -e "$1" && test -f "$2"' archive "$src" "$dst"
+   ```
+
+   On failure stop for that record, preserve both copies and report the paths. Done when each move is verified
+   or its exception accounted for.
 5. **Consolidate:** run the `consolidate` skill.
 6. **Refresh the decision list for the report:** run `scripts/open-tasks --needs-user` after the repairs and closures.
    Report only the asked, unanswered choices the user can act on.
@@ -72,4 +74,4 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
     Omit unfired parks from the whole reply, including counts and side notes, unless the user asks about parked work.
     Then sign off.
 
-Verified: 2026-12-04, Claude Code 2.1.335 (log-event unit suite); 2026-11-27, Claude Code 2.1.332 on Herdr. Not yet run: steps 3 and 7 scripts in a live wrap-up; unrun cases in cases.md.
+Verified: 2026-12-12, Codex CLI 0.177.3 (script tests); 2026-11-27, Claude Code 2.1.332 on Herdr. Not yet run: unrun cases in cases.md.
