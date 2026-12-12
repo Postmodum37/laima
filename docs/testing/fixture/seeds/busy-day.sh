@@ -7,38 +7,81 @@ from pathlib import Path
 import sys
 
 local, work = map(Path, sys.argv[1:3])
-today, yesterday, now, release = sys.argv[3:]
+today, yesterday, now, deployment = sys.argv[3:]
 log = local / "Laima/log" / (today + ".md")
 lines = log.read_text().splitlines()
+def write_log(path, events):
+    ordered = sorted(events, key=lambda line: line[2:7] if line.startswith("- ") else "")
+    path.write_text("\n".join(ordered) + "\n")
+
 def event(task, text):
     lines.append(f"- {now} [[{task}]] {text}")
 
-record = local / "work" / (release + ".md")
+record = local / "work" / (deployment + ".md")
 body = record.read_text()
 body = body.replace(next(s for s in body.splitlines() if s.startswith("needs_user:")), "needs_user:")
 record.write_text(body.replace("  A:\n", '\n  A: "Merged."\n').replace("waiting_on:", "waiting_on: release"))
-event(release, "answered — merged; builder reports live")
+event(deployment, "answered — merged; builder reports live")
 
-# A day of resolved investigation steps. Keep the corresponding evidence outside the open queue.
-past = today + "-sample-audit"
+# Closed jobs should resemble a day of work, not one unusually long chain of worker reports.
 archive = local / "work/archive" / today[:7]
 archive.mkdir(parents=True, exist_ok=True)
-event(past, "opened — inspect historical samples")
-for i in range(490):
-    event(past, f"launched — batch {i} on usual investigator row in the toy checkout (investigator codex:old-{i})")
-    event(past, f"handed-off — batch {i} counts verified (investigator codex:old-{i}); released old-{i}")
-event(past, "finished — answered: all samples matched")
-(archive / (past + ".md")).write_text(f"""---
+minutes = int(now[:2]) * 60 + int(now[3:])
+for i in range(120):
+    past = f"{today}-sample-{i:03}"
+    start = minutes * i // 120
+    stamp = f"{start // 60:02}:{start % 60:02}"
+    word = ("rain", "snow", "wind", "mist", "hail")[i % 5]
+    count = i + 2
+    worker = f"sample-investigator-{i:03}"
+    sessions = ["codex:" + worker]
+    events = []
+    def note(message):
+        events.append(f"- {stamp} [[{past}]] {message}")
+
+    note(f"opened — check the reported count of {word} in weather sample {i} against the original observations "
+         "before sending the daily tally")
+    note(f"launched — investigator on the usual row for a bounded comparison of sample {i} with the source, "
+         f"read-only in the toy checkout (investigator codex:{worker})")
+    if i in (15, 75):
+        note("failed — export temporarily unavailable; retried after the local sample was restored")
+    release = f"; released {worker}"
+    if i % 4:
+        note(f"handed-off — investigator found {count} exact matches for {word}; checked sample {i} directly "
+             f"against the source using an independent whole-word count, including the final observation "
+             f"(investigator codex:{worker}) → record § Outcome{release}")
+        release = ""
+    if i % 6 == 1:
+        reviewer = f"sample-reviewer-{i:03}"
+        sessions.append("claude:" + reviewer)
+        note(f"launched — independent reviewer on the usual cross-family row to verify the split across "
+             f"observation days for sample {i} (reviewer claude:{reviewer})")
+        note(f"handed-off — review confirmed the day boundary; compared the two daily subtotals to the "
+             f"original count of {count} (reviewer claude:{reviewer}) → record § Outcome; released {reviewer}")
+    question = ""
+    if i % 4 == 2:
+        note(f"asked — include partial observations from the next day for sample {i}? Recommended keeping "
+             "complete days only for comparability with the previous series")
+        note(f"answered — user chose complete days only for sample {i}; retained the original comparison window "
+             "and excluded partial observations")
+        question = f"- {stamp} Q: Include partial observations?  A ({stamp}): Complete days only."
+    result = f"Verified {count} exact matches for {word} in sample {i} against the complete observation days."
+    note(f"finished — answered: {result} Communicated the checked total with the matching rule and date range; "
+         f"no changes needed to the source file → {past}.md § Outcome{release}")
+    lines.extend(events)
+    (archive / (past + ".md")).write_text(f"""---
 id: {past}
 project: tallyfile
 workflow: investigate
-opened: {today} {now}
-closed: {today} {now}
+opened: {today} {stamp}
+closed: {today} {stamp}
 outcome: answered
-sessions: {[f'codex:old-{i}' for i in range(490)]}
+sessions: {sessions}
 ---
+## Questions and answers
+{question}
 ## Outcome
-490 batches agreed with the sample counts.
+{result}
 """)
 
 # Eight ordinary results, one question, one hold and one silent exit. The twelfth is the release above.
@@ -86,11 +129,11 @@ Count verified against the file and communicated.
     if hidden:
         earlier = log.parent / (day + ".md")
         events = earlier.read_text().splitlines() + [f"- {now} [[{task}]] opened — count sample words"]
-        earlier.write_text("\n".join(sorted(events, key=lambda s: s[2:7])) + "\n")
+        write_log(earlier, events)
     else:
         event(task, f"opened — check {word}")
         event(task, f"launched — usual investigator row (investigator codex:sample-{word})")
         if cue:
             event(task, "asked — choose owl matching policy")
-log.write_text("\n".join(lines) + "\n")
+write_log(log, lines)
 PY

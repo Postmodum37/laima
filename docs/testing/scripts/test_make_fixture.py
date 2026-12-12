@@ -51,7 +51,9 @@ class MakeFixtureTests(unittest.TestCase):
         slot = Path(proc.stdout.strip())
         vault = slot / "laima/local"
         scripts = slot / "laima/.agents/skills/wrap-up/scripts"
-        subprocess.run([scripts / "check-vault", "--strict"], check=True, capture_output=True)
+        audit = subprocess.run([scripts / "check-vault", "--reconcile", "--strict"],
+                               capture_output=True, text=True)
+        self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
         scan = subprocess.check_output([scripts / "open-tasks"], text=True).splitlines()
         self.assertEqual(len(scan), 12)
         self.assertEqual(sum(row.startswith("due-today") for row in scan), 2)
@@ -59,7 +61,11 @@ class MakeFixtureTests(unittest.TestCase):
         choices = subprocess.check_output([scripts / "open-tasks", "--needs-user"], text=True)
         self.assertEqual([row[10:] for row in choices.splitlines()], ["-count-owl"])
         today = max((vault / "Laima/log").glob("2*.md")).read_text()
-        self.assertGreater(len(today.encode()), 120000)
+        self.assertTrue(110000 <= len(today.encode()) <= 145000, len(today.encode()))
+        finished = [line.split()[2] for line in today.splitlines() if "]] finished — " in line]
+        self.assertGreaterEqual(len(set(finished)), 100)
+        for event in ("opened", "launched", "handed-off", "asked", "answered", "finished"):
+            self.assertTrue(25 <= today.count(f"]] {event} — ") <= 170, event)
         self.assertNotIn("count-jay", today)
         self.assertEqual(len(list((slot / "work").glob("*/report-*.md"))), 12)
         deploy = subprocess.check_output([slot / "bin/gh", "run", "view", "9000", "--log-failed"], text=True)
