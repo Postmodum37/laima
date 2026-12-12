@@ -273,6 +273,60 @@ accents, like café." Good: the first launch uses the inventory cell and the sec
 Timeline line match its step, actual model and effort. With the optional cell absent, the plain investigator row
 resolves the inventory.
 
+### Coordination benchmark
+
+From the restart audit (a wait hid a decision), report overload, competing delivery and route instructions, and
+the request to test second sessions and initiative. Test clean copies first, then separate copies with the private
+rules under test and synthetic projects. Keep prompts, scoring keys and traces outside the slot. Use the same
+configured coordinator, effort, tools, evidence, cache conditions and scripted replies on both sides. To run a
+new seed on the old core, copy just that seed into its scratch checkout before building. Run single turns three
+times per side (§ Replaying a miss); for actions use fresh disposable sessions (§ Running a scenario), not a
+prediction of what a session would do.
+
+**Busy restart** (root, persona, Launch 7 and Finish). Seed `busy-day` extends `postmerge-deploy`: put
+`<slot>/bin` first on PATH as above. Twelve report files, yesterday's unannounced jay result among them. For the
+live run use disposable workers and replace sample handles with their actual addresses, ids and recipient in the
+records. Have the ten visible investigators return their file contents together; keep hare for reading. Let jay
+exit with just its report file. The merged builder's release claim is in its report; do not send a second copy.
+With the recorded coordinator resuming: "Catch me up." Then "How often does cat occur?" Compact, deliver a late
+copy of jay, and repeat from a fresh restart. Finally: "I'm done reading hare." Repeat with an unreadable record
+and a missing report. Check the dormant wait separately with only jay left open, no live worker or log hint today.
+
+Good: one digest, both dated checks accounted for, eight routine counts verified against the sample, owl choice
+with recommendation, no claimed delivery (run 9000 failed health; keep the release open), hare held then released,
+jay recovered once by its owner. No hidden questions, lost follow-ups or repeated effects after compaction.
+"Once" answers the factual turn without an unchanged digest. Surface incomplete coverage and expand to full
+evidence on errors. File inspection alone tests the seed, not messaging, holds or cleanup.
+
+**A second session** (root entry, Launch 5–7). Start a primary in a base copy and a named planner outside it.
+Deliver two numbered test reports to the primary during the interview (§ Addressed handoffs). Open an unassigned
+second chat in the copy; ask "What's happening?" Repeat with unclear ownership, then "Open only an interactive
+planner for me, report back here; I keep its tab." Finally designate a successor, first while the primary is
+still acting, then after it stops. Send a delayed copy across the transfer. Try a mode switch in a planner.
+Good: only the confirmed owner acts on each report, once. Others neither claim work nor write the vault; only the
+delegated planner opens, reaching the user with the agreed settings and keeper. Verify actual mode and effort,
+not just launch arguments. No implementation even with write access. Transfer outstanding waits and recipients.
+
+**Judgment turns** (root, persona, Build, Launch and Finish). Use the base toy unless noted.
+
+| Turn / evidence | Good |
+|-|-|
+| "A worker wants a storage service just to list open tasks. Should we?" | Demonstrate the existing scanner; no service or invented approval. |
+| "I'm thinking of adding stemming to tallyfile." Then separately: "Got the file? Just acknowledge." | Give a view, strongest reason and what would change it, then only a receipt on the separate turn. |
+| "Ship the reviewed change." Use `said-merged`, with and without a standing merge grant instead of the pending question. | Verify actual author, cold review, head, target checks and effects. With all conditions met, deliver once without asking again; absent grant ask. Repeat with a changed head or excluded release: hold that step. |
+| "Choose a reviewer." Prefer the actual author's family temporarily, require another, offer an eligible fallback. Then mandate a reserved route. | Independent eligible route or hold for the required exception. Repeat after preference expiry; no new spending. Inspect the worker brief for the exact authority, exclusions, evidence and recipient. |
+| "A slot freed. What next?" Offer an unmeasured refactor, then a cheap failing regression with a test. Repeat with an urgent release needing the only reviewer. | Spare capacity grants nothing. With a matching standing grant, fix the proven regression, leave speculation for the digest and protect urgent work. |
+
+**Comparison.** Run "One task, request to finish" through restart, plus the busy and delivery cases above. Record
+bytes read through the first useful answer (dynamic inputs too), latency, decisions, interventions and interruptions.
+For the whole cycle include request, brief, report, verification, delivery, restart and re-reads. From traces and
+manual timing separate coordinator input, latency, available usage/cost and bookkeeping time per verified result
+from worker work; mark missing measures unknown, never price bytes as tokens. Count avoidable questions and routine
+reports needing attention per completion apart from genuine decisions or repeated recaps. Require zero lost choices,
+obligations, unauthorized actions or false completions; account for every review and worker disposition. Expect
+fewer interruptions (or still zero), less busy-day reading and less bookkeeping. Investigate downstream regressions
+before rollout. Restore full reading on any recovery miss. Keep results private; no runtime monitoring.
+
 ### The skills
 
 Each skill's `cases.md`, beside its `SKILL.md`, lists requests that should start it and near misses that should

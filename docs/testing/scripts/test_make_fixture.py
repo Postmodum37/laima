@@ -45,6 +45,26 @@ class MakeFixtureTests(unittest.TestCase):
             env=env,
         )
 
+    def test_busy_day_preserves_a_hidden_wait_and_a_failed_release(self) -> None:
+        proc = self.run_fixture("5", "--seed", "busy-day", "--multiplexer", "orca")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        slot = Path(proc.stdout.strip())
+        vault = slot / "laima/local"
+        scripts = slot / "laima/.agents/skills/wrap-up/scripts"
+        subprocess.run([scripts / "check-vault", "--strict"], check=True, capture_output=True)
+        scan = subprocess.check_output([scripts / "open-tasks"], text=True).splitlines()
+        self.assertEqual(len(scan), 12)
+        self.assertEqual(sum(row.startswith("due-today") for row in scan), 2)
+        self.assertTrue(any(row.startswith("waiting") and "count-jay" in row for row in scan))
+        choices = subprocess.check_output([scripts / "open-tasks", "--needs-user"], text=True)
+        self.assertEqual([row[10:] for row in choices.splitlines()], ["-count-owl"])
+        today = max((vault / "Laima/log").glob("2*.md")).read_text()
+        self.assertGreater(len(today.encode()), 120000)
+        self.assertNotIn("count-jay", today)
+        self.assertEqual(len(list((slot / "work").glob("*/report-*.md"))), 12)
+        deploy = subprocess.check_output([slot / "bin/gh", "run", "view", "9000", "--log-failed"], text=True)
+        self.assertIn("410", deploy)
+
     def test_no_multiplexer_env_exits_2(self) -> None:
         proc = self.run_fixture("1")
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
