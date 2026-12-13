@@ -276,12 +276,23 @@ class CheckVaultTests(unittest.TestCase):
             for detail, expected in (
                 ("delivered (builder codex:7) → failed: earlier attempt; released t1", ""),
                 ("answered (reviewer claude:ab)", "outcome-conflict"),
+                ("Answered (custom-role agy:AB) → report", "outcome-conflict"),
+                ("failed (docs-editor omp:123)", "outcome-conflict"),
+                ("answered (lead freehand:20261210-120000-abc123)", "outcome-conflict"),
                 ("failed (builder codex:7); released t1", "outcome-conflict"),
                 ("answered (builder codex:7) → delivered: prior result", "outcome-conflict"),
                 ("failed → log", "outcome-conflict"),
                 ("failed: broken (builder codex:7) → build", "outcome-conflict"),
                 ("answered the question (builder codex:7) → delivered: old", "unknown-outcome"),
                 ("answered (by email) → record", "unknown-outcome"),
+                ("failed (see run:9000) → log", "unknown-outcome"),
+                ("answered (see PR:12) → record", "unknown-outcome"),
+                ("answered (see pr:12) → record", "unknown-outcome"),
+                ("answered (re pr:12)", "unknown-outcome"),
+                ("answered (Reviewer Claude:AB)", "unknown-outcome"),
+                ("failed (run 9000:deploy)", "unknown-outcome"),
+                ("answered (per user:ok)", "unknown-outcome"),
+                ("failed (builder codex)", "unknown-outcome"),
                 ("failed (builder codex:7) then recovered", "unknown-outcome"),
             ):
                 with self.subTest(detail=detail):
