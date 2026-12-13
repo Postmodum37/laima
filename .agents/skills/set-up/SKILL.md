@@ -18,11 +18,12 @@ nothing else. A project's files, the harnesses' global settings and the core are
    gives where it refuses that, as Rex does). Look for each tool that has an adapter in `adapters/harnesses/` or
    `adapters/multiplexers/`, and for these known ones without: the harnesses Gemini CLI (`gemini`), OpenCode
    (`opencode`), Cursor Agent (`cursor-agent`), Amp (`amp`) and Aider (`aider`); the multiplexers tmux, Zellij
-   (`zellij`) and WezTerm (`wezterm`). Look by `command -v` and, on macOS, `/Applications`: an app's command can sit
-   outside PATH, as cmux's and Rex's do (the multiplexer adapter's opening says where). Note the global instruction
-   files and the skill folders of each harness by path and size. Done when you can list each tool found as supported
-   (it has an adapter) or found without an adapter, the multiplexer this session runs in (the variable each
-   multiplexer adapter's opening names), the global instruction files, and which `local/` files are missing.
+   (`zellij`) and WezTerm (`wezterm`). Look by `command -v` and, on macOS, `/Applications`: an app's command can be
+   missing from PATH outside its own terminals, as cmux's and Rex's are (the multiplexer adapter's opening says where).
+   Note the global instruction files and the skill folders of each harness by path and size. Done when you can list
+   each tool found as supported (it has an adapter) or found without an adapter, the multiplexer this session runs in
+   (the variable each multiplexer adapter's opening names), the global instruction files, and which `local/` files are
+   missing.
 2. **Find where the user works:** for each harness found with an adapter, run the lookup under its
    § Transcripts, "Folders worked in". It reads only folders and times; the prompts in those files stay unread.
    Drop folders that no longer exist, and fold each other one into its repository: run
@@ -112,8 +113,8 @@ the project's open tasks and settle them; then remove its registry lines and mov
 
 ## When tools changed
 
-Run steps 1 and 12, comparing versions found with each adapter's `Version checked:`; report newer ones to re-check
-the adapter (`docs/authoring.md` § Adapter document).
+Run steps 1 and 12, comparing versions found with each adapter's `Version checked:`; report each newer one to the user
+as a reason to re-check the adapter (`docs/authoring.md` § Adapter document).
 
 ## After a core update
 
@@ -124,8 +125,8 @@ the adapter (`docs/authoring.md` § Adapter document).
    `git log --oneline <core_rev>..HEAD -- templates/ roles/ workflows/ adapters/ .agents/skills/`; else baseline diff
    in step 2. Done when scope is noted.
 2. **Diff vault and tools:** compare `local/Laima/{setup,user,index,persona}.md` headings and `setup.md` § Roles rows
-   against `templates/` and `roles/*.md` (not `AGENTS.md`). Check tool versions per § When tools changed (step 1) and
-   flag new core adapters. Done when gaps are listed.
+   against `templates/` and `roles/*.md` (not `AGENTS.md`). Run step 1 against each adapter's `Version checked:`,
+   flagging newer versions and new core adapters. Done when gaps are listed.
 3. **Ask and apply:** ask only for missing or newly needed choices (e.g. a new role row or adapter); never overwrite
    user-edited lines. Apply confirmed additions (or defer per § When the user cannot answer now). Done when handled.
 4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict`
