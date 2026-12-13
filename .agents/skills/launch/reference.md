@@ -120,8 +120,8 @@ errors in the report. An adapter's user alert can call for attention; neither al
 A Lead may do the work itself. Alongside `roles/lead.md`, read the role it fills and any permitted child roles.
 Write their applicable safeguards and proof into the brief (item 6), for direct work and for the Lead to pass on:
 the planner's Locked/Proposed split, builder's stop on a contradicting test and run as a user with evidence,
-investigator's alternative check or researcher's dated sources and untrusted-content rule. A role path alone
-reaches no worker.
+investigator's alternative check, researcher's dated sources and untrusted-content rule or reviewer's exact
+pin, facts-only checks and test reading. A role path alone reaches no worker.
 Use Build's review decision for the integrated change, not a second review just for filling the builder role.
 
 Before writing it, run § Which harness, model and effort on the `lead`

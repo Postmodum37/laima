@@ -16,8 +16,8 @@ delegated steps and recipient (root session entry); leave record and log updates
    (`project: none` starts in its task folder), project and ancestor instructions, globals (adapter § Instruction
    files it loads), `local/Laima/user.md` § Their rules, `local/Laima/setup.md` § Tools found and § Which harness,
    model and effort below. Done when the folder exists and you know the route, reason, workspace, skills,
-   commands and gates for edits, tests, review, commits, PRs and issues. For a Lead allowed to merge, settle
-   authority and Build step 3's review decision before launch.
+   commands and gates for edits, tests, review, commits, PRs and issues. For a builder or Build Lead, settle
+   Build step 3's review route and delivery authority (including any merge grant) before launch.
 2. **Prepare the workspace.**
    - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports/
      messages and plans only.

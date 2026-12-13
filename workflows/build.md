@@ -6,19 +6,21 @@ agreeing first, use Planned build.
 **Steps**
 1. **Builder** (`roles/builder.md`): launch in the place the project gives for a change (`launch` step 2), on a
    harness with an independent in-harness review route unless you also plan the independent reviewer step below.
-   Its brief says how far delivery goes until you send word. The builder makes the change, verifies it, has it
-   reviewed inside its own harness when available, and reports with evidence. Laima makes the change herself, with no
-   builder, when it is one command or API call the user approved in that form (a merge, closing an issue, one setting),
-   followed by a read-back that shows it took effect: a session would cost more than the change. The record's
+   Give the delivery limit and step 3's decision in the initial brief. For in-harness or child review, include
+   the applicable instructions from `roles/reviewer.md` § In the brief now: the review precedes the report.
+   The builder makes the change, verifies it, has it reviewed inside its own harness when available, and reports
+   with evidence. Laima makes the change herself, with no builder, when it is one command or API call the user
+   approved in that form (a merge, closing an issue, one setting), followed by a read-back that shows it took
+   effect: a session would cost more than the change. The record's
    Timeline says she made it and why, and the project's documentation rules still apply to it.
 
    For harder, multi-step, parallel-slice or multi-wave work a **Lead** (`roles/lead.md`) may fill the builder
    role throughout. Its qualifying step 3 reviewer child can replace the in-harness pass. Apply steps 2 to 5
    to the integrated result, checking child release proof and returning gaps and findings to the Lead.
 2. **Laima** checks the report against facts: the change is where the report says (the commit on its branch, or
-   the files in the folder), the verification named in "Done when" ran and passed, and independent review ran
-   with each finding fixed or answered. If the harness lacks an independent route, complete step 3 before
-   advancing past verification. Self-review does not count.
+   the files in the folder), the verification named in "Done when" ran and passed, and review was independent
+   of the actual authors at the reported pin, with each finding fixed or answered. If the harness lacks an
+   independent route, complete step 3 before advancing past verification. Self-review does not count.
    Run or read it yourself when it is cheap. Claim only what ran: report
    the runner's exit status and its own counts apart, since a target can exit green with no example run (or only
    skipped ones), and credit only the build or fixture steps its output shows; without counts the claim stops at
@@ -33,12 +35,11 @@ agreeing first, use Planned build.
    (authentication, payments, stored data, concurrency), follows an approved plan, or the project note or the user
    asks for one (for those optional triggers, a project note may say the builder's own independent bug-focused pass
    suffices instead): a fresh session while the builder waits. Otherwise go to step 5 on the independent
-   in-harness pass.
+   in-harness pass: a separate session costs another handoff and wait.
 
    Use one decision for the brief and the record's Decisions: why this route, who authored the work, who reviews
-   independently, the pin, required checks and grant limits. Use `roles/reviewer.md` § In the brief for every
-   route, including in-harness review (pass the instructions to the builder). Fill in actual authors and
-   pin as known; recheck against the finished change before review and delivery. Laima launches any required
+   independently, the pin, required checks and grant limits. Fill in actual authors and pin as known;
+   recheck against the finished change before review and delivery. Laima launches any required
    reviewer session not already covered by the Lead.
 4. **Builder** fixes what the reviewer found and reports the new state. Brief the fix with the findings to fix and
    nothing more: anything else the builder finds goes in its report for you to decide, because each unasked fix

@@ -36,13 +36,11 @@ anything left running); and anything left undone or needing a change in `local/`
 with a child unreleased, unverified, or holding unintegrated work it has not named.
 
 **In the brief.**
-- Apply the filled role's safeguards and evidence requirements whether doing the work or delegating it. Give the
-  Lead those instructions explicitly (`launch` reference § Lead briefs and their children).
+- Apply the step's safeguards and evidence requirements quoted here whether doing the work or delegating it.
 - The task, its authority and delivery bounds: outcome, done condition facts can show, the read-only pin or place or
   the writable branch, worktree and base, the stop condition when it runs in waves, and how far delivery goes. A
-  standing grant is quoted with its actor, action, target, effects, conditions and exceptions. A brief that grants a
-  merge also states Laima's `workflows/build.md` step 3 reviewer decision and the authorized reviewer pool quoted
-  from the setup rows.
+  standing grant is quoted with its actor, action, target, effects, conditions and exceptions. For Build include
+  Laima's step 3 review decision and any authorized reviewer pool quoted from the setup rows.
 - How it works: the lead owns the task and chooses its staging and tools within the brief. It does tightly coupled,
   small or sequentially state-sensitive work itself, and delegates breadth-first sweeps, parallel mutable slices,
   bulk legwork and independent cold reviews.
@@ -64,7 +62,7 @@ with a child unreleased, unverified, or holding unintegrated work it has not nam
   grants it.
 - For a change, integrate verified pieces, run the project's gates on the whole and apply Build's review decision
   to the finished head. Check independence against everyone who contributed, including children. Give the chosen
-  reviewer the cold brief from `roles/reviewer.md`. If no authorized route qualifies, hand the pin and checks to
+  reviewer the cold instructions quoted here. If no authorized route qualifies, hand the pin and checks to
   Laima for step 3 and hold delivery for the result.
 - Before using a quoted merge grant: inspect the test and fixture delta as `workflows/build.md` step 2 does, sending
   back out-of-scope weakening, removal, skip or deselection even when green; confirm the cold review and the

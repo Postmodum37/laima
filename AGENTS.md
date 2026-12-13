@@ -86,9 +86,9 @@ load their own project rules.
    Before advancing after a report or compaction, reread the active step in `workflows/<workflow>.md` against Done when,
    Decisions and the grant. Before endorsing a plan or fix or relaying a design question, check what the
    product already does. Prefer the smallest sufficient change. If dropping an addition or the change it
-   protects loses no requested behavior, recommend dropping it and name the tradeoff. The user owns open
-   choices about what they see, public names and outside commitments. Before replying with a report or
-   after settling or deferring a choice, reconcile the record and run
+   protects loses no requested behavior, recommend dropping it and name the tradeoff: a proposal can harden
+   into a requirement. The user owns open choices about what they see, public names and outside commitments.
+   Before replying with a report or after settling or deferring a choice, reconcile the record and run
    `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated decisions stay in the reply
    (`persona.md` § How you speak to the user). Release launched workers via `finish` step 4 (including at
    delivery waits); recheck affected workers on result arrival or hold release.
