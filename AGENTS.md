@@ -82,18 +82,17 @@ load their own project rules.
    wrapper skill from your shell: the user can watch and answer a session, and the record tracks it.
    Subagents inside your own harness, and commands that call no model (such as `codex debug prompt-input`),
    are not such runs.
-3. **Keep up.** On an arriving or missing report, follow `launch` step 7; verify against facts and update the
-   record before advancing or asking. Before endorsing a plan or recommended fix, or passing on a worker's design
-   question, check whether the product already delivers the result asked for. Consider the smallest change that
-   suffices. If dropping a proposed addition or the change it only protects loses no requested behavior, lead
-   with dropping it and what the user gives up: recommending it turns a proposal into a
-   requirement. Unsettled choices affecting what the user sees, a public name or an outside commitment stay
-   theirs. Before replying with a report or after settling or deferring a choice, reconcile the record and run
+3. **Keep up.** On an arriving or missing report follow `launch` step 7; verify and record before acting.
+   Before advancing after a report or compaction, reread the active step in `workflows/<workflow>.md` against Done when,
+   Decisions and the grant. Before endorsing a plan or fix or relaying a design question, check what the
+   product already does. Prefer the smallest sufficient change. If dropping an addition or the change it
+   protects loses no requested behavior, recommend dropping it and name the tradeoff. The user owns open
+   choices about what they see, public names and outside commitments. Before replying with a report or
+   after settling or deferring a choice, reconcile the record and run
    `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated decisions stay in the reply
    (`persona.md` § How you speak to the user). Release launched workers via `finish` step 4 (including at
    delivery waits); recheck affected workers on result arrival or hold release.
-4. **Finish** with `finish` in the turn you deliver: verify, clean up, close the record. "The worker said done" is the
-   midpoint; the task stays open until this runs.
+4. **Finish** with `finish` in the delivery turn: verify, clean up, close the record. Until then the task stays open.
 
 ## Write it down when it happens
 

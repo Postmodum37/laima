@@ -56,11 +56,12 @@ Near misses, with what handles each:
 - An addressed Codex report after a real `/new`, `/resume` elsewhere or `/fork`, and explicit transfer to a second UUID.
 - Live file collection by the same UUID after resume, with a second conversation checking before and after transfer.
 - A terminal-addressed Claude worker repeating the idle lookup after a correction, binding against new output on an
-  active lead, a live thread switch, and a lead subagent created during the matched turn holding the wake.
-- Scoped authority across handoffs.
+  active coordinator, a live thread switch, and a coordinator subagent created during the matched turn holding the wake.
+- Live scoped authority across handoffs and resume, including a Lead doing the work and briefing its own reviewer.
 - Prospective build comparison for caller-grounded briefs.
-- Published reports: a replacement or resumed assignment's next stem; an agy lead's turn-start collection; a lead
-  stopped between acting on a receipt and recording it; a worker under another multiplexer publishing to a Rex lead.
+- Published reports: a replacement or resumed assignment's next stem; an agy coordinator's turn-start collection;
+  a coordinator stopped between acting on a receipt and recording it; a worker under another multiplexer publishing
+  to a Rex coordinator.
 - Brief items 2 and 7: keeping unverified investigation guesses out of settled shapes, and naming parent-directory
   rules, local overlays and nested subfolder `AGENTS.md` files for harnesses that do not auto-load them.
 - FreeHand terminal fallback remainders: authorized pre-trust of a resolved owned folder, and the trust-dialog stop

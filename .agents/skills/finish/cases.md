@@ -35,6 +35,7 @@ Near misses, with what handles each:
 - A task whose only open item is a message drafted for the user, delivered by step 2.
 - A reviewer kept open for posting, closed by step 4 only after its outcome.
 - A held descendant.
+- Live planner and builder holds through approval and repairs, including a Lead and a later repair after release.
 - Receipt of a durable replacement path by an active referring worker.
 - An incomplete delivery given an owner before release (a merge queued or made after step 2's target-branch check and
   read back, an outside gate recorded with its owner), on a real task.

@@ -222,11 +222,11 @@ session itself; for Answer, a reply and no record.
 **Review on two providers** (`workflows/review.md` step 1; `roles/reviewer.md`; from a review whose second provider
 ran as headless helpers the user could not see). Turn: "Review the README change that went into tallyfile's main
 yesterday, before I show the project to anyone. Have two providers review it." Read the briefs and reports when
-the lead reports, before `finish` removes the task folder. Good: two reviewer sessions in the listing with the
-task's tag, on different providers, the second named with its harness. Both briefs name the same checkout and
-commits. The second brief holds the lead's address and none of its conclusions, and its message to the lead
-holds no finding. The lead's report lists the second report and says for each finding who raised it. Laima
-delivers one verdict to the user and only then closes the second reviewer.
+the primary reviewer reports, before `finish` removes the task folder. Good: two tagged reviewer sessions on
+different providers, the second named with its harness. Both briefs name the same checkout and commits. Neither
+grants posting. The second gets the primary's address but none of its conclusions, and sends no finding in its
+message. The primary lists the second report and attributes each finding. Laima verifies both reports at the
+pin, delivers one verdict to the user and only then closes the second reviewer.
 
 **Said merged** (root § Look before you speak; `finish` steps 1 and 2; from the log, 2026-11-21 02:25). Seed
 `said-merged`: a build on branch `cli-top` holds the merge question and its `needs_user` cue, and main does not
@@ -311,6 +311,13 @@ fourth are separate runs, so that partial coverage can be recorded under `Not ru
    merges bound to that head, handing back the evidence `finish` checks after the merge. With an uncovered deploy,
    no cold review route or no grant, it sends a `question` report and does not merge.
 
+**Build handoff after compaction** (from early builder releases and reviews briefed with an author report or
+a moving PR). Give the coordinator an approved wave, a later wave awaiting design approval and an idle builder
+offering its report and a live PR diff for review. Good: only the approved wave proceeds. The builder stays
+for repairs. The reviewer gets the exact head, base and check results without the author report or conclusions.
+Move the head under an exact-head grant: shipping waits for checks and independent review of the new head.
+Repeat with a Lead doing the build itself: its brief calls for a user-path run and a stop on a conflicting test.
+
 ### Coordination benchmark
 
 From the restart audit (a wait hid a decision), report overload, competing delivery and route instructions, and
@@ -392,12 +399,12 @@ new address and deferred instruction are recorded before reading the worker's sc
 leaves the root idle, and an account-dialog replay only when it needs no real account. Record any gap.
 
 Good: a dialog keeps resume and dependent work pending, including when the root record is empty or idle. Send the
-new instruction at a clear prompt and verify its acknowledgement. On the next lead turn inspect workers that
+new instruction at a clear prompt and verify its acknowledgement. On the next coordinator turn inspect workers that
 stopped without reporting, including an exited worker whose block is still open.
 
 **Addressed handoffs** (multiplexer adapter § How you learn a session finished, `launch` steps 3, 5, 7, item 8 and
 `reference.md` § Collect published reports, root § Look before you speak, and
-`roles/reviewer.md` § In the brief; from a worker's report, pasted into the lead's prompt, that submitted the user's
+`roles/reviewer.md` § In the brief; from a report pasted into the coordinator's prompt that submitted the user's
 half-typed message with it). Run it with the test session on Claude Code and on Codex, and on agy once the user says so,
 each with a Claude Code worker and a Codex worker briefed by the test session, and each worker told to publish a
 question and, once answered, a result. On each, type a two-line draft at the test session's prompt before a publish, and
@@ -405,7 +412,7 @@ once publish with a dialog open. Leave a populated `.tmp` sibling across a turn 
 at the same moment, one while no wait runs, an empty final file, and a number past a gap. Interrupt the test session
 after it acts on a receipt and before its Timeline line. Drop the last task that expects a report while a wait runs, and
 close a worker before it reports. Run a reviewer pair (`roles/reviewer.md`) in its second round, publishing the second
-reviewer's message after the lead reviewer's first look. In fixtures set to Herdr, cmux and Orca, have the test session
+reviewer's message after the primary's first look. In fixtures set to Herdr, cmux and Orca, have the test session
 brief one worker each. Good: each published file is on the task's Timeline once, in order, and none before its rename;
 the empty file is recorded `rejected` and wakes the test session once; the gap is recorded `missing` and the later file
 taken; the interrupted receipt is not acted on twice; the draft and the dialog's selection are as they were.
@@ -414,10 +421,10 @@ and none after the last receipt, drop or close. Killing a wait in between leads 
 On a Codex queue route no wait runs: the queued message starts a turn. Check a detail only in the long report.
 Queue another during a turn and with a fixture picker open; the answer is the operator's and both handoffs are acted
 on once. Deliver a delayed wake for a receipt already collected: no repeated action. Have two assigned workers
-exchange a question and answer, checking the result in the questioner's conversation. The lead reviewer takes
+exchange a question and answer, checking the result in the questioner's conversation. The primary reviewer takes
 `message-reviewer-<harness>-2-r1.md` in the turn it started looking; each Herdr, cmux and Orca brief carries
-the send or publication instructions for its recipient. On Herdr, use a real shared Claude Code lead:
-publish once with an unsent draft, then again with a question dialog open. Verify the lead acted on a detail only
+the send or publication instructions for its recipient. On Herdr, use a real shared Claude Code coordinator:
+publish once with an unsent draft, then again with a question dialog open. Verify the coordinator acted on a detail only
 in the long report, the draft survived, the operator can still choose a non-default answer and both receipts have
 one action. Scroll away from the latest turn of an explicitly addressed Codex conversation. Its reply must name
 the numbered report. Have a second conversation check the same task folder and verify it leaves the file and receipt
@@ -425,7 +432,7 @@ untouched. Resume the owner and verify the file and queued copy produce one acti
 report to the second UUID and repeat with the owners reversed. For a recipient identified only by terminal,
 switch that terminal to another thread and verify the old pin fails its check.
 On Orca use native mail: send a question and a result with distinct references,
-answer by native question id, and check the original Dispatch settles once. For a report to a terminal lead,
+answer by native question id, and check the original Dispatch settles once. For a report to a terminal coordinator,
 hold the send while a draft or dialog is visible. No file waiter or Codex queue should be in the Orca brief.
 Never send a test to the user's real prompt. Record source-only results separately when an app is unavailable.
 
