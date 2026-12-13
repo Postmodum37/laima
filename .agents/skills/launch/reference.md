@@ -117,8 +117,14 @@ errors in the report. An adapter's user alert can call for attention; neither al
 
 ## Lead briefs and their children
 
-A `roles/lead.md` brief takes its fields from that file's "In the brief" (item 6): the child envelope, how the
-lead works, review and any shipping duties. Before writing it, run § Which harness, model and effort on the `lead`
+A Lead may do the work itself. Alongside `roles/lead.md`, read the role it fills and any permitted child roles.
+Write their applicable safeguards and proof into the brief (item 6), for direct work and for the Lead to pass on:
+the planner's Locked/Proposed split, builder's stop on a contradicting test and run as a user with evidence,
+investigator's alternative check, researcher's dated sources and untrusted-content rule or reviewer's exact
+pin, facts-only checks and test reading. A role path alone reaches no worker.
+Use Build's review decision for the integrated change, not a second review just for filling the builder role.
+
+Before writing it, run § Which harness, model and effort on the `lead`
 row and on every child pool the brief will quote, since the lead does not read `local/` and checks none of them
 itself. Children report to the lead by the recipient route for the lead's surface (item 8, filled for the lead as
 recipient); the lead collects their numbered messages as step 7 does, verifies each against facts, and records
@@ -226,7 +232,7 @@ Extended rules and illustrations for `SKILL.md` § The brief:
   hard to count), and state what code returns from running it rather than reading it.
 - **Multi-step authority and standing grants (item 4):** when a task spans resumes or updated instructions, carry
   each applicable grant's conditions, exceptions and report-back rules forward and check for newer decisions
-  before releasing a held step. Any outward proposal that goes beyond a standing grant goes privately to the lead via
+  before releasing a held step. Any outward proposal beyond a standing grant goes privately to the coordinator via
   item 8's internal report route for a draft or decision; the worker holds that outward action and continues
   independent work.
 - **Conversational briefs (item 2):** for a session briefed to talk the user through items in its tab, say what it
@@ -240,11 +246,12 @@ Extended rules and illustrations for `SKILL.md` § The brief:
 
 ## Resume a closed session
 
-1. Run `SKILL.md` step 1's search for rules again in the recorded starting folder. Add its flags to the recorded
-   flags, with current rules taking precedence.
+1. Repeat `SKILL.md` step 1 in the recorded starting folder: check the active workflow step against Done when,
+   Decisions and the current grant, not the old brief. Add current flags to the recorded ones; current rules win.
 2. Recheck the route under `SKILL.md` § Which harness, model and effort, including current budget and
    independence. Verify effective settings as at startup.
-3. Prepare the new instruction in the next brief, with its report block if the worker is to report again.
+3. Refresh Authority and Evidence (items 4–6) in the next brief, including any remaining hold, repair owner
+   and current pin. Include its report block if the worker is to report again.
    Start in the recorded folder by `SKILL.md` step 4, using argv from harness adapter § Resume from a session id.
 4. As soon as start returns, record the new address and brief path on a Timeline line saying `"resumed"`. Include
    the recipient and full report and message paths as in `SKILL.md` step 5. Add `"brief pending"` if deferred, and

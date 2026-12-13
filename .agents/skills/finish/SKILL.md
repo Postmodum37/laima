@@ -10,7 +10,9 @@ others or a release; the task stays open until you return here.
 
 1. **Verify the work** against the conditions in "Done when" observable before delivery. Check the change in place
    (commit on branch, files in folder), check results, and review independence from the actual authors. Match the
-   verdict to the delivery revision. If the head changed, hold shipping and read the diff. Credit an earlier
+   verdict to the delivery revision. For a Lead merge under grant, verify the grant, pre-merge evidence,
+   reviewed head and actual merge commit, then check its effects in step 2 rather than repeating review or
+   seeking approval again. If the head changed before shipping, hold shipping and read the diff. Credit an earlier
    review only if no blocking logic changed and both workflow and grant allow it. Otherwise, for a clear in-scope
    change, start the fresh independent review the workflow requires on the new head when authorized, without
    asking for a waiver. Verify required checks on that head either way. Respect review round limits and
@@ -55,6 +57,10 @@ others or a release; the task stays open until you return here.
    usable synthesis before closing a final result or decision, or preserve and hand an intermediate result to the
    verified next owner. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until
    recovered or replaced by a verified durable source.
+   - Check the active step and role lifetime first. Keep the planner through plan approval and the builder
+     through review and repairs, including a Lead filling either role. Record the hold. Before releasing a
+     repair owner, save its session id, workspace, pin and next action for `launch` § Resume a closed session
+     or a replacement brief if the work returns.
    - When delivery is still incomplete (pending approval, auto-merge queue or outside gate), follow
      [`.agents/skills/finish/reference.md`](reference.md#incomplete-delivery-before-release) before releasing.
    - Match the record to the live listing. For an owned worker already absent, verify that absence in a complete
@@ -115,4 +121,4 @@ others or a release; the task stays open until you return here.
    `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
 8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
 
-Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.308 (synthetic absent-worker receipt and separate hold retained). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.309 (builder hold and Lead merge replays, no live delivery). Not yet run: unrun cases in cases.md.

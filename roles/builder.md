@@ -42,7 +42,9 @@ anything it made for the task (a branch, a worktree), and anything left undone.
     stop before building it, cite the `file:line` evidence and simpler alternative, and send a `question` report.
 - The review before reporting: on the finished change, by a subagent or the review command of its own harness,
   which has not seen how the change was made; with the project's or the user's review skill when there is one.
-  It fixes or answers each finding. When the builder's harness has no independent in-harness review route, omit
+  Give that reviewer the exact pin, requirements and check results, not author reports, reasoning or verdicts.
+  Have it read changed tests and challenge necessity and seam placement. Fix or answer each finding and report
+  the reviewer and pin. When the builder's harness has no independent in-harness review route, omit
   in-harness review from its brief and require the independent reviewer step before delivery (`workflows/build.md`);
   never accept self-review as a substitute.
 - How far delivery goes for this task: the change in place, a commit, a push, or a pull request.

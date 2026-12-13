@@ -4,31 +4,24 @@
 a plan or a design document. A review that is a step of a Build task belongs to that task.
 
 **Steps**
-1. **Reviewer** (`roles/reviewer.md`): launch pinned to what is reviewed. When the project or the user has a
-   review skill, the brief names it. For a pull request, the brief quotes the role's posting authority and its
-   two pull-request handoffs (findings ready, then posting settled), telling the reviewer to send its findings
-   to Laima and wait for her acknowledgement — or for the user to speak in its tab — before prompting the user
-   to select drafts.
+1. **Reviewer** (`roles/reviewer.md`): launch pinned to what is reviewed. Only for a pull request, give the
+   sole or primary reviewer the role's posting authority, two handoffs and when to prompt.
 
-   **On two providers,** when the user asks for two providers, Laima launches two reviewers on
-   one review checkout (`launch` step 2), a **lead** and then a **second reviewer** on the other provider. Both briefs
-   name that checkout and the same head and base commits (`roles/reviewer.md` § In the brief says what each brief
-   adds). Laima starts both herself and writes the second brief from the same facts, because a reviewer briefed by
-   another returns its frame, and a session she started is one the user can watch and answer. The second reviewer
-   reports to the lead, and the lead to Laima. Posting authority and the two handoffs go in the lead's brief only,
-   and "the reviewer" in step 2 is the lead. Before delivering the first handoff to the user or acknowledging the
-   lead, she checks that the lead's report lists this round's second report and that its file is on disk with status
-   `done` for the pinned head — or that the verdict is marked one-sided — and then releases the second reviewer
-   (`finish` step 4).
+   **On two providers,** when requested, Laima launches the **primary reviewer** and then a **second reviewer**
+   on the other provider. She briefs both from the same facts on one checkout and pin (`launch` step 2), so
+   neither frames the other's review. The second reports to the primary, who reports to Laima and is the
+   reviewer in step 2. Before delivering the verdict or acknowledging the primary, Laima verifies that the
+   combined report lists this round's second report and that its file shows `done` at the pin, or that the
+   verdict says one-sided. After delivering the verdict, release the second reviewer via `finish` step 4.
 
-   When a provider is running short, or the second reviewer cannot finish, the review runs **one-sided**. Laima
-   tells the lead, the verdict says which side is missing and why, and she offers the user that side later. For a
-   lead that reports the second report missing, Laima checks the second reviewer's session (`launch` step 7).
+   If the second report is missing, Laima checks that session (`launch` step 7). When a provider runs short
+   or the second reviewer cannot finish, she tells the primary to report **one-sided** and offers the user
+   the missing side later.
 2. **On a pull request,** Laima tells the user, when it starts, that the reviewer's session is where they talk
    over and approve its drafts, and keeps the task open. On the first handoff — after step 1's two-provider check
    when applicable — she checks each serious finding against the work itself (passing on any she cannot confirm as
    unconfirmed), then delivers the verdict, findings, recommendation and report link to the user in her own
-   conversation first before acknowledging the reviewer; receipt of a worker message is not delivery to the user.
+   conversation before acknowledging the reviewer; receipt of a worker message is not delivery to the user.
    Before she presents the draft choice, or names it again later, she settles it by the posting rule in
    `roles/reviewer.md` § Hands back, with the record's decisions, and sends the reviewer that disposition.
    **Settled:** she tells the user the choice is settled and why, with the findings, and tells the reviewer, on any
@@ -47,6 +40,6 @@ user's yes there, or the user's own.
 
 **Done when** the user has the findings and, on a pull request, the reviewer has reported the posting outcome
 for the head it reviewed, shown on the pull request. Outcome `answered`. A re-review after new commits is a new
-step in the same task while it is open, and a new task after it closed. On two providers, the lead reviews the delta.
+step in the same task while it is open, and a new task after it closed. On two providers, the primary reviews the delta.
 Laima launches a second reviewer for the delta when it changes logic or the user asks, records which, and numbers
-the round's briefs and reports (`launch` step 3), so the lead waits for this round's report.
+the round's briefs and reports (`launch` step 3), so the primary waits only for a report due this round.

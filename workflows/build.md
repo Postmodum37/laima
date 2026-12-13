@@ -6,23 +6,21 @@ agreeing first, use Planned build.
 **Steps**
 1. **Builder** (`roles/builder.md`): launch in the place the project gives for a change (`launch` step 2), on a
    harness with an independent in-harness review route unless you also plan the independent reviewer step below.
-   Its brief says how far delivery goes until you send word. The builder makes the change, verifies it, has it
-   reviewed inside its own harness when available, and reports with evidence. Laima makes the change herself, with no
-   builder, when it is one command or API call the user approved in that form (a merge, closing an issue, one setting),
-   followed by a read-back that shows it took effect: a session would cost more than the change. The record's
+   Give the delivery limit and step 3's decision in the initial brief. For in-harness or child review, include
+   the applicable instructions from `roles/reviewer.md` § In the brief now: the review precedes the report.
+   The builder makes the change, verifies it, has it reviewed inside its own harness when available, and reports
+   with evidence. Laima makes the change herself, with no builder, when it is one command or API call the user
+   approved in that form (a merge, closing an issue, one setting), followed by a read-back that shows it took
+   effect: a session would cost more than the change. The record's
    Timeline says she made it and why, and the project's documentation rules still apply to it.
 
-   For harder, multi-step, parallel-slice or multi-wave work, step 1 may be a **Lead** (`roles/lead.md`) instead:
-   its brief carries its authority, the child envelope from `roles/lead.md` § In the brief, any quoted standing
-   delivery grant and, when it grants a merge, step 3's reviewer decision made upfront. Steps 2 to 5 then apply
-   with the lead in the builder's place: check its integrated report, including child release proof and that the
-   cold review was independent and matches the head; return gaps and findings to the lead, which fixes them itself
-   or delegates within its bounds; and deliver on your word to the lead, or, when the lead already merged under a
-   quoted grant, verify the merged commit, its review and test evidence and any release it set off with `finish`.
+   For harder, multi-step, parallel-slice or multi-wave work a **Lead** (`roles/lead.md`) may fill the builder
+   role throughout. Its qualifying step 3 reviewer child can replace the in-harness pass. Apply steps 2 to 5
+   to the integrated result, checking child release proof and returning gaps and findings to the Lead.
 2. **Laima** checks the report against facts: the change is where the report says (the commit on its branch, or
-   the files in the folder), the verification named in "Done when" was run and passed, and the builder's independent
-   in-harness review ran, with each finding fixed or answered — or, where the builder's harness lacks one, Laima
-   runs step 3's independent reviewer before advancing past verification (never credit self-review as that check).
+   the files in the folder), the verification named in "Done when" ran and passed, and review was independent
+   of the actual authors at the reported pin, with each finding fixed or answered. If the harness lacks an
+   independent route, complete step 3 before advancing past verification. Self-review does not count.
    Run or read it yourself when it is cheap. Claim only what ran: report
    the runner's exit status and its own counts apart, since a target can exit green with no example run (or only
    skipped ones), and credit only the build or fixture steps its output shows; without counts the claim stops at
@@ -36,12 +34,13 @@ agreeing first, use Planned build.
    (required before delivery — no project note waives it), or when the change touches a risky area
    (authentication, payments, stored data, concurrency), follows an approved plan, or the project note or the user
    asks for one (for those optional triggers, a project note may say the builder's own independent bug-focused pass
-   suffices instead): a new session, pinned to the commit or to the files as they stand, while the builder waits.
-   Carry `roles/reviewer.md`'s necessity and seam check in its brief alongside correctness and tests, so unnecessary
-   shared abstractions or misplaced seams are challenged before delivery. Any other change goes
-   to step 5 on the builder's own review: a session for each step costs a handoff and a wait, which pays only
-   where a miss is expensive. Write in the record's Decisions which of these applies, or that none does, so the
-   choice is made on the change rather than out of habit.
+   suffices instead): a fresh session while the builder waits. Otherwise go to step 5 on the independent
+   in-harness pass: a separate session costs another handoff and wait.
+
+   Use one decision for the brief and the record's Decisions: why this route, who authored the work, who reviews
+   independently, the pin, required checks and grant limits. Fill in actual authors and pin as known;
+   recheck against the finished change before review and delivery. Laima launches any required
+   reviewer session not already covered by the Lead.
 4. **Builder** fixes what the reviewer found and reports the new state. Brief the fix with the findings to fix and
    nothing more: anything else the builder finds goes in its report for you to decide, because each unasked fix
    is new code for the next round to review. Read the fix yourself (under git, `git diff <reviewed>..<new>`;
@@ -50,7 +49,7 @@ agreeing first, use Planned build.
    review needs the user.
 5. **Deliver and finish** with the `finish` skill: its step 2 says how the reviewed change is delivered, and the
    task stays open while a pull request, a merge or its release waits. Where the project ships by pull request,
-   delivery starts with your word to the builder to push the branch and open one.
+   delivery starts with your word to the builder to push the branch and open one unless already authorized.
 
 **Ask the user** for delivery decisions left by `AGENTS.md` § Authority, and when evidence does not settle
 a disagreement between reviewer and builder.
@@ -60,7 +59,5 @@ a disagreement between reviewer and builder.
 a finished one (the pull request merged where it uses them, otherwise the commit or the files in its folder) or has
 taken the work over. Outcome `delivered`.
 
-While a pull request or a merge-triggered release (`finish` step 2) waits, the task stays open. A merge that is the
-user's is a question in the record; a wait on others or a release is `waiting_on` with the next look (`not_before`).
-For state checks at orientation and wrap-up follow root § At the start of a session.
-Closing that builder follows `finish` step 4; resuming it follows `launch` § Resume a closed session.
+A merge that is the user's is a question in the record; a wait on others or a release is `waiting_on` with the
+next look (`not_before`). For state checks at orientation and wrap-up follow root § At the start of a session.

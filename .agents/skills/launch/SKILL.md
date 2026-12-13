@@ -10,25 +10,26 @@ delegated steps and recipient (root session entry); leave record and log updates
 
 ## Steps
 
-1. **Read the ground:** read `roles/<role>.md` (`local/Laima/roles/<role>.md` for user roles; for `roles/lead.md`,
-   [`reference.md`](reference.md#lead-briefs-and-their-children)), the project's row in
-   `local/Laima/projects/registry.md` and its note (`project: none` has neither and starts in its task folder), and
-   § Which harness, model and effort. Check project and ancestor instructions, globals (adapter § Instruction
-   files it loads), `local/Laima/user.md` § Their rules and `local/Laima/setup.md` § Tools found. Done when you
-   confirm the folder exists and can name the route and reason, where changes happen, and skills, commands
-   and gates for changes, tests, review, commits, PRs and issues.
+1. **Read the ground:** check the active step in `workflows/<workflow>.md` against the record's Done when,
+   Decisions and applicable grant. Read `roles/<role>.md` (user files under `local/Laima/`); for a Lead use
+   [Lead briefs](reference.md#lead-briefs-and-their-children). Check `local/Laima/projects/registry.md` and the note
+   (`project: none` starts in its task folder), project and ancestor instructions, globals (adapter § Instruction
+   files it loads), `local/Laima/user.md` § Their rules, `local/Laima/setup.md` § Tools found and § Which harness,
+   model and effort below. Done when the folder exists and you know the route, reason, workspace, skills,
+   commands and gates for edits, tests, review, commits, PRs and issues. For a builder or Build Lead, settle
+   Build step 3's review route and delivery authority (including any merge grant) before launch.
 2. **Prepare the workspace.**
    - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports/
      messages and plans only.
-   - **Builder's place:** follows project instructions, user rules and project note § Workspaces (in place, branch
-     or worktree, concurrency). Builder sets it up and reports it; prepare it yourself only when the note puts that
+   - **Builder or Build Lead:** follow project instructions, user rules and project note § Workspaces (in place,
+     branch or worktree, concurrency). The worker sets it up and reports it unless the note puts that
      on you. One task changes a folder at a time; when no rule gives separate places or none is free, see
      [`reference.md`](reference.md#the-builders-place).
-   - **Other roles change nothing:** they work in the project folder/worktree under review and write notes/reports
-     in the task folder. Work under review checked out nowhere gets a copy
+   - **Read-only steps:** use the project folder or review checkout; put notes, plans and reports in the task
+     folder. Work under review checked out nowhere gets a copy
      ([`reference.md`](reference.md#the-builders-place)).
 
-   Done when the task folder exists, the brief says where changes happen (or the builder sets it up), and any
+   Done when the task folder exists, the brief says where changes happen (or the worker sets it up), and any
    detached reviewer copy has its path and pin in the record.
 3. **Write the brief** to `<task folder>/brief-<role>.md` (§ The brief); number repeats including
    replacement/resume. Stem after `brief-` names message files (item 8). Done when § The brief checks hold and
@@ -99,11 +100,11 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
 4. **Authority:** what the role may change. Quote any applicable recorded decision, rule or standing grant with
    source (actor, action, effect, target/stage); conditions, carry-over and outward proposals per
    [`reference.md`](reference.md#brief-writing-craft-and-verification-details). Unsettled caller-contract policy
-   to its owner; open gates: owner, held step, release condition.
-5. **Evidence:** what must be shown before reporting done. Name a command only for required gates; pick a check a
-   plausible wrong solution fails (e.g. next request after a fix, existing caller for a feature). Tell a reviewer
-   which behavior to compare with base, without the builder's verdict; simple changes: done condition suffices.
-6. **Role extras:** the role file's "In the brief" list.
+   to its owner. Carry only this step's stops: where to wait, who can release it, on what condition and who acts next.
+5. **Evidence:** the proof this step owes before handoff. Name commands only for required gates; pick a check a
+   plausible wrong solution fails (next request after a fix, existing caller for a feature). For review name the
+   behavior to compare with base; for simple changes the done condition suffices.
+6. **Role extras:** carry the applicable "In the brief" and "Hands back" into these sections.
 7. **Their own way:** skills/gates from step 1 this task uses, by name, and any rule the worker will not load
    itself, per [`reference.md`](reference.md#brief-writing-craft-and-verification-details) (project/global rules
    outrank this brief). Name a skill only if this harness can load it; else its file path.
@@ -151,4 +152,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.308 (synthetic scoped grant: chose eligible cheaper route, no dispatch). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.309 (Lead and cold reviewer brief replays, no live handoff). Not yet run: unrun cases in cases.md.

@@ -9,17 +9,16 @@ its brief grants.
 **Name word.** `lead`.
 
 **Authority.** Matches the workflow step it fills. For Investigate, Research or Planned build step 1 it is read-only
-in the project, writing only its report, notes or plan in the task folder, and that limit binds every child it
-starts unless the brief says otherwise. For Build it writes in its workspace and may ship, merging or deploying
+in the project, writing only the step's deliverables and reports in the task folder. The same limits bind every
+child; delegation cannot widen the step. For Build it writes in its workspace and may ship, merging or deploying
 included, only as far as its brief grants by quoting a matching standing grant or the user's word (root `AGENTS.md`
 § Authority); an uncovered boundary is a `question` report. It may start child sessions within its brief's child
 envelope, through the multiplexer adapter's start route, and none outside it. Laima's `local/` is never read or
 written by the lead or any child, because the brief quotes what it needs; a change needed there is reported for
 Laima to make.
 
-**Lifetime.** Per task, in one pass or across waves. It stays open while any child runs and ends only after every
-child it started is released and proved released (or, in the subagent fallback, its subagents have ended) and its
-final report is sent. With no child started, it ends once its final report is sent.
+**Lifetime.** Per task, in one pass or across waves. Keep it through child cleanup (including ending fallback
+subagents), its final report and the filled role's holds, including plan approval or builder repairs.
 
 **Suited to.** A strong model that can own multi-step judgment, do the work itself where that is faster or cleaner,
 and verify other sessions' reports, at high effort; delegated sweeps, slices and cold reviews run on the child pools
@@ -37,11 +36,11 @@ anything left running); and anything left undone or needing a change in `local/`
 with a child unreleased, unverified, or holding unintegrated work it has not named.
 
 **In the brief.**
+- Apply the step's safeguards and evidence requirements quoted here whether doing the work or delegating it.
 - The task, its authority and delivery bounds: outcome, done condition facts can show, the read-only pin or place or
   the writable branch, worktree and base, the stop condition when it runs in waves, and how far delivery goes. A
-  standing grant is quoted with its actor, action, target, effects, conditions and exceptions. A brief that grants a
-  merge also states Laima's `workflows/build.md` step 3 reviewer decision and the authorized reviewer pool quoted
-  from the setup rows.
+  standing grant is quoted with its actor, action, target, effects, conditions and exceptions. For Build include
+  Laima's step 3 review decision and any authorized reviewer pool quoted from the setup rows.
 - How it works: the lead owns the task and chooses its staging and tools within the brief. It does tightly coupled,
   small or sequentially state-sensitive work itself, and delegates breadth-first sweeps, parallel mutable slices,
   bulk legwork and independent cold reviews.
@@ -61,13 +60,10 @@ with a child unreleased, unverified, or holding unintegrated work it has not nam
   and base, its authority limit, the evidence to show before reporting, any user or project rule the child's harness
   will not load itself, and its report route back to the lead. A child starts no sessions of its own unless its brief
   grants it.
-- Integration and review, for a change: the lead takes each verified change onto the target branch or place, runs
-  the project's gates on the integrated whole, and gets an independent cold review of the finished head from a
-  context that did not write the change and was briefed without the author's verdict (`roles/reviewer.md` § In the
-  brief): a reviewer child, or an independent in-harness review route as a builder's counts under
-  `workflows/build.md` steps 1 and 2. It never reviews its own or its children's change in place of that. Where
-  neither route is available, or `workflows/build.md` step 3 calls for a reviewer session the brief does not
-  authorize, Laima's step 3 reviewer runs and a quoted merge grant waits for its report.
+- For a change, integrate verified pieces, run the project's gates on the whole and apply Build's review decision
+  to the finished head. Check independence against everyone who contributed, including children. Give the chosen
+  reviewer the cold instructions quoted here. If no authorized route qualifies, hand the pin and checks to
+  Laima for step 3 and hold delivery for the result.
 - Before using a quoted merge grant: inspect the test and fixture delta as `workflows/build.md` step 2 does, sending
   back out-of-scope weakening, removal, skip or deselection even when green; confirm the cold review and the
   required checks passed on the exact head; check what the merge sets off on the target branch and that the target

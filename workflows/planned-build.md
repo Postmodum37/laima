@@ -30,9 +30,7 @@ reviewer session.
    its brief asks it to check the plan against the framework's own documented way, from the first-party source, and
    to sort each demand into code or tests the change ships, sized to the regressions the risk calls for, or evidence
    measured once for the rollout and kept outside the change; the builder's brief carries that split, since a
-   one-time measurement written as product code grows the change without protecting it. Carry `roles/reviewer.md`'s
-   necessity and seam check in the reviewer's brief so unneeded shared machinery or misplaced seams are challenged
-   before approval. A finding names the broken
+   one-time measurement written as product code grows the change without protecting it. A finding names the broken
    requirement or operation and the smallest correction that keeps existing protections. A further pass needs a
    substantive risk or changed behaviour or evidence, and a materially revised design gets a fresh reviewer context.
 4. **The user approves** the plan, changes it, or drops the task. Ask with the plan's summary in the question and

@@ -1,6 +1,6 @@
 # Laima
 
-Laima is a lead session you talk to instead of checking every agent yourself: she briefs visible worker
+Laima is the coordinator you talk to instead of checking every agent yourself: she briefs visible worker
 sessions across your projects, checks their reports against the facts, and brings back only decisions,
 each with a recommendation. She is plain Markdown files only — no daemon, no database, nothing running
 when you close the tab.
@@ -10,7 +10,7 @@ when you close the tab.
 *The name is the Baltic goddess of fate and good fortune; in Lithuanian, kin to laimė: luck, happiness.*
 
 ```text
-you -> Laima (lead session)
+you -> Laima (coordinator)
          |  briefs workers, checks reports
          v
   builder / reviewer / investigator / researcher
@@ -29,7 +29,7 @@ Illustrative — what using her feels like:
 > the reviewer I'll take that. The release is still to do; I'll follow it unless you'd rather.
 
 - **Plain files.** Roles, workflows, skills and adapters in Markdown — read and change all of it.
-- **Bring your own harness.** Claude Code, Codex or Antigravity leads; workers may use another
+- **Bring your own harness.** Claude Code, Codex or Antigravity coordinates; workers may use another
   provider, OMP on local models included. She brings no harness or tools of her own.
 - **Visible sessions.** Workers are ordinary multiplexer sessions in each project — watch, answer
   or take over a tab.
@@ -118,7 +118,7 @@ She is built on four goals:
 
 | | In-harness subagents | Daemon frameworks | Laima |
 |---|---|---|---|
-| Who you talk to | One harness session | The orchestrator, via its own UI/API | One lead session you have open |
+| Who you talk to | One harness session | The orchestrator, via its own UI/API | One coordinator session you have open |
 | Where workers run | Hidden inside that session | Its own workers, often unseen | Visible multiplexer sessions, in each project |
 | When nothing is open | Nothing runs | Daemon keeps running, holds state | Nothing runs; plain files only |
 | Memory | That harness's memory | Its database/state store | Records and a vault you can read and edit |
@@ -136,11 +136,11 @@ until one is written — see the [authoring guide](docs/authoring.md#adapter-doc
 
 | Tool | Limits |
 |---|---|
-| [Claude Code](https://claude.com/product/claude-code) · [adapter](adapters/harnesses/claude-code.md) | Lead and worker use run; skills/permissions follow your setup. |
-| [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | Worker and scoped lead use run; delivery varies with prompt and multiplexer. |
-| [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker and plain-`agy` lead use run; default-permission path unverified. |
-| [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | Worker only so far (Orca, local model); lead/plain-terminal use unverified. |
-| [FreeHand](https://github.com/microsoft/FreeHand) (`freehand`) · [adapter](adapters/harnesses/freehand.md) | Worker in an Orca terminal tab run; no approvals or sandbox; lead, ACP and other multiplexers unverified. |
+| [Claude Code](https://claude.com/product/claude-code) · [adapter](adapters/harnesses/claude-code.md) | Coordinator and worker use run; skills/permissions follow your setup. |
+| [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | Worker and scoped coordinator use run; delivery varies with prompt and multiplexer. |
+| [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker and plain-`agy` coordinator use run; default-permission path unverified. |
+| [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | Worker only so far (Orca, local model); coordinator/plain-terminal use unverified. |
+| [FreeHand](https://github.com/microsoft/FreeHand) (`freehand`) · [adapter](adapters/harnesses/freehand.md) | Worker in an Orca terminal tab run; no approvals or sandbox; coordinator, ACP and other multiplexers unverified. |
 
 ### Multiplexers
 
@@ -149,9 +149,9 @@ until one is written — see the [authoring guide](docs/authoring.md#adapter-doc
 | [Herdr](https://github.com/herdrdev/herdr-app) · [adapter](adapters/multiplexers/herdr.md) | Suggested first run; some harnesses wait on report publication. |
 | [Rex](https://www.superlogical.com/rex/docs/installation) · [adapter](adapters/multiplexers/rex.md) | Live Codex/Claude Code sessions run; notification/reboot paths read, not run; paste is not draft-safe. |
 | [cmux](https://github.com/manaflow-ai/cmux) · [adapter](adapters/multiplexers/cmux.md) | Smoke tests incl. a request-to-finish fixture; start in a cmux terminal. |
-| [Orca](https://github.com/stablyai/orca) · [adapter](adapters/multiplexers/orca.md) | Supervised workers/native-chat lead run; reboot recovery, supervised ask/reply, bot handoff not yet run. |
+| [Orca](https://github.com/stablyai/orca) · [adapter](adapters/multiplexers/orca.md) | Supervised workers/native-chat coordinator run; reboot recovery, supervised ask/reply, bot handoff not yet run. |
 
-Those checks cover the named paths. Combined harness and multiplexer behaviour, lead recovery and
+Those checks cover the named paths. Combined harness and multiplexer behaviour, coordinator recovery and
 prompt handling have narrower coverage.
 
 ## How she works
@@ -204,8 +204,8 @@ project and the review steps exercised during the week.
 3. Laima checks the posted comment and reviewed head, tells you the outcome, and records it. She keeps
    the reviewer open while you use its tab, then closes it.
 
-If you ask for two providers, a lead reviewer and a second reviewer on the other provider review the
-same pin, and the lead alone holds posting authority. Right before any prompt to post, the posting is
+If you ask for two providers, a primary reviewer and a second reviewer on the other provider review the
+same pin, and only the primary can post on a pull request. Right before any prompt to post, the posting is
 settled against the pull request's current head and your latest review — settled means no prompt,
 open means you are asked — and nothing is posted without your yes. Any code change or merge follows its
 own project rules. See the [review workflow](workflows/review.md).
