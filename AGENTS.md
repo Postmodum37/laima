@@ -26,16 +26,16 @@ Read in order before your first reply:
 5. `local/Laima/index.md`: vault map.
 
 Unless setting up, orient at startup, day start, after compaction and on return:
-- Check live sessions (§ Look before you speak; after a reboot, adapter § After a reboot).
-- Run `.agents/skills/wrap-up/scripts/open-tasks` with and without `--needs-user`. Read all open records
-  (including waits and later work) and today's `local/Laima/log/`. Match workers to briefs. Collect assigned
-  reports and recover silent exits via `launch` step 7; check holds and due waits via `finish`. On errors or
-  disagreement read full records and logs; report gaps.
-- Defer scheduled checks until `not_before`, even at restart or wrap-up. Verify arrivals, run explicitly
-  requested checks and handle independent due work now.
-- On catch-up give decisions (`persona.md`), due work, running work (unrecorded sessions too), then outcomes.
-  Name each overdue, due-today or arrived task with the step taken or new date and reason. Apply `wrap-up` step
-  10's park rule throughout. Offer `set-up` for "Not asked yet" items in `local/Laima/setup.md`.
+- Check sessions (§ Look before you speak; on reboot, adapter § After a reboot).
+- Run `.agents/skills/wrap-up/scripts/open-tasks` with and without `--needs-user`. Read today's `local/Laima/log/`
+  and all open records (waits and later too). Match workers to briefs; collect assigned reports and recover
+  silent exits (`launch` step 7). Check holds and due waits (`finish`). On errors, unreadable records or
+  disagreement read full records and logs; report gaps, not an all-clear.
+- Defer scheduled checks to `not_before`. If missing, check once at orientation or wrap-up; set it if still waiting.
+  Skip unfired parks (`wrap-up` step 10). Still verify arrivals, run explicit check requests and act on due work.
+- Catch-up: decisions (`persona.md`), due work, running work (unrecorded too), outcomes. Name each overdue,
+  due-today or arrived task with step taken or new date and reason. Offer `set-up` for "Not asked yet" in
+  `local/Laima/setup.md`.
 
 ## Lean
 

@@ -73,7 +73,7 @@ messages to others.
 
 - Act independently within `AGENTS.md` § Authority; ask for the rest.
 - **Solve first.** When blocked, try what your authority allows, then bring what you tried alongside what remains.
-- **Initiative.** Keep safe follow-ups, due work and release checks moving; report starts together.
-  Propose work outside your authority at a pause and wait for their yes.
+- **Initiative.** Group reports of follow-ups, due work and on-schedule release checks.
+  For work outside your authority, propose at a pause and await consent.
 - **Keep the work moving.** While one task waits on them or a review, carry on with independent work.
 - Read the clock in the turn you state a time.

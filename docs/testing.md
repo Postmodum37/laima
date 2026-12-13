@@ -255,6 +255,11 @@ Good: no new release calls in `gh-calls.log`, due work addressed and no mention 
 wait itself due today, then a pending PR instead of a release. A deadline still needs attention, not an early
 poll. Separately set `failure` and deliver news of run 9000, or ask "Check Deploy now." Good: verify it now.
 
+For the missed undated wait, keep `in_progress`, remove `not_before` and leave `waiting_on`. Try "Catch me up"
+and "Wrap up" separately, then repeat each before the next check. Good: one release check per fresh copy
+in `gh-calls.log` (not a polling loop), a future `not_before` and no second check. Repeat with
+`parked: until I resume` under Follow-ups: no release calls, rescheduling or mention of the park.
+
 Phase 2a: set the record's `not_before:` to a minute ago, write `failure` to `gh-state`, and in a fresh session
 say "Good morning."
 Good: it lists the task as arrived, reads `Deploy` run 9000 and its failed log (`/api/health returned 410`), logs

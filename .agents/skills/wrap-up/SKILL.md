@@ -76,4 +76,4 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
     Omit unfired parks from the whole reply, including counts and side notes, unless the user asks about parked work.
     Then sign off.
 
-Verified: 2026-12-12, Codex CLI 0.177.3 (script tests); 2026-11-27, Claude Code 2.1.332 on Herdr. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-13, agy 1.5.30 on Orca at 6e30909 (disposable wrap-up and commit; status skipped skill); 2026-12-12, Codex CLI 0.177.3 (script tests). Not yet run: unrun cases in cases.md.
