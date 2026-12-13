@@ -46,4 +46,6 @@ Near misses, with what handles each:
   `reference.md` § Post-merge release wait.
 - A hold that watches a window past wrap-up, rechecked at the next orientation: the final observation or the
   uncovered interval recorded before the window is called covered or the worker released.
-- Standing user grant covering a merge and release, an excluded effect, and a replacement head after cold review.
+- Standing user grant covering a merge and release versus an excluded effect.
+- Replacement head after cold review: authorized fresh review and checks, permitted diff credit, SHA-bound grant,
+  review round limit and another push before merge.

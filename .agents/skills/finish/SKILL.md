@@ -10,9 +10,13 @@ others or a release; the task stays open until you return here.
 
 1. **Verify the work** against the conditions in "Done when" observable before delivery. Check the change in place
    (commit on branch, files in folder), check results, and review independence from the actual authors. Match the
-   verdict to the delivery revision. Credit an earlier review only after reading the diff and finding no changed
-   blocking logic, and only if workflow and grant allow it. Done when each condition has recorded evidence;
-   otherwise take the next workflow step or ask the user. A dropped task skips to step 3 with the reason.
+   verdict to the delivery revision. If the head changed, hold shipping and read the diff. Credit an earlier
+   review only if no blocking logic changed and both workflow and grant allow it. Otherwise, for a clear in-scope
+   change, start the authorized fresh independent review on the new head without asking for a waiver. Verify
+   required checks on that head either way. Respect review round limits and recheck authority for each step:
+   a grant pinned to the old head does not transfer. Done when each condition has recorded evidence; otherwise
+   take the next workflow step, asking only for unresolved choices or missing authority. A dropped task skips
+   to step 3 with the reason.
 2. **Deliver** per workflow, `AGENTS.md` § Authority and the project note (workflows add only what is specific to
    them):
    - Answers or findings go to the user.
@@ -23,7 +27,8 @@ others or a release; the task stays open until you return here.
      change landed). Apply § Authority to each effect, including automatic releases. Before asking for or running
      a merge, check what the merge triggers on the target branch (deploy, release) and whether its checks currently
      pass (on GitHub, `gh run list --branch <branch> --limit 5`): a pre-existing failure there blocks post-merge
-     release too. Include both if asking. Bind the merge to the verified head; if it moves, return to step 1.
+     release too. Include both if asking. Recheck the exact head before shipping and bind the merge to it;
+     if it moves, return to step 1.
      A merge-triggered release must pass before the change is live:
      verify the merge commit, record `waiting_on` (repository, workflow, commit) and `not_before` (expected end)
      before steps 3 to 5, poll nothing, and tell the user: merged, not yet live. From `not_before`, check per

@@ -72,7 +72,7 @@ When a merge sets off a release or deploy on the target branch (`SKILL.md` step 
      remove that repository's entry from `waiting_on`.
    - **Failed, cancelled or timed out,** with no later release that contains the merge commit: read the failure (on
      GitHub, `gh run view <id> --log-failed`) into the record, log `failed`, remove that repository's entry, and
-     apply step 2 to the recovery decision: fix from the updated target, rerun or revert. Ask with a
+     apply `SKILL.md` step 2 to recovery: fix from the updated target, rerun or revert. Ask with a
      recommendation unless already decided and authorized. Keep other repositories' entries.
      After a fix or rerun, apply the close condition below. After a revert the task closes `failed`, and `dropped`
      only on the user's word.
