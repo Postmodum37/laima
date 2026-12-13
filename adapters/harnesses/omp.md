@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.4.11
+Version checked: OMP (oh-my-pi) 19.6.0
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -38,10 +38,13 @@ omp --approval-mode yolo --model <provider>/<id> --thinking <level> \
 - Start it in the session folder. OMP started in the home folder moves to a temporary folder unless given
   `--allow-home` or `--cwd`.
 
-**Approvals.** Over ACP, OMP keeps an extra gate on unmatched `bash` and destructive file operations whatever its
-`tools.approvalMode` says, and asks the host. Orca's full access answers each request with allow-once, so the
-worker runs its tools, its report send included, without stopping; the session file records each
-`tool_approval_requested` with `always-ask` and the approval after it. Without full access, a worker stops at its
+**Approvals.** Over ACP, a default-config session downgrades the schema-default `yolo` to `always-ask` and asks the
+host on unmatched `bash` and destructive file operations (`delete`, `move`, destructive `edit`); explicit opt-in
+(`--yolo`, `--approval-mode yolo`, or an explicit `tools.approvalMode: yolo` setting) bypasses that gate except where
+explicit policies (`tools.approval`, `bash.patterns`) or `tools.restrictedFolders` apply *(read, not run)*. Because
+Orca launches `omp acp` without a yolo flag, default config triggers that gate: Orca's full access answers each request
+with allow-once, so the worker runs its tools, its report send included, without stopping; the session file records
+each `tool_approval_requested` with `always-ask` and the approval after it. Without full access, a worker stops at its
 first such tool until someone answers in its tab. In a terminal, `--approval-mode yolo` bypasses the tier prompts;
 explicit policies still apply.
 
@@ -145,9 +148,9 @@ ones included *(read, not run)*.
   session's provider, so web search fails where that provider has no search backend, and `models.noJudge` or
   `models.noSpotlight` does so for that one kind; `retry.modelFallback` and `contextPromotion` can move a session to
   another model. Which of these a user sets is their policy (`local/Laima/setup.md`). Orca's launch takes no profile or
-  environment, so a profile reaches only terminal sessions. `defaultThinkingLevel` takes `minimal` to `max` and reads
-  `off` as `high`; a role's model takes a level suffix, and `<provider>/<id>:off` turns that role's thinking off *(read,
-  not run)*.
+  environment, so a profile reaches only terminal sessions. `--thinking` takes `off` and the levels `omp --help` lists;
+  `defaultThinkingLevel` takes the same except `off`, which it reads as `high`; a role's model takes a level suffix,
+  and `<provider>/<id>:off` turns that role's thinking off *(read, not run)*.
 - **`--from-agy` / `/resume @agy` limits:** imports prompts, replies, thinking, paired tool results, user images and
   compactions, but drops subagent/side-question transcripts, `RUNNING` backgrounded tools, assistant images, the
   separate thought level, and MCP/approval/Orca state *(read, not run)*.

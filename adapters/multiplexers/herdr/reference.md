@@ -163,9 +163,9 @@ That types `Zeta two`. Read the screen to verify the text, then press `hc keys <
 ## After a reboot
 
 A closed window leaves the core running. A kept terminal returns at the same address after loss, running its program
-again when that program reported a resume command (OSC 7577), and as a shell otherwise *(read, not run)*. The Claude
-Code and Codex adapters note under § Resume from a session id that neither reports one. Details live in `hc --skill`
-§ Status, recovery, and cleanup.
+again when that program reported a resume command (OSC 7577), and as a shell otherwise *(read, not run)*. Under
+§ Resume from a session id, Claude Code reports none and Codex reports one only for plain local sessions (worker
+launches with overrides still return as shells). Details live in `hc --skill` § Status, recovery, and cleanup.
 
 After a reboot, logout or core crash:
 1. Check `hc ls --all --json --label laima=1` and each open task's record.
