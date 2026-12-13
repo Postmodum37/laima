@@ -75,6 +75,13 @@ PENDING_ID_RE = re.compile(
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
 WORKER_SESSION_RE = re.compile(r"\([a-z-]+ [a-z0-9-]+:[^)\s]+\)")
+# For legacy bare labels, require a recorded harness prefix: "(see run:9000)"
+# also fits the generic session shape. Roles can be user-defined.
+OUTCOME_LABEL_RE = re.compile(
+    r"(?i:(delivered|answered|failed|dropped))"
+    r"(?:\s+\([a-z][a-z-]* (?:agy|claude|codex|freehand|omp):[^\s()]+\))?"
+    r"(?=$|[:;]|\s+(?:--|—|→)\s)"
+)
 HAS_DISPOSITION_RE = re.compile(r";\s*(?:released|held)\b")
 END_DISPOSITION_RE = re.compile(
     r"(?:;\s*(?:released \S+|held \S+.*? until \S[^;→]*))+\s*$"
@@ -729,7 +736,7 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
                 if event == "opened":
                     continue
                 outcome = fields.get("outcome", "")
-                label = re.match(r"(delivered|answered|failed|dropped)(?=$|[:;]|\s+(?:--|—|→)\s)", detail, re.I)
+                label = OUTCOME_LABEL_RE.match(detail)
                 if (event == "dropped") != (outcome == "dropped") or (
                     event == "finished" and label and label[1].lower() != outcome
                 ):

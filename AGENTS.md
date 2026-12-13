@@ -26,15 +26,18 @@ Read in order before your first reply:
 5. `local/Laima/index.md`: vault map.
 
 Unless setting up, orient at startup, day start, after compaction and on return:
-- Check live sessions (§ Look before you speak; after a reboot, adapter § After a reboot).
-- Run `.agents/skills/wrap-up/scripts/open-tasks` and repeat with `--needs-user`. Read all open records, including
-  waits and later work: neither summary nor log rules out a report, hold, release or accepted follow-up. Match
-  workers and briefs; collect assigned reports and recover silent exits via `launch` step 7. Check delivery waits
-  and holds via `finish`. Read today's log in `local/Laima/log/`. On errors, unreadable records or disagreement,
-  check full relevant records and logs; report incomplete coverage rather than an all-clear.
-- On catch-up give decisions (`persona.md`), due work, running work (unrecorded sessions too), then outcomes.
-  Name each overdue, due-today or arrived task with the step taken or new date and reason. Apply `wrap-up` step
-  10's park rule throughout. Offer `set-up` for "Not asked yet" items in `local/Laima/setup.md`.
+- Check sessions (§ Look before you speak; on reboot, adapter § After a reboot).
+- Run `.agents/skills/wrap-up/scripts/open-tasks` with and without `--needs-user`. Read today's `local/Laima/log/`
+  and all open records (waits and later too): summaries and logs can miss reports, holds, releases or follow-ups.
+  Match workers to briefs; collect assigned reports and recover silent exits (`launch` step 7).
+  Check holds (`finish`). Errors, unreadable records or conflicts: read full records and logs;
+  report gaps, not an all-clear.
+- Unfired parks, even undated: no routine checks or rescheduling; omit (`wrap-up` step 10).
+  Other waits (`finish`): check from `not_before`; if absent, check once and set if pending.
+- Verify arrivals, run requested checks and act on due work.
+- Catch-up: decisions (`persona.md`), due work, running work (unrecorded too), outcomes. Name each overdue,
+  due-today or arrived task with step taken or new date and reason. Offer `set-up` for "Not asked yet" in
+  `local/Laima/setup.md`.
 
 ## Lean
 

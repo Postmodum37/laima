@@ -64,9 +64,11 @@ delegated steps and recipient (root session entry); leave record and log updates
 `local/Laima/setup.md` § Roles defines each role/step row, usual/raised cells (`Raise when`), fallback order and
 `Today's rule`.
 
-1. **Eligibility first:** take the matching step row, else the role row. Apply `AGENTS.md` § Authority, project
-   requirements, capabilities (`roles/<role>.md` § Suited to), independence from actual authors, provider limits
-   and item 2's budget to every candidate, including children and fallbacks. For conflicts or a missing route:
+1. **Eligibility first:** take the matching step row, else the role row. Check every candidate (children and
+   fallbacks too) against `AGENTS.md` § Authority, project rules, `roles/<role>.md` § Suited to, independence from
+   actual authors, provider limits and item 2's budget. Apply setup § Roles' `Costliest models / efforts` guard.
+   Costly routes need user consent for this use. Honor matching grants and user-confirmed cells within that guard;
+   inference, listing, rank, effort or headroom alone grants none. For conflicts or no route:
    [When a row does not hold](reference.md#when-a-row-does-not-hold).
 2. **Budget:** before paid-pool or `xhigh`/`max` launches check live headroom (native usage, else harness
    § Remaining usage), including before switching pools. Never commit scarce capacity on missing or stale data.
@@ -149,4 +151,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-12, Codex CLI 0.177.3 (listing), Orca 1.4.308 (launch readback); 2026-12-09, Codex 0.175.0 and Claude Code 2.1.340 on Rex. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.308 (synthetic scoped grant: chose eligible cheaper route, no dispatch). Not yet run: unrun cases in cases.md.

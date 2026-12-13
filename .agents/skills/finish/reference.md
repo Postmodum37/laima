@@ -50,7 +50,8 @@ When a merge sets off a release or deploy on the target branch (`SKILL.md` step 
    `not_before` in the same edit that sets `needs_user`, because a future `not_before` hides the question from
    `open-tasks --needs-user` and `check-vault` rejects the pair. Keep `waiting_on` entries for releases still
    pending, and look at them again when the user answers or at the next orientation.
-3. **On or after `not_before`,** or sooner when the user brings news of a run, check each repository on its own:
+3. **On or after `not_before`,** check each repository separately. For earlier news or an explicit check request
+   (root § At the start of a session), verify just the affected release:
    - **What counts is the release, not a green workflow.** A workflow that deploys the branch's latest commit can
      pass with its deploy job skipped, or publish a later revision than the commit it ran for. Read the deploy job
      or release and the revision it published (on GitHub, `gh run view <id> --json jobs` and that job's log or
@@ -72,7 +73,7 @@ When a merge sets off a release or deploy on the target branch (`SKILL.md` step 
      remove that repository's entry from `waiting_on`.
    - **Failed, cancelled or timed out,** with no later release that contains the merge commit: read the failure (on
      GitHub, `gh run view <id> --log-failed`) into the record, log `failed`, remove that repository's entry, and
-     apply step 2 to the recovery decision: fix from the updated target, rerun or revert. Ask with a
+     apply `SKILL.md` step 2 to recovery: fix from the updated target, rerun or revert. Ask with a
      recommendation unless already decided and authorized. Keep other repositories' entries.
      After a fix or rerun, apply the close condition below. After a revert the task closes `failed`, and `dropped`
      only on the user's word.

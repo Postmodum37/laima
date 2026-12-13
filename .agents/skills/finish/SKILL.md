@@ -10,9 +10,13 @@ others or a release; the task stays open until you return here.
 
 1. **Verify the work** against the conditions in "Done when" observable before delivery. Check the change in place
    (commit on branch, files in folder), check results, and review independence from the actual authors. Match the
-   verdict to the delivery revision. Credit an earlier review only after reading the diff and finding no changed
-   blocking logic, and only if workflow and grant allow it. Done when each condition has recorded evidence;
-   otherwise take the next workflow step or ask the user. A dropped task skips to step 3 with the reason.
+   verdict to the delivery revision. If the head changed, hold shipping and read the diff. Credit an earlier
+   review only if no blocking logic changed and both workflow and grant allow it. Otherwise, for a clear in-scope
+   change, start the fresh independent review the workflow requires on the new head when authorized, without
+   asking for a waiver. Verify required checks on that head either way. Respect review round limits and
+   recheck authority for each step: a grant pinned to the old head does not transfer. Done when each condition
+   has recorded evidence; otherwise take the next workflow step, asking only for unresolved choices or missing
+   authority. A dropped task skips to step 3 with the reason.
 2. **Deliver** per workflow, `AGENTS.md` § Authority and the project note (workflows add only what is specific to
    them):
    - Answers or findings go to the user.
@@ -23,10 +27,11 @@ others or a release; the task stays open until you return here.
      change landed). Apply § Authority to each effect, including automatic releases. Before asking for or running
      a merge, check what the merge triggers on the target branch (deploy, release) and whether its checks currently
      pass (on GitHub, `gh run list --branch <branch> --limit 5`): a pre-existing failure there blocks post-merge
-     release too. Include both if asking. Bind the merge to the verified head; if it moves, return to step 1.
+     release too. Include both if asking. Recheck the exact head before shipping and bind the merge to it;
+     if it moves, return to step 1.
      A merge-triggered release must pass before the change is live:
      verify the merge commit, record `waiting_on` (repository, workflow, commit) and `not_before` (expected end)
-     before steps 3 to 5, poll nothing, and tell the user: merged, not yet live. From `not_before`, check per
+     before steps 3 to 5, poll nothing, and tell the user: merged, not yet live. For when and how to check see
      [`.agents/skills/finish/reference.md`](reference.md#post-merge-release-wait); step 6 needs every release verified.
 
    Use project/user skills, commands and templates for delivery (PR text, release, issue updates) and satisfy the
@@ -52,10 +57,12 @@ others or a release; the task stays open until you return here.
    recovered or replaced by a verified durable source.
    - When delivery is still incomplete (pending approval, auto-merge queue or outside gate), follow
      [`.agents/skills/finish/reference.md`](reference.md#incomplete-delivery-before-release) before releasing.
-   - Confirm ownership from the record and live listing. Check screen, last action and downstream references. If the
-     user is reading or discussing, live input has text, the tab holds a decision/next action, or the user asked to
-     keep it, record address, use and release event in the Timeline; keep the parent chain of any held descendant. Ask
-     when use or authority needs a decision.
+   - Match the record to the live listing. For an owned worker already absent, verify that absence in a complete
+     listing, recover the report and check any native dispatch per `launch` step 7. Record the evidence, not a
+     release; keep unresolved handoffs or holds open. For a present worker check screen, last action and downstream
+     references. If the user is reading or discussing, live input has text, the tab holds a decision/next action or
+     the user asked to keep it, record address, use and release event in the Timeline; keep the parent chain of any
+     held descendant. Ask when use or authority needs a decision.
    - Recheck at the recorded event (approval, next relevant turn/report, wrap-up); user-set holds release only on
      their stated event or instruction. For a hold that watches a window, at each handoff and recheck write on its
      Timeline line the latest observation's time and where it is, and once the window has ended, its final
@@ -65,8 +72,8 @@ others or a release; the task stays open until you return here.
      is unreported, neither it nor a descendant is held, and workflow permits release (multiplexer adapter § Close a
      session), then verify the listing. A reviewer kept open per `workflows/review.md` stays open until its settled
      outcome is reported, verified and recorded. On every handoff and hold-release event (`answered`, `handed-off`,
-     `finished`, `dropped`, `wrap-up`), log each affected owned worker's disposition (`released <address>` or
-     `held <address> until <specific event>`) on that event's line in today's log (`local/Laima/log/AGENTS.md`).
+     `finished`, `dropped`, `wrap-up`), record each affected owned worker on that event's line in today's log
+     (`local/Laima/log/AGENTS.md` § Worker dispositions, including the already absent case).
    - When dropping a task or handling an adopted or unrecorded tagged session, follow
      [`.agents/skills/finish/reference.md`](reference.md#dropped-adopted-and-unrecorded-sessions).
 
@@ -102,10 +109,10 @@ others or a release; the task stays open until you return here.
    clear the parent cue. Optional ideas and settled evidence stay prose; lessons for later tasks start with `lesson:`
    under Follow-ups for `consolidate`. Done when every owed action links to its open record, parent `closed` and
    `outcome` are set, and `.agents/skills/wrap-up/scripts/check-vault --record <record file>` reports no error.
-7. **Log** `finished` with outcome (`delivered`, `answered`, or `failed` with reason), or `dropped` with reason, plus
-   evidence. Then, where `local/.git` exists, commit the vault so a closed task is in its undo history without
-   waiting for a wrap-up: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without
+7. **Log** `finished` starting the detail with the record's outcome and colon (`delivered:`, `answered:` or
+   `failed:` with reason), or log `dropped` with reason. Include evidence. Where `local/.git` exists, commit
+   the vault now for undo: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without
    `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
-8. **Tell the user** in a line or two: what was delivered, where it is, and what follows.
+8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
 
-Verified: 2026-12-12, Codex CLI 0.177.3 (listing only); 2026-12-10, Claude Code 2.1.341 on Rex (outcome replay). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.308 (synthetic absent-worker receipt and separate hold retained). Not yet run: unrun cases in cases.md.

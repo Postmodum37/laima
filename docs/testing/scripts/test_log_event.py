@@ -764,8 +764,28 @@ class LogEventTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertTrue((spaced / "Laima" / "log" / "2026-12-03.md").is_file())
 
+    def test_finished_requires_outcome_label_before_suffixes(self) -> None:
+        suffix = ("--session", "builder claude:abc", "--evidence", "delivered: old build")
+        for detail in ("answered", "Answered a question", "dropped: cancelled", "done"):
+            with self.subTest(detail=detail):
+                self.assert_rejected(2, TASK, "finished", detail, *suffix, message="finished detail")
+        archived = self.record.parent / "archive" / "2026-12" / self.record.name
+        archived.parent.mkdir(parents=True)
+        self.record.rename(archived)
+        for outcome in ("delivered", "answered", "failed"):
+            with self.subTest(outcome=outcome):
+                archived.write_text(RECORD.replace("closed:\noutcome:", f"closed: {FIXED_NOW}\noutcome: {outcome}"))
+                self.assertEqual(self.run_log(TASK, "opened", "demo").returncode, 0)
+                result = self.run_log(TASK, "finished", f"{outcome}: demo", *suffix)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                check = self.run_check_vault("--strict", "--reconcile", "--include-archive")
+                self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+                self.log.unlink()
+
     def test_round_trip_passes_check_vault_strict(self) -> None:
         calls = [
+            (TASK, "handed-off", "builder claude:abc at t1 already absent; verified diff",
+             "--evidence", "full listing and abc1234", "--timeline", "claude:abc absent from listing; checked abc1234"),
             (TASK, "launched", "reviewer", "--session", "reviewer codex:9", "--timeline", "reviewer launched (codex:9)"),
             (TASK, "handed-off", "review clean", "--session", "reviewer codex:9", "--evidence", "report", "--disposition", "held t9 until merge"),
             (TASK, "handed-off", "adopted check", "--session", "builder claude:4", "--evidence", "abc1234", "--no-disposition"),

@@ -23,6 +23,8 @@ Near misses, with what handles each:
 - A step row chosen over the role's plain row, and the plain row when the step row's condition fails.
 - A harness named alone with one eligible route, and with several (asks for the whole choice).
 - Mandatory route versus a reservation: hold that step. Skip an ineligible temporary preference instead.
+- Launch under the setup's cost guard: inferred versus confirmed cell, out-of-scope use and costly fallback
+  with headroom. The consent choice alone does not verify dispatch.
 - Mode changes and bounded observer launch: verify effective settings, recipient and release owner.
 - Cross-family reviewer after builder fallback.
 - `Today's rule` overriding a project pin.

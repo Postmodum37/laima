@@ -299,7 +299,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("task_id", metavar="<task-id|laima>")
     parser.add_argument("event", metavar="<event>", help=", ".join(VALID_EVENTS))
-    parser.add_argument("detail", metavar="<detail>")
+    parser.add_argument("detail", metavar="<detail>", help="for finished, start with delivered:, answered: or failed:")
     parser.add_argument("--session", help='session involved: "<role> <harness[:id]>"')
     parser.add_argument("--evidence", help="commit, pull request, command result or record section")
     parser.add_argument(
@@ -330,6 +330,8 @@ def run(argv: List[str]) -> int:
         raise UsageError(f'unknown event "{args.event}" (valid: {", ".join(VALID_EVENTS)})')
 
     detail = clean_text("detail", args.detail)
+    if args.event == "finished" and not detail.startswith(("delivered:", "answered:", "failed:")):
+        raise UsageError("finished detail must start with delivered:, answered: or failed:")
     session = clean_text("--session", args.session)
     evidence = clean_text("--evidence", args.evidence)
     timeline = clean_text("--timeline", args.timeline)
