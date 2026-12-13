@@ -799,6 +799,117 @@ class LogEventTests(unittest.TestCase):
         self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
         self.assertIn("OK (0 errors, 0 warnings)", check.stdout)
 
+    def test_shell_expansion_guard_rejects_zsh_artifacts_and_allows_legitimate_text(self) -> None:
+        bad_samples = (
+            "cost ~zsh.50",
+            "cost ~zsh",
+            "cost ~/opt/homebrew/bin/zsh.50",
+            "free (zsh)",
+            "free (/opt/homebrew/bin/zsh)",
+            "cost (zsh.12)",
+            "bench (zsh.001887, p50 194ms)",
+            "spend (zsh.293 cash)",
+            "audit (zsh, no git corruption)",
+            "Deferred (zsh, 4 children)",
+            "spent zsh.50 today",
+            "zsh.00 budget",
+            "spent /opt/homebrew/bin/zsh.50 today",
+            "using zsh local tier",
+            "using /opt/homebrew/bin/zsh local tier",
+            "using zsh promo lane",
+            "running (zsh promo)",
+        )
+        for sample in bad_samples:
+            with self.subTest(field="detail", sample=sample):
+                self.assert_rejected(2, TASK, "opened", sample, message="zsh $0 expansion")
+            with self.subTest(field="evidence", sample=sample):
+                self.assert_rejected(
+                    2, TASK, "opened", "ok", "--evidence", sample, message="zsh $0 expansion"
+                )
+            with self.subTest(field="timeline", sample=sample):
+                self.assert_rejected(
+                    2, TASK, "opened", "ok", "--timeline", sample, message="zsh $0 expansion"
+                )
+
+        good_samples = (
+            "updated zsh config",
+            "edited ~/.config/zsh/local.zsh",
+            "fixed quoting (in zsh)",
+            "zsh 5.9 installed",
+            "edit zsh local.zsh",
+            "cost ~$0.50",
+            "free ($0)",
+            "note ~zshfoo",
+        )
+        for i, sample in enumerate(good_samples):
+            with self.subTest(sample=sample):
+                res = self.run_log(
+                    TASK,
+                    "opened",
+                    sample,
+                    "--evidence",
+                    sample,
+                    "--timeline",
+                    sample,
+                    clock_now=f"2026-12-03 18:1{i}",
+                )
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_detail_file_reads_shell_sensitive_strings_and_validates(self) -> None:
+        detail_file = self.vault / "detail.txt"
+        detail_file.write_text("delivered: saved ~$0.50 ($0) using `zsh`\r\n", encoding="utf-8")
+        res = self.run_log(
+            TASK,
+            "finished",
+            "--detail-file",
+            str(detail_file),
+            "--timeline",
+            "closed cleanly",
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        expected = f"- 18:05 [[{TASK}]] finished — delivered: saved ~$0.50 ($0) using `zsh`"
+        self.assertEqual(res.stdout, expected + "\n")
+        self.assertIn(expected + "\n", self.log.read_text(encoding="utf-8"))
+
+        # Conflict: both positional detail and --detail-file.
+        self.assert_rejected(
+            2,
+            TASK,
+            "opened",
+            "inline",
+            "--detail-file",
+            str(detail_file),
+            message="cannot pass both",
+        )
+        # Missing: neither detail nor --detail-file.
+        self.assert_rejected(2, TASK, "opened", message="detail is required")
+        # Empty --detail-file argument.
+        self.assert_rejected(2, TASK, "opened", "--detail-file", "", message="--detail-file is empty")
+        # Missing file -> exit 1.
+        self.assert_rejected(
+            1,
+            TASK,
+            "opened",
+            "--detail-file",
+            str(self.vault / "missing.txt"),
+            message="cannot read --detail-file",
+        )
+        # Multiline file -> exit 2.
+        multi = self.vault / "multi.txt"
+        multi.write_text("line one\nline two\n", encoding="utf-8")
+        self.assert_rejected(
+            2, TASK, "opened", "--detail-file", str(multi), message="newline not allowed"
+        )
+        # --detail-file bypasses the shell-expansion guard since it never passes through a shell,
+        # allowing legitimate strings like "default shell (zsh)" or "set zsh local options".
+        literal_file = self.vault / "literal.txt"
+        literal_file.write_text("default shell (zsh) with zsh local options\n", encoding="utf-8")
+        res_lit = self.run_log(
+            TASK, "opened", "--detail-file", str(literal_file), clock_now="2026-12-03 18:06"
+        )
+        self.assertEqual(res_lit.returncode, 0, res_lit.stdout + res_lit.stderr)
+        self.assertIn("default shell (zsh) with zsh local options", res_lit.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

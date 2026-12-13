@@ -2,7 +2,7 @@
 """Append one clock-stamped line to today's Laima daily log.
 
 Usage:
-  log-event <task-id|laima> <event> <detail>
+  log-event <task-id|laima> <event> [<detail> | --detail-file <path>]
             [--session "<role> <harness[:id]>"] [--evidence "<text>"]
             [--disposition "released <addr>" | "held <addr> until <event>"]...
             [--no-disposition] [--timeline "<text>"] [--vault <dir>]
@@ -52,6 +52,17 @@ VALID_EVENTS = (
 # Patterns are used with fullmatch: "$" would let a trailing newline through.
 TASK_ID_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+")
 PLACEHOLDER_TIME_RE = re.compile(r"[0-9]:[0-9xX][xX]")
+# Catch zsh `$0` expansion artifacts (e.g. `~$0.50` -> `~zsh.50`, `($0.293 cash)` -> `(zsh.293 cash)`,
+# `($0, ...)` -> `(zsh, ...)`, `$0 local` -> `zsh local`, including full-path `/opt/homebrew/bin/zsh`)
+# without flagging legitimate "zsh" text or `--detail-file` input (which never passes through a shell).
+# Bare-word forms (e.g. "zsh two-Mac") stay out of scope to avoid false positives on prose.
+SHELL_EXPAND_RE = re.compile(
+    r"(?:~zsh(?:\.\d+|\b)"
+    r"|~/(?:opt|usr|bin)/[^\s)]*/zsh(?:\.\d+|\b)"
+    r"|(?:^|[\s(])(?:/[^\s)]*/)?zsh\.\d+"
+    r"|\((?:/[^\s)]*/)?zsh(?:[,)])"
+    r"|(?:^|\s|\()(?:/[^\s)]*/)?zsh (?:local|promo)\b(?![./]))"
+)
 # C0, DEL and C1 controls, plus the Unicode separators str.splitlines() breaks on,
 # so a written line never reads back as two lines.
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
@@ -299,7 +310,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("task_id", metavar="<task-id|laima>")
     parser.add_argument("event", metavar="<event>", help=", ".join(VALID_EVENTS))
-    parser.add_argument("detail", metavar="<detail>", help="for finished, start with delivered:, answered: or failed:")
+    parser.add_argument(
+        "detail",
+        nargs="?",
+        metavar="<detail>",
+        help="for finished, start with delivered:, answered: or failed: (or use --detail-file)",
+    )
+    parser.add_argument(
+        "--detail-file",
+        metavar="<path>",
+        help="read detail text from file (avoids shell expansion of $0, backticks, or quotes)",
+    )
     parser.add_argument("--session", help='session involved: "<role> <harness[:id]>"')
     parser.add_argument("--evidence", help="commit, pull request, command result or record section")
     parser.add_argument(
@@ -329,13 +350,46 @@ def run(argv: List[str]) -> int:
     if args.event not in VALID_EVENTS:
         raise UsageError(f'unknown event "{args.event}" (valid: {", ".join(VALID_EVENTS)})')
 
-    detail = clean_text("detail", args.detail)
+    if args.detail is not None and args.detail_file is not None:
+        raise UsageError("cannot pass both <detail> and --detail-file")
+    if args.detail is None and args.detail_file is None:
+        raise UsageError("detail is required (pass <detail> or --detail-file)")
+    if args.detail_file is not None:
+        if CONTROL_RE.search(args.detail_file):
+            raise UsageError("control character not allowed in --detail-file")
+        if not args.detail_file.strip():
+            raise UsageError("--detail-file is empty")
+        detail_path = Path(args.detail_file)
+        try:
+            raw_detail = detail_path.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise TargetError(f"cannot read --detail-file {detail_path}: {exc}")
+        if raw_detail.endswith("\r\n"):
+            raw_detail = raw_detail[:-2]
+        elif raw_detail.endswith("\n"):
+            raw_detail = raw_detail[:-1]
+    else:
+        raw_detail = args.detail
+
+    detail = clean_text("detail", raw_detail)
     if args.event == "finished" and not detail.startswith(("delivered:", "answered:", "failed:")):
         raise UsageError("finished detail must start with delivered:, answered: or failed:")
     session = clean_text("--session", args.session)
     evidence = clean_text("--evidence", args.evidence)
     timeline = clean_text("--timeline", args.timeline)
     dispositions = [clean_text("--disposition", d) for d in args.disposition]
+
+    shell_checked = (
+        (("detail", detail),) if args.detail_file is None else ()
+    ) + (("--evidence", evidence), ("--timeline", timeline))
+    for name, value in shell_checked:
+        if value is not None:
+            m = SHELL_EXPAND_RE.search(value)
+            if m:
+                raise UsageError(
+                    f'possible zsh $0 expansion "{m.group(0).strip()}" in {name};'
+                    " single-quote or pass --detail-file"
+                )
 
     for name, value in (("detail", detail), ("--session", session), ("--evidence", evidence)):
         if value is not None and STRAY_DISPOSITION_RE.search(value):

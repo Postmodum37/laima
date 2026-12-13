@@ -1003,6 +1003,228 @@ class CheckVaultTests(unittest.TestCase):
             self.assertEqual(r3.returncode, 2)
             self.assertIn("check-vault:", r3.stderr)
 
+    def test_closed_pending_id_and_empty_sessions_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            # 1. Closed unarchived record with pending launch and empty sessions -> both errors.
+            rec_both = vault / "work" / "2026-12-03-pending-closed.md"
+            _write_record(
+                rec_both,
+                "---\n"
+                "id: 2026-12-03-pending-closed\n"
+                "workflow: build\n"
+                "opened: 2026-12-03 10:00\n"
+                "closed: 2026-12-03 11:00\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "- 10:05 builder launched (id pending, address t1)\n"
+                "## Questions and answers\n"
+                "## Follow-ups\n",
+            )
+            res = _run_vault(None, "--record", str(rec_both))
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("pending-id-closed", res.stdout)
+            self.assertIn("missing-session-id", res.stdout)
+
+            # 2. Closed unarchived record with populated sessions but leftover id pending -> pending-id-closed only.
+            rec_pending_only = vault / "work" / "2026-12-03-pending-only.md"
+            _write_record(
+                rec_pending_only,
+                "---\n"
+                "id: 2026-12-03-pending-only\n"
+                "workflow: build\n"
+                "opened: 2026-12-03 10:00\n"
+                "closed: 2026-12-03 11:00\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                'sessions: ["codex:abc"]\n'
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened\n"
+                "- 10:05 builder launched (id pending)\n"
+                "## Questions and answers\n"
+                "## Follow-ups\n",
+            )
+            res2 = _run_vault(None, "--record", str(rec_pending_only))
+            self.assertEqual(res2.returncode, 1, msg=res2.stdout + res2.stderr)
+            self.assertIn("pending-id-closed", res2.stdout)
+            self.assertNotIn("missing-session-id", res2.stdout)
+
+            # 3. Closed unarchived record with negative launch, non-launch resolution note, and fenced id pending -> clean.
+            rec_clean = vault / "work" / "2026-12-03-no-worker.md"
+            _write_record(
+                rec_clean,
+                "---\n"
+                "id: 2026-12-03-no-worker\n"
+                "workflow: answer\n"
+                "opened: 2026-12-03 10:00\n"
+                "closed: 2026-12-03 10:15\n"
+                "outcome: answered\n"
+                "worktree:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:00 opened; no worker launched\n"
+                "- 10:10 note: earlier id pending resolved without launch\n"
+                "```\n"
+                "- 10:05 builder launched (id pending)\n"
+                "```\n"
+                "## Questions and answers\n"
+                "## Follow-ups\n",
+            )
+            res3 = _run_vault(None, "--record", str(rec_clean))
+            self.assertEqual(res3.returncode, 0, msg=res3.stdout + res3.stderr)
+            self.assertNotIn("pending-id-closed", res3.stdout)
+            self.assertNotIn("missing-session-id", res3.stdout)
+
+            # 4. Legacy archived record with id pending and empty sessions -> exempt under --include-archive --strict.
+            rec_both.unlink()
+            rec_pending_only.unlink()
+            rec_clean.unlink()
+            _write_record(
+                vault / "work" / "archive" / "2026-11" / "2026-11-20-legacy.md",
+                "---\n"
+                "id: 2026-11-20-legacy\n"
+                "workflow: build\n"
+                "opened: 2026-11-20 10:00\n"
+                "closed: 2026-11-20 11:00\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                "sessions: []\n"
+                "---\n"
+                "## Timeline\n"
+                "- 10:05 builder launched (id pending)\n",
+            )
+            res_arch = _run_vault(vault, "--include-archive", "--strict")
+            self.assertEqual(res_arch.returncode, 0, msg=res_arch.stdout + res_arch.stderr)
+
+    def test_tasks_dir_flags_stale_closed_task_folders(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            vault = root / "vault"
+            _make_clean_vault(vault)
+            _write_record(
+                vault / "work" / "2026-12-03-closed-unarch.md",
+                "---\n"
+                "id: 2026-12-03-closed-unarch\n"
+                "workflow: build\n"
+                "opened: 2026-12-03 10:00\n"
+                "closed: 2026-12-03 11:00\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                'sessions: ["codex:1"]\n'
+                "---\n",
+            )
+            tasks_dir = root / "tasks"
+            (tasks_dir / "2026-12-03-active").mkdir(parents=True)  # open -> ok
+            (tasks_dir / "2026-12-03-closed-unarch").mkdir(parents=True)  # closed unarchived -> stale
+            (tasks_dir / "2026-11-29-done").mkdir(parents=True)  # closed archived -> stale
+            (tasks_dir / "unrelated-folder").mkdir(parents=True)  # no record -> ignored
+            (tasks_dir / "2026-11-29-done.txt").write_text("file\n", encoding="utf-8")  # file -> ignored
+
+            # Without --tasks-dir, stale folders are not checked.
+            no_flag = _run_vault(vault)
+            self.assertNotIn("stale-task-dir", no_flag.stdout)
+
+            # With --tasks-dir (even without --include-archive), both closed dirs warn.
+            warn_res = _run_vault(vault, "--tasks-dir", str(tasks_dir))
+            self.assertEqual(warn_res.returncode, 0, msg=warn_res.stdout + warn_res.stderr)
+            self.assertIn("WARN  tasks/2026-11-29-done: stale-task-dir", warn_res.stdout)
+            self.assertIn("WARN  tasks/2026-12-03-closed-unarch: stale-task-dir", warn_res.stdout)
+            self.assertNotIn("2026-12-03-active", warn_res.stdout)
+            self.assertNotIn("unrelated-folder", warn_res.stdout)
+
+            # Under --strict, stale-task-dir fails exit 1.
+            strict_res = _run_vault(vault, "--tasks-dir", str(tasks_dir), "--strict")
+            self.assertEqual(strict_res.returncode, 1)
+
+            # Usage errors: missing dir and combined with --record.
+            missing = _run_vault(vault, "--tasks-dir", str(root / "no-such-dir"))
+            self.assertEqual(missing.returncode, 2)
+            combo = _run_vault(
+                None,
+                "--record",
+                str(vault / "work" / "2026-12-03-active.md"),
+                "--tasks-dir",
+                str(tasks_dir),
+            )
+            self.assertEqual(combo.returncode, 2)
+
+    def test_workflow_outcome_mismatch_warns_on_non_delivery_workflows(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+
+            for wf in ("investigate", "research", "review", "answer"):
+                with self.subTest(workflow=wf):
+                    rec = vault / "work" / f"2026-12-03-{wf}.md"
+                    _write_record(
+                        rec,
+                        "---\n"
+                        f"id: 2026-12-03-{wf}\n"
+                        f"workflow: {wf}\n"
+                        "opened: 2026-12-03 10:00\n"
+                        "closed: 2026-12-03 11:00\n"
+                        "outcome: delivered\n"
+                        "worktree:\n"
+                        "sessions: []\n"
+                        "---\n",
+                    )
+                    res = _run_vault(None, "--record", str(rec))
+                    self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+                    self.assertIn("workflow-outcome-mismatch", res.stdout)
+                    strict = _run_vault(None, "--record", str(rec), "--strict")
+                    self.assertEqual(strict.returncode, 1)
+                    rec.unlink()
+
+            # Valid combinations must not warn on workflow-outcome-mismatch.
+            for wf, outcome in (
+                ("build", "delivered"),
+                ("planned-build", "delivered"),
+                ("investigate", "answered"),
+                ("research", "dropped"),
+                ("review", "failed"),
+            ):
+                with self.subTest(workflow=wf, outcome=outcome):
+                    rec = vault / "work" / f"2026-12-03-{wf}-{outcome}.md"
+                    _write_record(
+                        rec,
+                        "---\n"
+                        f"id: 2026-12-03-{wf}-{outcome}\n"
+                        f"workflow: {wf}\n"
+                        "opened: 2026-12-03 10:00\n"
+                        "closed: 2026-12-03 11:00\n"
+                        f"outcome: {outcome}\n"
+                        "worktree:\n"
+                        "sessions: []\n"
+                        "---\n",
+                    )
+                    res = _run_vault(None, "--record", str(rec))
+                    self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+                    self.assertNotIn("workflow-outcome-mismatch", res.stdout)
+                    rec.unlink()
+
+            # Historical archived record with investigate + delivered stays exempt under --include-archive --strict.
+            _write_record(
+                vault / "work" / "archive" / "2026-11" / "2026-11-24-legacy-inv.md",
+                "---\n"
+                "id: 2026-11-24-legacy-inv\n"
+                "workflow: investigate\n"
+                "opened: 2026-11-24 10:00\n"
+                "closed: 2026-11-24 11:00\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                "sessions: []\n"
+                "---\n",
+            )
+            res_arch = _run_vault(vault, "--include-archive", "--strict")
+            self.assertEqual(res_arch.returncode, 0, msg=res_arch.stdout + res_arch.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

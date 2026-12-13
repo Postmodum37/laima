@@ -2,7 +2,7 @@
 """Lint Laima vault task records, index, and daily logs.
 
 Usage:
-  check-vault [--vault <dir>] [--record <path>] [--log-days <N>]
+  check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--log-days <N>]
               [--all-logs] [--include-archive] [--reconcile [--since YYYY-MM-DD]] [--strict]
 
 Exit codes:
@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
 VALID_OUTCOMES = frozenset({"delivered", "answered", "dropped", "failed"})
+NON_DELIVERY_WORKFLOWS = frozenset({"investigate", "research", "review", "answer"})
 VALID_EVENTS = frozenset(
     {
         "opened",
@@ -254,6 +255,7 @@ def check_record(
 
     closed = fields.get("closed", "")
     outcome = fields.get("outcome", "")
+    workflow = fields.get("workflow", "").strip().lower()
     worktree = fields.get("worktree", "")
     needs_user = fields.get("needs_user", "")
     not_before = fields.get("not_before", "")
@@ -275,6 +277,19 @@ def check_record(
                     rel,
                     "invalid-outcome",
                     f'outcome "{outcome}" not in delivered|answered|dropped|failed',
+                )
+            )
+        elif (
+            not is_archived
+            and workflow in NON_DELIVERY_WORKFLOWS
+            and outcome == "delivered"
+        ):
+            findings.append(
+                Finding(
+                    "WARN",
+                    rel,
+                    "workflow-outcome-mismatch",
+                    f'workflow "{workflow}" closed with outcome "delivered" (expected answered, dropped, or failed)',
                 )
             )
         if worktree:
@@ -339,6 +354,7 @@ def check_record(
     q_count = 0
     abandoned_q = 0
     batch_open_q = 0
+    has_any_launch = False
     has_non_pending_launch = False
 
     for lineno in range(body_start + 1, len(lines) + 1):
@@ -402,12 +418,20 @@ def check_record(
                         'Q entry written under "## Timeline" instead of "## Questions and answers"',
                     )
                 )
-            if (
-                TIMELINE_LAUNCHED_RE.match(line)
-                and not NEGATIVE_LAUNCH_RE.search(line)
-                and not PENDING_ID_RE.search(line)
-            ):
-                has_non_pending_launch = True
+            if TIMELINE_LAUNCHED_RE.match(line) and not NEGATIVE_LAUNCH_RE.search(line):
+                has_any_launch = True
+                if PENDING_ID_RE.search(line):
+                    if not is_archived and closed:
+                        findings.append(
+                            Finding(
+                                "ERROR",
+                                f"{rel}:{lineno}",
+                                "pending-id-closed",
+                                'closed record still has pending session/brief id in "## Timeline"',
+                            )
+                        )
+                else:
+                    has_non_pending_launch = True
 
     future_nb = bool(not_before and not_before > now)
 
@@ -460,15 +484,69 @@ def check_record(
             )
         )
 
-    if not is_archived and has_non_pending_launch and not sessions_non_empty:
+    if not is_archived and not sessions_non_empty and (
+        has_non_pending_launch or (closed and has_any_launch)
+    ):
         findings.append(
             Finding(
                 "ERROR",
                 rel,
                 "missing-session-id",
-                '"## Timeline" records a non-pending launch but frontmatter sessions is empty',
+                '"## Timeline" records a launch on a closed record but frontmatter sessions is empty'
+                if closed and not has_non_pending_launch
+                else '"## Timeline" records a non-pending launch but frontmatter sessions is empty',
             )
         )
+
+
+def check_stale_task_dirs(
+    vault: Path, tasks_dir: Path, findings: List[Finding]
+) -> None:
+    """Warn on <task-id>/ folders in tasks_dir whose vault record is closed."""
+    work_dir = vault / "work"
+    closed_records: Dict[str, str] = {}
+    record_paths: List[Path] = []
+    for entry in sorted(work_dir.iterdir()):
+        if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
+            record_paths.append(entry)
+    archive_dir = work_dir / "archive"
+    if archive_dir.is_dir():
+        for month_dir in sorted(archive_dir.iterdir()):
+            if not month_dir.is_dir():
+                continue
+            for entry in sorted(month_dir.iterdir()):
+                if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
+                    record_paths.append(entry)
+
+    for rec_path in record_paths:
+        try:
+            raw = rec_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        fields, _, _ = parse_frontmatter([ln.rstrip("\r") for ln in raw.splitlines()])
+        if fields and fields.get("closed"):
+            rel = rec_path.relative_to(vault).as_posix()
+            closed_records[rec_path.stem] = rel
+            rec_id = fields.get("id", "")
+            if rec_id:
+                closed_records[rec_id] = rel
+
+    try:
+        task_entries = sorted(tasks_dir.iterdir())
+    except OSError as exc:
+        findings.append(Finding("ERROR", str(tasks_dir), "incomplete-scan", str(exc)))
+        return
+
+    for entry in task_entries:
+        if entry.is_dir() and entry.name in closed_records:
+            findings.append(
+                Finding(
+                    "WARN",
+                    f"tasks/{entry.name}",
+                    "stale-task-dir",
+                    f"task folder remains for closed record {closed_records[entry.name]}",
+                )
+            )
 
 
 def check_daily_log(
@@ -788,6 +866,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Also validate archived records under work/archive/*/*.md.",
     )
     parser.add_argument(
+        "--tasks-dir",
+        help="Task folders directory; warn on <task-id>/ folders whose record is closed.",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="Treat warnings as exit code 1.",
@@ -803,6 +885,8 @@ def main(argv: List[str]) -> int:
         return die_usage("--log-days must be >= 0")
     if args.since is not None and (not args.reconcile or not valid_day(args.since)):
         return die_usage("--since requires --reconcile and a date YYYY-MM-DD")
+    if args.tasks_dir is not None and args.record:
+        return die_usage("--tasks-dir cannot be used with --record")
 
     now = get_clock_now()
     findings: List[Finding] = []
@@ -832,6 +916,11 @@ def main(argv: List[str]) -> int:
             return die_usage(
                 f"not a Laima vault (expected work/ and Laima/ under {vault})"
             )
+        tasks_dir: Optional[Path] = None
+        if args.tasks_dir is not None:
+            tasks_dir = Path(args.tasks_dir).expanduser().resolve()
+            if not tasks_dir.is_dir():
+                return die_usage(f"tasks directory not found: {tasks_dir}")
 
         for entry in sorted(work_dir.iterdir()):
             if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
@@ -886,6 +975,9 @@ def main(argv: List[str]) -> int:
                 reconcile(vault, findings, args.since or "")
             except (OSError, UnicodeError) as exc:
                 findings.append(Finding("ERROR", str(vault), "incomplete-scan", str(exc)))
+
+        if tasks_dir is not None:
+            check_stale_task_dirs(vault, tasks_dir, findings)
 
     for f in findings:
         tag = "ERROR" if f.level == "ERROR" else "WARN "
