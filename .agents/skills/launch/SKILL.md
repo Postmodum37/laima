@@ -151,4 +151,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-13, agy 1.5.30 on Orca at 6e30909 (brief and consent choices, simulated dispatch only); 2026-12-12, Orca 1.4.308 (launch readback). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.308 (synthetic scoped grant: chose eligible cheaper route, no dispatch). Not yet run: unrun cases in cases.md.

@@ -115,4 +115,4 @@ others or a release; the task stays open until you return here.
    `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
 8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
 
-Verified: 2026-12-13, agy 1.5.30 on Orca at 6e30909 (synthetic absent-worker receipt, authorized toy merge, pinned and ambiguous holds). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.308 (synthetic absent-worker receipt and separate hold retained). Not yet run: unrun cases in cases.md.
