@@ -1,6 +1,6 @@
 # Codex adapter
 
-Version checked: Codex CLI 0.175.0
+Version checked: Codex CLI 0.177.4
 
 Release notes: https://github.com/openai/codex/releases
 
@@ -20,27 +20,28 @@ codex --no-daemon --dangerously-bypass-approvals-and-sandbox -m <model> -c model
   terminal's identity via Codex's shared daemon; behavior when launching the daemon itself is unverified).
 - Bypass mode is the worker default; if `local/Laima/setup.md` names another mode, pass `-s <sandbox> -a <approval>`
   instead. Under bypass, brief limits are unenforced instructions. Model and effort come from the same row (optional;
-  current Codex models accept `low`, `medium`, `high`, `xhigh`, `max`, `ultra` per `~/.codex/models_cache.json`
-  `supported_reasoning_levels`).
+  current Codex models accept `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent` where supported per
+  `~/.codex/models_cache.json` `supported_reasoning_levels`).
 - Pass the brief's absolute path in a one-line prompt (`@file` is not expanded). Keep it interactive (`codex exec`
   exits after one answer).
 - Add `-c mcp_servers.<name>.enabled=false` on launch and resume for every stdio MCP server listed in
   `local/Laima/setup.md` as unused by workers (enabled stdio servers start at launch *(read, not run)* and unclean
   exits can leave them orphaned; see § End a session).
-- `-c, --config` is deprecated in the 0.175.0 help ("Override a legacy configuration key"; prefer a dedicated
-  flag or `config.toml`) though still accepted, with no dedicated effort flag yet: keep
-  `-c model_reasoning_effort=<level>` on launch and resume, recheck Codex release notes on upgrades. Under
-  Orca supervised workers `--effort` replaces harness argv; in terminals `config.toml`/profiles are the fallback.
+- `-c, --config` is deprecated in `codex --help` ("Override a legacy configuration key"; prefer a dedicated flag or
+  `config.toml`) though still accepted, with no dedicated effort flag yet: keep `-c model_reasoning_effort=<level>` on
+  launch and resume, recheck Codex release notes on upgrades. Under Orca supervised workers `--effort` replaces harness
+  argv; in terminals `config.toml`/profiles are the fallback.
 
 ## Instruction files it loads
 
 At start only, loads `~/.codex/AGENTS.md` and every `AGENTS.md` from the git root down to the session folder (default
 32 KiB project-doc cap, overridable per repository via `project_doc_max_bytes` in `.codex/config.toml`; untrusted
 projects load none, and deeper subfolder `AGENTS.md` files are not lazy-loaded on read). Skills load from
-`.agents/skills/` *(read, not run)* and `~/.agents/skills/`; memories live in `~/.codex/memories/` (shared across
-folders). Under Herdr, a globally linked `herdr` skill (README § Making her yours) can let a Codex worker read its
-lead's screen unasked. Loads nothing of Laima's, nothing above the git root and no `CLAUDE.md` or `CLAUDE.local.md`, so
-name parent-directory rules, local overlays and affected subfolder `AGENTS.md` files in the brief when they apply.
+`.agents/skills/` and `~/.agents/skills/` as names and paths only (descriptions are omitted by default, so name any
+skill a worker needs in the brief); memories live in `~/.codex/memories/` (shared across folders). Under Herdr, a
+globally linked `herdr` skill (README § Making her yours) can let a Codex worker read its lead's screen unasked.
+Loads nothing of Laima's, nothing above the git root and no `CLAUDE.md` or `CLAUDE.local.md`, so name
+parent-directory rules, local overlays and affected subfolder `AGENTS.md` files in the brief when they apply.
 
 ## Session id
 
@@ -67,8 +68,10 @@ codex resume --no-daemon --dangerously-bypass-approvals-and-sandbox -m <model> -
 
 Pass the launch Timeline's mode, model and effort (or Codex uses defaults). Start in the original folder (unverified;
 recreate first if deleted per Claude Code adapter § Resume from a session id). Always pass `<session-id>`, never
-`--last`. Codex emits no OSC 7577 resume command, so Herdr reboot recovery returns a shell (Herdr adapter § After a
-reboot) *(read, not run)*.
+`--last`. Codex emits an authenticated OSC 7577 resume command (`resume <id>`, keeping `--no-daemon`) only for plain
+saved local sessions without launch overrides (`--dangerously-bypass-approvals-and-sandbox`, `-s`/`-a`, `-p`, `-c`,
+`--add-dir`) or full-disk write access, so worker launches with those flags still return a shell on Herdr reboot
+recovery (Herdr adapter § After a reboot) *(read, not run)*.
 
 ## End a session
 
