@@ -6,12 +6,16 @@ Should start the skill:
 - "Start tracking the billing repo too."
 - "I installed Codex yesterday, pick it up."
 - A session starts and `local/Laima/setup.md` is missing.
+- "I just pulled the latest Laima core on this machine, bring my vault up to date."
+- "Sync my local setup after git pull — check for new roles or template sections."
 
 Near misses, with what handles each:
 
 - "What projects do you track?" → Answer workflow; read the registry.
 - "Remember that I prefer small pull requests." → edit `local/Laima/user.md` (rules in `local/Laima/AGENTS.md`).
 - "Change how you write briefs." → `authoring`.
+- "Run git pull on the billing repo." → Build workflow (or user shell); project pull, not a Laima core update.
+- "Add a new core role for security reviews." → `authoring`.
 
 ## Not yet run
 
@@ -30,3 +34,5 @@ Near misses, with what handles each:
   ChatGPT and custom-base routes never substituted silently, a GPT-built change not independently reviewed by a
   GPT FreeHand session, and conflicting routes asking for the whole choice.
 - Step 9 by the memory folders the harness adapters now name.
+- § After a core update: reconciling an existing vault after `git pull` (both with a valid `core_rev` and on an older
+  vault without `core_rev`).

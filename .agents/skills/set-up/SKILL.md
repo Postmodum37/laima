@@ -1,6 +1,6 @@
 ---
 name: set-up
-description: Use when local/ is missing a file or on a first run, when the user adds, changes or stops tracking a project, or when installed harnesses or tools changed.
+description: Use when local/ is missing a file or on a first run, when the user adds, changes or stops tracking a project, when installed harnesses or tools changed, or after pulling Laima core updates.
 ---
 
 # Set-up
@@ -39,9 +39,9 @@ nothing else. A project's files, the harnesses' global settings and the core are
    `local/Laima/projects/registry.md` from `templates/registry.md`. An existing file is left alone.
    Without `local/.git`, make `local/` a git repository
    of its own, never pushed, as the vault's undo: `git -C local init -q && git -C local config user.name Laima &&
-   git -C local config user.email laima@localhost`. The core's `git status`, `git pull` and its tracked
-   tracked guides in `local/` work as before with it there. The `AGENTS.md` files in `local/` come with the
-   core. For each folder in `local/Laima/skills/` that lacks its two links, as on a machine `local/` was copied to,
+   git -C local config user.email laima@localhost`. The core's `git status`, `git pull` and its tracked guides in
+   `local/` work as before with it there. The `AGENTS.md` files in `local/` come with the core. For each folder in
+   `local/Laima/skills/` that lacks its two links, as on a machine `local/` was copied to,
    make them as shown in `docs/authoring.md` § Core or local. The first hop is
    from `.agents/skills/my-<name>` to `../../local/Laima/skills/my-<name>`.
 4. **Ask about the user:** what to call them; their timezone when the clock does not settle it; anything in
@@ -89,10 +89,10 @@ nothing else. A project's files, the harnesses' global settings and the core are
     terminals, so there you have to run in one (`adapters/multiplexers/cmux.md`). Laima has no role file: recommend a
     capable model for her own row. When the user chooses a small one, tell them that in a fixture a small model
     opened no task record and did the work itself.
-13. **Finish**, when this run changed anything: update the lines of `local/Laima/index.md` it affects; log
-    `- HH:MM [[laima]] set-up — <what was detected, asked and written>`; and replace the line under "Set-up
-    runs" with this run's date and what it changed, in a line. Every session reads `local/Laima/setup.md`, so the
-    history of runs stays in the log. A run that changed nothing writes nothing.
+13. **Finish**, when this run changed anything: update `updated` in `local/Laima/setup.md` (and `core_rev` from
+    `git rev-parse --short HEAD` on first run, repair or § After a core update); update affected `local/Laima/index.md`
+    lines; log `- HH:MM [[laima]] set-up — <what was detected, asked and written>`; replace the "Set-up runs" line with
+    this date and summary; commit `local/` if `local/.git` exists. No-op runs write nothing.
 
 Done when `local/.git` exists, the private files seeded in step 3 exist under `local/Laima/`,
 `git status --short` in the Laima folder shows none of them, and a second run would change nothing.
@@ -116,5 +116,24 @@ the project's open tasks and settle them; then remove its registry lines and mov
 Run steps 1 and 12, and compare the versions found with the "Version checked" line of each adapter. A newer
 version than the adapter was checked against is reported to the user as a reason to re-check the adapter
 (`docs/authoring.md` § Adapter document says how).
+
+## After a core update
+
+`git pull` leaves `local/` untouched, so new roles, template sections, adapters and lint rules miss existing vaults.
+
+1. **Scope changes:** read `core_rev` from `local/Laima/setup.md`. If valid
+   (`git rev-parse --verify --quiet "<core_rev>^{commit}"`), run
+   `git log --oneline <core_rev>..HEAD -- templates/ roles/ workflows/ adapters/ .agents/skills/`; else baseline diff
+   in step 2. Done when scope is noted.
+2. **Diff vault and tools:** compare `local/Laima/{setup,user,index,persona}.md` headings and `setup.md` § Roles rows
+   against `templates/` and `roles/*.md` (not `AGENTS.md`). Run step 1 against each adapter's `Version checked:`,
+   flagging newer versions and new core adapters. Done when gaps are listed.
+3. **Ask and apply:** ask only for missing or newly needed choices (e.g. a new role row or adapter); never overwrite
+   user-edited lines. Apply confirmed additions (or defer per § When the user cannot answer now). Done when handled.
+4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict`
+   (add `--tasks-dir <path>` if `setup.md` names an existing task dir); resolve or surface warnings. Run step 13
+   (whenever changes or `core_rev != HEAD` apply), then run `docs/testing/laima-eval --json` if present (post-commit
+   so new rows do not trip vault-delta checks) and settle findings. Done when `core_rev` matches `HEAD` and checks are
+   settled.
 
 Verified: 2026-11-29, Antigravity CLI 1.5.20 on Orca 1.4.282; earlier Claude Code 2.1.331 and Codex 0.170.0. Not yet run: unrun cases in cases.md.

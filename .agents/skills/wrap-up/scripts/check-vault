@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Lint Laima vault task records, index, and daily logs.
+"""Lint Laima vault task records, index, setup Roles table, and daily logs.
 
 Usage:
-  check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--log-days <N>]
-              [--all-logs] [--include-archive] [--reconcile [--since YYYY-MM-DD]] [--strict]
+  check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--roles-dir <dir>]
+              [--log-days <N>] [--all-logs] [--include-archive]
+              [--reconcile [--since YYYY-MM-DD]] [--strict]
 
 Exit codes:
   0  0 errors (and 0 warnings under --strict)
@@ -19,7 +20,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 VALID_OUTCOMES = frozenset({"delivered", "answered", "dropped", "failed"})
 NON_DELIVERY_WORKFLOWS = frozenset({"investigate", "research", "review", "answer"})
@@ -90,6 +91,10 @@ END_DISPOSITION_RE = re.compile(
 HAS_UNOWNED_RE = re.compile(r";\s*unowned\b")
 END_UNOWNED_RE = re.compile(r";\s*unowned\s*$")
 CLOCK_ENV_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+MD_SEP_CELL_RE = re.compile(r"^:?-{1,}:?$")
+ROLE_CELL_RE = re.compile(
+    r"^[`*_]*([A-Za-z0-9][A-Za-z0-9_-]*)[`*_]*(?:[ \t]*\([^)]*\)[`*_]*)*[ \t]*$"
+)
 
 DISPOSITION_CUTOFF_DATE = "2026-12-01"
 
@@ -108,6 +113,13 @@ def die_usage(msg: str) -> int:
 
 def default_vault_root() -> Path:
     return Path(__file__).resolve().parents[4] / "local"
+
+
+def default_roles_dir() -> Optional[Path]:
+    parents = Path(__file__).resolve().parents
+    if len(parents) <= 4:
+        return None
+    return parents[4] / "roles"
 
 
 def get_clock_now() -> str:
@@ -499,6 +511,127 @@ def check_record(
         )
 
 
+def _split_md_table_row(line: str) -> List[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    return [cell.strip() for cell in stripped.split("|")]
+
+
+def _is_md_separator_row(cells: List[str]) -> bool:
+    return bool(cells) and all(bool(MD_SEP_CELL_RE.match(c)) for c in cells)
+
+
+def check_missing_role_rows(
+    vault: Path, roles_dir: Path, findings: List[Finding]
+) -> None:
+    """Warn when Laima/setup.md has a ## Roles table that omits a core role file."""
+    if not roles_dir.is_dir():
+        return
+    setup_md = vault / "Laima" / "setup.md"
+    if not setup_md.is_file():
+        return
+
+    try:
+        core_roles = sorted(
+            entry.stem.lower()
+            for entry in roles_dir.iterdir()
+            if entry.is_file()
+            and entry.suffix == ".md"
+            and not entry.name.startswith(".")
+            and entry.name != "AGENTS.md"
+        )
+    except OSError as exc:
+        findings.append(Finding("ERROR", str(roles_dir), "incomplete-scan", str(exc)))
+        return
+    if not core_roles:
+        return
+
+    rel = setup_md.relative_to(vault).as_posix()
+    try:
+        raw = setup_md.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
+        return
+    lines = [ln.rstrip("\r") for ln in raw.splitlines()]
+    _, _, body_start = parse_frontmatter(lines)
+
+    in_roles = False
+    in_fence = False
+    fch = ""
+    flen = 0
+    in_comment = False
+    roles_lines: List[str] = []
+
+    for line in lines[body_start:]:
+        if in_fence:
+            if is_fence_close(line, fch, flen):
+                in_fence = False
+            continue
+        if in_comment:
+            if "-->" in line:
+                in_comment = False
+            continue
+        fm = FENCE_OPEN_RE.match(line)
+        if fm:
+            marker, info = fm.group(1), fm.group(2)
+            if not (marker[0] == "`" and "`" in info):
+                in_fence = True
+                fch = marker[0]
+                flen = len(marker)
+                continue
+        if re.match(r"^ {0,3}<!--", line):
+            if "-->" not in line:
+                in_comment = True
+            continue
+
+        if re.match(r"^##[ \t]+Roles([ \t]+#+)?[ \t]*$", line):
+            in_roles = True
+            continue
+        if re.match(r"^##?[ \t]+", line):
+            if in_roles:
+                break
+            continue
+        if in_roles:
+            roles_lines.append(line)
+
+    if not roles_lines:
+        return
+
+    table_start: Optional[int] = None
+    for idx in range(len(roles_lines) - 1):
+        if roles_lines[idx].lstrip().startswith("|") and roles_lines[idx + 1].lstrip().startswith("|"):
+            if _is_md_separator_row(_split_md_table_row(roles_lines[idx + 1])):
+                table_start = idx + 2
+                break
+    if table_start is None:
+        return
+
+    present_roles: Set[str] = set()
+    for line in roles_lines[table_start:]:
+        if not line.lstrip().startswith("|"):
+            break
+        cells = _split_md_table_row(line)
+        if not cells:
+            continue
+        m = ROLE_CELL_RE.match(cells[0])
+        if m:
+            present_roles.add(m.group(1).lower())
+
+    for role in core_roles:
+        if role not in present_roles:
+            findings.append(
+                Finding(
+                    "WARN",
+                    rel,
+                    "missing-role-row",
+                    f'core role "{role}" (roles/{role}.md) has no row in "## Roles"; run set-up § After a core update',
+                )
+            )
+
+
 def check_stale_task_dirs(
     vault: Path, tasks_dir: Path, findings: List[Finding]
 ) -> None:
@@ -870,6 +1003,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Task folders directory; warn on <task-id>/ folders whose record is closed.",
     )
     parser.add_argument(
+        "--roles-dir",
+        help="Core roles directory for checking setup.md Roles rows (default: <repo>/roles).",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="Treat warnings as exit code 1.",
@@ -887,6 +1024,8 @@ def main(argv: List[str]) -> int:
         return die_usage("--since requires --reconcile and a date YYYY-MM-DD")
     if args.tasks_dir is not None and args.record:
         return die_usage("--tasks-dir cannot be used with --record")
+    if args.roles_dir is not None and args.record:
+        return die_usage("--roles-dir cannot be used with --record")
 
     now = get_clock_now()
     findings: List[Finding] = []
@@ -921,6 +1060,13 @@ def main(argv: List[str]) -> int:
             tasks_dir = Path(args.tasks_dir).expanduser().resolve()
             if not tasks_dir.is_dir():
                 return die_usage(f"tasks directory not found: {tasks_dir}")
+        roles_dir: Optional[Path]
+        if args.roles_dir is not None:
+            roles_dir = Path(args.roles_dir).expanduser().resolve()
+            if not roles_dir.is_dir():
+                return die_usage(f"roles directory not found: {roles_dir}")
+        else:
+            roles_dir = default_roles_dir()
 
         for entry in sorted(work_dir.iterdir()):
             if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
@@ -975,6 +1121,9 @@ def main(argv: List[str]) -> int:
                 reconcile(vault, findings, args.since or "")
             except (OSError, UnicodeError) as exc:
                 findings.append(Finding("ERROR", str(vault), "incomplete-scan", str(exc)))
+
+        if roles_dir is not None:
+            check_missing_role_rows(vault, roles_dir, findings)
 
         if tasks_dir is not None:
             check_stale_task_dirs(vault, tasks_dir, findings)

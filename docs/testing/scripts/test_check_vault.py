@@ -1225,6 +1225,142 @@ class CheckVaultTests(unittest.TestCase):
             res_arch = _run_vault(vault, "--include-archive", "--strict")
             self.assertEqual(res_arch.returncode, 0, msg=res_arch.stdout + res_arch.stderr)
 
+    def test_missing_role_row_checks_setup_roles_table(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            vault = root / "vault"
+            _make_clean_vault(vault)
+            roles_dir = root / "roles"
+            roles_dir.mkdir()
+            for fname in ("AGENTS.md", "advisor.md", "builder.md", "lead.md", "reviewer.md"):
+                (roles_dir / fname).write_text(f"# {fname}\n", encoding="utf-8")
+
+            setup_md = vault / "Laima" / "setup.md"
+
+            # 1. Missing setup.md -> clean (no warning).
+            res_missing_setup = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            self.assertEqual(res_missing_setup.returncode, 0, msg=res_missing_setup.stdout + res_missing_setup.stderr)
+
+            # 2. Empty ## Roles section (no table) -> clean.
+            setup_md.write_text(
+                "---\nupdated: 2026-12-03\n---\n# Setup\n\n## Roles\n\n## Workspaces\n",
+                encoding="utf-8",
+            )
+            res_empty_roles = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            self.assertEqual(res_empty_roles.returncode, 0, msg=res_empty_roles.stdout + res_empty_roles.stderr)
+
+            # 3. Missing core role row ("lead") -> WARN and fails --strict.
+            setup_md.write_text(
+                "---\n"
+                "updated: 2026-12-03\n"
+                "core_rev: abc1234\n"
+                "---\n"
+                "# Setup\n\n"
+                "## Roles\n"
+                "| Role or step | Usual | Raised | Fallback |\n"
+                "|-|-|-|-|\n"
+                "| Laima | claude, opus, high | | |\n"
+                "| advisor (on request) | codex, gpt, high | | |\n"
+                "| Builder (routine) | codex, gpt, high | | |\n"
+                "| reviewer | claude, opus, high | | |\n",
+                encoding="utf-8",
+            )
+            warn = _run_vault(vault, "--roles-dir", str(roles_dir))
+            self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
+            self.assertIn("WARN  Laima/setup.md: missing-role-row", warn.stdout)
+            self.assertIn('core role "lead"', warn.stdout)
+            self.assertIn("set-up § After a core update", warn.stdout)
+            self.assertNotIn("AGENTS", warn.stdout)
+            self.assertNotIn("advisor", warn.stdout)
+            self.assertNotIn("builder", warn.stdout)
+
+            strict = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            self.assertEqual(strict.returncode, 1, msg=strict.stdout + strict.stderr)
+
+            # 4. --record skips the setup.md role check (even when vault setup.md omits core roles).
+            rec = vault / "work" / "2026-12-03-active.md"
+            rec_res = _run_vault(vault, "--record", str(rec), "--strict")
+            self.assertEqual(rec_res.returncode, 0, msg=rec_res.stdout + rec_res.stderr)
+            self.assertNotIn("missing-role-row", rec_res.stdout)
+
+            # 5. Empty roles dir skips cleanly; explicit missing --roles-dir or --roles-dir with --record exits 2.
+            empty_roles = root / "empty-roles"
+            empty_roles.mkdir()
+            empty_res = _run_vault(vault, "--roles-dir", str(empty_roles), "--strict")
+            self.assertEqual(empty_res.returncode, 0, msg=empty_res.stdout + empty_res.stderr)
+
+            bad_roles = _run_vault(vault, "--roles-dir", str(root / "no-such-roles"))
+            self.assertEqual(bad_roles.returncode, 2)
+            self.assertIn("check-vault:", bad_roles.stderr)
+
+            combo_roles = _run_vault(None, "--record", str(rec), "--roles-dir", str(roles_dir))
+            self.assertEqual(combo_roles.returncode, 2)
+            self.assertIn("check-vault:", combo_roles.stderr)
+
+            # 5b. Default <repo>/roles absent (standalone script copy) skips cleanly.
+            standalone = root / "standalone" / "a" / "b" / "c" / "d" / "check-vault"
+            standalone.parent.mkdir(parents=True)
+            standalone.write_bytes(SCRIPT.read_bytes())
+            no_default_roles = subprocess.run(
+                [sys.executable, str(standalone), "--vault", str(vault), "--strict"],
+                env=_vault_env(),
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(
+                no_default_roles.returncode,
+                0,
+                msg=no_default_roles.stdout + no_default_roles.stderr,
+            )
+            self.assertNotIn("missing-role-row", no_default_roles.stdout)
+
+            # 6. All core roles present (case-insensitive, parenthetical suffixes, bold/backticks) -> passes --strict.
+            setup_md.write_text(
+                "---\n"
+                "updated: 2026-12-03\n"
+                "core_rev: abc1234\n"
+                "---\n"
+                "# Setup\n\n"
+                "## Roles\n"
+                "Intro prose.\n\n"
+                "| Role or step | Usual | Raised | Fallback |\n"
+                "|-|-|-|-|\n"
+                "| Laima | claude, opus, high | | |\n"
+                "| advisor (on request) | codex, gpt, high | | |\n"
+                "| **builder** (routine) | codex, gpt, high | | |\n"
+                "| `Lead` | | | |\n"
+                "| reviewer (cold) | claude, opus, high | | |\n"
+                "\n- **Mode:** bypass.\n",
+                encoding="utf-8",
+            )
+            ok = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+            self.assertNotIn("missing-role-row", ok.stdout)
+
+            # 7. Prefix lookalike ("leader") does not satisfy "lead", and fenced tables are ignored.
+            setup_md.write_text(
+                "---\n"
+                "updated: 2026-12-03\n"
+                "---\n"
+                "# Setup\n\n"
+                "## Roles\n"
+                "```markdown\n"
+                "| Role | Usual |\n"
+                "|-|-|\n"
+                "| lead | claude |\n"
+                "```\n\n"
+                "| Role or step | Usual |\n"
+                "|-|-|\n"
+                "| advisor | codex |\n"
+                "| builder | codex |\n"
+                "| leader | claude |\n"
+                "| reviewer | claude |\n",
+                encoding="utf-8",
+            )
+            lookalike = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            self.assertEqual(lookalike.returncode, 1, msg=lookalike.stdout + lookalike.stderr)
+            self.assertIn('core role "lead"', lookalike.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

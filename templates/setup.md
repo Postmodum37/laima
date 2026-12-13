@@ -1,5 +1,6 @@
 ---
 updated: YYYY-MM-DD
+core_rev: <short-sha>  # optional; Laima core commit last synced (absent defaults to a baseline check)
 ---
 # Setup
 
