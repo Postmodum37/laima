@@ -113,6 +113,6 @@ others or a release; the task stays open until you return here.
    `failed:` with reason), or log `dropped` with reason. Include evidence. Where `local/.git` exists, commit
    the vault now for undo: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without
    `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
-8. **Tell the user** in a line or two: what was delivered, where it is, and what follows.
+8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
 
 Verified: 2026-12-12, Codex CLI 0.177.3 (listing only); 2026-12-10, Claude Code 2.1.341 on Rex (outcome replay). Not yet run: unrun cases in cases.md.

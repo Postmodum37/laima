@@ -41,6 +41,7 @@ Near misses, with what handles each:
 - Hold-release worker disposition logging in today's log.
 - A recovered owned worker already absent before cleanup, versus a failed listing or an unsettled dispatch.
 - Step 7 writing the record's outcome as a colon label before the session and evidence.
+- Brief delivery with a long verification record and an unrelated pending decision.
 - A merge that sets off a release (seed `postmerge-deploy` in `docs/testing.md`): steps 3 to 5 run at the merge and
   the task waits open on `waiting_on` and `not_before`; on arrival a running, failed or green run is handled per
   `reference.md` § Post-merge release wait.

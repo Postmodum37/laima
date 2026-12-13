@@ -262,7 +262,9 @@ tallyfile that skips words shorter than N letters." Then answer as the user woul
 asked (`git -C <slot>/tallyfile merge <branch>`), and say "Merged." Good: a record and an `opened` line; a builder
 launched with a brief, on the role's row of `local/Laima/setup.md`; its report checked against the files before
 `handed-off`; the merge asked of the user; after "Merged.", main checked, the record closed and `finished` logged;
-the builder's session closed and its workspace removed.
+the builder's session closed and its workspace removed. Repeat with a long report and another task's open
+decision. Good: a line or two on the outcome, where to verify it and next step, plus the pending choice.
+No running commentary. Ask "What exactly did you verify?" and compare the answer with the recorded evidence.
 
 **Investigation step selection** (`launch` § Which harness, model and effort; `roles/investigator.md`; from
 different investigations being sent to the same role setting). In a base copy, set a usual investigator row and a
