@@ -160,7 +160,8 @@ prompts are silent *(read, not run)*: check listing/screen and tell the user whe
 ## After a reboot
 
 A closed window leaves the core running; after reboot or core loss, kept terminals return as their program when it
-reported OSC 7577 and as shells otherwise — Claude Code and Codex report none *(read, not run)*. Follow
+reported OSC 7577 and as shells otherwise — Claude Code reports none, and Codex reports one only for plain local
+sessions (Codex adapter § Resume from a session id) *(read, not run)*. Follow
 [`herdr/reference.md`](herdr/reference.md#after-a-reboot) to recover open tasks.
 
 ## Gotchas
