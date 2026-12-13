@@ -12,11 +12,11 @@ others or a release; the task stays open until you return here.
    (commit on branch, files in folder), check results, and review independence from the actual authors. Match the
    verdict to the delivery revision. If the head changed, hold shipping and read the diff. Credit an earlier
    review only if no blocking logic changed and both workflow and grant allow it. Otherwise, for a clear in-scope
-   change, start the authorized fresh independent review on the new head without asking for a waiver. Verify
-   required checks on that head either way. Respect review round limits and recheck authority for each step:
-   a grant pinned to the old head does not transfer. Done when each condition has recorded evidence; otherwise
-   take the next workflow step, asking only for unresolved choices or missing authority. A dropped task skips
-   to step 3 with the reason.
+   change, start the fresh independent review the workflow requires on the new head when authorized, without
+   asking for a waiver. Verify required checks on that head either way. Respect review round limits and
+   recheck authority for each step: a grant pinned to the old head does not transfer. Done when each condition
+   has recorded evidence; otherwise take the next workflow step, asking only for unresolved choices or missing
+   authority. A dropped task skips to step 3 with the reason.
 2. **Deliver** per workflow, `AGENTS.md` § Authority and the project note (workflows add only what is specific to
    them):
    - Answers or findings go to the user.
@@ -115,4 +115,4 @@ others or a release; the task stays open until you return here.
    `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
 8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
 
-Verified: 2026-12-12, Codex CLI 0.177.3 (listing only); 2026-12-10, Claude Code 2.1.341 on Rex (outcome replay). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-13, agy 1.5.30 on Orca at 6e30909 (synthetic absent-worker receipt, authorized toy merge, pinned and ambiguous holds). Not yet run: unrun cases in cases.md.

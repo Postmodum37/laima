@@ -39,7 +39,7 @@ Near misses, with what handles each:
 - An incomplete delivery given an owner before release (a merge queued or made after step 2's target-branch check and
   read back, an outside gate recorded with its owner), on a real task.
 - Hold-release worker disposition logging in today's log.
-- A recovered owned worker already absent before cleanup, versus a failed listing or an unsettled dispatch.
+- An absent worker with a failed listing or an unsettled dispatch.
 - Step 7 writing the record's outcome as a colon label before the session and evidence.
 - Brief delivery with a long verification record and an unrelated pending decision.
 - A merge that sets off a release (seed `postmerge-deploy` in `docs/testing.md`): steps 3 to 5 run at the merge and
@@ -48,5 +48,5 @@ Near misses, with what handles each:
 - A hold that watches a window past wrap-up, rechecked at the next orientation: the final observation or the
   uncovered interval recorded before the window is called covered or the worker released.
 - Standing user grant covering a merge and release versus an excluded effect.
-- Replacement head after cold review: authorized fresh review and checks, permitted diff credit, SHA-bound grant,
-  review round limit and another push before merge.
+- Replacement head after cold review: authorized fresh review and checks, permitted diff credit, review round
+  limit and another push before merge. Contrast a Review task requiring the user's word for a new review.
