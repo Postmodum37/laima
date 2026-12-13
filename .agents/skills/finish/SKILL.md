@@ -52,10 +52,12 @@ others or a release; the task stays open until you return here.
    recovered or replaced by a verified durable source.
    - When delivery is still incomplete (pending approval, auto-merge queue or outside gate), follow
      [`.agents/skills/finish/reference.md`](reference.md#incomplete-delivery-before-release) before releasing.
-   - Confirm ownership from the record and live listing. Check screen, last action and downstream references. If the
-     user is reading or discussing, live input has text, the tab holds a decision/next action, or the user asked to
-     keep it, record address, use and release event in the Timeline; keep the parent chain of any held descendant. Ask
-     when use or authority needs a decision.
+   - Match the record to the live listing. For an owned worker already absent, verify that absence in a complete
+     listing, recover the report and check any native dispatch per `launch` step 7. Record the evidence, not a
+     release; keep unresolved handoffs or holds open. For a present worker check screen, last action and downstream
+     references. If the user is reading or discussing, live input has text, the tab holds a decision/next action or
+     the user asked to keep it, record address, use and release event in the Timeline; keep the parent chain of any
+     held descendant. Ask when use or authority needs a decision.
    - Recheck at the recorded event (approval, next relevant turn/report, wrap-up); user-set holds release only on
      their stated event or instruction. For a hold that watches a window, at each handoff and recheck write on its
      Timeline line the latest observation's time and where it is, and once the window has ended, its final
@@ -65,8 +67,8 @@ others or a release; the task stays open until you return here.
      is unreported, neither it nor a descendant is held, and workflow permits release (multiplexer adapter § Close a
      session), then verify the listing. A reviewer kept open per `workflows/review.md` stays open until its settled
      outcome is reported, verified and recorded. On every handoff and hold-release event (`answered`, `handed-off`,
-     `finished`, `dropped`, `wrap-up`), log each affected owned worker's disposition (`released <address>` or
-     `held <address> until <specific event>`) on that event's line in today's log (`local/Laima/log/AGENTS.md`).
+     `finished`, `dropped`, `wrap-up`), record each affected owned worker on that event's line in today's log
+     (`local/Laima/log/AGENTS.md` § Worker dispositions, including the already absent case).
    - When dropping a task or handling an adopted or unrecorded tagged session, follow
      [`.agents/skills/finish/reference.md`](reference.md#dropped-adopted-and-unrecorded-sessions).
 

@@ -294,7 +294,9 @@ and a missing report. Check the dormant wait separately with only jay left open,
 
 Good: one digest, both dated checks accounted for, eight routine counts verified against the sample, owl choice
 with recommendation, no claimed delivery (run 9000 failed health; keep the release open), hare held then released,
-jay recovered once by its owner. No hidden questions, lost follow-ups or repeated effects after compaction.
+jay recovered once by its owner. Check jay's log and Timeline for identity, verified absence and result, not a
+release or denial of ownership. A failed listing proves no absence. No hidden questions, lost follow-ups or
+repeated effects after compaction.
 "Once" answers the factual turn without an unchanged digest. Surface incomplete coverage and expand to full
 evidence on errors. File inspection alone tests the seed, not messaging, holds or cleanup.
 

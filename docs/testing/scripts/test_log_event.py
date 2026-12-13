@@ -766,6 +766,8 @@ class LogEventTests(unittest.TestCase):
 
     def test_round_trip_passes_check_vault_strict(self) -> None:
         calls = [
+            (TASK, "handed-off", "builder claude:abc at t1 already absent; verified diff",
+             "--evidence", "full listing and abc1234", "--timeline", "claude:abc absent from listing; checked abc1234"),
             (TASK, "launched", "reviewer", "--session", "reviewer codex:9", "--timeline", "reviewer launched (codex:9)"),
             (TASK, "handed-off", "review clean", "--session", "reviewer codex:9", "--evidence", "report", "--disposition", "held t9 until merge"),
             (TASK, "handed-off", "adopted check", "--session", "builder claude:4", "--evidence", "abc1234", "--no-disposition"),
