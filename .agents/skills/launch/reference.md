@@ -55,7 +55,7 @@ For `SKILL.md` steps 4 to 7 and resume, when the selected route is a FreeHand te
 
 - Take the route only as the setup row or the user's pick names it (harness, model, effort and route). FreeHand
   alone with several eligible routes asks for the whole choice (SKILL.md § Which harness, model and effort,
-  item 1); the stock ChatGPT Responses route and a custom-base route are distinct and never silent substitutes.
+  item 3); the stock ChatGPT Responses route and a custom-base route are distinct and never silent substitutes.
   For the ChatGPT route, preflight `freehand status` read-only before launch and confirm the session's
   config/metadata only after its first call; stop if either does not show the stock route (adapter § Gotchas).
 - Pre-trust only a resolved, owned folder with explicit authority (the adapter's command, while no FreeHand

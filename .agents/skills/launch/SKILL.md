@@ -64,9 +64,10 @@ delegated steps and recipient (root session entry); leave record and log updates
 `local/Laima/setup.md` § Roles defines each role/step row, usual/raised cells (`Raise when`), fallback order and
 `Today's rule`.
 
-1. **Eligibility first:** take the matching step row, else the role row. Apply `AGENTS.md` § Authority, project
-   requirements, capabilities (`roles/<role>.md` § Suited to), independence from actual authors, provider limits
-   and item 2's budget to every candidate, including children and fallbacks. For conflicts or a missing route:
+1. **Eligibility first:** take the matching step row, else the role row. Check every candidate (children and
+   fallbacks too) against `AGENTS.md` § Authority, project rules, `roles/<role>.md` § Suited to, independence from
+   actual authors, provider limits and item 2's budget. Costly routes require the user's consent for this use.
+   Honor existing consent; listing a cell or having headroom alone grants none. For conflicts or no route:
    [When a row does not hold](reference.md#when-a-row-does-not-hold).
 2. **Budget:** before paid-pool or `xhigh`/`max` launches check live headroom (native usage, else harness
    § Remaining usage), including before switching pools. Never commit scarce capacity on missing or stale data.
