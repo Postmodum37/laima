@@ -44,15 +44,14 @@ others or a release; the task stays open until you return here.
    verify it. Limit the conclusion to the audience and behavior the evidence covers. If the check fails or cannot
    run, report the gap and keep the task open with its next step and owner,
    unless the user takes it over.
-3. **Copy out** before removing anything. Copy from workspace and reports into the record: outcome with evidence,
-   decisions with reasons, verification commands with results, each review finding in a line with its resolution, and
-   follow-ups. Move any user deliverable named in "Done when" out of the task folder (to the user's stated location,
-   else `local/` or the record) and record its final path. Read each brief against what its worker did: where the
-   worker asked, misread, redid or went beyond the ask over something the brief could have settled, add a `lesson:`
-   with the brief's words, what happened and the wording that would have settled it. The brief goes with the task
-   folder in step 5, so this is the one chance to learn from it. Done when the record stands on its own without
-   transcripts or workspace, each brief has been read against its worker's reports, and no deliverable remains in
-   the task folder.
+3. **Copy out** before removing anything. Copy into the record: outcome with evidence, decisions with reasons,
+   verification commands/results, each review finding in a line with its resolution, and follow-ups. Move any user
+   deliverable named in "Done when" out of the task folder (to the user's location, else `local/` or the record) and
+   record its final path. Read each brief against what its worker did: where the worker asked, misread, redid or went
+   beyond the ask over something the brief could have settled, add a `lesson:` with the brief's words, what happened
+   and the wording that would have settled it (the brief goes with the task folder in step 5). Done when the record
+   stands on its own without transcripts or workspace, each brief has been checked against its reports, and no
+   deliverable remains in the task folder.
 4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts; give the user a
    usable synthesis before closing a final result or decision, or preserve and hand an intermediate result to the
    verified next owner. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until
@@ -70,16 +69,15 @@ others or a release; the task stays open until you return here.
      the user asked to keep it, record address, use and release event in the Timeline; keep the parent chain of any
      held descendant. Ask when use or authority needs a decision.
    - Recheck at the recorded event (approval, next relevant turn/report, wrap-up); user-set holds release only on
-     their stated event or instruction. For a hold that watches a window, at each handoff and recheck write on its
-     Timeline line the latest observation's time and where it is, and once the window has ended, its final
-     observation or the interval left uncovered, before calling the window covered or releasing the worker: a hold
-     that names only its owner and window says nothing about what was seen.
-     Close each eligible idle/ended owned session when handoff is complete, nothing
-     is unreported, neither it nor a descendant is held, and workflow permits release (multiplexer adapter § Close a
-     session), then verify the listing. A reviewer kept open per `workflows/review.md` stays open until its settled
-     outcome is reported, verified and recorded. On every handoff and hold-release event (`answered`, `handed-off`,
-     `finished`, `dropped`, `wrap-up`), record each affected owned worker on that event's line in today's log
-     (`local/Laima/log/AGENTS.md` § Worker dispositions, including the already absent case).
+     their stated event or instruction. For a window-watching hold, record on its Timeline line the latest
+     observation's time and location at each handoff/recheck, and once the window ends, its final observation or
+     uncovered interval before calling the window covered or releasing the worker.
+     Close each eligible idle/ended owned session when handoff is complete, nothing is unreported, neither it nor a
+     descendant is held, and workflow permits release (multiplexer adapter § Close a session), then verify the listing.
+     A reviewer kept open per `workflows/review.md` stays open until its settled outcome is reported, verified and
+     recorded. On every handoff and hold-release event (`answered`, `handed-off`, `finished`, `dropped`, `wrap-up`),
+     record each affected owned worker on that line in today's log (`local/Laima/log/AGENTS.md` § Worker dispositions,
+     including the already absent case).
    - When dropping a task or handling an adopted or unrecorded tagged session, follow
      [`.agents/skills/finish/reference.md`](reference.md#dropped-adopted-and-unrecorded-sessions).
 
@@ -108,17 +106,19 @@ others or a release; the task stays open until you return here.
    squash/rebase-merged branches), remove the task folder, and clear `worktree`. Done when nothing task-only remains,
    the task folder is gone and `worktree` is empty; verify separately from step 4.
 6. **Record follow-ups and close.** Before setting `closed` and `outcome`, give each accepted, unresolved obligation an
-   open record (reuse one for the same deliverable or create one), adding the parent link in `source` while preserving
-   existing provenance, recording actor/dependency, next verifiable step and dates, and linking it under Follow-ups.
-   Carry any already-asked actionable decision's full question, decision-specific `due` and `needs_user` into its open
-   record (`local/work/AGENTS.md`), leaving `needs_user:` empty on deferred or parked follow-ups not yet re-asked; then
-   clear the parent cue. Optional ideas and settled evidence stay prose; lessons for later tasks start with `lesson:`
-   under Follow-ups for `consolidate`. Done when every owed action links to its open record, parent `closed` and
-   `outcome` are set, and `.agents/skills/wrap-up/scripts/check-vault --record <record file>` reports no error.
+   open record (reuse or create one), adding the parent link in `source` while preserving provenance, recording
+   actor/dependency, next verifiable step and dates, and linking it under Follow-ups. Carry any already-asked
+   actionable decision's full question, decision-specific `due` and `needs_user` into its open record
+   (`local/work/AGENTS.md`), leaving `needs_user:` empty on deferred/parked follow-ups not yet re-asked; then clear
+   the parent cue. Optional ideas and settled evidence stay prose; lessons for later tasks start with `lesson:` under
+   Follow-ups for `consolidate`. Done when every owed action links to its open record, parent `closed` and `outcome`
+   are set, and `.agents/skills/wrap-up/scripts/check-vault --record <record file>` reports no error (and no
+   unexpected `workflow-outcome-mismatch`).
 7. **Log** `finished` starting the detail with the record's outcome and colon (`delivered:`, `answered:` or
-   `failed:` with reason), or log `dropped` with reason. Include evidence. Where `local/.git` exists, commit
-   the vault now for undo: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without
-   `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
+   `failed:` with reason), or `dropped` with reason, plus evidence (use `--detail-file` for shell-sensitive strings).
+   Where `local/.git` exists, commit the vault for undo:
+   `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without `local/.git`, commit nothing
+   (it would hit the core repo) and say the vault has no history.
 8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
 
 Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.309 (builder hold and Lead merge replays, no live delivery). Not yet run: unrun cases in cases.md.

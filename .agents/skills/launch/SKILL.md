@@ -41,18 +41,17 @@ delegated steps and recipient (root session entry); leave record and log updates
    Naming/collisions/grouping/tagging/folder: [`reference.md`](reference.md#starting-a-session-naming-and-grouping);
    trust-prompt/typed-only first command: [`reference.md`](reference.md#deferred-brief-and-typed-first-launches).
    Done when the session is started under its task name/tag where intended; step 6 verifies placement/flags.
-5. **Record it** on return: Timeline line with role, address, harness, model, effort, mode,
-   flags, folder, report recipient (Codex queue: its UUID), report/message paths. Set
-   `worktree` once a task-only place exists and `branch` when applicable; log
-   `launched` with model, effort and why that row. Add session id (adapter § Session id) to `sessions` and the
-   Timeline line once known (step 6 lookup if minted at first turn; `id pending` until then, check re-run
-   there), then run `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors
-   before advancing. Done when record, log and check show it.
+5. **Record it** on return: Timeline line with role, address, harness, model, effort, mode, flags, folder, report
+   recipient (Codex queue: its UUID), report/message paths. Set `worktree` once a task-only place exists and `branch`
+   when applicable; log `launched` with model, effort and why that row. Add session id (adapter § Session id) to
+   `sessions` and Timeline once known (`id pending` until step 6 if minted at first turn), then run
+   `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before advancing. Done when
+   record, log and check pass.
 6. **See it working:** read the worker's screen (multiplexer adapter § Read a session); surface questions per
    `AGENTS.md` § Authority and harness adapter § Gotchas. Verify directory, flags and brief receipt per
-   [`reference.md`](reference.md#verifying-placement-and-receipt-at-startup). Done when these checks pass and
-   any `id pending` is looked up, recorded and cleared, with `check-vault` re-run. Record any unverified
-   check; log a failed start as `failed` in log and record.
+   [`reference.md`](reference.md#verifying-placement-and-receipt-at-startup). Done when checks pass and any
+   `id pending` is resolved, recorded and re-checked with `check-vault` (closed records reject leftover `id pending`).
+   Record unverified checks; log a failed start as `failed` in log and record.
 7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished), sent to its
    recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a
    background wait only where that adapter gives your harness one). Collect published messages at turn start, on
