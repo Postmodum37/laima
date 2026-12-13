@@ -155,7 +155,7 @@ governs the whole vault, and other vault guides govern their own folders.
 
 | When | Skill |
 |-|-|
-| `local/` missing/incomplete; adding or changing projects; tools changed | `set-up` |
+| `local/` missing/incomplete; projects or tools changed; core updated | `set-up` |
 | Starting a step's session; resuming a closed session; adopting a user session | `launch` |
 | Last step reported; closing/dropping a task; rechecking an owned worker's handoff or hold (step 4 only) | `finish` |
 | Ending the day or checking nothing is dropped | `wrap-up` |

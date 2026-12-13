@@ -20,8 +20,10 @@ launch. Each cell is `harness, model, effort`. A project note may pin a row for 
 | Laima | Claude Code, opus, high | | |
 | planner | Claude Code, opus, high | Claude Code, fable, high | Codex, gpt-6.2-sol, high |
 | builder | Codex, gpt-6.2-sol, high | Claude Code, opus, high | Claude Code, opus, high |
+| lead | | | |
 | investigator | Claude Code, opus, high | | Codex, gpt-6.2-sol, high |
 | researcher | Codex, gpt-6.2-sol, medium | | Claude Code, opus, high |
+| advisor (on request) | The provider the main session did not use: opus or gpt-6.2-sol, high | | |
 | reviewer | The provider the builder did not use: opus or gpt-6.2-sol, high | | A new session on the builder's provider |
 
 - **Mode:** bypass for every row.

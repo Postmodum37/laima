@@ -93,8 +93,9 @@ Owns who the user is and the user's own rules.
 ### Template
 
 Owns the starting content of one `local/` file. Lives in `templates/`.
-- `set-up` copies it once, into a vault that lacks the file, and never again. A section you add later reaches no
-  existing vault, so the file that points to it is written to read a missing section as an empty one.
+- `set-up` copies a template once into a vault that lacks the file; existing vaults pick up later additions only when
+  reconciled via `set-up` § After a core update. Because a vault may not have run that sync yet, every core file that
+  points to a template section must still read a missing section as an empty one.
 - Every heading a core file points to with `§` exists in the template under the same words.
 - Holds headings, placeholders in `<angle brackets>` and a line on what goes under each. It is a core file, so the core
   or local check below applies.
