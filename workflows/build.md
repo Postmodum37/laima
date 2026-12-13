@@ -12,12 +12,13 @@ agreeing first, use Planned build.
    followed by a read-back that shows it took effect: a session would cost more than the change. The record's
    Timeline says she made it and why, and the project's documentation rules still apply to it.
 
-   When the work splits into parallel child sessions or repeated waves worth supervising, step 1
-   is a **Lead** (`roles/lead.md`) instead: the brief authorizes named children with their launch
-   bounds quoted from the setup rows, the lead briefs and supervises them, integrates their work
-   and reports each wave. Steps 2 to 5 then apply with the lead in the builder's place: check its
-   integrated report, return gaps and review findings to the lead (which briefs its children), and
-   deliver on your word to the lead.
+   For harder, multi-step, parallel-slice or multi-wave work, step 1 may be a **Lead** (`roles/lead.md`) instead:
+   its brief carries its authority, the child envelope from `roles/lead.md` § In the brief, any quoted standing
+   delivery grant and, when it grants a merge, step 3's reviewer decision made upfront. Steps 2 to 5 then apply
+   with the lead in the builder's place: check its integrated report, including child release proof and that the
+   cold review was independent and matches the head; return gaps and findings to the lead, which fixes them itself
+   or delegates within its bounds; and deliver on your word to the lead, or, when the lead already merged under a
+   quoted grant, verify the merged commit, its review and test evidence and any release it set off with `finish`.
 2. **Laima** checks the report against facts: the change is where the report says (the commit on its branch, or
    the files in the folder), the verification named in "Done when" was run and passed, and the builder's independent
    in-harness review ran, with each finding fixed or answered — or, where the builder's harness lacks one, Laima

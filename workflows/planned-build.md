@@ -11,6 +11,10 @@ reviewer session.
    planner's own session when the user asks for one, or accepts your offer of one when the design is open and its
    questions depend on each other. When `local/Laima/user.md` names an interview skill, the brief names it, and you
    tell the user which tab to answer in. The planner writes the plan to a file in the task folder and reports.
+   For planning that spans wide discovery, research, or several subsystems or repositories, step 1 may be a
+   **Lead** (`roles/lead.md`) instead, read-only in the project with its children bound the same way and writing
+   only the plan in the task folder. It names any child that drafted plan sections, proves every child it started
+   released, and waits at the plan: planning grants no implementation, and steps 2 to 4 hold unchanged.
 2. **Laima** answers a planner's `question` report from the record when it holds the answer; otherwise she asks the
    user. Record the question and cue before asking and record the answer before relaying it to the planner,
    as `local/work/AGENTS.md` describes.
@@ -21,7 +25,8 @@ reviewer session.
    For a risky or revised design, check the shape and proof called for by
    `roles/planner.md`, and confirm Locked constraints are separated from the Proposed approach. For a risky plan, or
    one the user's setup sends to review before approval, launch a
-   reviewer on the plan first, chosen against the actual author of the pinned plan. On a framework or platform,
+   reviewer on the plan first, chosen against the actual author of the pinned plan (for a lead, the lead and each
+   child that drafted a section). On a framework or platform,
    its brief asks it to check the plan against the framework's own documented way, from the first-party source, and
    to sort each demand into code or tests the change ships, sized to the regressions the risk calls for, or evidence
    measured once for the rollout and kept outside the change; the builder's brief carries that split, since a
@@ -34,12 +39,14 @@ reviewer session.
    the file's path, and your recommendation. Record the decision question and its cue before asking. Record the
    answer, pass any requested changes to the planner and repeat.
 5. **Laima** checks the approved plan and copies its decisions and reasons into the record. Put the agreed check
-   and its prerequisites in "Done when" and the builder handoff. Then apply `finish` step 4 to the planner.
-6. **Laima** continues with `workflows/build.md` from its step 1. Give the builder the plan's path and what changed
-   since it was written. Apply `launch` § The brief, Authority, using the plan and the task record. Carry
-   each scoped decision and exact held step to the next builder, reviewer or delivery owner, including
-   on resume. Check what changed before releasing the step. At Build's review decision, apply the same
-   reason for a further pass as in step 3 here, within Build's own review gates.
+   and its prerequisites in "Done when" and the builder handoff. Then apply `finish` step 4 to the planner, or to
+   the planning lead: it does not carry over into the build on its own.
+6. **Laima** continues with `workflows/build.md` from its step 1, with a fresh builder or lead, or the closed
+   planning lead resumed from its recorded id with a widened build brief (`launch` § Resume a closed session).
+   Give the builder the plan's path and what changed since it was written. Apply `launch` § The brief, Authority,
+   using the plan and the task record. Carry each scoped decision and exact held step to the next builder,
+   reviewer or delivery owner, including on resume. Check what changed before releasing the step. At Build's
+   review decision, apply the same reason for a further pass as in step 3 here, within Build's own review gates.
    When a build gate invalidates a Locked assumption, return the Locked change to the user with the evidence
    and options; diagnostics to the same builder are Laima's recorded call.
 

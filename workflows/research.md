@@ -8,7 +8,10 @@ projects do something. A question about their own systems is Investigate.
 2. **Researcher** (`roles/researcher.md`): launch with the question and what is already known; a question
    about no project of the user's starts in its task folder (`launch` step 1). For a wide sweep, Laima may
    repeat this step as parallel slices, then a cold dedupe and cut pass, then deep-dives per winner —
-   Laima launches every stage; workers never chain themselves.
+   Laima launches every stage; a standalone researcher never chains itself. Alternatively, step 2 may be a
+   **Lead** (`roles/lead.md`), read-only with its children bound the same way, which owns the multi-stage sweep,
+   its staging, tools and child researchers within its brief, and reports once every child it started is proved
+   released. Steps 3 and 4 apply to its sourced note or report.
 3. **Laima** checks that the claims the answer rests on carry sources. Reopen the source behind a decisive claim
    and check that it supports the wording in the answer. Narrow the claim or mark what could not be verified.
 4. **Laima** delivers the answer with the sources. When the note will matter beyond this task, promote it to

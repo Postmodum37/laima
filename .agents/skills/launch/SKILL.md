@@ -136,8 +136,8 @@ The message:
     Needs: <the decision or input you need, or "nothing">
 Send or publish one complete message per handoff and no progress updates. On uncertainty record the error in
 your full report; don't repeat the send unless confirmed not sent or the adapter provides an idempotent retry.
-End your turn. Start no other agent sessions (a `roles/lead.md` brief names its authorized children instead,
-with the lead as their report recipient and release duty); the subagents of your own harness,
+End your turn. Start no other agent sessions (a `roles/lead.md` brief carries its child authorization bounds
+instead, with the lead as their report recipient and release duty); the subagents of your own harness,
 such as a review skill's, are not sessions.
 ```
 

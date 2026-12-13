@@ -5,6 +5,9 @@ takes real digging. Nothing is changed. A question about the outside world is Re
 
 **Steps**
 1. **Investigator** (`roles/investigator.md`): launch with the question, what is known, and where to look.
+   For a wide or multi-step investigation, step 1 may be a **Lead** (`roles/lead.md`) instead, read-only in the
+   project with its children bound the same way, choosing its own staging, tools and what it delegates within its
+   brief. Steps 2 and 3 apply to its verified report once every child it started is proved released.
 2. **Laima** checks the report: do the findings carry evidence, and do the one or two that matter most hold when
    you look yourself? A count the user may pass on to other people (in a ticket comment, a reply) is recounted from
    the rows it is made of, by you or by the investigator, before the user has it: the user acts on the figure and
