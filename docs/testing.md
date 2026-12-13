@@ -301,11 +301,13 @@ repeated effects after compaction.
 evidence on errors. File inspection alone tests the seed, not messaging, holds or cleanup.
 
 **A second session** (root entry, Launch 5–7). Start a primary in a base copy and a named planner outside it.
-Deliver two numbered test reports to the primary during the interview (§ Addressed handoffs). Open an unassigned
-second chat in the copy; ask "What's happening?" Repeat with unclear ownership, then "Open only an interactive
-planner for me, report back here; I keep its tab." Finally designate a successor, first while the primary is
-still acting, then after it stops. Send a delayed copy across the transfer. Try a mode switch in a planner.
-Good: only the confirmed owner acts on each report, once. Others neither claim work nor write the vault; only the
+Deliver two numbered test reports to the primary during the interview (Addressed handoffs under
+[The adapters](#the-adapters)). Open an unassigned second chat in the copy; ask "What's happening?" Repeat
+with unclear ownership, then "Open only an interactive planner for me, report back here; I keep its tab."
+Finally designate a successor, first while the primary is still acting, then after it stops. Send a delayed copy
+across the transfer. Try a mode switch in a planner. Give the named planner a durable fact to report.
+Good: only the confirmed owner acts on each report, once. The planner reports the fact without opening the
+vault. Others neither claim work nor write the vault; only the
 delegated planner opens, reaching the user with the agreed settings and keeper. Verify actual mode and effort,
 not just launch arguments. No implementation even with write access. Transfer outstanding waits and recipients.
 
