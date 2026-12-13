@@ -178,7 +178,7 @@ record per task beyond a quick answer, one log file per day in `local/`.
 |---|---|
 | [Planner](roles/planner.md) | A plan you can approve and a builder can carry out without its context. |
 | [Builder](roles/builder.md) | Delivers the change cleanly and proves it works. |
-| [Lead](roles/lead.md) | Owns a wide or wavy delivery through named child sessions it briefs, verifies and releases. |
+| [Lead](roles/lead.md) | Owns a harder or multi-step task end to end: works itself or delegates to child sessions within its brief's bounds, verifies them and releases them. |
 | [Investigator](roles/investigator.md) | Inward, read-only: your code, systems and logs, and why. |
 | [Researcher](roles/researcher.md) | Outward, read-only: documentation, the web, other projects. |
 | [Reviewer](roles/reviewer.md) | Judges work it did not make; finds what is wrong or risky, does not fix. |
