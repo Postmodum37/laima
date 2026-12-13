@@ -31,3 +31,5 @@ Near misses, with what handles each:
   Waiting on you lead and empty-state format.
 - Steps 3, 4 and 7 in a live wrap-up with a conflicting archive ID, incomplete daily evidence and an older
   archive edit requiring a full audit.
+- Step 3 checking `finish` step 5's cross-task brief references before removing a `stale-task-dir` flagged by
+  `--tasks-dir`.

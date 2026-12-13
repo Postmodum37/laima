@@ -40,7 +40,8 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
    actionable. If several rolled records need the same review, check the evidence together and group the
    choices with each record's own next actor and trigger. Done when each record has a current disposition.
 3. **Check the writes:** run `.agents/skills/wrap-up/scripts/check-vault --reconcile --since YYYY-MM-DD` (plus
-   `--tasks-dir <task folders>` to flag stale task dirs) from the last completed wrap-up's day, inclusive. This checks
+   `--tasks-dir <task folders>` to flag stale task dirs) from the last completed wrap-up's day, inclusive. Check
+   `finish` step 5's cross-task brief references before removing any flagged dir. This checks
    IDs globally and full lifecycles for unarchived tasks and those opened, closed or mentioned since then. Omit
    `--since` for full audits, an uncertain boundary or changes to older logs or archives since that wrap-up (compare
    vault history and pending edits).

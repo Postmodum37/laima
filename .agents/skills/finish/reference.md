@@ -102,12 +102,12 @@ Eligibility check only for a standalone Review detached worktree (exempt from th
 ## Cross-task workspace references
 
 When a search of other open tasks' briefs in the task folders from `local/Laima/setup.md` finds paths into the
-workspace being removed:
+workspace or task folder being removed:
 
 1. Check that each referenced artifact exists and matches its recorded pin where applicable.
 2. Read the durable copy back and update the referring brief to point to the durable copy before removing its source.
-3. If a live worker already holds that referring brief, keep the source workspace until the worker no longer needs it
-   or receives the new durable path in its task conversation (multiplexer adapter § Message a session), and confirm
-   receipt or acknowledgement before removing the source.
-4. If any reference remains unresolved or an artifact is missing, keep the workspace and record the referring task or
-   brief and the event that permits removal.
+3. If a live worker already holds that referring brief, keep the source workspace or task folder until the worker no
+   longer needs it or receives the new durable path in its task conversation (multiplexer adapter § Message a session),
+   and confirm receipt or acknowledgement before removing the source.
+4. If any reference remains unresolved or an artifact is missing, keep the source workspace or task folder and record
+   the referring task or brief and the event that permits removal.

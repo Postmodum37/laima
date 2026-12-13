@@ -18,18 +18,21 @@ assigns an independent reviewer step in its place (`workflows/build.md`).
 
 **Hands back.** What changed, the verification it ran with the results, the review's findings and what became
 of each, where the change is (each file changed and how, the commit, the pull request when one was opened),
-anything it made for the task (a branch, a worktree), and anything left undone.
+anything it made for the task (a branch, a worktree), and anything left undone or pending.
 
 **In the brief.**
 - Each work item with its done condition: the behaviour someone could observe.
 - Where the change is made: the folder, and under version control the branch to work on and the base it was
   cut from, or that the project's own rules say how to set that up.
 - What must be shown before reporting done, and the project's own gate commands when it has them. For a change
-  someone can run (an app, an endpoint, a page), that includes running it the way a user would, with the project's
-  or the user's own tool for it, and the output or screenshot's path in the report. A terminal program (a status
-  line, a terminal UI) is run that way in disposable sessions of a harness, side by side in panes at the widths
-  under test: the brief grants them as an exception to the report block's "start no other agent sessions",
-  with how many, a small model, a scratch folder, and each closed after, and the report lists their addresses.
+  someone can run (an app, an endpoint, a page), that includes running the final head revision (restart anything
+  started before the last edit that does not reload, so the evidence is not a pre-edit render) the way a user would,
+  with the project's or the user's own tool for it, and the resulting output or screenshot's path in the report. A
+  terminal program (a status line, a terminal UI) is run that way in disposable sessions of a harness, side by side
+  in panes at the widths under test: the brief grants them as an exception to the report block's "start no other
+  agent sessions", with how many, a small model, a scratch folder, and each closed after, and the report lists their
+  addresses. Record checks due hours later (such as overnight or scheduled runs) as pending, with when and where each
+  result appears, and report them rather than keeping the session open waiting on them.
 - A test that contradicts the work item gets reported, not passed: the builder stops, names the test and the
   conflict, and leaves the test as it was. Agents pressed to make tests pass special-case or edit them, and the stop
   turns that into a question the user can answer.

@@ -125,8 +125,8 @@ pin, facts-only checks and test reading. A role path alone reaches no worker.
 Use Build's review decision for the integrated change, not a second review just for filling the builder role.
 
 Before writing it, run § Which harness, model and effort on the `lead`
-row and on every child pool the brief will quote, since the lead does not read `local/` and checks none of them
-itself. Children report to the lead by the recipient route for the lead's surface (item 8, filled for the lead as
+row and on every child pool the brief will quote, since the lead does not read `local/` by default and checks none of
+them itself. Children report to the lead by the recipient route for the lead's surface (item 8, filled for the lead as
 recipient); the lead collects their numbered messages as step 7 does, verifies each against facts, and records
 them in its own report — the task record stays Laima's to write. A missing setup row for `lead` leaves no eligible
 candidate: hold and ask ([When a row does not hold](#when-a-row-does-not-hold)), do not substitute the builder row.

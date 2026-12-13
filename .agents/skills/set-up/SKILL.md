@@ -18,12 +18,12 @@ nothing else. A project's files, the harnesses' global settings and the core are
    gives where it refuses that, as Rex does). Look for each tool that has an adapter in `adapters/harnesses/` or
    `adapters/multiplexers/`, and for these known ones without: the harnesses Gemini CLI (`gemini`), OpenCode
    (`opencode`), Cursor Agent (`cursor-agent`), Amp (`amp`) and Aider (`aider`); the multiplexers tmux, Zellij
-   (`zellij`) and WezTerm (`wezterm`). Look by `command -v` and, on macOS, in `/Applications` as well: an app's command
-   can be missing from the PATH outside its own terminals, as cmux's and Rex's are, and the multiplexer adapter's
-   opening then says where it lives. Note the global instruction files and the
-   skill folders of each harness by path and size. Done when you can list each tool found as supported (it has an
-   adapter) or found without an adapter, the multiplexer this session runs in (the variable each multiplexer
-   adapter's opening names), the global instruction files, and which `local/` files are missing.
+   (`zellij`) and WezTerm (`wezterm`). Look by `command -v` and, on macOS, `/Applications`: an app's command can be
+   missing from PATH outside its own terminals, as cmux's and Rex's are (the multiplexer adapter's opening says where).
+   Note the global instruction files and the skill folders of each harness by path and size. Done when you can list
+   each tool found as supported (it has an adapter) or found without an adapter, the multiplexer this session runs in
+   (the variable each multiplexer adapter's opening names), the global instruction files, and which `local/` files are
+   missing.
 2. **Find where the user works:** for each harness found with an adapter, run the lookup under its
    § Transcripts, "Folders worked in". It reads only folders and times; the prompts in those files stay unread.
    Drop folders that no longer exist, and fold each other one into its repository: run
@@ -31,19 +31,20 @@ nothing else. A project's files, the harnesses' global settings and the core are
    `/.git`, its parent is the main checkout, which takes in a worktree or a subfolder; otherwise keep the folder
    as it is (it is no repository, or a bare one or a submodule). Add up the counts per harness. Drop the Laima
    folder, the task folders, temporary folders (`/tmp`, `/private/tmp`, `/private/var/folders`) and the home
-   folder. A worktree removed since cannot be folded and drops out with the folders that no longer exist. A
-   folder that holds other candidates is where projects live: it answers step 4's last question, not step 7's.
+   folder. Removed worktrees cannot be folded and drop out with missing folders. A folder that holds other candidates
+   is where projects live: it answers step 4's last question, not step 7's.
    Done when you have the candidates, each with its count in each harness, and the folders that hold them.
 3. **Create what is missing:** `local/work/` and `local/Laima/{log,knowledge,projects}/`. Seed
    `local/Laima/{user,setup,index,persona}.md` from the matching files in `templates/` and
    `local/Laima/projects/registry.md` from `templates/registry.md`. An existing file is left alone.
-   Without `local/.git`, make `local/` a git repository
-   of its own, never pushed, as the vault's undo: `git -C local init -q && git -C local config user.name Laima &&
-   git -C local config user.email laima@localhost`. The core's `git status`, `git pull` and its tracked guides in
-   `local/` work as before with it there. The `AGENTS.md` files in `local/` come with the core. For each folder in
-   `local/Laima/skills/` that lacks its two links, as on a machine `local/` was copied to,
-   make them as shown in `docs/authoring.md` § Core or local. The first hop is
-   from `.agents/skills/my-<name>` to `../../local/Laima/skills/my-<name>`.
+   Without `local/.git`, make `local/` a git repository of its own, never pushed, as the vault's undo:
+   `git -C local init -q && git -C local config user.name Laima && git -C local config user.email laima@localhost`;
+   if `local/.gitignore` does not exist yet, seed it with `.obsidian/workspace*.json`, `.obsidian/workspace`,
+   `.obsidian/cache`, `.DS_Store` and `.trash/` so editor noise stays out of undo history (do not ignore
+   `.obsidian/plugins/`, and leave any existing `local/.gitignore` untouched). The core's `git status`, `git pull`
+   and tracked `local/` `AGENTS.md` files work as before. For each folder in `local/Laima/skills/` that lacks its two
+   links, as on a machine `local/` was copied to, make them as shown in `docs/authoring.md` § Core or local. The first
+   hop is from `.agents/skills/my-<name>` to `../../local/Laima/skills/my-<name>`.
 4. **Ask about the user:** what to call them; their timezone when the clock does not settle it; anything in
    their global rules Laima should leave aside; any change to the persona; which folders hold their
    projects, offering the ones step 2 found.
@@ -54,9 +55,8 @@ nothing else. A project's files, the harnesses' global settings and the core are
    from step 2, its last commit date, remote (with any credentials stripped from the URL), and whether it has
    an instruction file. Each harness counts in its own unit (the adapter says which), so take a candidate's
    count as its share of that harness's total and order the candidates by their largest share in any harness.
-   Folders no harness saw come after them, by last commit date, which also breaks ties. A commit date also
-   moves when the user pulls other people's work, which makes it the weaker sign. A folder that is not a
-   repository is tracked when the user names it or picks it from step 2's candidates.
+   Folders no harness saw follow by last commit date (also the tie-breaker, weaker since pulls move it). A folder that
+   is not a repository is tracked when the user names it or picks it from step 2's candidates.
 7. **Ask which to track:** in a multi-choice dialog where the harness has one, the top four as its options,
    the most active first and marked recommended, with the rest named in the question and the free-form answer
    left open. Ask in sentences how the chosen ones group into projects. A dormant repository gets nothing.
@@ -77,11 +77,11 @@ nothing else. A project's files, the harnesses' global settings and the core are
     word, which steps get a review before approval and which must be independent. With one provider an independent
     review is a fresh session there; with several, the user may choose another provider to review an author's work.
     Write each value the user did not confirm as `(inferred, not confirmed)`; an inferred costly route grants no
-    consent. Project questions stay with step 10. Then the task folders' location (create the folder); tools a
-    brief can rely on. Suggest an out-of-the-way path outside the Laima folder and outside any project repository
-    for task folders (for example `~/.local/state/laima/tasks/`): placing them under `local/` puts `project: none`
-    workers (which start in their task folder) under this folder's `AGENTS.md`, and placing them inside a project
-    repository adds repository footprint that `git clean` can wipe and does not fit multi-repo or no-project tasks.
+    consent. Project questions stay with step 10. Then the task folders' location (create the folder); tools a brief
+    can rely on. Suggest a task-folder path outside the Laima folder and any project repo (e.g.
+    `~/.local/state/laima/tasks/`): under `local/` puts `project: none` workers (which start in their task folder)
+    under this folder's `AGENTS.md`, while inside a repo risks `git clean` and does not fit multi-repo or no-project
+    tasks.
     A multiplexer or harness without an adapter is listed as found and unusable until one is written (`authoring`). When
     more than one multiplexer found has an adapter, recommend the one this session runs in. When cmux and agy are both
     found, ask the user once whether cmux may keep the hooks its `agy` wrapper adds to their agy configuration (cmux
@@ -113,9 +113,8 @@ the project's open tasks and settle them; then remove its registry lines and mov
 
 ## When tools changed
 
-Run steps 1 and 12, and compare the versions found with the "Version checked" line of each adapter. A newer
-version than the adapter was checked against is reported to the user as a reason to re-check the adapter
-(`docs/authoring.md` § Adapter document says how).
+Run steps 1 and 12, comparing versions found with each adapter's `Version checked:`; report each newer one to the user
+as a reason to re-check the adapter (`docs/authoring.md` § Adapter document).
 
 ## After a core update
 

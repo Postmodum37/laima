@@ -96,9 +96,9 @@ others or a release; the task stays open until you return here.
        merges).
    - Project-kept place (main checkout, kept worktree): in the state project rules require, nothing removed there.
    - Non-git: every builder-listed file is in the project folder and none exists only in the task folder.
-   - Search other open tasks' briefs in the task folders from `local/Laima/setup.md` for paths into this workspace; if
-     any match, follow [`.agents/skills/finish/reference.md`](reference.md#cross-task-workspace-references) before
-     removing.
+   - Search other open tasks' briefs in the task folders from `local/Laima/setup.md` for paths into this workspace or
+     task folder; if any match, follow
+     [`.agents/skills/finish/reference.md`](reference.md#cross-task-workspace-references) before removing either.
    - Anything uncommitted, unpushed or unexplained stops step 5 and becomes a question to the user.
 
    Remove task-only artifacts (project's own command when available; `git worktree remove` without `--force` for a
