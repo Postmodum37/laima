@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.308
+Version checked: Orca 1.4.309
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -38,12 +38,15 @@ orca orchestration worker-start --environment local --worktree <id:<repoId>::<pa
 
 - `--agent` (e.g. `claude`, `codex`, `antigravity`, `omp`), `--model` and `--effort` (needs `--model`) replace harness
   argv; `agent installed` also lists ids such as `gemini`, `copilot` and `claude-agent-teams` — installed is not
-  Laima-usable without a harness adapter. Surface and permission mode follow Orca's settings for new agent tabs
-  (no flag); under full access, Antigravity runs `agy acp --dangerously-skip-permissions`, Codex runs
-  unrestricted, approval `never`, and OMP runs
-  `omp acp` (`adapters/harnesses/omp.md` § Launch with a brief). `worker-show --full`
-  shows `startOptions.mode` (surface); check `startOptions.launch.effective` for agent, model and effort at
-  launch. For later changes use the live harness display, not this launch snapshot.
+  Laima-usable without a harness adapter. Surface and permission mode follow Orca's settings for new agent tabs (no
+  flag), and a cross-agent worker is capped by its own agent's permission setting *(read, not run)*; under full
+  access, Antigravity runs `agy acp --dangerously-skip-permissions`, Codex runs unrestricted, approval `never`, and
+  OMP runs `omp acp` (`adapters/harnesses/omp.md` § Launch with a brief). Concise `worker-show --json` reports
+  `.result.settings.configured.{model, effort}`, `.result.settings.runtime` (`source: "admitted"` for
+  provider-admitted model/effort when present; fall back to the live harness display where absent, such as terminal
+  workers or providers without admission evidence) and `activity`; `worker-show --full` instead prints the full
+  record (`.result.worker.startOptions.{mode, launch.effective}` for surface and launch-time agent, model and
+  effort).
 - Before a start, `orca agent installed --json` lists the valid `--agent` ids. When a setup row changes
   the model, `orca agent models --agent <id> --json` lists the valid `--model` ids for that agent.
 - `worker-start` does not pre-check CLI installation: a missing CLI fails as an `agent_readiness` timeout,
@@ -172,14 +175,17 @@ End your turn to receive reports; never foreground-wait. On a missing report, ch
 --json`, the report file (`launch` step 7), and `worker-read` or `--screen`. For a session that will not report
 (`orca terminal wait`), read
 [`orca/reference.md`](orca/reference.md#non-reporting-wait-history-paging-and-session-search).
-Lost-track recovery: `orca orchestration inbox --terminal run:<runId> --limit 50` shows mail `check` handled.
+Lost-track recovery: `orca orchestration inbox --terminal run:<runId> --limit 50` shows mail `check` handled (add
+`--full` for `worker_done` `workerSettings`, with `configured` and provider-admitted `runtime` model/effort when
+present).
 
 ## What you are not told
 
 For plain terminal workers, everything except mail: dialogs (user may be notified, not you), exits/crashes to shell,
-silent stops, `working` hangs or failed starts. Supervised workers escalate unexpected exits to the Run inbox *(read,
-not run)*; dialogs and stalls still need inspection. Check `worker-list`, tagged terminals and `worktree ps
---agent-wait` each turn. Untagged tabs are the user's.
+silent stops, `working` hangs or failed starts. Supervised workers escalate unexpected exits to the Run inbox, and a
+supervised chat worker staying silent mid-turn escalates to you after 10 minutes and once more after two hours
+without waking the worker *(read, not run)*; dialogs and stalls still need inspection. Check `worker-list`, tagged
+terminals and `worktree ps --agent-wait` each turn. Untagged tabs are the user's.
 
 ## Read a session
 

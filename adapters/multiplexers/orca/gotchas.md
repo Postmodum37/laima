@@ -36,9 +36,10 @@ prompt and its final output stays readable on screen.
 When `orca orchestration send` wakes a terminal agent, Orca pastes a wake line (`You have 1 orchestration message. Run
 orca orchestration check --terminal <handle>.`) into the PTY and presses Enter. Any unsent text sitting at the agent's
 prompt is submitted in front of that wake line as one turn, and `orca terminal read --screen --json` still reports
-`draft: null` for TUI prompt text (the `draft` field tracks Orca's own UI composer only). Read the target's rendered
-screen first and send only when its prompt is empty; if user text still lands ahead of a wake line, return that text
-to the user.
+`draft: null` for TUI prompt text (the `draft` field tracks Orca's own UI composer only). Orca checks OMP's terminal
+composer before mail delivery so an unsent OMP draft is not submitted *(read, not run)*, while a harness whose
+composer Orca cannot read still carries this risk. Read the target's rendered screen first and send only when its
+prompt is empty; if user text still lands ahead of a wake line, return that text to the user.
 
 ## Held orchestration mail flushes into the shell if the agent exits
 

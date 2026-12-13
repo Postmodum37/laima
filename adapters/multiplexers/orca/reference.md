@@ -192,8 +192,9 @@ prompt guard, so use them only on dialogs within your authority.
   ```sh
   orca search "<phrase>" [--scope conversation|all] [--agent <agent-id>] [--path <dir>] [--since <iso>] [--sort relevance|newest] [--fresh] [--cursor <cursor>] --json
   ```
-  It searches one host's indexed user and assistant turns (both `--scope all` and `--scope conversation` exclude tool
-  output; `--path` is a literal host path) and returns each hit's snippet and `resumeCommand`. Results can be
+  It searches one host's indexed session titles/names (ranked first) and user/assistant turns (both `--scope all` and
+  `--scope conversation` exclude tool output; `--path` is a literal host path) and returns each hit's snippet and
+  `resumeCommand`. Results can be
   incomplete while `phase: indexing` (`--fresh` waits up to 5s for catch-up, then searches anyway), and
   `truncated.candidates: true` means narrow the query. Use it first in `investigate`/`answer` work before scanning
   raw transcripts.
