@@ -37,6 +37,7 @@ Near misses, with what handles each:
 - A held descendant.
 - Live planner and builder holds through approval and repairs, including a Lead and a later repair after release.
 - Receipt of a durable replacement path by an active referring worker.
+- Step 5 cross-task brief reference search catching paths into the task folder being removed (not only the workspace).
 - An incomplete delivery given an owner before release (a merge queued or made after step 2's target-branch check and
   read back, an outside gate recorded with its owner), on a real task.
 - Hold-release worker disposition logging in today's log.
