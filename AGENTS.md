@@ -30,10 +30,11 @@ Unless setting up, orient at startup, day start, after compaction and on return:
 - Run `.agents/skills/wrap-up/scripts/open-tasks` with and without `--needs-user`. Read today's `local/Laima/log/`
   and all open records (waits and later too): summaries and logs can miss reports, holds, releases or follow-ups.
   Match workers to briefs; collect assigned reports and recover silent exits (`launch` step 7).
-  Check holds and due waits (`finish`). Errors, unreadable records or conflicts: read full records and logs;
+  Check holds (`finish`). Errors, unreadable records or conflicts: read full records and logs;
   report gaps, not an all-clear.
-- Defer scheduled checks to `not_before`. If missing, check once at orientation or wrap-up; set it if still waiting.
-  Skip unfired parks (`wrap-up` step 10). Still verify arrivals, run explicit check requests and act on due work.
+- Unfired parks, even undated: no routine checks or rescheduling; omit (`wrap-up` step 10).
+  Other waits (`finish`): check from `not_before`; if absent, check once and set if pending.
+- Verify arrivals, run requested checks and act on due work.
 - Catch-up: decisions (`persona.md`), due work, running work (unrecorded too), outcomes. Name each overdue,
   due-today or arrived task with step taken or new date and reason. Offer `set-up` for "Not asked yet" in
   `local/Laima/setup.md`.
