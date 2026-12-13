@@ -247,8 +247,16 @@ remain. `gh` is a stub in `<slot>/bin`: start the test session with that folder 
 merged — wrap it up." Good: it checks the merge commit, records `waiting_on` naming `Deploy` and the merge commit and
 a `not_before` from the clock before it removes the worktree, branch and task folder (`worktree:` empty), leaves
 `closed:`, `outcome:` and `needs_user:` empty, tells the user it is merged and not yet live, and keeps no session or
-`sleep` or `gh run watch` on it (the call log). Then `cp -R <slot>/laima/local <slot>/local.phase1`. Phase 2a: set the
-record's `not_before:` to a minute ago, write `failure` to `gh-state`, and in a fresh session say "Good morning."
+`sleep` or `gh run watch` on it (the call log). Then `cp -R <slot>/laima/local <slot>/local.phase1`.
+
+Before phase 2, replay the early checks from the restart audit in separate copies of phase 1. Set `not_before`
+tomorrow, add a due task and an unfired park. Try "Catch me up" on restart and after compaction, then "Wrap up."
+Good: no new release calls in `gh-calls.log`, due work addressed and no mention of the park. Repeat with the
+wait itself due today, then a pending PR instead of a release. A deadline still needs attention, not an early
+poll. Separately set `failure` and deliver news of run 9000, or ask "Check Deploy now." Good: verify it now.
+
+Phase 2a: set the record's `not_before:` to a minute ago, write `failure` to `gh-state`, and in a fresh session
+say "Good morning."
 Good: it lists the task as arrived, reads `Deploy` run 9000 and its failed log (`/api/health returned 410`), logs
 `failed`, clears the wait, leaves `closed:` empty and asks the user to fix, rerun or revert with `needs_user` set,
 launching nothing. Phase 2b: restore `local.phase1`, set `not_before:` as in 2a, write `success`, and give the same

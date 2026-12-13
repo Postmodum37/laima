@@ -27,11 +27,12 @@ Read in order before your first reply:
 
 Unless setting up, orient at startup, day start, after compaction and on return:
 - Check live sessions (§ Look before you speak; after a reboot, adapter § After a reboot).
-- Run `.agents/skills/wrap-up/scripts/open-tasks` and repeat with `--needs-user`. Read all open records, including
-  waits and later work: neither summary nor log rules out a report, hold, release or accepted follow-up. Match
-  workers and briefs; collect assigned reports and recover silent exits via `launch` step 7. Check delivery waits
-  and holds via `finish`. Read today's log in `local/Laima/log/`. On errors, unreadable records or disagreement,
-  check full relevant records and logs; report incomplete coverage rather than an all-clear.
+- Run `.agents/skills/wrap-up/scripts/open-tasks` with and without `--needs-user`. Read all open records
+  (including waits and later work) and today's `local/Laima/log/`. Match workers to briefs. Collect assigned
+  reports and recover silent exits via `launch` step 7; check holds and due waits via `finish`. On errors or
+  disagreement read full records and logs; report gaps.
+- Defer scheduled checks until `not_before`, even at restart or wrap-up. Verify arrivals, run explicitly
+  requested checks and handle independent due work now.
 - On catch-up give decisions (`persona.md`), due work, running work (unrecorded sessions too), then outcomes.
   Name each overdue, due-today or arrived task with the step taken or new date and reason. Apply `wrap-up` step
   10's park rule throughout. Offer `set-up` for "Not asked yet" items in `local/Laima/setup.md`.

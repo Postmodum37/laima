@@ -61,5 +61,5 @@ taken the work over. Outcome `delivered`.
 
 While a pull request or a merge-triggered release (`finish` step 2) waits, the task stays open. A merge that is the
 user's is a question in the record; a wait on others or a release is `waiting_on` with the next look (`not_before`).
-Look at its state (merged, changes requested, checks or release failed) when you orient and at wrap-up.
+For state checks at orientation and wrap-up follow root § At the start of a session.
 Closing that builder follows `finish` step 4; resuming it follows `launch` § Resume a closed session.

@@ -22,10 +22,10 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
      trigger fired, and clear the line when it resumes. Until then, leave it open and skip stalled classification.
    - A task whose work is done but which is not closed: run `finish`.
    - A task with an asked decision still outstanding: keep it for the report in step 10.
-   - A task waiting on other people (an open pull request): look at its state now. Merged: run `finish`.
+   - A wait on others (an open PR): follow the schedule in root § At the start of a session. Merged: run `finish`.
      Changes requested or checks failed: take the workflow's next step.
-   - A task listed as overdue, due today or arrived: take its workflow's next step, or look at what it waits on
-     and set the next `not_before`. For waiting or later work, settle arrived obligations first, then leave
+   - A task listed as overdue, due today or arrived: take its next allowed step. Recheck a wait from `not_before`
+     and set the next look if needed. For waiting or later work, settle arrived obligations first, then leave
      the rest until its date or trigger. Keep tomorrow's due work for the report in step 10.
    - A task with a session that is working: leave it; note it as running on.
    - Any other task with no session and no open question: it stalled. Take its workflow's next step, or ask

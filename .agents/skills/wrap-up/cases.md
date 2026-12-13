@@ -24,6 +24,8 @@ Near misses, with what handles each:
 - A tagged session no record names.
 - A record listed as unreadable.
 - The quiet recap for unfired parks.
+- A future PR or release check at restart and wrap-up, with independent due work, a real arrival or a direct
+  request for an early check.
 - Reconciling older missing or stale decision cues in a session, including deferred or parked records and the
   Waiting on you lead and empty-state format.
 - Steps 3, 4 and 7 in a live wrap-up with a conflicting archive ID, incomplete daily evidence and an older
