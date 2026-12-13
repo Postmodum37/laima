@@ -89,10 +89,10 @@ nothing else. A project's files, the harnesses' global settings and the core are
     terminals, so there you have to run in one (`adapters/multiplexers/cmux.md`). Laima has no role file: recommend a
     capable model for her own row. When the user chooses a small one, tell them that in a fixture a small model
     opened no task record and did the work itself.
-13. **Finish**, when this run changed anything: stamp `core_rev` (`git rev-parse --short HEAD`, in a git checkout) and
-    `updated` in `local/Laima/setup.md` frontmatter; update affected `local/Laima/index.md` lines; log
-    `- HH:MM [[laima]] set-up — <what was detected, asked and written>`; replace the "Set-up runs" line with this
-    date and summary (history stays in the log); commit `local/` if `local/.git` exists. No-op runs write nothing.
+13. **Finish**, when this run changed anything: update `updated` in `local/Laima/setup.md` (and `core_rev` from
+    `git rev-parse --short HEAD` on first run, repair or § After a core update); update affected `local/Laima/index.md`
+    lines; log `- HH:MM [[laima]] set-up — <what was detected, asked and written>`; replace the "Set-up runs" line with
+    this date and summary; commit `local/` if `local/.git` exists. No-op runs write nothing.
 
 Done when `local/.git` exists, the private files seeded in step 3 exist under `local/Laima/`,
 `git status --short` in the Laima folder shows none of them, and a second run would change nothing.
@@ -123,18 +123,17 @@ version than the adapter was checked against is reported to the user as a reason
 
 1. **Scope changes:** read `core_rev` from `local/Laima/setup.md`. If valid
    (`git rev-parse --verify --quiet "<core_rev>^{commit}"`), run
-   `git log --oneline <core_rev>..HEAD -- templates/ roles/ workflows/ adapters/ .agents/skills/`; else run a baseline
-   diff in step 2. Done when scope is noted.
+   `git log --oneline <core_rev>..HEAD -- templates/ roles/ workflows/ adapters/ .agents/skills/`; else baseline diff
+   in step 2. Done when scope is noted.
 2. **Diff vault and tools:** compare `local/Laima/{setup,user,index,persona}.md` headings and `setup.md` § Roles rows
-   against `templates/` and `roles/*.md` (excluding `AGENTS.md`). Run step 1 detection against each adapter's
-   `Version checked:`, flagging newer versions and new core adapters. Done when gaps are listed.
+   against `templates/` and `roles/*.md` (not `AGENTS.md`). Run step 1 against each adapter's `Version checked:`,
+   flagging newer versions and new core adapters. Done when gaps are listed.
 3. **Ask and apply:** ask only for missing or newly needed choices (e.g. a new role row or adapter); never overwrite
-   user-edited lines. Apply confirmed additions (or defer per § When the user cannot answer now). Done when gaps are
-   handled.
+   user-edited lines. Apply confirmed additions (or defer per § When the user cannot answer now). Done when handled.
 4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict`
-   (add `--tasks-dir <path>` if `setup.md` names an existing task dir); resolve or surface warnings. Stamp `core_rev`
-   (`git rev-parse --short HEAD`) when it differs from `HEAD`, run step 13, then run `docs/testing/laima-eval --json`
-   if present and resolve or surface findings. Done when `core_rev` matches `HEAD`, step 13 ran, and checks are
+   (add `--tasks-dir <path>` if `setup.md` names an existing task dir); resolve or surface warnings. Run step 13
+   (whenever changes or `core_rev != HEAD` apply), then run `docs/testing/laima-eval --json` if present (post-commit
+   so new rows do not trip vault-delta checks) and settle findings. Done when `core_rev` matches `HEAD` and checks are
    settled.
 
 Verified: 2026-11-29, Antigravity CLI 1.5.20 on Orca 1.4.282; earlier Claude Code 2.1.331 and Codex 0.170.0. Not yet run: unrun cases in cases.md.

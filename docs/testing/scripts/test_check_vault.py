@@ -1269,6 +1269,7 @@ class CheckVaultTests(unittest.TestCase):
             self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
             self.assertIn("WARN  Laima/setup.md: missing-role-row", warn.stdout)
             self.assertIn('core role "lead"', warn.stdout)
+            self.assertIn("set-up § After a core update", warn.stdout)
             self.assertNotIn("AGENTS", warn.stdout)
             self.assertNotIn("advisor", warn.stdout)
             self.assertNotIn("builder", warn.stdout)

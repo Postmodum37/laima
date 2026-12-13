@@ -627,7 +627,7 @@ def check_missing_role_rows(
                     "WARN",
                     rel,
                     "missing-role-row",
-                    f'core role "{role}" (roles/{role}.md) has no row in "## Roles"',
+                    f'core role "{role}" (roles/{role}.md) has no row in "## Roles"; run set-up § After a core update',
                 )
             )
 
@@ -1060,6 +1060,13 @@ def main(argv: List[str]) -> int:
             tasks_dir = Path(args.tasks_dir).expanduser().resolve()
             if not tasks_dir.is_dir():
                 return die_usage(f"tasks directory not found: {tasks_dir}")
+        roles_dir: Optional[Path]
+        if args.roles_dir is not None:
+            roles_dir = Path(args.roles_dir).expanduser().resolve()
+            if not roles_dir.is_dir():
+                return die_usage(f"roles directory not found: {roles_dir}")
+        else:
+            roles_dir = default_roles_dir()
 
         for entry in sorted(work_dir.iterdir()):
             if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
@@ -1115,13 +1122,6 @@ def main(argv: List[str]) -> int:
             except (OSError, UnicodeError) as exc:
                 findings.append(Finding("ERROR", str(vault), "incomplete-scan", str(exc)))
 
-        roles_dir: Optional[Path]
-        if args.roles_dir is not None:
-            roles_dir = Path(args.roles_dir).expanduser().resolve()
-            if not roles_dir.is_dir():
-                return die_usage(f"roles directory not found: {roles_dir}")
-        else:
-            roles_dir = default_roles_dir()
         if roles_dir is not None:
             check_missing_role_rows(vault, roles_dir, findings)
 
