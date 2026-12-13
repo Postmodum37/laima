@@ -267,6 +267,32 @@ class CheckVaultTests(unittest.TestCase):
                 self.assertEqual("unknown-outcome" in result.stdout, prose)
                 self.assertEqual("outcome-conflict" in result.stdout, not prose)
 
+    def test_reconcile_legacy_label_before_session_or_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            task = "2026-12-03-ship"
+            _write_record(root / f"work/archive/2026-12/{task}.md",
+                          f"---\nid: {task}\nopened: 2026-12-03\nclosed: 2026-12-03\noutcome: delivered\n---\n")
+            for detail, expected in (
+                ("delivered (builder codex:7) → failed: earlier attempt; released t1", ""),
+                ("answered (reviewer claude:ab)", "outcome-conflict"),
+                ("failed (builder codex:7); released t1", "outcome-conflict"),
+                ("answered (builder codex:7) → delivered: prior result", "outcome-conflict"),
+                ("failed → log", "outcome-conflict"),
+                ("failed: broken (builder codex:7) → build", "outcome-conflict"),
+                ("answered the question (builder codex:7) → delivered: old", "unknown-outcome"),
+                ("answered (by email) → record", "unknown-outcome"),
+                ("failed (builder codex:7) then recovered", "unknown-outcome"),
+            ):
+                with self.subTest(detail=detail):
+                    _write_record(root / "Laima/log/2026-12-03.md",
+                                  f"- 09:00 [[{task}]] opened — build\n- 10:00 [[{task}]] finished — {detail}\n")
+                    result = _run_vault(root, "--reconcile")
+                    code = 1 if expected == "outcome-conflict" else 0
+                    self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                    for rule in ("outcome-conflict", "unknown-outcome"):
+                        self.assertEqual(rule in result.stdout, rule == expected, result.stdout)
+
     def test_reconcile_missing_identity_and_malformed_paths_do_not_end_scan(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

@@ -104,9 +104,9 @@ others or a release; the task stays open until you return here.
    clear the parent cue. Optional ideas and settled evidence stay prose; lessons for later tasks start with `lesson:`
    under Follow-ups for `consolidate`. Done when every owed action links to its open record, parent `closed` and
    `outcome` are set, and `.agents/skills/wrap-up/scripts/check-vault --record <record file>` reports no error.
-7. **Log** `finished` with outcome (`delivered`, `answered`, or `failed` with reason), or `dropped` with reason, plus
-   evidence. Then, where `local/.git` exists, commit the vault so a closed task is in its undo history without
-   waiting for a wrap-up: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without
+7. **Log** `finished` starting the detail with the record's outcome and colon (`delivered:`, `answered:` or
+   `failed:` with reason), or log `dropped` with reason. Include evidence. Where `local/.git` exists, commit
+   the vault now for undo: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without
    `local/.git`, `git -C local` reaches the core's repository, so commit nothing and say the vault has no history.
 8. **Tell the user** in a line or two: what was delivered, where it is, and what follows.
 

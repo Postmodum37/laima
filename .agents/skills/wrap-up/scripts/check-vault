@@ -75,6 +75,13 @@ PENDING_ID_RE = re.compile(
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
 WORKER_SESSION_RE = re.compile(r"\([a-z-]+ [a-z0-9-]+:[^)\s]+\)")
+# Older bare labels can be followed directly by the writer's session and evidence.
+# Without an id, parentheses can just be prose ("answered (by email)").
+OUTCOME_LABEL_RE = re.compile(
+    r"(delivered|answered|failed|dropped)"
+    rf"(?:\s+{WORKER_SESSION_RE.pattern})?(?=$|[:;]|\s+(?:--|—|→)\s)",
+    re.I,
+)
 HAS_DISPOSITION_RE = re.compile(r";\s*(?:released|held)\b")
 END_DISPOSITION_RE = re.compile(
     r"(?:;\s*(?:released \S+|held \S+.*? until \S[^;→]*))+\s*$"
@@ -729,7 +736,7 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
                 if event == "opened":
                     continue
                 outcome = fields.get("outcome", "")
-                label = re.match(r"(delivered|answered|failed|dropped)(?=$|[:;]|\s+(?:--|—|→)\s)", detail, re.I)
+                label = OUTCOME_LABEL_RE.match(detail)
                 if (event == "dropped") != (outcome == "dropped") or (
                     event == "finished" and label and label[1].lower() != outcome
                 ):
