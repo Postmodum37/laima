@@ -26,7 +26,8 @@ Near misses, with what handles each:
 - Step 12's task-folder placement guidance.
 - The tools without an adapter.
 - A version read from a tool that refuses `--version`.
-- The vault's repository made by step 3.
+- The vault's repository and initial `local/.gitignore` seeded by step 3 (including leaving an existing
+  `local/.gitignore` untouched and keeping `.obsidian/plugins/` unignored).
 - Step 12's question on cmux's agy hooks.
 - FreeHand's "Folders worked in" lookup with `FREEHAND_HOME` set and with no session files at all: empty output,
   `session.json` cwds only, no transcript reads.
