@@ -1,6 +1,6 @@
 # Claude Code adapter
 
-Version checked: Claude Code 2.1.341
+Version checked: Claude Code 2.1.346
 
 Release notes: https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
 
