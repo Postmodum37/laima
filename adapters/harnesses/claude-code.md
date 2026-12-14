@@ -115,6 +115,8 @@ API key has no such windows, and what it prints then is not verified: ask the us
 
 ## Gotchas
 
+- Bare `/compact` can miss `CLAUDE.md` Compact Instructions. Use `/compact <focus>` while warm or `/clear` and
+  reorient. Native 1M models auto-compact near 400K unless set via `--autocompact`. *(read, not run)*
 - An untrusted folder stops the session at a trust prompt before the brief runs, in bypass mode too (Herdr and Rex show
   `blocked`, message `trust this folder`). The options are `No, exit`, selected first, and `Yes, I trust this folder`;
   the selected line is marked `❯`, and the answer is kept in `~/.claude.json`. The dialog also warns where the

@@ -148,6 +148,8 @@ app-server` is experimental: if empty, ask the user.
 
 Codex reports status only inside a turn, so read the screen once after launch and whenever `done`/`idle` has no report.
 
+- Default local and remote-v2 compaction skip an `AGENTS.md` reread. For local overrides use `compact_prompt` or
+  `experimental_compact_prompt_file`. Keep images in workers to avoid compaction loops. *(read, not run)*
 - **Result delivery.** Commentary can fold. Include outstanding results in your final answer even if the topic
   changes. For `finish` step 4, match each to a final answer you sent, not a progress update, worker message or
   queued copy. If interrupted, carry missing results into the next final answer. Follow Question picker for open asks.

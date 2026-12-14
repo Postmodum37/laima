@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.309
+Version checked: Orca 1.4.310
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -103,7 +103,7 @@ For `processId` argv checks, `worker-start --terminal` or shell wrappers, read
 ## See all sessions
 
 ```sh
-orca orchestration worker-list --environment local --json
+orca orchestration worker-list --environment local --terminal-state retained --json
 orca terminal list --include-visual-layouts --json | jq -r '
   (.result.visualLayouts // [] | [.. | objects | select(.tabId? and .title? and (.panes? != null))
     | {(.tabId): .title}] | add // {}) as $tabs
@@ -114,19 +114,24 @@ orca terminal list --include-visual-layouts --json | jq -r '
 # one task's: select($tab | test("\\[laima task=<task-id>( |\\])"))
 orca worktree ps --agent-wait --json | jq -c '
   .result.worktrees[].agents[] | {address, paneKey, agentType, state, programStatus, agentWait, conversationName}'
-orca agent list --json
+# For session ids or last messages in one workspace:
+orca agent list --worktree <selector> --json
 ```
 
-Run `orca terminal list --json` unfiltered to see untagged user terminals. `worker-list` lists supervised dispatches;
-`worktree ps --agent-wait` joins terminal handles and native chats (`orca_session_id:<id>`) to live hook status;
-`agent list` adds `orcaSessionId` and `lastAssistantMessage`.
+`retained` skips released history but misses other states, including `active`. Cross-check records and live sessions.
+For a missing dispatch or release proof (`finish` step 4), run `orca orchestration worker-show --dispatch <id> --json`;
+if the id is unknown, omit `--terminal-state`. Follow `nextCursor` with `--cursor` when paging.
+
+`worktree ps --agent-wait` joins terminal handles and native chats (`orca_session_id:<id>`) to live hook status.
+`agent list` adds `orcaSessionId` and `lastAssistantMessage`; omit `--worktree` for all workspaces. If filtering by
+`--state` for human waits, check both `blocked` and `waiting`. Run `orca terminal list --json` for untagged terminals.
 
 | Listing shows | Means |
 |-|-|
 | `state: working` | Turn running |
 | `state: waiting` or `programStatus.state: blocked` (with `agentWait`) | Waiting on a person; check `kind`, `message`, `toolInput`, then read screen |
 | `state: done` or `idle` | Turn ended or waiting at prompt; check outcome separately |
-| `worker-list` `succeeded` / `failed` | Settled via `worker_done`; check `liveness` and `terminalState` (`retained` until released) |
+| `worker-list` `succeeded` / `failed` | Settled via `worker_done`; check `liveness` and `terminalState` separately |
 | `agentIdentity: null` on a live terminal | Plain shell or unrecognized program (exited or never started); read screen |
 | `orphaned: true` | Async `--tab` teardown or detached PTY; recheck after a couple of seconds |
 | Handle absent from `terminal list` | Closed, exited via `exec`, or sleeping (`agent list` may still list sleeping done agents *(read, not run)*) |
@@ -189,7 +194,8 @@ terminals and `worktree ps --agent-wait` each turn. Untagged tabs are the user's
 
 ## Read a session
 
-- **Supervised:** `orca orchestration worker-read --dispatch <dispatchId> --json` (transcript and lifecycle).
+- **Supervised:** `orca orchestration worker-read --dispatch <dispatchId> --limit 10 --json`. Rows can be large;
+  pipe to `jq '.result | {source,status,warnings}'` for lifecycle alone. Use `--source transcript` for transcript only.
 - **Screen:** `orca terminal read --terminal <handle> --screen --json` (`jq -r '.result.terminal.tail[]'`; confirm
   `result.terminal.source` is `"screen"`, not `"screen-unavailable"`).
 - **Transcript:** `orca agent read <orcaSessionId> --limit 20 --json` (`orcaSessionId` from `agent list`).
