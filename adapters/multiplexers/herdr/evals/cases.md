@@ -33,6 +33,14 @@ fresh `mkdir` under `/tmp`, or a folder Claude already trusts.
 5. Read the peer's screen, then `herdr-app do tab.close --id <tb> --confirmed true`. Pass: `ok`; `hc ls --all` keeps
    `<t>` as finished (`reason: killed`); `hc rm <t>`.
 
+### L2a Adjacent peer tabs without changing focus
+
+With another space selected, use a disposable space containing four tabs: shell, primary, unrelated peer,
+new reviewer. Record the order and `herdr-app status`. Run
+`herdr-app do tab.move --id <new-reviewer-tab-id> --index 3`. Check that only the reviewer moved,
+the active space, tab and focused pane stayed the same, and both task terminals still have null parents.
+Close only the disposable terminals. This tests tab order, not the Agents sidebar or notifications.
+
 ## L3 Promote a child; adopt by labels
 
 1. `hc run --bg --name promo --cwd /tmp zsh`, then at once `herdr-app do terminal.keep --terminal <t> --place tab`.
