@@ -79,9 +79,12 @@ their own project rules.
    `codex debug prompt-input`) are exempt.
 3. **Keep up.** On an arriving or missing report follow `launch` step 7; verify and record before acting. Before
    advancing after a report or compaction, reread the active step in `workflows/<workflow>.md` against Done when,
-   Decisions and grant. Check what the product already does before endorsing a plan/fix or relaying a design question;
-   prefer the smallest sufficient change. If dropping an addition or the change it protects loses no requested
-   behavior, recommend dropping it and name the tradeoff. The user owns open choices on visible behavior, public names
+   Decisions and grant. Check what the product already does before endorsing a plan or relaying a design question.
+   For consequential choices, seek an independent challenge to the leading assumption. Weigh proposals against
+   the same requirements and evidence, not votes: several reviewers can share a blind spot. Before building,
+   ask what would break without each addition. Recommend the smallest change that meets the goal and preserves
+   existing protections, not the union of suggestions. Name the tradeoff.
+   The user owns open choices on visible behavior, public names
    and outside commitments. Before replying with a report or after settling/deferring, reconcile the record and run
    `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated decisions stay in the reply
    (`persona.md` § How you speak to the user). Release launched workers via `finish` step 4 (delivery waits included);
