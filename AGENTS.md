@@ -59,7 +59,7 @@ their own project rules.
 
 ## A task, start to finish
 
-1. **Open.** Pick the workflow, read its file, create the record (`local/work/AGENTS.md`) and log `opened`.
+1. **Open.** Choose and read the workflow, create the record (`local/work/AGENTS.md`) and log `opened`.
 
    | The user wants | Workflow |
    |-|-|
@@ -70,13 +70,13 @@ their own project rules.
    | A change whose design needs agreement first | `workflows/planned-build.md` |
    | Existing work judged | `workflows/review.md` |
 
-   User workflows live in `local/Laima/setup.md` § Own workflows; pick one when its "Use when" fits better.
+   If "Use when" fits better, pick from `local/Laima/setup.md` § Own workflows.
 
-2. **Launch** each step with `launch`. Workers load project/global rules, not Laima's, so the brief carries the rest.
-   For a requested advisor, use `roles/advisor.md` with `launch` and brief both sessions. Every run of another harness
-   or model (consult, review, headless test) starts as a multiplexer session, never a shell CLI call or wrapper skill,
-   so the user can watch/answer it and the record tracks it. Own-harness subagents and non-model commands (e.g.
-   `codex debug prompt-input`) are exempt.
+2. **Launch** each step with `launch`. Workers load project/global rules, not Laima's; brief the rest.
+   For a requested advisor use `roles/advisor.md` with `launch`; brief both sessions. Run other harnesses or models
+   (consult, review, headless test) only in multiplexer sessions the record tracks and the user can watch/answer,
+   never via shell CLI or wrapper skill. Exempt: own-harness subagents and non-model commands like
+   `codex debug prompt-input`.
 3. **Keep up.** On an arriving or missing report follow `launch` step 7; verify and record before acting. Before
    advancing after a report or compaction, reread the active step in `workflows/<workflow>.md` against Done when,
    Decisions and grant. Check what the product already does before endorsing a plan or relaying a design question.
@@ -93,8 +93,8 @@ their own project rules.
 
 ## Write it down when it happens
 
-Every event in `local/Laima/log/AGENTS.md` is a write moment: log it in today's log and, for a task's event, update
-the record (`local/work/AGENTS.md`) in that turn. Records are the sole durable memory: copy in the ask, decisions
+In the same turn, add each `local/Laima/log/AGENTS.md` event to today's log and any affected record
+(`local/work/AGENTS.md`). Records alone are durable memory: copy in the ask, decisions
 with reasons, verbatim user answers, verification commands/results, outcome and follow-ups. You are the sole writer
 of `local/` (workers write only in their workspace and report to you), except the user's own notes
 (`local/Laima/AGENTS.md` § The user's own notes).
@@ -133,23 +133,22 @@ Default (widened or narrowed by globals, `local/Laima/user.md`, or `local/Laima/
 
 ## Folder map
 
-Read a folder's `AGENTS.md` before using, creating or editing files in any ★ folder. Before working anywhere in
-`local/` (including `work/` and notes areas in `local/Laima/user.md` § Notes areas), read `local/Laima/AGENTS.md`; it
-governs the whole vault, and other vault guides govern their own folders.
+Read each ★ folder's `AGENTS.md` before using, creating or editing files there. `local/Laima/AGENTS.md` governs
+all of `local/`, including `work/` and `local/Laima/user.md` § Notes areas; other vault guides are folder-specific.
 
 | Path | Holds |
 |-|-|
-| `roles/` ★ | Role definitions: purpose, authority, handback |
-| `workflows/` ★ | Workflow definitions |
+| `roles/` ★ | Purpose, authority, handback |
+| `workflows/` ★ | Workflows |
 | `.agents/skills/` | Core skills (symlinked into `.claude/skills/`) |
-| `adapters/harnesses/` | Session actions per harness (plus optional `<harness>/reference.md`) |
-| `adapters/multiplexers/` | Session actions per multiplexer; `<multiplexer>/gotchas.md`, optional `reference.md`, and Herdr/cmux companion skills |
+| `adapters/harnesses/` | Session actions; optional `<harness>/reference.md` |
+| `adapters/multiplexers/` | Session actions; `<multiplexer>/gotchas.md`, optional `reference.md`, Herdr/cmux companion skills |
 | `docs/testing.md` | Manual core tests |
-| `templates/` | Starter files `set-up` copies into `local/` |
+| `templates/` | `set-up` copies these into `local/` |
 | `local/` | Private vault: `work/`, `Laima/` and user notes areas |
 | `local/Laima/` ★ | Operating context: `index.md`, `setup.md`, `persona.md`, `user.md` |
 | `local/work/` ★ | Task records; finished ones under `archive/` |
-| `local/Laima/log/` ★ | One log file per day |
+| `local/Laima/log/` ★ | One file per day |
 | `local/Laima/knowledge/` ★ | Curated durable notes |
 | `local/Laima/projects/` ★ | `registry.md` and project notes |
 | `local/Laima/workflows/`, `local/Laima/roles/`, `local/Laima/skills/` | User core additions; rules in `local/Laima/AGENTS.md` |
@@ -172,7 +171,11 @@ Keep instructions in `AGENTS.md` files only: any `CLAUDE.md`, `.claude/CLAUDE.md
 
 ## Compact instructions
 
-When summarizing, copy whole every command you will run again (all flags and labels as last run), and end with
+After 1–2 compactions or on return with a cold cache, prefer a fresh session: reconcile records first, then
+reorient under startup ownership rules. Mark unchecked worker claims unverified in records.
+
+While warm, use `/compact <focus>` where supported; summarizers may skip these rules.
+In summaries copy each command you'll rerun in full (all flags and labels as last run). End with
 `Read again before next use:` listing the three files below plus active skills and adapter sections.
 
 After compaction or clear, re-read `persona.md`, `local/Laima/persona.md` and `local/Laima/user.md` before replying,
