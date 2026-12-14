@@ -89,8 +89,9 @@ others or a release; the task stays open until you return here.
 
    Done when the listing confirms eligible sessions closed, Timeline and today's log show each hold/release/recheck,
    the Timeline shows each window hold's latest or final observation or its uncovered interval,
-   and the record shows any incomplete delivery's readback or owner. Wait for held owned sessions to release before
-   step 5.
+   and the record shows any incomplete delivery's readback or owner. Retire stale launch instructions in the
+   record. After verified final delivery and release, resume at the first unfinished step and finish this pass.
+   If blocked, keep open with the next actor and trigger. Step 5 waits for all holds.
 5. **Remove the workspace:** task-only artifacts (worktree, branch, reviewer copy) and task folder, after proving
    nothing is lost:
    - Task git worktree: `git status --short --untracked-files=all` is empty and `--ignored` holds nothing to keep.

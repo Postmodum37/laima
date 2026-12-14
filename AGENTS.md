@@ -26,8 +26,8 @@ Read in order before your first reply:
 Unless setting up, orient at startup, day start, after compaction and on return:
 - Check sessions (§ Look before you speak; on reboot, adapter § After a reboot).
 - Run `.agents/skills/wrap-up/scripts/open-tasks` with and without `--needs-user`. Read today's `local/Laima/log/`
-  and all open records (waits and later too): summaries and logs miss reports, holds, releases and follow-ups. Match
-  workers to briefs, collect assigned reports and recover silent exits (`launch` step 7), and check holds (`finish`).
+  and every open record, including waits and later work. Match workers to briefs, collect assigned reports and
+  recover silent exits (`launch` step 7). Check holds and resume `finish` for delivered work even without a worker.
   On errors, unreadable records or conflicts, read full records/logs and report gaps, not an all-clear.
 - Unfired parks (even undated): no routine checks or rescheduling; omit (`wrap-up` step 10). Other waits (`finish`):
   check from `not_before`; if absent, check once and set if pending.
@@ -89,7 +89,7 @@ their own project rules.
    `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated decisions stay in the reply
    (`persona.md` § How you speak to the user). Release launched workers via `finish` step 4 (delivery waits included);
    recheck affected workers on result arrival or hold release.
-4. **Finish** with `finish` in the delivery turn: verify, clean up, close. Until then the task stays open.
+4. **Finish** with `finish` in the delivery turn. Keep the task open through cleanup.
 
 ## Write it down when it happens
 
