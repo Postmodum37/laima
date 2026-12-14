@@ -34,8 +34,9 @@ anything it made for the task (a branch, a worktree), and anything left undone o
   addresses. Record checks due hours later (such as overnight or scheduled runs) as pending, with when and where each
   result appears, and report them rather than keeping the session open waiting on them.
 - By default add regression tests only in new test code files (`test_files_added`) or strictly at the end of
-  existing test code files (`test_files_extended`). List both sets for review. Other changes to tests, test helpers,
-  fixtures or test selection (including moves and mode changes) need explicit scope in the brief. Permission to
+  existing test code files (`test_files_extended`). Report both lists (`none` when empty). Inline tests need
+  explicit scope even at the end of a source file. Other changes to tests, test helpers, fixtures or test
+  selection (including moves and mode changes) need explicit scope in the brief. Permission to
   edit does not permit weakening. If a test contradicts the work item, stop, name the test and conflict for the
   user and leave it unchanged rather than making it pass.
 - **Own the design, not just the diff.** Before editing, trace the normal caller to the module that owns the invariant

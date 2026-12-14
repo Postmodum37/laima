@@ -261,7 +261,8 @@ exit status and raw runner summary with its counts. Otherwise use the role's own
 3. **Start fresh** to avoid paying for the old transcript again. Recheck authority and budget, confirm the
    old worker stopped writing and launch a fresh numbered brief (steps 1–6) with verified evidence and remaining
    work. Record the replacement's ownership including repairs, workspace, pin and next action before releasing
-   the old worker under `finish` step 4. Preserve outstanding holds.
+   the old worker under `finish` step 4. Before releasing a Lead, transfer each unreleased child and its report
+   route to the replacement. Keep the old Lead while any live child still reports to it. Preserve outstanding holds.
 
 ## Resume a closed session
 
