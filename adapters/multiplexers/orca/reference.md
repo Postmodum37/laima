@@ -52,7 +52,8 @@ ambiguous transport error, retry with `--retry-request <requestId>` rather than 
 ## Report blocks for plain terminal workers
 
 For a plain terminal worker (`terminal create`), copy the block for Laima's surface into the brief with her literal
-address.
+address. Both terminal checks pair Claude Code's wait with a read because it refuses a standalone sleep
+([Claude Code § Gotchas](../../harnesses/claude-code.md#gotchas), pairing unverified on Orca).
 
 ### Laima in an Orca terminal
 
@@ -62,9 +63,11 @@ Her handle comes from `echo "$ORCA_TERMINAL_HANDLE"` in her own session:
 Before each send, run:
     orca terminal read --terminal <Laima's handle> --screen --json
 Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
-the prompt, no picker or dialog open, and no shell prompt showing. If a draft, picker, dialog or shell is visible,
-wait 30 seconds as a command of its own (`sleep 30` or your harness's timer) and recheck, up to 30 times. If her
-prompt never clears or stays unclear, stop and leave the report file for her.
+the prompt, no picker or dialog open, and no shell prompt showing. Otherwise wait 30 full seconds before each
+fresh screen read, up to 30 rechecks. In Claude Code allow over 30 seconds for this single Bash call per recheck:
+    test -s '<message file>' && sleep 30 && orca terminal read --terminal <Laima's handle> --screen --json
+In other harnesses use a supported wait, then repeat the initial read. Inspect the rendered prompt after each read.
+On failure or if the prompt stays occupied or unclear, stop and leave the report file for her.
 The send:
     orca orchestration send --to <Laima's handle> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
 Write the message file first; a missing file stops the command before anything is sent. Confirm `"ok": true` in
@@ -91,12 +94,15 @@ draft hazard (`escalation`'s wake of a terminal *(read, not run)*). Put this ahe
 `orca.md` § How you learn a session finished, with her literal handle:
 
 ```
-Before `worker_done`, `ask` or `escalation`, run:
+For `worker_done`, `ask` or `escalation`, write a nonempty message to '<message file>' before the first screen check.
+Then run:
     orca terminal read --terminal <Laima's handle> --screen --json
 Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
-the prompt, no picker or dialog open, and no shell prompt showing. If a draft, picker, dialog or shell is visible,
-wait 30 seconds as a command of its own (`sleep 30` or your harness's timer) and recheck, up to 30 times. If her
-prompt never clears or stays unclear, stop and leave the report file for her.
+the prompt, no picker or dialog open, and no shell prompt showing. Otherwise wait 30 full seconds before each
+fresh screen read, up to 30 rechecks. In Claude Code allow over 30 seconds for this single Bash call per recheck:
+    test -s '<message file>' && sleep 30 && orca terminal read --terminal <Laima's handle> --screen --json
+In other harnesses use a supported wait, then repeat the initial read. Inspect the rendered prompt after each read.
+On failure or if the prompt stays occupied or unclear, stop and leave the report file for her.
 ```
 
 ## Lead-launched children
