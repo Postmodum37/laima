@@ -37,12 +37,14 @@ others or a release; the task stays open until you return here.
      [`.agents/skills/finish/reference.md`](reference.md#post-merge-release-wait); step 6 needs every release verified.
 
    Use project/user skills, commands and templates for delivery (PR text, release, issue updates) and satisfy the
-   project note's § Done means and § Obligations. A step needing the user's word becomes a question with a
-   recommendation naming the commit or files: record `needs_user` (`local/work/AGENTS.md`), log `asked`, and ask. While
-   delivery waits, run step 4 alone on any worker with a verified result or hold to recheck. Once delivered, run or
-   read back any check in "Done when" that required delivery. Record the expected and observed result and where to
-   verify it. Limit the conclusion to the audience and behavior the evidence covers. If the check fails or cannot
-   run, report the gap and keep the task open with its next step and owner,
+   project note's § Done means and § Obligations. As soon as a required user decision is actionable, record the
+   full question and `needs_user` (`local/work/AGENTS.md`). Clear any future `not_before` that would hide it.
+   For a separate pre-merge gate see [Incomplete delivery](reference.md#incomplete-delivery-before-release).
+   Log `asked` and ask with a recommendation naming the commit or files. Record the answer and clear that cue
+   when settled. While delivery waits, run step 4 alone on workers with verified results or holds to recheck.
+   Once delivered, run or read back any check in "Done when" that required delivery. Record the expected and
+   observed result and where to verify it. Limit the conclusion to the audience and behavior the evidence covers.
+   If the check fails or cannot run, report the gap and keep the task open with its next step and owner,
    unless the user takes it over.
 3. **Copy out** before removing anything. Copy into the record: outcome with evidence, decisions with reasons,
    verification commands/results, each review finding in a line with its resolution, and follow-ups. Move any user
@@ -125,4 +127,4 @@ others or a release; the task stays open until you return here.
    (it would hit the core repo) and say the vault has no history.
 8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
 
-Verified: 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (sent-reply and stable-link replays). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (sent-reply and stable-link replays, synthetic decision lists). Not yet run: live judgment turns in docs/testing.md and unrun cases in cases.md.

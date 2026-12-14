@@ -22,7 +22,8 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
      trigger fired, and clear the line when it resumes. Until then, leave it open and skip stalled classification.
    - A task whose work is done but which is not closed: run `finish`.
    - A task with an asked decision still outstanding: keep it for the report in step 10.
-   - A wait on others (an open PR): follow the schedule in root § At the start of a session. Merged: run `finish`.
+   - For an open PR, check who acts next. For an unasked decision the user can make now, apply `finish` step 2.
+   - A wait on others: follow the schedule in root § At the start of a session. Merged: run `finish`.
      Changes requested or checks failed: take the workflow's next step.
    - A task listed as overdue, due today or arrived: take its next allowed step. Recheck a wait from `not_before`
      and set the next look if needed. For waiting or later work, settle arrived obligations first, then leave
@@ -78,4 +79,4 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
     Omit unfired parks from the whole reply, including counts and side notes, unless the user asks about parked work.
     Then sign off.
 
-Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.308 (synthetic future release deferred, due work checked, explicit check honored; not a full wrap-up). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (synthetic decision lists only). Not yet run: live PR judgment turn in docs/testing.md and unrun cases in cases.md.

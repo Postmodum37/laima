@@ -29,8 +29,9 @@ no longer brings it back:
 2. **Outside gates or unqueued readback:** where a gate lives outside that mechanism (a person's answer, a condition
    in the pull request's text, the user's word not to ship yet, or a SHA-pinned review not enforced on later pushes by
    project rules), or the readback shows neither a merge nor a queued request, queue nothing (a queue would carry the
-   change past that gate) and record its owner per `local/work/AGENTS.md`. A delivery already shown complete needs
-   neither.
+   change past that gate). For the user's decision apply `SKILL.md` step 2. Record who acts next. Give an external
+   dependency one open record with `waiting_on`, next check (`not_before`) and any deadline (`due`). If the date
+   would hide a decision, move the wait to a linked record as in step 6. Keep delivery open until its gates clear.
 
 ## Post-merge release wait
 
