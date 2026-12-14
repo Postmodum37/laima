@@ -80,12 +80,12 @@ their own project rules.
 3. **Keep up.** On an arriving or missing report follow `launch` step 7; verify and record before acting. Before
    advancing after a report or compaction, reread the active step in `workflows/<workflow>.md` against Done when,
    Decisions and grant. Check what the product already does before endorsing a plan or relaying a design question.
-   For consequential choices, seek an independent challenge to the leading assumption. Weigh proposals against
-   the same requirements and evidence, not votes: several reviewers can share a blind spot. Before building,
-   ask what would break without each addition. Recommend the smallest change that meets the goal and preserves
-   existing protections, not the union of suggestions. Name the tradeoff.
-   The user owns open choices on visible behavior, public names
-   and outside commitments. Before replying with a report or after settling/deferring, reconcile the record and run
+   Seek independent challenge on consequential choices. Weigh proposals by the same requirements and evidence,
+   not votes. If fixes conflict, record one integration owner and a case that distinguishes them before revising.
+   Test against the required result. Before building, ask what breaks without each addition. Recommend the
+   smallest change that meets the goal and preserves existing protections.
+   Name the tradeoff. The user owns open choices on visible behavior, public names and outside commitments.
+   Before relaying reports or after settling/deferring, reconcile the record and run
    `.agents/skills/wrap-up/scripts/open-tasks --needs-user` so unrelated decisions stay in the reply
    (`persona.md` § How you speak to the user). Release launched workers via `finish` step 4 (delivery waits included);
    recheck affected workers on result arrival or hold release.
