@@ -56,7 +56,9 @@ delegated steps and recipient (root session entry); leave record and log updates
    recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a
    background wait only where that adapter gives your harness one). Collect published messages at turn start, on
    a wake and after compaction ([`reference.md`](reference.md#collect-published-reports)); missing/recovered/
-   corrected reports follow [`reference.md`](reference.md#collecting-recovering-and-correcting-reports). Done when
+   corrected reports follow [`reference.md`](reference.md#collecting-recovering-and-correcting-reports).
+   At routine session checks, request a checkpoint if the worker has reached its bound. For a `blocked`
+   report at that bound, follow [Checkpoint restart](reference.md#checkpoint-restart) instead of resume. Done when
    the report is verified against the record and recorded before advancing, or the correction's receipt is verified.
 
 ## Which harness, model and effort
@@ -100,6 +102,10 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
    source (actor, action, effect, target/stage); conditions, carry-over and outward proposals per
    [`reference.md`](reference.md#brief-writing-craft-and-verification-details). Unsettled caller-contract policy
    to its owner. Carry only this step's stops: where to wait, who can release it, on what condition and who acts next.
+   Give each worker a bound: prepare a checkpoint near 80 model turns; stop by 100 or before 250k context tokens,
+   whichever comes first (earlier for a tighter brief or window). Use available counters. Without them, name a
+   checkable slice: stop at its end or on a repeated failure without new evidence. If unfinished at the bound,
+   report `blocked` with the reason and [checkpoint evidence](reference.md#checkpoint-restart), then stop.
 5. **Evidence:** the proof this step owes before handoff. Name commands only for required gates; pick a check a
    plausible wrong solution fails (next request after a fix, existing caller for a feature). For review name the
    behavior to compare with base; for simple changes the done condition suffices.
@@ -151,4 +157,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.309 (Lead and cold reviewer brief replays, no live handoff). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-14, Codex 0.177.4 on Orca 1.4.310 (skill listing only, no live handoff). Not yet run: unrun cases in cases.md.

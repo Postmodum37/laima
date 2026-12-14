@@ -24,9 +24,15 @@ agreeing first, use Planned build.
    Run or read it yourself when it is cheap. Claim only what ran: report
    the runner's exit status and its own counts apart, since a target can exit green with no example run (or only
    skipped ones), and credit only the build or fixture steps its output shows; without counts the claim stops at
-   the target's status. If the change touches tests, fixtures, or what selects tests, inspect that delta before
-   crediting a pass; send back any out-of-scope weakening, removal, skip, or deselection even when the runner is
-   green. A gap in what the user asked for or the done condition requires goes back to the builder; any
+   the target's status. Before crediting a pass, check the change yourself. Under Git verify HEAD matches the
+   reported head and run `git diff --name-status --no-renames <base> <head>` with pinned fork and head SHAs:
+   a clean checkout can hide committed edits. Read the relevant hunks in `git diff --no-renames <base> <head>`.
+   Run `git status --short -uall`; if dirty, inspect `git diff --cached`,
+   `git diff` and untracked files separately. Distinguish pre-existing changes; a dirty run cannot prove a clean pin.
+   With or without Git, reconcile both builder lists and read the actual changes to tests (including inline tests),
+   test helpers, fixtures and what selects tests. Record the lists and verdict. Hold for missing evidence; send
+   back unauthorized changes, including weakening, removal, skip or deselection even when green.
+   A gap in what the user asked for or the done condition requires goes back to the builder; any
    other gap goes to the user named, with the test that would close it offered as new work.
    Write into the record where the change is and what the builder made for it (a branch, a worktree: the
    record's `branch` and `worktree` fields).

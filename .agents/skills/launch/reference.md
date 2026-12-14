@@ -122,6 +122,7 @@ Write their applicable safeguards and proof into the brief (item 6), for direct 
 the planner's Locked/Proposed split, builder's stop on a contradicting test and run as a user with evidence,
 investigator's alternative check, researcher's dated sources and untrusted-content rule or reviewer's exact
 pin, facts-only checks and test reading. A role path alone reaches no worker.
+For child work include [Checkpoint restart](#checkpoint-restart) and Build step 2's inspection for changes.
 Use Build's review decision for the integrated change, not a second review just for filling the builder role.
 
 Before writing it, run § Which harness, model and effort on the `lead`
@@ -243,6 +244,25 @@ Extended rules and illustrations for `SKILL.md` § The brief:
   nested files (harness adapter § Instruction files it loads), explicitly name any parent-directory instruction
   file above the repo, any local overlay (such as `CLAUDE.local.md`, especially in a worktree or detached copy
   that omits gitignored files), and any affected subfolder's `AGENTS.md`. A rule it loads anyway needs no copy.
+
+## Checkpoint restart
+
+Tell each worker what a checkpoint report needs: fresh tool output showing this interval's changes,
+proof of which brief items closed and what remains. For Git changes give base and head SHAs,
+`git status --short -uall` and `git diff --stat <base> <head>` (say when empty). For tests give the exact command,
+exit status and raw runner summary with its counts. Otherwise use the role's own evidence.
+
+1. **Verify.** Read the actual output or rerun the check. For changes apply `workflows/build.md` step 2's
+   inspection. A failing run is evidence, not a pass. Resolve missing, stale or incomparable evidence first.
+2. **Compare** with the previous verified checkpoint when present. Use each interval's paths (previous head to
+   current, both rename ends and dirty changes), not cumulative stats. If paths overlap, both sets are empty or
+   the same non-code item remains open, look for a newly passing test under the same selection or a newly
+   verified work item. With neither, pause and escalate with both results instead of restarting.
+3. **Start fresh** to avoid paying for the old transcript again. Recheck authority and budget, confirm the
+   old worker stopped writing and launch a fresh numbered brief (steps 1–6) with verified evidence and remaining
+   work. Record the replacement's ownership including repairs, workspace, pin and next action before releasing
+   the old worker under `finish` step 4. Before releasing a Lead, transfer each unreleased child and its report
+   route to the replacement. Keep the old Lead while any live child still reports to it. Preserve outstanding holds.
 
 ## Resume a closed session
 

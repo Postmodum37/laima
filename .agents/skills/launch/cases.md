@@ -72,3 +72,5 @@ Near misses, with what handles each:
   or lost receipt; automatic wake into a FreeHand turn likewise unestablished.
 - Explicit `auth: chatgpt` beside a custom base stays *(read, not run)*; it must not be live-tested with a real
   sign-in.
+- Live bounded restart with a held repair owner; a worker without counters on non-code work; two flat
+  checkpoints escalating instead of a third attempt, versus a newly passing test or verified work item.

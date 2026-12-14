@@ -58,6 +58,10 @@ with a child unreleased, unverified, or holding unintegrated work it has not nam
 - Each child's place: a writing child gets its own top-level branch or worktree cut from the brief's base, unless
   the brief says children write sequentially in one place. One folder, one writer at a time. A read-only child works
   at the pin or place the brief names, with read-only project authority.
+- Pass the brief's run bound and checkpoint instructions to each child. Check child checkpoints as the recipient;
+  replacements count against the same child budget. At its own bound the lead starts no further child and collects
+  and releases running children as at the envelope check-in. Its `blocked` report lists each child it could not
+  release, with address, place and any unintegrated work.
 - What each child brief carries, lifted from that child's role file: the work item and its done condition, the place
   and base, its authority limit, the evidence to show before reporting, any user or project rule the child's harness
   will not load itself, and its report route back to the lead. A child starts no sessions of its own unless its brief

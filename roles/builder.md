@@ -33,9 +33,12 @@ anything it made for the task (a branch, a worktree), and anything left undone o
   agent sessions", with how many, a small model, a scratch folder, and each closed after, and the report lists their
   addresses. Record checks due hours later (such as overnight or scheduled runs) as pending, with when and where each
   result appears, and report them rather than keeping the session open waiting on them.
-- A test that contradicts the work item gets reported, not passed: the builder stops, names the test and the
-  conflict, and leaves the test as it was. Agents pressed to make tests pass special-case or edit them, and the stop
-  turns that into a question the user can answer.
+- By default add regression tests only in new test code files (`test_files_added`) or strictly at the end of
+  existing test code files (`test_files_extended`). Report both lists (`none` when empty). Inline tests need
+  explicit scope even at the end of a source file. Other changes to tests, test helpers, fixtures or test
+  selection (including moves and mode changes) need explicit scope in the brief. Permission to
+  edit does not permit weakening. If a test contradicts the work item, stop, name the test and conflict for the
+  user and leave it unchanged rather than making it pass.
 - **Own the design, not just the diff.** Before editing, trace the normal caller to the module that owns the invariant
   and check the closest working precedent. Treat an approved plan's outcome, contracts, invariants and rollout
   constraints as locked, and its implementation steps as a starting hypothesis:
