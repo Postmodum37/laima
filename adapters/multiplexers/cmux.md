@@ -36,9 +36,8 @@ cmux new-split right --workspace <ws-ref> --surface <surface-ref> --command 'cd 
   (`cmux/gotchas.md` § A `--command` over 1,023 bytes is cut and left unrun).
 - An agy launch, when `local/Laima/setup.md` § Multiplexer says the user does not keep cmux's agy hooks (§ Gotchas):
   `--command 'CMUX_ANTIGRAVITY_HOOKS_DISABLED=1 agy …'`. Every agy command you run in your own terminal carries the
-  same prefix, the usage read (agy adapter § Remaining usage) included. Without the hooks cmux reports no state
-  for agy and delivers it no message (not verified): follow it by its screen, and message it with `cmux paste --surface
-  <surface-uuid> --submit '<text>'`.
+  same prefix, the usage read (agy adapter § Remaining usage) included. The prefix skips installation only.
+  Without working hooks, follow agy by its screen. For input use § Message a session.
 - A Codex launch, where the user or the project relies on Codex's review of which hooks to trust: ask first
   (`cmux/gotchas.md` § cmux's `codex` wrapper skips Codex's hook-trust review).
 - `<name>`: the project's name from `local/Laima/projects/registry.md` and `-` before `launch` step 4's name (none for
@@ -79,7 +78,7 @@ surface, `input_state` shows:
 | `agent: false`, `lifecycle: unknown`, no `state: dialog` | No agent: it exited and left its shell, or never started. Read the screen |
 | workspace not in the tree | Closed, by you or the user |
 
-An agy session reads otherwise: its trust prompt shows `agent: true`, `state: unknown`, and while it works
+With hooks, agy reads otherwise: its trust prompt shows `agent: true`, `state: unknown`, and while it works
 `state` alternates between `dialog` (with `blocks_typing: true`, nothing on screen) and `unknown`, with
 `waiting_on_human: false`. For agy, take `waiting_on_human` and the screen, not `state: dialog`, as a sign that
 it waits on a person.
@@ -111,7 +110,14 @@ question dialog moves from question to question is in its adapter § Gotchas.
 
 Choose by receiving harness. For local Codex use [its queue](../harnesses/codex.md#how-a-worker-reports-back)
 alone where reachable *(read, not run on cmux)*. Otherwise use § Message a session's guarded submit for Codex;
-an inbox entry alone will not wake it. For a recipient whose hooks wake it, give the worker this send with its UUID:
+an inbox entry alone will not wake it.
+
+For agy without a verified hook wake, flag the missing wake before launch. Give the worker `launch` item 8's
+Publish instructions and "Leave the numbered file for collection. Send nothing else." Collect it on return
+(`launch` step 7).
+
+For a recipient whose hooks wake it, give the worker this send with its surface UUID. Include agy only after
+verifying that a hook message wakes the idle session. Installed hooks alone do not establish this.
 
 ```
 The send:
@@ -152,12 +158,19 @@ the visible screen. Name the surface, not only the workspace; for a Codex sessio
 ## Message a session
 
 Use the live recipient's exact surface UUID, not a workspace title or ref (those can select its first agent).
+Never follow an uncertain send with another route. For a recipient with working wake hooks,
 `cmux agent message <surface-uuid> '<text>'` hands the text to the agent's hooks and types nothing (single quotes keep
 your shell off its backticks and `$`; with `-` in place of the text it reads stdin), so a draft at its prompt is safe. A
 long report travels as a file path (`cmux/gotchas.md` § A message over about 3.5 KB given as an argument is lost).
 For a local Codex use the queue in § How you learn a session finished. If that route is unavailable **before sending**,
 at its verified main prompt use `cmux paste --surface <surface-uuid> --submit '<text>'` alone. Respect a draft/dialog
-refusal; no `--force`. Never follow an ambiguous enqueue with a paste.
+refusal; no `--force`.
+
+For direct input to hookless agy, draft protection and delivery are unverified. Only in a task-owned terminal
+with no concurrent human input, run `cmux read-screen --surface <surface-uuid>` immediately before pasting.
+Confirm the assigned agy session at an idle, empty main prompt. On a draft, busy prompt, picker, dialog, shell,
+wrong recipient or any doubt, leave it untouched. Otherwise use `cmux paste --surface <surface-uuid> --submit '<text>'`
+once. Stop on refusal or uncertainty. Never force input or clear a draft.
 
 `cmux agent inbox --surface <target> --json` shows each message `queued`, `delivered`, `read` or `failed`, those you
 sent as well as those you got (yours to read have your surface as `recipient_surface_id`); `delivered` is not proof that

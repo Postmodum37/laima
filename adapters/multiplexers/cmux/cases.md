@@ -24,3 +24,14 @@ Near misses, with what handles each:
   her task sessions follow them.
 - (A worker in a cmux terminal whose brief ends with the report's `cmux agent message`) "Send your report now." →
   the brief's report block, which holds the exact command.
+
+## Not yet run
+
+- Live hookless agy: leave drafts and dialogs untouched; verify an exclusive idle prompt before direct input.
+- A relaunch of the app.
+- Permission and plan dialogs.
+- Hibernate and wake.
+- Messages turned off.
+- A headless or cloud agent.
+- The description's exclusion of Laima's task sessions.
+- The `wait-for` token with `&&`.

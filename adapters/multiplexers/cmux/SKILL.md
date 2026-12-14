@@ -88,9 +88,9 @@ to a session, and again after. Done when you can say what the session shows now.
 
 No cmux command blocks until an agent's turn ends. Use these, in this order:
 
-1. **The session's own report.** Its brief tells it to run `cmux agent message <your-surface-uuid> - < <file>`
-   when it is done or blocked. Only this says the task is finished. The rest report the state of a turn:
-   `idle` and `Stop` mean a turn ended, and whether the work is done is in the report or on the screen.
+1. **The session's own report.** If your hooks deliver messages, brief it to run
+   `cmux agent message <your-surface-uuid> - < <file>` when done or blocked. Only the report establishes task
+   completion. `idle` and `Stop` mean a turn ended.
 2. **One surface, now**: `cmux rpc surface.input_state '{"surface_id":"<surface-uuid>"}'` returns `agent`,
    `lifecycle` (`running`, `idle`, `needsInput`, `unknown`), `waiting_on_human` and `state` (`empty`, `draft`,
    `dialog`) (`gotchas.md` § `waiting_on_human` can stay set after a dialog is answered).
@@ -124,8 +124,8 @@ cmux agent message --reply-to <message-id> "Done: 3 findings, in <file>."
 cmux agent inbox --surface <target> --json                       # its messages, sent and received
 ```
 
-- cmux hands the message to the recipient's hooks and types nothing into its terminal, so a draft there is
-  safe. Reach an agent this way, and keep `send` for terminals you started.
+- Use this route when the recipient's hooks deliver messages. It types nothing into the terminal, so a draft
+  there is safe. Keep `send` for terminals you started. Never paste after uncertain delivery.
 - A workspace title or ref reaches one agent: in a workspace with an agent in a split as well, it goes to the
   first one. Address an agent in a split by its surface UUID.
 - When it is read depends on the agent: `gotchas.md` § A busy Claude Code sees a message between tool calls or at
@@ -147,7 +147,9 @@ For a shell or program you started, and for a dialog that is yours to answer.
 - In `cmux send --surface <s> "npm test\n"` every `\n` presses Enter, so multi-line text typed at an agent is
   submitted line by line. Paste it: `cmux paste --surface <s> --submit "<text>"`, or pipe it in on stdin
   (`gotchas.md` § `--paste` and `--force` go before the text).
-- At an agent's prompt, `send` and `paste` write nothing and exit 1 when it holds a draft or a dialog is open;
+- Hookless agy's delivery and draft protection are unverified. Only submit to an exclusive terminal whose
+  screen you just checked for the intended agent's empty, idle main prompt with no dialog or picker.
+- For agents with working hooks, `send` and `paste` write nothing and exit 1 on a draft or dialog.
   `send-key` exits 1 only for a dialog. The error names the cause. A refusal means a person is at that prompt:
   read the screen. `--force` writes anyway and would answer in the user's place, so keep it for a dialog that
   is yours. A harness trust prompt is not guarded, since cmux sees no agent yet, nor is a plain shell
@@ -195,4 +197,4 @@ or a close that answered with an error, read `gotchas.md` § `overloaded` never 
   `cmux agent hibernate` refuses an agent whose prompt has been typed into and cleared, with
   `unconfirmed_input`.
 
-Verified: 2026-11-21, Claude Code 2.1.330 and Codex 0.171.0 on cmux 0.65.2. Not yet run: a relaunch of the app; permission and plan dialogs; hibernate and wake; messages turned off; a headless or cloud agent; the description's exclusion of Laima's task sessions; the `wait-for` token with `&&`.
+Verified: 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (handoff replays); 2026-11-21, Claude Code 2.1.330 and Codex 0.171.0 on cmux 0.65.2. Not yet run: unrun cases in cases.md.
