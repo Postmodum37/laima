@@ -99,6 +99,8 @@ Under cmux with cmux's agy hooks off, prefix `CMUX_ANTIGRAVITY_HOOKS_DISABLED=1`
 
 ## Gotchas
 
+- `/compact <focus>` steers the summary and runs the next turn; bare `/compact` stops after summarizing.
+  `/btw` keeps lookups out of history; `/context` shows token load (see § Instruction files it loads). *(read, not run)*
 - **Trust prompt (`Do you trust the contents of this project?`):** opens in any folder absent from `trustedWorkspaces`
   in `~/.gemini/antigravity-cli/settings.json` (even in bypass mode; trusted ancestors do not count). `Yes, I trust
   this folder` is selected first, then `No, exit`; answering yes adds the folder permanently. Because `-i` runs behind

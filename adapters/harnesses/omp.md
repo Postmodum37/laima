@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.6.0
+Version checked: OMP (oh-my-pi) 19.6.1
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -131,6 +131,8 @@ ones included *(read, not run)*.
 
 ## Gotchas
 
+- `soft` ignores in-chat format requests; `handoff` uses the live prompt. `shake`/`snapcompact` make no LLM call.
+  Code tracks file reads/edits across compactions. `idle-gate` runs warm-prefix methods before expiry. *(read, not run)*
 - **One invalid provider block disables every custom provider.** A failed `models.yml` validation (for example
   `Provider <name>: baseUrl is required`) drops the whole file. After a config edit, check the error output and that
   the exact model is listed. `omp models` can query the provider's server when its catalog is not cached.
