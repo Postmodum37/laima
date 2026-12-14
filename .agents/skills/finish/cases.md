@@ -52,3 +52,5 @@ Near misses, with what handles each:
 - Standing user grant covering a merge and release versus an excluded effect.
 - Replacement head after cold review: authorized fresh review and checks, permitted diff credit, review round
   limit and another push before merge. Contrast a Review task requiring the user's word for a new review.
+- Live interruption after a commentary-only result: confirm the sent final on return before release, and open the
+  linked report after task cleanup and record rotation.

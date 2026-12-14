@@ -148,6 +148,9 @@ app-server` is experimental: if empty, ask the user.
 
 Codex reports status only inside a turn, so read the screen once after launch and whenever `done`/`idle` has no report.
 
+- **Result delivery.** Commentary can fold. Include outstanding results in your final answer even if the topic
+  changes. For `finish` step 4, match each to a final answer you sent, not a progress update, worker message or
+  queued copy. If interrupted, carry missing results into the next final answer. Follow Question picker for open asks.
 - **Question picker.** The async picker lives only for the current turn and drops unanswered questions on turn end or
   incoming messages. Reverse `persona.md`'s order: write the ask to the record, open the picker, then run independent
   work in the same turn with commentary updates (not a final answer). When independent work runs out (or there is none)

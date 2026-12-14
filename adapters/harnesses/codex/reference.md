@@ -92,8 +92,8 @@ over the last 30 days:
   `tui/src/chatwidget/input_submission.rs`).
 - An answer given in the picker arrives as `<send_user_message_question_reply>` with the question and choice.
 - Because the picker lasts only as long as the turn it opens in, write the ask into the record, open the picker, then
-  do independent work in the same turn, reporting progress and other results as commentary (a final answer sent only
-  to deliver another result closes the picker before the user can use it). Any wait for the answer is yours to choose
+  do independent work in the same turn. Report progress in commentary. Include results when the turn ends
+  (adapter § Gotchas, Result delivery); ending early to deliver them closes the picker. Any wait is yours to choose
   and bound; `clock.sleep` ends early on new input. End the turn once that work finishes (or sooner if the user asks
   to stop).
 - The synchronous `request_user_input` resolves itself with no answer after a countdown in Default mode *(read, not

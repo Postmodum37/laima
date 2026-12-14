@@ -52,10 +52,14 @@ others or a release; the task stays open until you return here.
    and the wording that would have settled it (the brief goes with the task folder in step 5). Done when the record
    stands on its own without transcripts or workspace, each brief has been checked against its reports, and no
    deliverable remains in the task folder.
-4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts; give the user a
-   usable synthesis before closing a final result or decision, or preserve and hand an intermediate result to the
-   verified next owner. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until
-   recovered or replaced by a verified durable source.
+4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts. Hand internal
+   results to the verified next owner. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold
+   handoff until recovered or replaced by a verified durable source.
+   - For each result or decision owed to the user, check that a reply you already sent covers that finding or
+     revision (Codex: harness adapter § Gotchas, Result delivery). Until then, record pending delivery and the report
+     reference on the Timeline, keep the task open and hold the worker if present. Include the synthesis in your
+     next reply and recheck on the next turn or return. A duplicate wake doesn't settle or repeat delivery.
+     Before linking a report, save it where task cleanup and record rotation won't break the link.
    - Check the active step and role lifetime first. Keep the planner through plan approval and the builder
      through review and repairs, including a Lead filling either role. Record the hold. Before releasing a
      repair owner, save its session id, workspace, pin and next action for `launch` § Resume a closed session
@@ -121,4 +125,4 @@ others or a release; the task stays open until you return here.
    (it would hit the core repo) and say the vault has no history.
 8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
 
-Verified: 2026-12-13, agy 1.5.30 Gemini 4 Neon medium on Orca 1.4.309 (builder hold and Lead merge replays, no live delivery). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (sent-reply and stable-link replays). Not yet run: unrun cases in cases.md.
