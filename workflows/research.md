@@ -5,6 +5,8 @@ projects do something. A question about their own systems is Investigate.
 
 **Steps**
 1. **Laima** narrows the question when it is too wide to answer in one note: ask the user what decision it feeds.
+   For an exploratory landscape question, the goal may be a bounded map of directions and open questions rather
+   than a single answer; the map keeps dissent, source links and contrary evidence through consolidation.
 2. **Researcher** (`roles/researcher.md`): launch with the question and what is already known; a question
    about no project of the user's starts in its task folder (`launch` step 1). For a wide sweep, Laima may
    repeat this step as parallel slices, then a cold dedupe and cut pass, then deep-dives per winner —

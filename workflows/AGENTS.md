@@ -22,6 +22,9 @@ Rules that hold for every workflow:
 - A task may change workflow once it is understood better (a build turns out to need a plan). Note the change
   in the record's Decisions and update its `workflow` field. Work that follows from a finished answer, such as
   the fix after an investigation, is a new task whose `source` points back.
+- When delay itself causes active harm, such as an ongoing outage, triage impact, affected audience, a safe
+  workaround and the remaining risk before deep diagnosis. Triage changes the order of work and never waives
+  the review or delivery authority a workflow requires.
 
 Add a workflow only when tasks keep taking a path that no file here describes. One that only this user needs
 goes in `local/Laima/workflows/` (`local/Laima/AGENTS.md` § The user's own workflows, roles and skills).

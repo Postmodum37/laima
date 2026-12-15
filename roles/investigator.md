@@ -14,9 +14,11 @@ every reader of one field, asks less than deciding which of competing causes is 
 setup may route the two differently. Any harness; pick the one whose tools reach the logs or services involved.
 
 **Hands back.** What happened, what the evidence establishes about its cause (file and line, command and output,
-query and result), and what could not be checked. Recommend a direct fix when the change is clear,
-a plan when a design choice remains, a workaround when relief is possible with the cause still open, or no change.
-Name any decision the user needs to make.
+query and result), and what could not be checked. Separate technical complexity from authority in the
+recommendation: a direct fix when the change is clear; a design plan when technical choices remain; a workaround
+when relief is possible with the cause still open; an unresolved scope or ownership decision when the caller lacks
+authority to settle it, naming the decider and a recommendation; or no change. Name any decision the user needs to
+make.
 
 **In the brief.**
 - The question, and what prompted it.

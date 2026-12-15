@@ -5,6 +5,9 @@ takes real digging. Nothing is changed. A question about the outside world is Re
 
 **Steps**
 1. **Investigator** (`roles/investigator.md`): launch with the question, what is known, and where to look.
+   When delay itself causes active harm, such as an ongoing outage, the brief asks for triage before deep
+   diagnosis: impact, affected audience, a safe workaround and the remaining risk. Triage changes the order of
+   work and never waives review or delivery authority.
    For causal work with plausible alternatives, name in the brief the decision, the distinguishing check the
    investigator role calls for, and the result that would change it. An ordinary inventory needs no invented
    hypothesis.
