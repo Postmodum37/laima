@@ -134,7 +134,8 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
    Pane checks only for a terminal-identified recipient. Statuses in the tag: `done` (finished, evidence
    pointed to in the head), `done_with_concerns` (finished; every concern named in the head), `needs_context`
    (the brief lacks something needed to stay in scope: ask, do not extend scope), `blocked` (cannot proceed)
-   and `question` (needs a decision). Handle each so: `done`: verify the head's pointers, record, advance.
+   and `question` (needs a user decision; a missing scope or context answer is `needs_context`, even when your
+   harness offers a question dialog). Handle each so: `done`: verify the head's pointers, record, advance.
    `done_with_concerns`: verify or act on each concern in the head before treating the step as done.
    `needs_context`: supply the missing context or amend the brief, then resume or rebrief; never let the
    worker infer past its scope. `blocked`: resolve, replace or escalate (see
