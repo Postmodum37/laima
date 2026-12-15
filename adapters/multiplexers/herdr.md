@@ -17,7 +17,7 @@ See § Gotchas for shared Herdr pitfalls. Use `herdr/SKILL.md` for work outside 
 | Read a session | native | `hc read <address> --lines 0` (screen), `--lines 20` (background check), `--lines 200` (history) (§ Read a session) |
 | Send a message | native | `hc send <address> '<text>'`; long content as a file path (§ Message a session) |
 | Blocked detection | native | `status: blocked` in `hc ls --json`; `.status.state`/`kind`/`msg` in `hc get --json`; `hc send` exits 9 while blocked (§ Waiting on the user) |
-| Wait/notify | native | Reporting worker: end your turn with the recipient route armed (§ How you learn a session finished) — Codex numbered-file queue, Claude Code/agy published file with armed background watcher (`launch` reference § Wake on a published message), another harness in an exclusive task terminal via § Message a session; child wake `hc wait --children` returns child results and sender together (`herdr/reference.md` § Waiting and wakeups); the `hc events` stream carries status events but no message, output text or receipt, so never wait on it for a report; non-reporting session: `herdr/scripts/turn-wait` in the background (§ How you learn a session finished); automatic notes reach a parent on a child's block, error or exit with unseen news, never for `done`; one wait per expected worker, timed checks only as the declared fallback with the budget stated in the record before the first timed check (`launch` step 7) |
+| Wait/notify | native | Reporting worker: end your turn with the recipient route armed (§ How you learn a session finished) — Codex numbered-file queue, Claude Code/agy published file with armed background watcher in the recipient — arm `adapters/multiplexers/rex/scripts/worker-wait` 'herdr:<terminal>' 'receipt=<path>' ... in the recipient's background wait, one wait covering each expected sender and rearmed on wake (`launch` reference § Wake on a published message for when to arm it), another harness in an exclusive task terminal via § Message a session; child wake `hc wait --children` returns child results and sender together (`herdr/reference.md` § Waiting and wakeups); the `hc events` stream carries status events but no message, output text or receipt, so never wait on it for a report; non-reporting session: `herdr/scripts/turn-wait` in the background (§ How you learn a session finished); automatic notes reach a parent on a child's block, error or exit with unseen news, never for `done`; one wait per expected worker, timed checks only as the declared fallback with the budget stated in the record before the first timed check (`launch` step 7) |
 
 ## Start a task session
 
@@ -158,7 +158,10 @@ Choose `launch` item 8's preparation and delivery for the receiving harness:
   per-terminal launch mode.
 - Claude Code or agy: publish;
   [arm the recipient's wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message) for reports,
-  peer questions and replies. The sender publishes the numbered file only; no `hc send` or child note.
+  peer questions and replies. In the recipient's background wait run
+  `adapters/multiplexers/rex/scripts/worker-wait` 'herdr:<terminal>' 'receipt=<path>' ... — the
+  recipient's own `herdr:` label and the receipt path both sides share — one wait covering each
+  expected sender, rearmed on wake. The sender publishes the numbered file only; no `hc send` or child note.
 - For another harness in a task-owned terminal with no concurrent human input, use § Message a session with the
   final file's contents. If neither a waking route nor an exclusive input is available, surface that before launch.
 

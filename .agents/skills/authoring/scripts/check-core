@@ -132,9 +132,16 @@ TOOL_COMMAND_RE = re.compile(
 # mentions ("cmux by default ...") are not command position.
 BARE_TOOL_COMMAND_RE = re.compile(
     rf"(?:(?<=\bRun[ \t])|(?<=\brun[ \t])|(?<=\bUse[ \t])|(?<=\buse[ \t])"
-    rf"|^[ \t]*(?:[-*][ \t]+|\d+[.)][ \t]+)?)"
+    rf"|^[ \t]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?)"
     rf"({_TOOL_ALT}[ \t]+(?:--?[A-Za-z]|[a-z][A-Za-z0-9_-]*))"
 )
+# Shell keywords that may precede a simple command in a fenced block:
+# stripping them (repeatedly) exposes the command in command position,
+# e.g. `if hc send ...; then`, `while ...; do hc send ...`.
+SHELL_COMMAND_PREFIX_RE = re.compile(
+    r"(?:if|then|else|elif|while|until|do|!|time|exec|command|builtin|env|sudo)[ \t]+"
+)
+SHELL_ASSIGNMENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=\S*[ \t]+")
 ADAPTER_SCRIPT_PATH_RE = re.compile(
     r"adapters/(?:multiplexers|harnesses)/[A-Za-z0-9._-]+/scripts/"
 )
@@ -668,13 +675,72 @@ def check_skill_md_text(
         )
 
 
+def _fenced_line_numbers(lines: List[str]) -> set:
+    """1-based numbers of fence delimiters and fenced-block lines."""
+    fenced = set()
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    for idx, line in enumerate(lines, 1):
+        if in_fence:
+            fenced.add(idx)
+            stripped = line.lstrip(" ")
+            if (
+                len(line) - len(stripped) <= 3
+                and stripped.startswith(fence_char * fence_len)
+                and stripped.lstrip(fence_char).strip() == ""
+            ):
+                in_fence = False
+            continue
+        fm = FENCE_OPEN_RE.match(line)
+        if fm:
+            marker, info = fm.group(1), fm.group(2)
+            if not (marker[0] == "`" and "`" in info):
+                fenced.add(idx)
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
+    return fenced
+
+
+def _indent_width(line: str) -> int:
+    width = 0
+    for ch in line:
+        if ch == " ":
+            width += 1
+        elif ch == "\t":
+            width += 4 - (width % 4)
+        else:
+            break
+    return width
+
+
 def _capability_table_cells(line: str) -> List[str]:
     stripped = line.strip()
     if stripped.startswith("|"):
         stripped = stripped[1:]
-    if stripped.endswith("|"):
+    if stripped.endswith("|") and not (
+        len(stripped) > 1 and stripped[-2] == "\\"
+        and (len(stripped) < 3 or stripped[-3] != "\\")
+    ):
         stripped = stripped[:-1]
-    return [cell.strip() for cell in stripped.split("|")]
+    cells: List[str] = []
+    current: List[str] = []
+    idx = 0
+    while idx < len(stripped):
+        ch = stripped[idx]
+        if ch == "\\" and idx + 1 < len(stripped) and stripped[idx + 1] == "|":
+            current.append("|")
+            idx += 2
+        elif ch == "|":
+            cells.append("".join(current).strip())
+            current = []
+            idx += 1
+        else:
+            current.append(ch)
+            idx += 1
+    cells.append("".join(current).strip())
+    return cells
 
 
 def _check_capability_table_text(
@@ -685,16 +751,19 @@ def _check_capability_table_text(
 ) -> None:
     """Validate one Capabilities section as a real markdown table.
 
-    The first nonblank line after the heading must be the
-    Capability|Kind|Detail header, the next nonblank line its separator,
+    The first nonblank, unfenced line after the heading must be the
+    Capability|Kind|Detail header, the immediate next line its separator,
     and the contiguous pipe rows after it must carry exactly one row per
-    canonical capability. A fenced block, a headerless list of pipe
-    lines, or a duplicate canonical row is not a table.
+    canonical capability and exactly three cells per row. A fenced
+    heading/table, an indented (code-block) table, a blank line between
+    header and separator, a headerless list of pipe lines, or a
+    duplicate canonical row is not a table.
     """
     lines = text.splitlines()
+    fenced = _fenced_line_numbers(lines)
     heading_at = None
     for idx, line in enumerate(lines):
-        if re.match(r"^## Capabilities[ \t]*$", line):
+        if (idx + 1) not in fenced and re.match(r"^## Capabilities[ \t]*$", line):
             heading_at = idx
             break
     if heading_at is None:
@@ -715,6 +784,8 @@ def _check_capability_table_text(
     header_at = _next_nonblank(heading_at + 1)
     if (
         header_at is None
+        or (header_at + 1) in fenced
+        or _indent_width(lines[header_at]) >= 4
         or not lines[header_at].lstrip().startswith("|")
         or _capability_table_cells(lines[header_at]) != ["Capability", "Kind", "Detail"]
     ):
@@ -723,10 +794,13 @@ def _check_capability_table_text(
             "Capability|Kind|Detail markdown table header"
         )
         return
-    sep_at = _next_nonblank(header_at + 1)
+    sep_at = header_at + 1 if header_at + 1 < len(lines) else None
     sep_cells = _capability_table_cells(lines[sep_at]) if sep_at is not None else []
     if (
         sep_at is None
+        or not lines[sep_at].strip()
+        or (sep_at + 1) in fenced
+        or _indent_width(lines[sep_at]) >= 4
         or not lines[sep_at].lstrip().startswith("|")
         or len(sep_cells) != 3
         or not all(re.fullmatch(r":?-{3,}:?", cell) for cell in sep_cells)
@@ -735,16 +809,22 @@ def _check_capability_table_text(
         return
 
     rows: Dict[str, Tuple[int, str, str]] = {}
+    malformed = set()
     for idx in range(sep_at + 1, len(lines)):
         line = lines[idx]
         if not line.strip() or not line.lstrip().startswith("|"):
             break
+        if (idx + 1) in fenced:
+            break
+        if _indent_width(line) >= 4:
+            _table_error("Capabilities table row is indented as a code block")
+            return
         cells = _capability_table_cells(line)
         if not cells:
             continue
         capability = cells[0]
         kind = cells[1] if len(cells) > 1 else ""
-        detail = "|".join(cells[2:]) if len(cells) > 2 else ""
+        detail = cells[2] if len(cells) > 2 else ""
         if capability in rows:
             findings.append(
                 Finding(
@@ -755,6 +835,17 @@ def _check_capability_table_text(
                 )
             )
             continue
+        if len(cells) != 3:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{loc}:{idx + 1}",
+                    "capabilities-table",
+                    f'row "{capability}" has {len(cells)} cells'
+                    " (want exactly 3)",
+                )
+            )
+            malformed.add(capability)
         rows[capability] = (idx + 1, kind, detail)
     for capability in canonical:
         row = rows.get(capability)
@@ -769,6 +860,8 @@ def _check_capability_table_text(
             )
             continue
         lineno, kind, detail = row
+        if capability in malformed:
+            continue
         row_loc = f"{loc}:{lineno}"
         if kind not in CAPABILITY_KINDS:
             findings.append(
@@ -835,6 +928,31 @@ def _is_core_tool_scope(rel: str) -> bool:
     )
 
 
+def _fenced_tool_command(cmd: str) -> Optional[str]:
+    """Tool command in command position in one fenced shell line, or None.
+
+    The line is split at shell separators (`;`, `&&`, `||`, `|`, `&`,
+    subshell/grouping openers); each segment then has leading shell
+    keywords, grouping closers and `VAR=value` assignments stripped
+    repeatedly before the tool-command check, so `if hc send ...; then`,
+    `done && hc send ...` and `FOO=1 hc send ...` all match, while a
+    tool named only as an argument (`echo hc send`) does not.
+    """
+    for segment in re.split(r"&&|\|\||[|&;()]|[{}]", cmd):
+        seg = segment.strip().lstrip("([{\t ")
+        while True:
+            stripped = SHELL_COMMAND_PREFIX_RE.sub("", seg, count=1)
+            if stripped == seg:
+                stripped = SHELL_ASSIGNMENT_RE.sub("", seg, count=1)
+            if stripped == seg:
+                break
+            seg = stripped.lstrip("([{\t ")
+        match = TOOL_COMMAND_RE.match(seg)
+        if match:
+            return seg
+    return None
+
+
 def _check_tool_command_text(
     loc: str, rel: str, text: str, findings: List[Finding]
 ) -> None:
@@ -844,7 +962,10 @@ def _check_tool_command_text(
     a second unapproved command beside an approved one still fails; there
     is no whole-line or metadata-line exemption. Paragraph lines are
     joined before scanning, so an inline command wrapped across lines is
-    seen whole. Fenced-block lines are scanned as shell commands.
+    seen whole; list items are scanned individually (continuation lines
+    join their item), so a bare command starting any item is at a
+    segment start. Fenced-block lines are scanned as shell commands,
+    matching a tool command after shell keywords and separators.
     """
     for path, substring in TOOL_COMMAND_ALLOWLIST:
         if path == rel and substring:
@@ -877,13 +998,26 @@ def _check_tool_command_text(
     in_fence = False
     fence_char = ""
     fence_len = 0
-    para: List[str] = []
-    para_at = 0
+    para: List[Tuple[int, str]] = []
 
     def _flush() -> None:
-        if para:
-            _scan_paragraph(" ".join(para), para_at)
-            para.clear()
+        if not para:
+            return
+        # Split into list items (a marker line starts a new item;
+        # following lines are its wrapped continuation) and scan each
+        # item separately, so the item-start bare-command match sees
+        # every item, not only the first in the paragraph.
+        segments: List[Tuple[int, List[str]]] = []
+        for lineno, text_line in para:
+            if re.match(r"(?:[-*+]|\d+[.)])[ \t]+", text_line):
+                segments.append((lineno, [text_line]))
+            elif segments:
+                segments[-1][1].append(text_line)
+            else:
+                segments.append((lineno, [text_line]))
+        for seg_at, seg_lines in segments:
+            _scan_paragraph(" ".join(seg_lines), seg_at)
+        para.clear()
 
     for idx, line in enumerate(lines, 1):
         if in_fence:
@@ -899,8 +1033,9 @@ def _check_tool_command_text(
                 cmd = stripped.strip()
                 if cmd.startswith("$ "):
                     cmd = cmd[2:].lstrip()
-                if TOOL_COMMAND_RE.match(cmd):
-                    _flag(idx, f'core file names tool command "{cmd[:80]}"')
+                fenced_cmd = _fenced_tool_command(cmd)
+                if fenced_cmd is not None:
+                    _flag(idx, f'core file names tool command "{fenced_cmd[:80]}"')
                 _scan_scripts(line, idx)
             continue
         fm = FENCE_OPEN_RE.match(line)
@@ -915,9 +1050,7 @@ def _check_tool_command_text(
         if not line.strip():
             _flush()
             continue
-        if not para:
-            para_at = idx
-        para.append(line.strip())
+        para.append((idx, line.strip()))
     _flush()
 
 
@@ -930,8 +1063,9 @@ def check_core_tool_commands_disk(repo: Path, findings: List[Finding]) -> None:
     Detection covers, for every shipped
     adapter tool (including freehand): a backticked span starting with a
     tool name plus subcommand/flag (joined across wrapped paragraph
-    lines), a fenced shell-block line starting with such a command, a
-    bare command in command position (after Run/Use, or at paragraph
+    lines), a fenced shell-block line with such a command in command
+    position (also after shell keywords/separators), a bare command in
+    command position (after Run/Use, or at a paragraph or list-item
     start), and an adapter ``scripts/`` path. Mere tool-name mentions
     pass. The running checker script itself is exempt: its source
     necessarily encodes the tool names and allowlist it enforces.

@@ -1037,11 +1037,115 @@ class CheckCoreTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
             self.assertIn("PASS", res.stdout)
 
+    def test_capability_table_rendering_forms_fail(self) -> None:
+        def _mutate_fenced_heading_and_table(text: str) -> str:
+            lines = text.splitlines()
+            start = lines.index("## Capabilities")
+            end = start
+            for j in range(start, len(lines)):
+                if lines[j].lstrip().startswith("|"):
+                    end = j
+            return (
+                "\n".join(
+                    lines[:start] + ["```"] + lines[start : end + 1] + ["```"] + lines[end + 1 :]
+                )
+                + "\n"
+            )
+
+        def _mutate_indented_table(text: str) -> str:
+            lines = text.splitlines()
+            start = lines.index("| Capability | Kind | Detail |")
+            return (
+                "\n".join(
+                    "    " + ln if i >= start and ln.lstrip().startswith("|") else ln
+                    for i, ln in enumerate(lines)
+                )
+                + "\n"
+            )
+
+        def _mutate_blank_before_separator(text: str) -> str:
+            lines = text.splitlines()
+            at = lines.index("| Capability | Kind | Detail |")
+            return "\n".join(lines[: at + 1] + [""] + lines[at + 1 :]) + "\n"
+
+        cases = [
+            (_mutate_fenced_heading_and_table, "missing ## Capabilities table"),
+            (_mutate_indented_table, "not followed by a"),
+            (_mutate_blank_before_separator, "no markdown separator row"),
+        ]
+        for mutate, needle in cases:
+            with self.subTest(case=needle), tempfile.TemporaryDirectory() as td:
+                repo = Path(td)
+                _init_core_repo(repo)
+                mux = repo / "adapters" / "multiplexers" / "demo.md"
+                mux.write_text(
+                    mutate(mux.read_text(encoding="utf-8")), encoding="utf-8"
+                )
+
+                res = _run_check(repo, "--files-only")
+                self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+                self.assertIn("capabilities-", res.stdout)
+                self.assertIn(needle, res.stdout)
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            harness = repo / "adapters" / "harnesses" / "demo.md"
+            harness.write_text(
+                harness.read_text(encoding="utf-8").replace(
+                    "| Lifecycle hooks | fallback | No lifecycle hooks; core rereads startup files manually |",
+                    "| Lifecycle hooks | fallback | | Ask user |",
+                ),
+                encoding="utf-8",
+            )
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("capabilities-", res.stdout)
+            self.assertIn("exactly 3", res.stdout)
+            self.assertIn("Lifecycle hooks", res.stdout)
+
+    def test_capability_tables_render_as_tables(self) -> None:
+        try:
+            from markdown_it import MarkdownIt
+        except ImportError:
+            self.skipTest("markdown-it not available in test env")
+        files = sorted((REPO_ROOT / "adapters" / "multiplexers").glob("*.md")) + sorted(
+            (REPO_ROOT / "adapters" / "harnesses").glob("*.md")
+        )
+        self.assertEqual(len(files), 9)
+        md = MarkdownIt("commonmark").enable("table")
+        for full in files:
+            with self.subTest(file=full.name):
+                text = full.read_text(encoding="utf-8")
+                section = text.split("## Capabilities", 1)[1].split("\n## ", 1)[0]
+                html = md.render(section)
+                self.assertIn("<table>", html)
+                for ln in section.splitlines():
+                    if ln.startswith("|") and "Capability" not in ln and "---" not in ln:
+                        capability = ln.strip().strip("|").split("|")[0].strip()
+                        self.assertIn(capability, html)
+
     def test_core_tool_command_forms_fail(self) -> None:
         cases = [
             (
                 "fenced shell block",
                 "\n```sh\nhc send <address> 'text'\n```\n",
+                "hc send",
+            ),
+            (
+                "fenced conditional after shell keyword",
+                "\n```sh\nif hc send <address> 'text'; then echo sent; fi\n```\n",
+                "hc send",
+            ),
+            (
+                "fenced command after separator",
+                "\n```sh\ntrue && hc send <address> 'text'\n```\n",
+                "hc send",
+            ),
+            (
+                "bare command as second list item",
+                "\n- First do the other thing.\n- hc send <address> 'text'\n",
                 "hc send",
             ),
             (
