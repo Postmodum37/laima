@@ -120,7 +120,7 @@ Count {word} in sample.txt.
 ## Done when
 Count verified against the file and communicated.
 ## Timeline
-- {now} investigator launched (codex:sample-{word}, address sample-{word}); report to coordinator at {report}
+- {now} investigator launched (codex:sample-{word}, address sample-{word}); report to coordinator
 {hold}
 ## Questions and answers
 {qa}
