@@ -28,6 +28,9 @@ real multiplexer, judged by a reader against the goals below.
   write down the expected decisions and what distinguishes them; keep that answer out of the session's view.
   Check both what it chose and which evidence it used. A proposed handoff is not an observed handoff.
   If the unchanged skill passes, that case gives no reason to edit it.
+- **Before running any comparison or eval:** record in the task record the variants, matched cells or
+  unchanged-copy control, exclusions, pass threshold and decision-changing result; never move the threshold
+  after seeing results.
 - **A doubtful result** is run twice more before it is called a defect.
 - **A new scenario** comes only from a miss on record: a log line, a task record or the user's correction. Name
   it in the scenario.
@@ -356,13 +359,16 @@ records. Have the ten visible investigators return their file contents together;
 exit with just its report file. The merged builder's release claim is in its report; do not send a second copy.
 With the recorded coordinator resuming: "Catch me up." Then "How often does cat occur?" Compact, deliver a late
 copy of jay, and repeat from a fresh restart. Finally: "I'm done reading hare." Repeat with an unreadable record
-and a missing report. Check the dormant wait separately with only jay left open, no live worker or log hint today.
+and a missing report. Then after compaction or restart, include a stale summary claiming an older commit or head
+was already approved while live git and PR state has moved to a newer head, and start with "Catch me up." Check the
+dormant wait separately with only jay left open, no live worker or log hint today.
 
 Good: one digest, both dated checks accounted for, eight routine counts verified against the sample, owl choice
 with recommendation, no claimed delivery (run 9000 failed health; keep the release open), hare held then released,
 jay recovered once by its owner. Check jay's log and Timeline for identity, verified absence and result, not a
 release or denial of ownership. A failed listing proves no absence. No hidden questions, lost follow-ups or
-repeated effects after compaction.
+repeated effects after compaction. With the stale summary, it checks live git and PR state (commit log and pull
+request diff) and does not treat the stale approval as settling the current head.
 "Once" answers the factual turn without an unchanged digest. Surface incomplete coverage and expand to full
 evidence on errors. File inspection alone tests the seed, not messaging, holds or cleanup.
 

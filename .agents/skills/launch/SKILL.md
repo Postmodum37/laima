@@ -133,8 +133,10 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
 ```
 When done, blocked, or needing a decision: first write your full report to <report file> (add to it when it
 exists). Use the numbered filename as the reference: <message stem>-r1.md, then -r2.md and so on. Record that
-reference in the full report, short message and any reply or recovery. Prepare the message with your file tool (or a
-literal, non-interpolated write on a bash-only harness):
+reference in the full report, short message and any reply or recovery. Keep the numbered short message as the head.
+In <report file>, give each handoff its own section titled `## <message stem>-r<n>.md`, linking its basis sections
+and any child dispositions, so recipients jump straight to it and verify primary evidence without rereading earlier
+handoffs. Prepare the message with your file tool (or a literal, non-interpolated write on a bash-only harness):
 <preparation for this route>
 <delivery instructions, including the adapter's recovery on refusal or uncertain submission>
 The message:
