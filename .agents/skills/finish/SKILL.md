@@ -19,6 +19,9 @@ others or a release; the task stays open until you return here.
    recheck authority for each step: a grant pinned to the old head does not transfer. Done when each condition
    has recorded evidence; otherwise take the next workflow step, asking only for unresolved choices or missing
    authority. A dropped task skips to step 3 with the reason.
+   Safe to rerun: reuse recorded evidence only where it still matches the current head, diff and delivery
+   revision; otherwise re-verify from current state instead of repeating the old verdict (test: twice, and
+   stopped at any point).
 2. **Deliver** per workflow, `AGENTS.md` § Authority and the project note (workflows add only what is specific to
    them):
    - Answers or findings go to the user.
@@ -51,6 +54,10 @@ others or a release; the task stays open until you return here.
    observed result and where to verify it. Limit the conclusion to the audience and behavior the evidence covers.
    If the check fails or cannot run, report the gap and keep the task open with its next step and owner,
    unless the user takes it over.
+   Safe to rerun: read back the current record and live delivery state (stage, head, PR/merge/release) and
+   apply only the missing effect or record: reuse an `asked`, answer or `waiting_on` already there, and if
+   stopped after an external effect, record that read-back state rather than repeating the effect (test:
+   twice, and stopped at any point).
 3. **Copy out** before removing anything. Copy into the record: outcome with evidence, decisions with reasons,
    verification commands/results, each review finding in a line with its resolution, and follow-ups. Move any user
    deliverable named in "Done when" out of the task folder (to the user's location, else `local/` or the record) and
@@ -59,6 +66,9 @@ others or a release; the task stays open until you return here.
    and the wording that would have settled it (the brief goes with the task folder in step 5). Done when the record
    stands on its own without transcripts or workspace, each brief has been checked against its reports, and no
    deliverable remains in the task folder.
+   Safe to rerun: apply only the copy-out, `lesson:` or deliverable move still missing. What is already in
+   the record, or present at the deliverable's recorded final path and absent from the task folder, is done,
+   not copied or moved again (test: twice, and stopped at any point).
 4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts. Hand internal
    results to the verified next owner. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold
    handoff until recovered or replaced by a verified durable source.
@@ -95,7 +105,11 @@ others or a release; the task stays open until you return here.
    Done when the listing confirms eligible sessions closed, Timeline and today's log show each hold/release/recheck,
    the Timeline shows each window hold's latest or final observation or its uncovered interval,
    and the record shows any incomplete delivery's readback or owner. Retire stale launch instructions in the
-   record. After verified final delivery and release, resume at the first unfinished step and finish this pass.
+   record.
+   Safe to rerun: re-read the live listing and record first and apply only the missing hold, release, Timeline
+   or log line. A worker already absent/closed, or a hold/release already recorded, is verified, not repeated
+   (today's log via `log-event`, which skips an exact line already present) (test: twice, and stopped at any
+   point). After verified final delivery and release, resume at the first unfinished step and finish this pass.
    If blocked, keep open with the next actor and trigger. Step 5 waits for all holds.
 5. **Remove the workspace:** task-only artifacts (worktree, branch, reviewer copy) and task folder, after proving
    nothing is lost:
@@ -117,6 +131,9 @@ others or a release; the task stays open until you return here.
    standalone Review copy), delete any merged local branch once no checkout is on it (`git branch -D` for
    squash/rebase-merged branches), remove the task folder, and clear `worktree`. Done when nothing task-only remains,
    the task folder is gone and `worktree` is empty; verify separately from step 4.
+   Safe to rerun: check each remaining artifact from current state (listing, branch, folder) independently and
+   apply only its missing removal or record clearing. One artifact already gone counts done for that one only,
+   never as proof another was checked (test: twice, and stopped at any point).
 6. **Record follow-ups and close.** Before setting `closed` and `outcome`, give each accepted, unresolved obligation an
    open record (reuse or create one), adding the parent link in `source` while preserving provenance, recording
    actor/dependency, next verifiable step and dates, and linking it under Follow-ups. Carry any already-asked
@@ -126,11 +143,20 @@ others or a release; the task stays open until you return here.
    Follow-ups for `consolidate`. Done when every owed action links to its open record, parent `closed` and `outcome`
    are set, and `.agents/skills/wrap-up/scripts/check-vault --record <record file>` reports no error (and no
    unexpected `workflow-outcome-mismatch`).
+   Safe to rerun: reuse an open follow-up record already linked to this parent and obligation, never creating
+   a second, and leave `closed`/`outcome` already set to the same values untouched (test: twice, and stopped
+   at any point).
 7. **Log** `finished` starting the detail with the record's outcome and colon (`delivered:`, `answered:` or
    `failed:` with reason), or `dropped` with reason, plus evidence (use `--detail-file` for shell-sensitive strings).
    Where `local/.git` exists, commit the vault for undo:
    `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without `local/.git`, commit nothing
    (it would hit the core repo) and say the vault has no history.
-8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
+   Safe to rerun: check today's log and the record first for this task's `finished`/`dropped` line, then apply
+   only what is missing. Rerunning the same `log-event` command completes only the missing side (it skips an
+   exact line already present and writes by temp-file-plus-rename; a leftover `.<name>.<random>` beside its
+   target is a stale temp, recognisable as such), never repair one side by hand as the first resort. Commit
+   the vault only when `git -C local status --short` shows changes (test: twice, and stopped at any point).
+8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user). Safe to rerun:
+   tell only what step 4 shows a sent reply does not already cover (test: twice, and stopped at any point).
 
 Verified: 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (sent-reply and stable-link replays, synthetic decision lists). Not yet run: live judgment turns in docs/testing.md and unrun cases in cases.md.
