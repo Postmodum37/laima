@@ -911,5 +911,299 @@ class LogEventTests(unittest.TestCase):
         self.assertIn("default shell (zsh) with zsh local options", res_lit.stdout)
 
 
+# Runs log-event in-process to inject write, rename and rollback faults the real filesystem cannot.
+RECOVERY_DRIVER = """
+import errno, importlib.machinery, importlib.util, os, sys
+sys.dont_write_bytecode = True
+script, mode, argv = sys.argv[1], sys.argv[2], sys.argv[3:]
+loader = importlib.machinery.SourceFileLoader("log_event", script)
+mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("log_event", loader))
+loader.exec_module(mod)
+real_open = open
+
+def full():
+    return OSError(errno.ENOSPC, "No space left on device")
+
+def readonly(*args):
+    raise OSError(errno.EROFS, "Read-only file system")
+
+class Faulty:
+    def __init__(self, fh):
+        self.fh = fh
+    def __enter__(self):
+        return self
+    def __exit__(self, *exc):
+        self.fh.close()
+        return False
+    def __getattr__(self, name):
+        return getattr(self.fh, name)
+    def write(self, data):
+        if mode == "newlog-partial-unlink-fail":
+            self.fh.write(data[:10])
+            self.fh.flush()
+        raise full()
+    def flush(self):
+        self.fh.flush()
+        raise full()
+
+def fake_open(path, m="r", *args, **kwargs):
+    fh = real_open(path, m, *args, **kwargs)
+    return Faulty(fh) if "a" in m else fh
+
+if mode == "record-kept-clean-log":
+    mod.open = fake_open
+    real_replace = mod.replace_file
+    calls = {"n": 0}
+    def faulty_replace(path, content):
+        calls["n"] += 1
+        if calls["n"] >= 2:
+            raise readonly()
+        return real_replace(path, content)
+    mod.replace_file = faulty_replace
+elif mode == "newlog-partial-unlink-fail":
+    mod.open = fake_open
+    os.unlink = readonly
+elif mode == "replace-fail":
+    os.replace = readonly
+sys.exit(mod.main(argv))
+"""
+
+
+class LogRecoveryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.vault = Path(self._tmp.name)
+        (self.vault / "Laima").mkdir()
+        (self.vault / "work").mkdir()
+        self.record = self.vault / "work" / f"{TASK}.md"
+        self.record.write_text(RECORD, encoding="utf-8")
+        self.log = self.vault / "Laima" / "log" / "2026-12-03.md"
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def run_log(
+        self, *args: str, clock_now: Optional[str] = FIXED_NOW, umask: Optional[int] = None
+    ) -> subprocess.CompletedProcess:
+        cmd: List[str] = [sys.executable, str(SCRIPT), *args, "--vault", str(self.vault)]
+        kwargs: Dict[str, object] = {}
+        if umask is not None:
+            kwargs["preexec_fn"] = lambda: os.umask(umask)
+        return subprocess.run(cmd, env=_env(clock_now), text=True, capture_output=True, **kwargs)  # type: ignore[arg-type]
+
+    def run_check_vault(self, *args: str) -> subprocess.CompletedProcess:
+        cmd = [sys.executable, str(CHECK_VAULT), "--vault", str(self.vault), *args]
+        return subprocess.run(cmd, env=_env(), text=True, capture_output=True)
+
+    def run_faulty(self, mode: str, *args: str, clock_now: Optional[str] = FIXED_NOW) -> subprocess.CompletedProcess:
+        driver = self.vault.parent / f"{self.vault.name}-recovery-driver.py"
+        driver.write_text(RECOVERY_DRIVER, encoding="utf-8")
+        self.addCleanup(driver.unlink)
+        cmd = [sys.executable, "-B", str(driver), str(SCRIPT), mode, *args, "--vault", str(self.vault)]
+        return subprocess.run(cmd, env=_env(clock_now), text=True, capture_output=True)
+
+    def snapshot(self) -> Dict[str, bytes]:
+        return {
+            str(p.relative_to(self.vault)): p.read_bytes()
+            for p in sorted(self.vault.rglob("*"))
+            if p.is_file()
+        }
+
+    def test_interrupted_minute_boundary_repairs_only_missing_log_line(self) -> None:
+        opened_record = (
+            "---\n"
+            f"id: {TASK}\n"
+            "project: demo\n"
+            "workflow: build\n"
+            "opened: 2026-12-03 18:05\n"
+            "needs_user:\n"
+            "closed:\n"
+            "outcome:\n"
+            "worktree:\n"
+            'sessions: ["claude:abc"]\n'
+            "---\n"
+            "## Asked\n"
+            "Build it.\n"
+            "## Timeline\n"
+            "- 10:00 started\n"
+            "## Questions and answers\n"
+            "## Follow-ups\n"
+        )
+        self.record.write_text(opened_record, encoding="utf-8")
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text("- 10:00 [[laima]] set-up — 40% left\n", encoding="utf-8")
+
+        res = self.run_faulty(
+            "record-kept-clean-log",
+            TASK,
+            "opened",
+            "build the demo",
+            "--timeline",
+            "opened the record",
+            clock_now="2026-12-03 18:05",
+        )
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("could not undo", res.stderr)
+        self.assertIn("the Timeline line stays in", res.stderr)
+        self.assertIn("- 18:05 opened the record\n", self.record.read_text(encoding="utf-8"))
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"), "- 10:00 [[laima]] set-up — 40% left\n"
+        )
+
+        detected = self.run_check_vault("--reconcile")
+        self.assertEqual(detected.returncode, 1, detected.stdout + detected.stderr)
+        self.assertIn("missing-opened", detected.stdout)
+        self.assertEqual(self.run_check_vault("--strict", "--reconcile").returncode, 1)
+
+        record_after_fault = self.record.read_bytes()
+        repair = self.run_log(TASK, "opened", "build the demo", clock_now="2026-12-03 18:06")
+        self.assertEqual(repair.returncode, 0, repair.stderr)
+        self.assertEqual(repair.stdout, f"- 18:06 [[{TASK}]] opened — build the demo\n")
+        self.assertEqual(self.record.read_bytes(), record_after_fault)
+        self.assertEqual(self.record.read_text(encoding="utf-8").count("opened the record"), 1)
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"),
+            "- 10:00 [[laima]] set-up — 40% left\n"
+            f"- 18:06 [[{TASK}]] opened — build the demo\n",
+        )
+        clean = self.run_check_vault("--strict", "--reconcile")
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.assertIn("OK (0 errors, 0 warnings)", clean.stdout)
+
+    def test_interrupted_midnight_repair_lands_next_day_without_duplicate_timeline(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        seed = self.run_log(TASK, "opened", "build the demo", clock_now="2026-12-03 10:00")
+        self.assertEqual(seed.returncode, 0, seed.stderr)
+        before_record = self.record.read_bytes()
+
+        res = self.run_faulty(
+            "record-kept-clean-log",
+            TASK,
+            "handed-off",
+            "work passed",
+            "--disposition",
+            "released t42",
+            "--timeline",
+            "handed off the work",
+            clock_now="2026-12-03 23:59",
+        )
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("could not undo", res.stderr)
+        record_after_fault = self.record.read_bytes()
+        self.assertNotEqual(record_after_fault, before_record)
+        self.assertEqual(record_after_fault.decode("utf-8").count("- 23:59 handed off the work\n"), 1)
+        log_03 = self.vault / "Laima" / "log" / "2026-12-03.md"
+        self.assertEqual(
+            log_03.read_text(encoding="utf-8"),
+            "# 2026-12-03\n\n" f"- 10:00 [[{TASK}]] opened — build the demo\n",
+        )
+        log_04 = self.vault / "Laima" / "log" / "2026-12-04.md"
+        self.assertFalse(log_04.exists())
+
+        repair = self.run_log(
+            TASK,
+            "handed-off",
+            "work passed",
+            "--disposition",
+            "released t42",
+            clock_now="2026-12-04 00:01",
+        )
+        self.assertEqual(repair.returncode, 0, repair.stderr)
+        self.assertEqual(
+            repair.stdout, f"- 00:01 [[{TASK}]] handed-off — work passed; released t42\n"
+        )
+        self.assertEqual(self.record.read_bytes(), record_after_fault)
+        self.assertEqual(record_after_fault.decode("utf-8").count("handed off the work"), 1)
+        self.assertNotIn("2026-12-04 00:01 handed off", self.record.read_text(encoding="utf-8"))
+        self.assertEqual(
+            log_03.read_text(encoding="utf-8"),
+            "# 2026-12-03\n\n" f"- 10:00 [[{TASK}]] opened — build the demo\n",
+        )
+        self.assertEqual(
+            log_04.read_text(encoding="utf-8"),
+            "# 2026-12-04\n\n"
+            f"- 00:01 [[{TASK}]] handed-off — work passed; released t42\n",
+        )
+        check = self.run_check_vault("--strict", "--reconcile")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_same_minute_repeats_are_both_written(self) -> None:
+        first = self.run_log(TASK, "answered", "option A", clock_now="2026-12-03 18:05")
+        second = self.run_log(TASK, "answered", "option B", clock_now="2026-12-03 18:05")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"),
+            "# 2026-12-03\n\n"
+            f"- 18:05 [[{TASK}]] answered — option A\n"
+            f"- 18:05 [[{TASK}]] answered — option B\n",
+        )
+        check = self.run_check_vault("--strict")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+        same_a = self.run_log(TASK, "answered", "option A", clock_now="2026-12-03 18:05")
+        same_b = self.run_log(TASK, "answered", "option A", clock_now="2026-12-03 18:05")
+        self.assertEqual(same_a.returncode, 0, same_a.stderr)
+        self.assertEqual(same_b.returncode, 0, same_b.stderr)
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8").count(
+                f"- 18:05 [[{TASK}]] answered — option A\n"
+            ),
+            3,
+        )
+        check = self.run_check_vault("--strict")
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_umask_077_creates_private_log_and_preserves_record_mode(self) -> None:
+        res = self.run_log("laima", "set-up", "private", umask=0o077)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertTrue(self.log.is_file())
+        self.assertEqual(self.log.stat().st_mode & 0o077, 0)
+        self.assertEqual(self.log.stat().st_mode & 0o777, 0o600)
+
+        os.chmod(self.record, 0o600)
+        res = self.run_log(TASK, "opened", "private", "--timeline", "private note", umask=0o077)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.record.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.log.stat().st_mode & 0o777, 0o600)
+        leftovers = [p.name for p in (self.vault / "work").iterdir() if p.name != self.record.name]
+        self.assertEqual(leftovers, [], "no temp files may remain in work/")
+
+    def test_replace_fault_leaves_record_log_and_workdir_clean(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text("- 10:00 [[laima]] set-up — earlier\n", encoding="utf-8")
+        before = self.snapshot()
+
+        res = self.run_faulty("replace-fail", TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("nothing written", res.stderr)
+        self.assertEqual(res.stdout, "")
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(
+            sorted(p.name for p in (self.vault / "work").iterdir()), [self.record.name]
+        )
+
+    def test_new_log_unlink_failure_reports_could_not_undo_and_restores_record(self) -> None:
+        before_record = self.record.read_bytes()
+        self.assertFalse(self.log.exists())
+
+        res = self.run_faulty(
+            "newlog-partial-unlink-fail", TASK, "opened", "x", "--timeline", "y"
+        )
+        self.assertEqual(res.returncode, 1, res.stderr)
+        self.assertIn("could not undo", res.stderr)
+        self.assertIn("may end in a partial line", res.stderr)
+        self.assertIn("compare both files", res.stderr)
+        self.assertNotIn("nothing written", res.stderr)
+        self.assertEqual(res.stdout, "")
+        self.assertEqual(self.record.read_bytes(), before_record)
+        self.assertNotIn("- 18:05 y\n", self.record.read_text(encoding="utf-8"))
+        self.assertTrue(self.log.is_file())
+        self.assertEqual(self.log.read_bytes(), b"# 2026-12-")
+        self.assertEqual(
+            sorted(p.name for p in (self.vault / "work").iterdir()), [self.record.name]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
