@@ -13,10 +13,47 @@ How a session runs on Codex: argv, instruction loading and history. The multiple
 
 | Capability | Kind | Detail |
 |---|---|---|
-| Lifecycle hooks | native | Codex documents SessionStart (resume/compact sources, additionalContext) and Stop in its tool docs *(read, not run)* — not run live here; hooks-file changes need the user's review (§ Gotchas). No hook is installed by core: until one is verified live, core runs start/resume/after-compaction orientation, before-compaction capture at its checkpoints (no before-compaction hook documented here), and the turn-stop/end-of-turn unanswered-message check explicitly (AGENTS.md § At the start of a session, § Look before you speak) |
+| Lifecycle hooks | native | Verified in a disposable fixture: SessionStart (`startup`/`resume`) adds its `additionalContext` to the model, SessionStart on `compact` is documented *(read, not run)*, and Stop blocks once with a reason and allows the stop when the next invocation reports `stop_hook_active: true`. Example configs below; no hook is installed by core — a hooks-file change is the user's (§ Gotchas), and until one is installed core runs start/resume/after-compaction orientation, before-compaction capture at its checkpoints (no before-compaction hook documented here), and the turn-stop/end-of-turn unanswered-message check explicitly (AGENTS.md § At the start of a session, § Look before you speak) |
 | Session log | native | `~/.codex/sessions/<year>/<month>/<day>/rollout-<start time>-<session-id>.jsonl`; no scheduled deletion documented, old sessions stay, but copy task essentials into the record (§ Transcripts); cached input is recorded as `usage.cached_input_tokens`, a subset of `usage.input_tokens`, on `token_usage_record` entries, so the cached share is that field over `input_tokens` where the log carries it |
 | Worker report-back | native | `codex queue --thread '<recipient UUID>' --message="$m"` where the multiplexer adapter calls for the Codex queue, recipient thread/assignment verified before enqueue (§ How a worker reports back); alongside Orca supervised `worker_done`/`ask` route where that adapter applies |
 | Remaining usage | native | `codex app-server` JSON-RPC `account/rateLimits/read` (§ Remaining usage): `individualLimit` (`remainingPercent`, `resetsAt`) or `primary`/`secondary`; experimental — if empty, ask the user |
+
+### Lifecycle hook examples
+
+In `~/.codex/hooks.json` (core installs none of it; § Gotchas). `orient.py` reads the hook JSON on stdin and prints `{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "<orientation>"}}`; `unanswered.sh` blocks the stop only while a message received this turn is unanswered and always allows a stop already continued by a Stop hook:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          { "type": "command", "command": "python3 ~/.codex/hooks/orient.py", "timeout": 10 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "/bin/sh ~/.codex/hooks/unanswered.sh", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`~/.codex/hooks/unanswered.sh`:
+
+```sh
+#!/bin/sh
+case "$(cat | tr -d '[:space:]')" in
+  *'"stop_hook_active":true'*) exit 0 ;;
+esac
+# exit 0 silently when no message received this turn is unanswered; otherwise:
+printf '%s' '{"decision":"block","reason":"Answer or name the message received during this turn, then finish."}'
+```
 
 ## Launch with a brief
 

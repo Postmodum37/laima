@@ -1,6 +1,6 @@
 # Claude Code adapter
 
-Version checked: Claude Code 2.1.346
+Version checked: Claude Code 2.1.347
 
 Release notes: https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
 
@@ -14,10 +14,47 @@ not run.
 
 | Capability | Kind | Detail |
 |---|---|---|
-| Lifecycle hooks | native | Hooks in user/project settings (§ Instruction files it loads) *(read, not run)*, evidence here limited to `SessionStart:startup` and `Stop` as hook-delivery carriers (cmux adapter § How you learn a session finished), hooks declared at the trust prompt and a message handed to hooks shown when a tool call returns (§ Gotchas); no evidence in this adapter for resume/compact SessionStart sources or before-compaction capture, and no hook is installed by core — until one is verified for an event, core runs that event's step explicitly (start/resume/after-compaction orientation, before-compaction capture at its checkpoints, turn-stop and end-of-turn unanswered-message check) |
+| Lifecycle hooks | native | Verified in a disposable fixture (project-local `.claude/settings.json`): SessionStart (`startup`/`resume`/`compact`) adds its `additionalContext` to the model, and Stop blocks once with a reason and allows the stop when the next invocation reports `stop_hook_active: true`. Example configs below; no hook is installed by core — a settings change is the user's, and until one is installed core runs that event's step explicitly (start/resume/after-compaction orientation, before-compaction capture at its checkpoints, turn-stop and end-of-turn unanswered-message check); hooks are declared at the trust prompt (§ Gotchas) |
 | Session log | native | `~/.claude/projects/<folder>/<session-id>.jsonl` (`<folder>` = working directory, non-alphanumerics replaced by `-`); deleted after `cleanupPeriodDays`, 30 by default; format changes between versions; copy what a task needs later into its record, the id is an expiring pointer (§ Transcripts); cached input is recorded as `message.usage.cache_read_input_tokens` beside uncached `input_tokens` (with `cache_creation_input_tokens` for writes), so the cached share is read over the sum of the three where the log carries them |
 | Worker report-back | native | Recipient route named by the multiplexer adapter (§ How a worker reports back; multiplexer § How you learn a session finished) — its queue, publication or send as that adapter requires for the recipient, not a blanket send: runs unasked under bypass; under `auto`/`manual` can be stopped — auto may refuse the named send as unsanctioned until the user's settings allow it, then ask the user |
 | Remaining usage | native | `claude -p "/usage"` (§ Remaining usage): subscription prints five-hour and weekly shares with resets; API-key account has no such windows and output is unverified — ask the user |
+
+### Lifecycle hook examples
+
+In `~/.claude/settings.json` or a project's `.claude/settings.json` (core installs none of it). `orient.sh` reads the hook JSON on stdin and prints `{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "<orientation>"}}`; `unanswered.sh` blocks the stop only while a message received this turn is unanswered and always allows a stop already continued by a Stop hook:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          { "type": "command", "command": "/bin/sh ~/.claude/hooks/orient.sh" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "/bin/sh ~/.claude/hooks/unanswered.sh" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`~/.claude/hooks/unanswered.sh`:
+
+```sh
+#!/bin/sh
+case "$(cat | tr -d '[:space:]')" in
+  *'"stop_hook_active":true'*) exit 0 ;;
+esac
+# exit 0 silently when no message received this turn is unanswered; otherwise:
+printf '%s' '{"decision":"block","reason":"Answer or name the message received during this turn, then finish."}'
+```
 
 ## Launch with a brief
 
