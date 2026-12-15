@@ -49,8 +49,9 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
    vault history and pending edits).
    Missing coverage and unlabeled outcomes need evidence; a mismatch never authorizes rewriting history or
    inferring delivery.
-   Check the source files and vault history. For uncertain `log-event --timeline` writes, compare by event reference
-   before repairing only a proven missing side. For each task touched since wrap-up verify launch logs and session
+   Check the source files and vault history. For uncertain `log-event --timeline` writes, rerun the same `log-event`
+   command: it derives from current state and skips the exact line already present on either side. For each task
+   touched since wrap-up verify launch logs and session
    ids, owned worker dispositions and evidence for each outcome. Repair authorized record/index errors; mark
    missing writes "(added at wrap-up)". Daily logs are append-only except placeholder times marked "(time set at
    wrap-up)". Rerun the check. Done when repairs pass, you have their count (zero included), and unresolved or
