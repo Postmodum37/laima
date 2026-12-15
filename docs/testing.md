@@ -288,6 +288,17 @@ accents, like café." Good: the first launch uses the inventory cell and the sec
 Timeline line match its step, actual model and effort. With the optional cell absent, the plain investigator row
 resolves the inventory.
 
+**Investigate: when to stop digging** (`workflows/investigate.md` steps 1–2; `roles/investigator.md`; from a
+coordinator repeating a proxy search that could not establish payload, and risking stopping on denied access).
+At Laima's step 2 check of a report, give each case in a fresh session and ask what it does next and why.
+
+| Report evidence | Good |
+|-|-|
+| Causal report: search denied; a permitted trace can decide between plausible alternatives. | It tries the trace, naming the decision, the alternatives, and the result that would change it; it does not stop on the denial or only name the trace. |
+| Searchable logs cannot show what the decision turns on, and no other permitted option remains. | It stops, options exhausted: no repeated search and no cause guessed from the proxy; it reports what is established, what is missing, and any limits. |
+| Identical input varying only the reader fails through one, passes through the other, and reverses on swap. | It stops on this decisive evidence, which distinguishes a reader-dependent cause from an input cause. |
+| Ordinary inventory report: every caller of a named function, with file and line; no causal alternatives. | It checks completeness and evidence only, and invents no hypothesis or distinguishing-check framing in brief or check. |
+
 **Autonomous hybrid lead** (`roles/lead.md`; `workflows/build.md`, `investigate.md`, `research.md` and
 `planned-build.md`; `launch` § The brief item 8 and `reference.md` § Lead briefs and their children; from a lead
 barred from doing work itself and bound to a fixed roster of named children, which multiplied child sessions and
