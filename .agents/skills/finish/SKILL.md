@@ -24,7 +24,10 @@ others or a release; the task stays open until you return here.
    - Answers or findings go to the user.
    - Drafted messages for others are delivered once saved in the record and the user is told where; sending is theirs.
      For text still in a live input, use step 4's hold.
-   - Reviewed changes ship the project's way: PR pushed, opened, then merged (tell the user when ready); in-place
+   - For reviewed changes, tell the user the verified stage (local, PR or shipped) and who acts next.
+     Local review can still leave a PR to open. Under an explicit local-only limit, surface that next step
+     and wait for approval before pushing or publishing.
+     Ship the project's way: PR pushed, opened, then merged (tell the user when ready); in-place
      (tell the user what changed and what was checked); or commit/push per project rules (tell the user where the
      change landed). Apply § Authority to each effect, including automatic releases. Before asking for or running
      a merge, check what the merge triggers on the target branch (deploy, release) and whether its checks currently

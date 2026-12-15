@@ -21,8 +21,9 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
    - An open record with a `parked:` line in Follow-ups: resume its workflow once evidence shows the named
      trigger fired, and clear the line when it resumes. Until then, leave it open and skip stalled classification.
    - A task whose work is done but which is not closed: run `finish`.
-   - A task with an asked decision still outstanding: keep it for the report in step 10.
-   - For an open PR, check who acts next. For an unasked decision the user can make now, apply `finish` step 2.
+   - Keep asked, unanswered decisions for step 10's **Waiting on you**. Report pending delivery separately.
+   - Check the delivery stage and next actor even before a PR exists. Name the next action and use
+     `finish` step 2 to ask any outstanding question the user can decide now but hasn't yet been asked.
    - A wait on others: follow the schedule in root § At the start of a session. Merged: run `finish`.
      Changes requested or checks failed: take the workflow's next step.
    - A task listed as overdue, due today or arrived: take its next allowed step. Recheck a wait from `not_before`

@@ -15,6 +15,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- Local review is complete, no PR exists and required push approval was never requested. Ask now and keep
+  pending delivery separate from questions already asked in **Waiting on you**.
 - Archive-to-report flow beyond the park and stall fixture.
 - Wrap-up with workers still running.
 - A waiting or later record without a cue: collect a silent exit's report, respect a tab hold, verify a due

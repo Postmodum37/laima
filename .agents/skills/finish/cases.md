@@ -23,6 +23,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- A reviewed branch under an explicit local-only limit in a project that ships by PR. Report the local commit,
+  ask whether to push and open the PR, and leave both actions pending until approval.
 - Remote-free cleanup of a standalone reviewer copy.
 - Review findings copied in step 3.
 - Target branch's checks read before a merge, as now worded.
