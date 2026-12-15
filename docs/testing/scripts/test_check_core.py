@@ -80,7 +80,19 @@ def _init_core_repo(repo: Path) -> None:
         encoding="utf-8",
     )
     (repo / "workflows" / "investigate.md").write_text(
-        "# Investigate\n\nstop on decisive evidence\n", encoding="utf-8"
+        "# Investigate\n\nstop on decisive evidence\n"
+        "After two checks on the same assumption without new evidence, stop.\n",
+        encoding="utf-8",
+    )
+    (repo / "roles" / "builder.md").write_text(
+        "# Builder\n\n"
+        "The done condition above is the whole bar. Do not add checks.\n",
+        encoding="utf-8",
+    )
+    (repo / "roles" / "reviewer.md").write_text(
+        "# Reviewer\n\n"
+        "The done condition above is the whole bar. Do not add checks.\n",
+        encoding="utf-8",
     )
     (repo / "local" / "work").mkdir(parents=True)
     (repo / "local" / "work" / "AGENTS.md").write_text("# Work\n", encoding="utf-8")
@@ -143,7 +155,11 @@ class CheckCoreTests(unittest.TestCase):
             repo = Path(td)
             _init_core_repo(repo)
             _git(repo, "checkout", "-q", "-b", "feat/demo")
-            (repo / "roles" / "builder.md").write_text("# Builder\n", encoding="utf-8")
+            (repo / "roles" / "builder.md").write_text(
+                "# Builder fixture\n\n"
+                "The done condition above is the whole bar. Do not add checks.\n",
+                encoding="utf-8",
+            )
             _commit(
                 repo,
                 "roles: Add builder fixture\n\n"

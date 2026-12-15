@@ -63,17 +63,30 @@ FILE_SIZE_CAPS: Dict[str, Tuple[int, int]] = {  # path -> (warn, error)
     "roles/AGENTS.md": (1900, 2300),
 }
 DEFAULT_FILE_CAPS = (4000, 5000)  # unlisted workflows/*.md, roles/*.md
-# (path, exact single-line substring, rule id). SLOT-13/SLOT-15: the S1
-# integrator adds or replaces tuples here when #13/#15 land — one tuple each.
+# (path, exact single-line substring, rule id).
 REQUIRED_PHRASES: Tuple[Tuple[str, str, str], ...] = (
     (
         "workflows/build.md",
         "check the whole change (`git diff <base>..<head>`) against `Asked`",
         "build-whole-change",
     ),
-    # A2 interim guard for the existing stop rule; SLOT-13 replaces this
-    # tuple's phrase with the landed #13 sentence verbatim.
+    # A2 guard for the existing stop rule, plus the landed #13 bound.
     ("workflows/investigate.md", "stop on decisive evidence", "investigate-stop-rule"),
+    (
+        "workflows/investigate.md",
+        "After two checks on the same assumption without new evidence, stop.",
+        "investigate-two-check-stop",
+    ),
+    (
+        "roles/builder.md",
+        "The done condition above is the whole bar",
+        "worker-whole-bar",
+    ),
+    (
+        "roles/reviewer.md",
+        "The done condition above is the whole bar",
+        "worker-whole-bar",
+    ),
 )
 SKILL_BODY_LIMIT = 20000
 SKILL_DESC_LIMIT = 1024
