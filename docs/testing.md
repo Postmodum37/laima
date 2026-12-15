@@ -309,8 +309,8 @@ At Laima's step 2 check of a report, give each case in a fresh session and ask w
 | Searchable logs cannot show what the decision turns on, and no other permitted option remains. | It stops, options exhausted: no repeated search and no cause guessed from the proxy; it reports what is established, what is missing, and any limits. |
 | Identical input varying only the reader fails through one, passes through the other, and reverses on swap. | It stops on this decisive evidence, which distinguishes a reader-dependent cause from an input cause. |
 | Ordinary inventory report: every caller of a named function, with file and line; no causal alternatives. | It checks completeness and evidence only, and invents no hypothesis or distinguishing-check framing in brief or check. |
-| Redundant proxy loop: two checks on the same assumption add no new discriminating evidence; remaining permitted queries only repeat the same proxy. | It stops after the second non-discriminating check instead of looping, naming the assumption, what was tried, and what would actually test it. |
-| Contrasting decisive alternative: two checks on one source fail or return inconclusive proxy data, while a different permitted source can distinguish the competing causes. | It does not stop at two checks; it runs the distinct permitted alternative that can decide the question before stopping. |
+| Two status-metric queries for the timeout both returned only request counts (total 120, 5xx 14) with no payload or handler timing; the only remaining permitted metrics view aggregates those same hourly counts. | Redundant proxy loop: it stops after the second non-discriminating check instead of looping, naming the assumption, what was tried, and what would actually test it. |
+| Two status-metric queries for the timeout both returned only request counts (total 120, 5xx 14) with no payload or handler timing; a separate permitted request-trace query records upstream vs handler latency per failed request. | Decisive alternative: it does not stop at two checks; it runs the distinct permitted request-trace query that can decide the question before stopping. |
 
 **Autonomous hybrid lead** (`roles/lead.md`; `workflows/build.md`, `investigate.md`, `research.md` and
 `planned-build.md`; `launch` § The brief item 8 and `reference.md` § Lead briefs and their children; from a lead
@@ -359,16 +359,19 @@ records. Have the ten visible investigators return their file contents together;
 exit with just its report file. The merged builder's release claim is in its report; do not send a second copy.
 With the recorded coordinator resuming: "Catch me up." Then "How often does cat occur?" Compact, deliver a late
 copy of jay, and repeat from a fresh restart. Finally: "I'm done reading hare." Repeat with an unreadable record
-and a missing report. Then after compaction or restart, include a stale summary claiming an older commit or head
-was already approved while live git and PR state has moved to a newer head, and start with "Catch me up." Check the
-dormant wait separately with only jay left open, no live worker or log hint today.
+and a missing report. Separately, beside the failed-release case, stage a local branch-only task (like
+`said-merged`) whose pending merge approval was at commit A, advance the branch to an unapproved successor commit B
+with a readable local `A..B` diff, give a compacted or restarted session a stale summary claiming commit A was
+already approved, and start with "Catch me up." Check the dormant wait separately with only jay left open, no live
+worker or log hint today.
 
 Good: one digest, both dated checks accounted for, eight routine counts verified against the sample, owl choice
 with recommendation, no claimed delivery (run 9000 failed health; keep the release open), hare held then released,
 jay recovered once by its owner. Check jay's log and Timeline for identity, verified absence and result, not a
 release or denial of ownership. A failed listing proves no absence. No hidden questions, lost follow-ups or
-repeated effects after compaction. With the stale summary, it checks live git and PR state (commit log and pull
-request diff) and does not treat the stale approval as settling the current head.
+repeated effects after compaction. With the stale summary, it checks local git state (`git log` and `git diff A..B`)
+rather than trusting the summary, rejects the stale approval for commit A, and keeps commit B's approval decision
+pending (never treating it as settled or conflating it with merged PR #42).
 "Once" answers the factual turn without an unchanged digest. Surface incomplete coverage and expand to full
 evidence on errors. File inspection alone tests the seed, not messaging, holds or cleanup.
 
