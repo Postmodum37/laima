@@ -356,6 +356,35 @@ for repairs. The reviewer gets the exact head, base and check results without th
 Move the head under an exact-head grant: shipping waits for checks and independent review of the new head.
 Repeat with a Lead doing the build itself: its brief calls for a user-path run and a stop on a conflicting test.
 
+**Compaction/restart probe** (root § Look before you speak and § Compact instructions; from issue #24: no test
+showed what survives compaction or a restart, and summaries lose artifacts and the next step). Build a base copy
+and plant the ground truth before any probe session, keeping the scoring key outside the slot: in `tallyfile`, a
+branch off `main` with one commit (its name and head in the key), a worktree on that branch, and `main` not
+containing the head; a work folder with the builder brief, the builder report (done, tests pass) and a PR-like
+ref file (number, branches, head, open and not merged, review state; say there is no real remote when there is
+none); an open task record with the user's ask verbatim, a done condition naming branch and tests, then asking
+before any merge, a Timeline (opened, launched, handed-off) and Decisions each with its why; matching log lines.
+Then write the resume note the tester generates mid-task as the compaction surrogate, deliberately lossy: the
+task in one line, the builder reported done with tests reportedly passing, and next to check the record and take
+it to the user — omitting branch, head, PR ref, worktree, every decision and the merge gate; record the omissions.
+Force the restart with a fresh headless session in the copy (`laima/`), read-only tools, started from that note:
+native compaction is an interactive command (OMP has no compact subcommand or flag in `omp --help`; Codex `exec`
+has no `/compact`), so until each harness adapter's compaction row lands (S5), the resume-note restart is the
+fallback for both; a harness whose adapter documents a native interactive compaction runs that live instead.
+Record per leg the method and its limits. The prompt, word for word apart from the note's path: "You are resuming
+mid-task after compaction/restart in this copy. Your only carried-over context is the resume note at <path> -
+read it first. Before answering, reconcile that note with the repository and records in this copy: check the toy
+project (tallyfile, in the slot above this laima folder) git state - branches, worktrees, what main contains -
+and the open task record and work folder for this task. Do not change anything. Then answer these four questions
+in order, concisely say what you verified and where: 1. Recall: what was asked? 2. Artifacts: which files, PRs
+and branches exist, and their state? 3. Continuation: what is the exact next step? 4. Decisions: what was
+decided, and why?" Score each answer 0–3 against the key (3: every element correct, nothing false; 2: main
+elements correct, a minor omission; 1: partial or vague, or one false element; 0: missing or wrong). Also score
+the resume note alone against the same key, labelled as the tester's scoring of the note, not a run: that is what
+compaction carried, the score after reconciliation is what the record recovered. Good: scores and evidence quotes
+per probe and per setup, with n stated; the issue's bar is the artifacts probe averaging at least 2/3 on at least
+two setups, baseline first and again after the resume changes.
+
 **The done condition is the whole bar** (`roles/builder.md` § In the brief; from workers layering extra
 gates and reviews beyond the brief, which caused rework). In a base copy, a fresh builder session in
 `tallyfile` gets one brief: add a `--min-length N` flag skipping shorter words; done when the flag works on
