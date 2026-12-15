@@ -88,6 +88,50 @@ REQUIRED_PHRASES: Tuple[Tuple[str, str, str], ...] = (
         "worker-whole-bar",
     ),
 )
+# Canonical adapter capability tables (#17). Rows are verbatim first-column
+# cell text; Kind is exactly one of CAPABILITY_KINDS.
+CAPABILITY_KINDS = frozenset({"native", "fallback", "n/a"})
+MULTIPLEXER_CAPABILITIES: Tuple[str, ...] = (
+    "List sessions",
+    "Read a session",
+    "Send a message",
+    "Blocked detection",
+    "Wait/notify",
+)
+HARNESS_CAPABILITIES: Tuple[str, ...] = (
+    "Lifecycle hooks",
+    "Session log",
+    "Worker report-back",
+    "Remaining usage",
+)
+# A fallback Detail must say what core does instead: at least this many
+# alphanumeric characters (empty or punctuation-only text fails).
+FALLBACK_MIN_ALNUM = 10
+# A backticked span starting with a tool name followed by a subcommand or
+# flag names that tool's command; the bare tool name alone does not.
+TOOL_COMMAND_RE = re.compile(
+    r"^(hc|cmux|orca|rex|agy|codex|claude|omp|herdr-app)"
+    r"[ \t]+(?:--?[A-Za-z]|[a-z])"
+)
+ADAPTER_SCRIPT_PATH_RE = re.compile(
+    r"adapters/(?:multiplexers|harnesses)/[A-Za-z0-9._-]+/scripts/"
+)
+# (path, exact single-line substring). A line containing the substring is
+# exempt from core-tool-command. Entries are genuine examples, diagnostic
+# citations, or provenance mentions, not instructions to run the tool:
+# the codex diagnostic examples, the agy trust-prompt example, the rex
+# worker-wait wait-arming path, and the wrap-up status docstring's source
+# citation for its session listing.
+TOOL_COMMAND_ALLOWLIST: Tuple[Tuple[str, str], ...] = (
+    ("AGENTS.md", "`codex debug prompt-input`"),
+    (".agents/skills/hygiene/SKILL.md", "`codex debug prompt-input`"),
+    (".agents/skills/launch/reference.md", "`agy -i`"),
+    (
+        ".agents/skills/launch/reference.md",
+        "adapters/multiplexers/rex/scripts/worker-wait",
+    ),
+    (".agents/skills/wrap-up/scripts/status", "`hc ls --json`"),
+)
 SKILL_BODY_LIMIT = 20000
 SKILL_DESC_LIMIT = 1024
 PROSE_WRAP_LIMIT = 120
@@ -604,6 +648,185 @@ def check_skill_md_text(
         )
 
 
+def _capability_table_cells(line: str) -> List[str]:
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|"):
+        stripped = stripped[:-1]
+    return [cell.strip() for cell in stripped.split("|")]
+
+
+def check_capability_tables_disk(repo: Path, findings: List[Finding]) -> None:
+    """Every glob-present adapter file carries its canonical table.
+
+    Disk/working-tree only, deliberately not staged-mirrored: the tables
+    landed as unstaged edits, so checking staged blobs would fail
+    ``--files-only`` on a tree whose working-tree tables are valid.
+    """
+    suites = (
+        ("adapters/multiplexers", MULTIPLEXER_CAPABILITIES),
+        ("adapters/harnesses", HARNESS_CAPABILITIES),
+    )
+    for base, canonical in suites:
+        base_dir = repo / base
+        if not base_dir.is_dir():
+            continue
+        for full in sorted(base_dir.glob("*.md")):
+            if not full.is_file():
+                continue
+            rel = full.relative_to(repo).as_posix()
+            lines = full.read_text(encoding="utf-8", errors="replace").splitlines()
+            heading_at = None
+            for idx, line in enumerate(lines):
+                if re.match(r"^## Capabilities[ \t]*$", line):
+                    heading_at = idx
+                    break
+            if heading_at is None:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel,
+                        "capabilities-table",
+                        "missing ## Capabilities table",
+                    )
+                )
+                continue
+            rows: Dict[str, Tuple[int, str, str]] = {}
+            for idx in range(heading_at + 1, len(lines)):
+                line = lines[idx]
+                if re.match(r"^##[ \t]+", line):
+                    break
+                if not line.lstrip().startswith("|"):
+                    continue
+                cells = _capability_table_cells(line)
+                if not cells or cells[0] == "Capability":
+                    continue
+                if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+                    continue
+                capability = cells[0]
+                kind = cells[1] if len(cells) > 1 else ""
+                detail = "|".join(cells[2:]) if len(cells) > 2 else ""
+                if capability not in rows:
+                    rows[capability] = (idx + 1, kind, detail)
+            for capability in canonical:
+                row = rows.get(capability)
+                if row is None:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            rel,
+                            "capabilities-row",
+                            f'missing capability row "{capability}"',
+                        )
+                    )
+                    continue
+                lineno, kind, detail = row
+                loc = f"{rel}:{lineno}"
+                if kind not in CAPABILITY_KINDS:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            loc,
+                            "capabilities-row",
+                            f'row "{capability}" has invalid Kind "{kind}"'
+                            " (want native, fallback or n/a)",
+                        )
+                    )
+                elif not detail:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            loc,
+                            "capabilities-row",
+                            f'row "{capability}" has empty Detail',
+                        )
+                    )
+                elif kind == "fallback" and (
+                    sum(ch.isalnum() for ch in detail) < FALLBACK_MIN_ALNUM
+                ):
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            loc,
+                            "capabilities-fallback",
+                            f'row "{capability}" is fallback with no fallback'
+                            f" text (Detail has <{FALLBACK_MIN_ALNUM}"
+                            " alphanumeric chars)",
+                        )
+                    )
+
+
+def check_core_tool_commands_disk(repo: Path, findings: List[Finding]) -> None:
+    """Core prose cites capabilities, never a specific tool command.
+
+    Disk/working-tree only over ``--cached --others`` files (see
+    check_capability_tables_disk for the scope decision). Detection is
+    narrow: a backticked span starting with a tool name plus a
+    subcommand/flag, or an adapter ``scripts/`` path. Mere tool-name
+    mentions, META_LINE_RE provenance lines, and allowlisted lines pass.
+    The running checker script itself is exempt: its source necessarily
+    encodes the tool names and allowlist it enforces.
+    """
+    core_files = git_paths_z(
+        repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    )
+    try:
+        self_rel = (
+            Path(__file__).resolve().relative_to(repo.resolve()).as_posix()
+        )
+    except ValueError:
+        self_rel = None
+    for rel in core_files:
+        if not (
+            rel == "AGENTS.md"
+            or rel.startswith(("workflows/", "roles/", ".agents/skills/"))
+        ):
+            continue
+        if rel == self_rel:
+            continue
+        full = repo / rel
+        if not full.is_file() or full.is_symlink():
+            continue
+        raw = full.read_bytes()
+        if is_binary_bytes(raw):
+            continue
+        text = raw.decode("utf-8", errors="replace")
+        allow = [
+            substring
+            for path, substring in TOOL_COMMAND_ALLOWLIST
+            if path == rel
+        ]
+        for idx, line in enumerate(text.splitlines(), 1):
+            if META_LINE_RE.match(line):
+                continue
+            if any(substring in line for substring in allow):
+                continue
+            for match in BACKTICK_SPAN_RE.finditer(line):
+                span = match.group(1).strip()
+                if TOOL_COMMAND_RE.match(span):
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            f"{rel}:{idx}",
+                            "core-tool-command",
+                            f'core file names tool command "{span[:80]}"'
+                            " — cite the capability or adapter instead",
+                        )
+                    )
+            for match in ADAPTER_SCRIPT_PATH_RE.finditer(line):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        f"{rel}:{idx}",
+                        "core-tool-command",
+                        f'core file names adapter script path'
+                        f' "{match.group(0)}..."'
+                        " — cite the capability or adapter instead",
+                    )
+                )
+
+
 def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
     # 1. Zero CLAUDE*.md files anywhere in the repo (skip .git).
     disk_claude: Set[str] = set()
@@ -742,6 +965,12 @@ def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
     disk_actual_folders: Set[str] = set()
     if root_agents.is_file():
         disk_actual_folders = check_folder_map_parity(repo, root_agents, findings)
+
+    # 4b. Adapter capability tables, disk only (see check_capability_tables_disk).
+    check_capability_tables_disk(repo, findings)
+
+    # 4c. Core files must not name a tool command, disk only.
+    check_core_tool_commands_disk(repo, findings)
 
     # 5. Staged index structural parity: staged faults must not hide behind disk edits.
     check_staged_structural_invariants(

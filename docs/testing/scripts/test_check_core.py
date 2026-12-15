@@ -112,6 +112,30 @@ def _init_core_repo(repo: Path) -> None:
     adapter_ref = repo / "adapters" / "multiplexers" / "demo"
     adapter_ref.mkdir(parents=True)
     (adapter_ref / "reference.md").write_text("# Adapter reference\n", encoding="utf-8")
+    (repo / "adapters" / "multiplexers" / "demo.md").write_text(
+        "# Demo multiplexer\n\n"
+        "## Capabilities\n\n"
+        "| Capability | Kind | Detail |\n"
+        "|---|---|---|\n"
+        "| List sessions | native | `demo ls --json` lists live sessions |\n"
+        "| Read a session | native | `demo read <address>` prints the screen |\n"
+        "| Send a message | native | `demo send <address> '<text>'` delivers text |\n"
+        "| Blocked detection | native | `demo get <address> --json` shows blocked state |\n"
+        "| Wait/notify | fallback | No wake event; core collects the numbered report file on return |\n",
+        encoding="utf-8",
+    )
+    (repo / "adapters" / "harnesses").mkdir(parents=True, exist_ok=True)
+    (repo / "adapters" / "harnesses" / "demo.md").write_text(
+        "# Demo harness\n\n"
+        "## Capabilities\n\n"
+        "| Capability | Kind | Detail |\n"
+        "|---|---|---|\n"
+        "| Lifecycle hooks | fallback | No lifecycle hooks; core rereads startup files manually |\n"
+        "| Session log | native | `~/.demo/sessions/<id>.jsonl` holds the transcript |\n"
+        "| Worker report-back | native | `demo report '<file>'` sends the report to the lead |\n"
+        "| Remaining usage | n/a | No usage window; the user states the allowance |\n",
+        encoding="utf-8",
+    )
     claude_skills = repo / ".claude" / "skills"
     claude_skills.mkdir(parents=True)
     os.symlink("../../.agents/skills/demo", claude_skills / "demo")
@@ -821,6 +845,139 @@ class CheckCoreTests(unittest.TestCase):
                     r_null = _run_check(repo, "--files-only")
                     self.assertEqual(r_null.returncode, 1, msg=r_null.stdout + r_null.stderr)
                     self.assertIn("skill-description", r_null.stdout)
+
+    def test_capability_row_removed_fails_naming_row(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            mux = repo / "adapters" / "multiplexers" / "demo.md"
+            lines = [
+                ln
+                for ln in mux.read_text(encoding="utf-8").splitlines()
+                if not ln.startswith("| Send a message |")
+            ]
+            mux.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("adapters/multiplexers/demo.md", res.stdout)
+            self.assertIn("capabilities-row", res.stdout)
+            self.assertIn("Send a message", res.stdout)
+
+    def test_capability_heading_removed_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            harness = repo / "adapters" / "harnesses" / "demo.md"
+            harness.write_text(
+                harness.read_text(encoding="utf-8").replace(
+                    "## Capabilities", "## Capability"
+                ),
+                encoding="utf-8",
+            )
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("adapters/harnesses/demo.md", res.stdout)
+            self.assertIn("capabilities-table", res.stdout)
+
+    def test_capability_fallback_detail_trivial_fails_real_text_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            harness = repo / "adapters" / "harnesses" / "demo.md"
+            good = harness.read_text(encoding="utf-8")
+            lines = [
+                "| Lifecycle hooks | fallback | ... |"
+                if ln.startswith("| Lifecycle hooks |")
+                else ln
+                for ln in good.splitlines()
+            ]
+            harness.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("capabilities-fallback", res.stdout)
+            self.assertIn("Lifecycle hooks", res.stdout)
+
+            harness.write_text(good, encoding="utf-8")
+            res_ok = _run_check(repo, "--files-only")
+            self.assertEqual(res_ok.returncode, 0, msg=res_ok.stdout + res_ok.stderr)
+            self.assertIn("PASS", res_ok.stdout)
+
+    def test_capability_invalid_kind_and_empty_detail_fail(self) -> None:
+        cases = [
+            (
+                "| List sessions | native |",
+                "| List sessions | sometimes |",
+                "invalid Kind",
+            ),
+            (
+                "| List sessions | native | `demo ls --json` lists live sessions |",
+                "| List sessions | native | |",
+                "empty Detail",
+            ),
+        ]
+        for old, new, needle in cases:
+            with self.subTest(new=new), tempfile.TemporaryDirectory() as td:
+                repo = Path(td)
+                _init_core_repo(repo)
+                mux = repo / "adapters" / "multiplexers" / "demo.md"
+                mux.write_text(
+                    mux.read_text(encoding="utf-8").replace(old, new),
+                    encoding="utf-8",
+                )
+
+                res = _run_check(repo, "--files-only")
+                self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+                self.assertIn("capabilities-row", res.stdout)
+                self.assertIn("List sessions", res.stdout)
+                self.assertIn(needle, res.stdout)
+
+    def test_core_tool_command_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            build = repo / "workflows" / "build.md"
+            build.write_text(
+                build.read_text(encoding="utf-8")
+                + "\nRun `hc send <address> 'text'` to message the worker.\n",
+                encoding="utf-8",
+            )
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("workflows/build.md", res.stdout)
+            self.assertIn("core-tool-command", res.stdout)
+            self.assertIn("hc send", res.stdout)
+
+    def test_core_tool_command_allowlist_adapter_and_mention_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            agents = repo / "AGENTS.md"
+            agents.write_text(
+                agents.read_text(encoding="utf-8")
+                + "\nNon-model diagnostic example: `codex debug prompt-input`.\n",
+                encoding="utf-8",
+            )
+            build = repo / "workflows" / "build.md"
+            build.write_text(
+                build.read_text(encoding="utf-8")
+                + "\nSee the `cmux` adapter for its steps.\n",
+                encoding="utf-8",
+            )
+            mux = repo / "adapters" / "multiplexers" / "demo.md"
+            mux.write_text(
+                mux.read_text(encoding="utf-8")
+                + "\nUse `hc send <address> '<text>'` in this adapter.\n",
+                encoding="utf-8",
+            )
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+            self.assertIn("PASS", res.stdout)
+            self.assertNotIn("core-tool-command", res.stdout)
 
     def test_subdirectory_repo_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as td:
