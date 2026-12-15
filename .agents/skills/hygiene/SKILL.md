@@ -23,6 +23,8 @@ Run `.agents/skills/hygiene/scripts/measure-context` for the byte baseline.
 Run `.agents/skills/hygiene/scripts/measure-calls <session-log>` for tool-call metrics from a Codex, Claude Code or OMP
 session log (calls per session, top commands, identical repeated read-only calls, bytes returned per tool; unknown
 where the log does not carry the metric).
+Run `.agents/skills/wrap-up/scripts/status` for the one-call sessions + open-tasks + pending-reports summary
+(unknown where a source is unavailable).
 - **Instruction files per harness and repository:** read each installed harness adapter's `§ Instruction files it loads`
   to check what auto-loads in each tracked repository and in a bare non-repo task folder. Record exact byte sizes,
   ancestor walks, local overlays, nested subfolder loading, per-file and aggregate truncation ceilings, and

@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""One-call status: live sessions + open tasks + pending reports.
+
+Usage: status [--hc PATH] [--task-folders DIR] [DIR]
+
+DIR is the task-record directory (the same positional open-tasks takes);
+the default is local/work under the repository root this script lives in.
+
+Output is plain sections, stable line by line:
+
+    status
+    work: <DIR>
+    sessions: <N> live via hc (<status counts>; <M> named)
+      <address> <name|-> <agent|-> <state|-> <status|-> [<where>]
+      ...
+    tasks: needs-user <K>; overdue <A>; due-today <B>; arrived <C>; open <D>; waiting <E>; later <F>; unreadable <G>
+      needs-user: <name, ... | none>
+    reports: pending unknown (...); report files for open tasks: <N> in <M> folder(s) under <task-folders>
+
+Sources, none of them forked here:
+- Sessions come from `hc ls --json` (the multiplexer listing the newest
+  status checks kept repeating; see baseline-20a.md). When hc is not on
+  PATH the line reads `sessions: unknown: hc not found` instead of a count.
+- Tasks come from invoking the sibling open-tasks script twice (default
+  scan for state counts, --needs-user for the decision list) and counting
+  its output lines, so its frontmatter rules stay the only copy.
+- Pending reports have no collected marker in task folders: a report file
+  stays in place after the coordinator collects it, so "pending" cannot be
+  counted cheaply without reconciling each record. That line therefore
+  states unknown with the reason, and separately counts the factual
+  reports/report-*.md files under open tasks' folders. Task folders come
+  from --task-folders, $LAIMA_TASK_FOLDERS, or a sibling <repo>-work
+  directory when one exists; otherwise the reports line is unknown.
+
+Environment: LAIMA_STATUS_HC overrides the hc command (default: hc on
+PATH), LAIMA_TASK_FOLDERS overrides the task-folders directory.
+
+Exit codes: 0 whenever the command ran, even when a source is unknown
+(the section states why); 2 on usage errors or when the sibling
+open-tasks script is missing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+TASK_STATES = ("overdue", "due-today", "arrived", "open", "waiting", "later", "unreadable")
+
+
+def repo_root() -> Path:
+    # .agents/skills/wrap-up/scripts/status -> repository root (four levels up).
+    return Path(__file__).resolve().parents[4]
+
+
+def resolve_hc(option: Optional[str]) -> Optional[str]:
+    value = option or os.environ.get("LAIMA_STATUS_HC") or "hc"
+    if "/" in value:
+        return value if Path(value).is_file() and os.access(value, os.X_OK) else None
+    return shutil.which(value)
+
+
+def first_line(text: str, limit: int = 120) -> str:
+    line = text.strip().splitlines()[0] if text.strip() else ""
+    return line[:limit]
+
+
+def sessions_section(hc_option: Optional[str]) -> List[str]:
+    hc = resolve_hc(hc_option)
+    if hc is None:
+        return ["sessions: unknown: hc not found (pass --hc PATH or install hc)"]
+    try:
+        proc = subprocess.run(
+            [hc, "ls", "--json"], text=True, capture_output=True, timeout=15
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return [f"sessions: unknown: hc ls could not run ({exc})"]
+    if proc.returncode != 0:
+        detail = first_line(proc.stderr)
+        suffix = f": {detail}" if detail else ""
+        return [f"sessions: unknown: hc ls failed (exit {proc.returncode}){suffix}"]
+    try:
+        data = json.loads(proc.stdout)
+        terminals = [t for t in data["terminals"] if isinstance(t, dict)]
+    except (ValueError, KeyError, TypeError):
+        return ["sessions: unknown: hc ls output not understood"]
+    counts = Counter(str(t.get("status") or "no-status") for t in terminals)
+    ordered = ["working", "done", "idle", "no-status"]
+    parts = [f"{counts[s]} {s}" for s in ordered if counts.get(s)]
+    parts += [f"{counts[s]} {s}" for s in sorted(counts) if s not in ordered]
+    named = sum(1 for t in terminals if t.get("name"))
+    summary = "; ".join(parts)
+    head = f"sessions: {len(terminals)} live via hc ({summary}; {named} named)" if summary else f"sessions: {len(terminals)} live via hc (0 named)"
+    lines = [head]
+    for t in sorted(terminals, key=lambda t: str(t.get("address") or "")):
+        row = "  {} {} {} {} {}".format(
+            t.get("address") or "-",
+            t.get("name") or "-",
+            t.get("agent") or "-",
+            t.get("state") or "-",
+            t.get("status") or "-",
+        )
+        if t.get("where"):
+            row += f"  {t['where']}"
+        lines.append(row)
+    return lines
+
+
+def run_open_tasks(script: Path, extra: Sequence[str], work_dir: str) -> Tuple[int, str, str]:
+    proc = subprocess.run(
+        [str(script), *extra, work_dir], text=True, capture_output=True, timeout=30
+    )
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def parse_default(output: str) -> Tuple[Counter, List[str]]:
+    counts: Counter = Counter()
+    names: List[str] = []
+    for line in output.splitlines():
+        if not line.strip() or line.startswith("no task records"):
+            continue
+        tokens = line.split()
+        if len(tokens) < 2:
+            continue
+        state = tokens[0]
+        if state in TASK_STATES:
+            counts[state] += 1
+            name = tokens[1]
+            if state == "unreadable":
+                name = Path(name).name.removesuffix(".md")
+            names.append(name)
+    return counts, names
+
+
+def tasks_and_names(
+    script: Path, work_dir: str
+) -> Tuple[List[str], Optional[List[str]]]:
+    """Return (section lines, open task names or None when unknown)."""
+    try:
+        rc, out, err = run_open_tasks(script, [], work_dir)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return [f"tasks: unknown: open-tasks could not run ({exc})"], None
+    if rc != 0:
+        detail = first_line(err)
+        suffix = f": {detail}" if detail else ""
+        return [f"tasks: unknown: open-tasks failed (exit {rc}){suffix}"], None
+    counts, names = parse_default(out)
+    try:
+        rc2, out2, err2 = run_open_tasks(script, ["--needs-user"], work_dir)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return [f"tasks: unknown: open-tasks --needs-user could not run ({exc})"], None
+    if rc2 != 0:
+        detail = first_line(err2)
+        suffix = f": {detail}" if detail else ""
+        return [f"tasks: unknown: open-tasks --needs-user failed (exit {rc2}){suffix}"], None
+    needs_user = [ln.strip() for ln in out2.splitlines() if ln.strip()]
+    summary = "; ".join(
+        [f"needs-user {len(needs_user)}"]
+        + [f"{state} {counts.get(state, 0)}" for state in TASK_STATES]
+    )
+    lines = [f"tasks: {summary}"]
+    lines.append(
+        "  needs-user: " + (", ".join(needs_user) if needs_user else "none")
+    )
+    return lines, names
+
+
+def default_task_folders(root: Path) -> Optional[Path]:
+    sibling = root.parent / f"{root.name}-work"
+    return sibling if sibling.is_dir() else None
+
+
+def reports_section(
+    root: Path, option: Optional[str], names: Optional[List[str]]
+) -> str:
+    if names is None:
+        return "reports: unknown: open tasks unknown (see tasks line)"
+    value = option or os.environ.get("LAIMA_TASK_FOLDERS")
+    folders = Path(value) if value else default_task_folders(root)
+    if folders is None or not folders.is_dir():
+        return "reports: unknown: task folders not found (pass --task-folders DIR or set LAIMA_TASK_FOLDERS)"
+    total = 0
+    with_reports = 0
+    for name in names:
+        reports_dir = folders / name / "reports"
+        if not reports_dir.is_dir():
+            continue
+        found = [
+            p
+            for p in reports_dir.iterdir()
+            if p.is_file() and p.name.startswith("report-") and p.suffix == ".md"
+        ]
+        if found:
+            with_reports += 1
+            total += len(found)
+    return (
+        "reports: pending unknown (no collected marker in task folders); "
+        f"report files for open tasks: {total} in {with_reports} folder(s) under {folders}"
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="status",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "dir",
+        nargs="?",
+        help="task-record directory (default: local/work in this repository)",
+    )
+    parser.add_argument(
+        "--hc",
+        help="hc command or path (default: $LAIMA_STATUS_HC or hc on PATH)",
+    )
+    parser.add_argument(
+        "--task-folders",
+        help="task-folders directory holding <task-id>/reports (default: $LAIMA_TASK_FOLDERS or a sibling <repo>-work)",
+    )
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    root = repo_root()
+    script = Path(__file__).resolve().parent / "open-tasks"
+    if not script.is_file():
+        print(f"status: sibling open-tasks script not found: {script}", file=sys.stderr)
+        return 2
+    work_dir = args.dir or str(root / "local" / "work")
+    lines = ["status", f"work: {work_dir}"]
+    lines += sessions_section(args.hc)
+    task_lines, names = tasks_and_names(script, work_dir)
+    lines += task_lines
+    lines.append(reports_section(root, args.task_folders, names))
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        sys.exit(2)
