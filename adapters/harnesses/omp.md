@@ -52,6 +52,14 @@ explicit policies still apply.
 `thinking.defaultLevel`, which must be one of that model's efforts. Whether `off` reaches the server depends on the
 provider's `compat.reasoningDisableMode` (§ Gotchas).
 
+**Helper and subagent models.** `--model` sets the main model only; helper roles keep the assignments in the agent
+directory's `config.yml` and the preset chosen at launch (§ Gotchas). When subagents must stay on one provider, pin the
+preset and the helper roles in the launch argv (`--preset <name>` and the per-role flags `omp --help` lists, each as
+`<provider>/<id>:<level>`). The pins hold from launch: in a session launched without them, a later model write to a
+subagent accepts a role kind such as `task:high`, resolved through that role's launch-time assignment, and rejects a
+full `<provider>/<id>` and a preset name as values, so a provider outside the permitted role kinds needs a relaunch
+with pins, not a later write.
+
 **Single-model servers.** A local server that holds one model at a time may answer with whichever model is loaded,
 whatever id the request names. Before launching, check the server is up and the row's model and context are loaded
 (`local/Laima/setup.md` names the commands), and check again when a session misbehaves.
@@ -117,6 +125,17 @@ a task needs into its record.
 For **Folders worked in** (for `set-up`), read the `cwd` of each file's `session` line under `<agent dir>/sessions/`
 and `archive/sessions/`; the folder names lose information.
 
+**Proving a subagent's model.** A session's main model is proven by its `model_change` entry (`model`, plus
+`resolvedModelIsFallback`); a subagent's is not in its own view, which names its label and role rather than the model
+it resolved to, so it cannot prove that model from inside. The parent proves it from this session file: the child's
+`job_result` entry (`"customType":"job_result"`) carries `data.result.details.progress[]` with `resolvedModel`,
+`resolvedModelIdentity` and `resolvedThinkingLevel` for the child that ran. Read them there and report those values
+rather than the role kind the child was asked for, for example:
+
+```sh
+sed -n '<line>p' <session file> | jq -c '.data.result.details.progress[0] | {resolvedModel, resolvedModelIdentity, resolvedThinkingLevel, modelRole}'
+```
+
 ## How a worker reports back
 
 Under Orca's full access the approval gate is answered for it (§ Launch with a brief), so the send runs;
@@ -143,9 +162,9 @@ ones included *(read, not run)*.
   `reasoning_effort: none`, `qwen-enable-thinking-false` sends `enable_thinking: false`, `omit` sends nothing. A
   server that ignores the sent field keeps reasoning while the session records `off`. Check the reply for a
   reasoning stream when off seems ignored.
-- **Helper models are separate.** `--model` sets the main model only. OMP's helper roles (`smol`, `slow`, `plan`,
-  `task`, `commit`, `memory` and the rest of `modelRoles`) and auxiliary calls keep their own assignments, which may
-  point at another provider *(read, not run)*. The agent directory's `config.yml` decides where they go: `modelRoles`
+- **Helper models are separate.** Their launch-time pinning is under § Launch with a brief; OMP's helper roles (`smol`,
+  `slow`, `plan`, `task`, `commit`, `memory` and the rest of `modelRoles`) keep their own assignments, which may point
+  at another provider *(read, not run)*. The agent directory's `config.yml` decides where they go: `modelRoles`
   assigns each role; `models.offline` keeps helper calls (judge, Spotlight, image and speech) and web search on the
   session's provider, so web search fails where that provider has no search backend, and `models.noJudge` or
   `models.noSpotlight` does so for that one kind; `retry.modelFallback` and `contextPromotion` can move a session to
