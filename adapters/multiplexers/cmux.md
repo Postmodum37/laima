@@ -19,6 +19,16 @@ At the start of a session, give your own workspace a fixed title: `cmux workspac
 --title laima` *(read, not run)*. Left alone, the title follows your conversation, and it is the name a worker's
 send prints back to it.
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| List sessions | native | `cmux tree --all --json --id-format both` filtered on the `laima task=` description (§ See all sessions); `cmux sessions --all --json` for saved records |
+| Read a session | native | `cmux read-screen --surface <surface-uuid> --lines 60` (§ Read a session); Codex: plain visible read without `--lines` (`cmux/gotchas.md` § Read a Codex screen without `--lines`) |
+| Send a message | native | `cmux agent message <surface-uuid> '<text>'` to a recipient with working wake hooks (§ Message a session); local Codex via its queue, fallback `cmux paste --surface <surface-uuid> --submit '<text>'` at a verified main prompt; hookless agy paste unverified, exclusive idle prompt only |
+| Blocked detection | native | `cmux rpc surface.input_state '{"surface_id":"<surface-uuid>"}'`: `lifecycle: needsInput`, `waiting_on_human: true`, `state: dialog`, confirmed on the screen (§ Waiting on the user); a trust prompt (`agent: false`) fires no event — screen only; documented, unverified: `cmux events` `agent.hook.PermissionRequest`/`ExitPlanMode` |
+| Wait/notify | native | `cmux events --name agent.hook.Stop --no-ack --no-heartbeat --timeout <seconds>` filtered by surface, run in the background (`cmux/gotchas.md` § Waiting on one session's turn end); a hook-delivered `cmux agent message` wakes a recipient with working hooks (§ How you learn a session finished); agy without a verified hook wake: numbered-file publication collected on return; Codex: its queue or a guarded submit, an inbox entry alone will not wake it; one background wait per watched session, timed checks only within the declared polling budget (`launch` step 7) |
+
 ## Start a task session
 
 Create a workspace for the task's first worker. For a later worker or resume, look up the recorded workspace

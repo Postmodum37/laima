@@ -9,6 +9,15 @@ Tool guide: `codex --help` and `codex <command> --help`, and the built-in system
 How a session runs on Codex: argv, instruction loading and history. The multiplexer adapter covers the terminal.
 *(read, not run)* marks facts read in docs, `codex --help` or source and not run.
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| Lifecycle hooks | fallback | No SessionStart/Stop/PreCompact events documented in this adapter or `codex/reference.md`; § Gotchas only: `Hooks need review` after hooks-file changes is the user's to approve. Core falls back to manual orientation (reread `persona.md`, `local/Laima/persona.md`, `local/Laima/user.md` and active skills after compaction; AGENTS.md § Compact instructions, § At the start of a session) |
+| Session log | native | `~/.codex/sessions/<year>/<month>/<day>/rollout-<start time>-<session-id>.jsonl`; no scheduled deletion documented, old sessions stay (§ Transcripts) |
+| Worker report-back | native | `codex queue --thread '<recipient UUID>' --message="$m"` where the multiplexer adapter calls for the Codex queue, recipient thread/assignment verified before enqueue (§ How a worker reports back); alongside Orca supervised `worker_done`/`ask` route where that adapter applies |
+| Remaining usage | native | `codex app-server` JSON-RPC `account/rateLimits/read` (§ Remaining usage): `individualLimit` (`remainingPercent`, `resetsAt`) or `primary`/`secondary`; experimental — if empty, ask the user |
+
 ## Launch with a brief
 
 ```sh

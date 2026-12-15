@@ -174,6 +174,13 @@ Owns how one multiplexer or harness does what the core describes in general. A h
 - Harness questions: launching with a brief; which instruction files it loads; finding a session's id; resuming from it;
   where transcripts live, how long they are kept and which folders the user worked in; how a worker reports back;
   reading the remaining usage; known gotchas.
+- Carries a `## Capabilities` table directly under the title block, before the first fixed heading (the fixed
+  headings keep their order after it): one row per core capability — multiplexer: `List sessions`,
+  `Read a session`, `Send a message`, `Blocked detection`, `Wait/notify`; harness: `Lifecycle hooks`,
+  `Session log`, `Worker report-back`, `Remaining usage` — each row `native` (the command or file),
+  `fallback` (what core does instead) or `n/a` (why). `check-core` fails a missing table or row and a
+  `fallback` row with no fallback text. Core rules cite capabilities by name, never a tool's command;
+  `check-core` fails a core file outside `adapters/` that names one (examples allowlisted in check-core).
 - Holds instructions for using the tool: what to run, what to expect, and what to do when it goes otherwise, in the
   present tense. You read it while you work and act on each line, so it holds no date, no count of runs or tries, no
   account of a test ("in one test", "twice in six sends") and no model name except as an example value of a flag.

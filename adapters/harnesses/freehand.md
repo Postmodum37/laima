@@ -15,6 +15,15 @@ terminal. Interactive launch and exact-id resume on the stock ChatGPT route, an 
 reporting, a FreeHand-led supervised child, and an idle-screen quit to the shell are observed in an Orca terminal.
 Facts marked *(read, not run)* are not live-verified.
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| Lifecycle hooks | fallback | Only `pre_bash` documented, in global config `${FREEHAND_HOME:-~/.freehand}/config.json` (§ Launch with a brief, § Gotchas); no session start/resume/after-compaction, turn stop or before-compaction hook documented — manual brief and screen checks stand in (§ Launch with a brief, § Resume from a session id) |
+| Session log | native | `${FREEHAND_HOME:-~/.freehand}/sessions/<id>/log/journal.jsonl` (calls, tokens, tools, replies) (§ Transcripts) |
+| Worker report-back | fallback | No native file tool, dispatch id or `worker_done` preamble: literal shell heredoc writes the report to the brief's absolute path, multiplexer send to the lead, lead collects the mail and rechecks the file (§ How a worker reports back) |
+| Remaining usage | fallback | `freehand status` shows auth expiry only, no remaining plan windows; `freehand stats` token/estimate sums and `.state/meta.json`/`result.usage` per-session counters (§ Remaining usage); plan windows via `adapters/harnesses/codex.md` § Remaining usage only after confirming the same account and pool |
+
 ## Launch with a brief
 
 Orca lists no FreeHand agent id (`orca agent installed --json`) and offers no custom ACP agent, so a FreeHand worker

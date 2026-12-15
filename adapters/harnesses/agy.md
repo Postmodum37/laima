@@ -10,6 +10,15 @@ How a session runs on Google's Antigravity CLI (`agy`): argv, instruction loadin
 covers the terminal. Everything below holds under Rex; launch, trust prompt, session id and reporting hold under
 Herdr, cmux and Orca too. *(read, not run)* marks facts read from docs or `agy --help` and not run.
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| Lifecycle hooks | fallback | No native lifecycle hooks documented; only cmux's agy hooks (`CMUX_ANTIGRAVITY_HOOKS_DISABLED=1` disables them, § Remaining usage) and multiplexer-managed hooks / OSC 7501 status (`agy/reference.md` § Extended gotchas); core instead learns of a finish via multiplexer adapter § How you learn a session finished — publishing is not verified on agy (§ How a worker reports back) |
+| Session log | native | `~/.gemini/antigravity-cli/brain/<session-id>/.system_generated/logs/transcript.jsonl` (`USER_INPUT`, `PLANNER_RESPONSE`) and `transcript_full.jsonl` beside it; no retention limit documented (§ Transcripts) |
+| Worker report-back | native | Sent report reaches the lead's prompt while the lead is inside a tool call, unasked under bypass mode (worker default); under `auto` it may wait for a person (not verified), and publishing is not verified on agy (§ How a worker reports back) |
+| Remaining usage | native | `agy usage --json` (§ Remaining usage): starts no conversation and spends no quota, text rounds 99.5% to 100%; readings can lag, so take two or three and keep the lowest `remaining_fraction`, ask the user if no groups print |
+
 ## Launch with a brief
 
 ```sh

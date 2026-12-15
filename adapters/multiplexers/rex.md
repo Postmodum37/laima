@@ -11,6 +11,16 @@ Get your address with `rex whoami --json`. Use both ids for
 [commands targeting a block in another session](rex/gotchas.md#a-block-outside-your-own-rex-session-needs--s).
 Outside Rex, see [the path to the Rex CLI](rex/gotchas.md#outside-rexs-terminals-rex-is-not-on-the-path).
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| List sessions | native | `rex ls --json` + `rex block ls -s <session-id> --json`, rows labelled `laima task=` (§ See all sessions) |
+| Read a session | native | `rex capture -s <session-id> -b <block-id> --trim` prints the screen; alternate-screen harnesses (Claude Code, Codex) show the current screen only, scrollback where the program leaves it (§ Read a session) |
+| Send a message | native | `rex send -s <session-id> -b <block-id>` bracketed paste at the clear main prompt while not blocked (§ Message a session); Codex recipients via its queue, Claude Code/agy via a waking wait on the published file |
+| Blocked detection | native | `program_status` root `state: blocked` via `rex block call -s <session-id> -b <block-id> program_status`, confirmed on the `rex capture` screen (§ Waiting on the user); misses a Claude Code resume-account dialog and a Codex `/model` picker left `idle` |
+| Wait/notify | fallback | Numbered publication (launch item 8): Codex queue, or Claude Code/agy waking wait — `worker-wait` watcher (`../../.agents/skills/launch/reference.md` § Wake on a published message); publication is recovery, not an automatic wake (§ How you learn a session finished); `rex wait` watches program exit only (`rex/reference.md` § Wait on a session that will not report); timed checks only within the declared polling budget (`launch` step 7) |
+
 ## Start a task session
 
 A task's workers share one Rex session. For the name in `launch` step 4, use just `<subject>` (the task id without its

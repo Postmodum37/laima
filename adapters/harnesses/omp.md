@@ -12,6 +12,15 @@ model and thinking level a role uses is `local/Laima/setup.md`'s. The multiplexe
 Launch, approvals, reporting and the session file hold under Orca native chat; the rest is *(read, not run)* where
 marked.
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| Lifecycle hooks | fallback | No lifecycle hooks documented in this adapter — no hook/event names or files; fallback: core runs the start/resume/after-compaction and end-of-turn steps explicitly, with no hook automation (§ Launch with a brief, § Resume from a session id) |
+| Session log | native | `<agent dir>/sessions/<cwd-slug>/<UTC timestamp>_<session id>.jsonl` (§ Session id), JSON lines with per-turn `usage` on `message` entries, plus `model_change`/`thinking_level_change`/`custom` (§ Transcripts); cold sessions archivable via `omp gc --archive` (§ Transcripts) |
+| Worker report-back | native | Report send via the multiplexer runs under Orca's full access, which answers the approval gate (§ How a worker reports back, § Launch with a brief); without it the worker stops at its first gated tool; publishing is not verified on OMP (§ How a worker reports back) |
+| Remaining usage | native | `omp usage --provider <id> --json` *(read, not run)* for a provider that reports limits (§ Remaining usage); a self-hosted provider has no quota — read the server's status with the command `local/Laima/setup.md` names (§ Remaining usage); `omp stats --summary` or `--json` *(read, not run)* sums recorded tokens and spend |
+
 ## Launch with a brief
 
 Under Orca, a supervised worker takes OMP directly:

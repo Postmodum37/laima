@@ -9,6 +9,16 @@ Tool guide: `hc --skill` for the terminals, `herdr-app --skill` and `herdr-app c
 `hc` (herdr-core) runs the terminals and `herdr-app` shows them. Your stable terminal address is `$HC_TERMINAL_ID`.
 See § Gotchas for shared Herdr pitfalls. Use `herdr/SKILL.md` for work outside Laima's task steps.
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| List sessions | native | `hc ls --all --json --label laima.task=<task-id>`; plain `hc ls` for all live sessions (§ See all sessions) |
+| Read a session | native | `hc read <address> --lines 0` (screen), `--lines 20` (background check), `--lines 200` (history) (§ Read a session) |
+| Send a message | native | `hc send <address> '<text>'`; long content as a file path (§ Message a session) |
+| Blocked detection | native | `status: blocked` in `hc ls --json`; `.status.state`/`kind`/`msg` in `hc get --json`; `hc send` exits 9 while blocked (§ Waiting on the user) |
+| Wait/notify | native | `hc wait [--children]` and the `hc events` stream notify on finish/message (`herdr/reference.md` § Watching many terminals, § Waiting and wakeups); `herdr/scripts/turn-wait` waits for a turn to end; automatic notes reach a parent on a child's block, error or exit with unseen news, never for `done`; one wait per watched worker, timed checks only within the declared polling budget (`launch` step 7) |
+
 ## Start a task session
 
 Give each session its own background tab. Laima launches peers, including independent reviewers, so they keep

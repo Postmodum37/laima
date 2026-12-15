@@ -21,6 +21,16 @@ machine); orchestration mutations, `worktree create` and `terminal send` accept 
 replay a dropped receipt (`orca status --json` checks runtime readiness). `*(read, not run)*` marks unverified
 guide/schema facts. Orca ships its own skills (`orca skills list`), so Laima ships none.
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| List sessions | native | `orca orchestration worker-list --terminal-state retained --json` (supervised), `orca terminal list --include-visual-layouts --json` (tagged terminals), `orca worktree ps --agent-wait --json` (joins handles and native chats) (§ See all sessions) |
+| Read a session | native | Supervised `orca orchestration worker-read --dispatch <id> --json`; screen `orca terminal read --terminal <handle> --screen --json`; transcript `orca agent read <orcaSessionId> --json` (§ Read a session) |
+| Send a message | native | Supervised/structured mail `orca orchestration send --to dispatch:<id>` or `--to <handle>` / `orca_session_id:<id>`, answer `ask` via `orca orchestration reply --id <message_id>`; direct `orca terminal send --terminal <handle> --enter --wait-submit 10` (§ Message a session) |
+| Blocked detection | native | `orca worktree ps --agent-wait --json` (`state: waiting`, `programStatus.state: blocked`, `kind`/`message`) and `terminal show` `agentWait`; supervised `worker-show` `observation.agentWait` (proven wait; `null` vs absent differs); `terminal send` refuses `agent_prompt_blocked` (§ Waiting on the user) |
+| Wait/notify | native | Supervised workers: `worker_done`/`ask` mail to the starter (Orca-terminal wake or native-chat inline delivery), read via `orca orchestration check --json` (§ How you learn a session finished); plain terminal workers report by mail to the lead's address, and a non-reporting session waits via background `orca terminal wait --for tui-idle` or `--for exit` (`orca/reference.md` § Non-reporting wait, history paging and session search); one wait per supervised worker, timed checks only within the declared polling budget (`launch` step 7) |
+
 ## Start a task session
 
 ### Supervised worker (default)

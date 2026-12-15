@@ -10,6 +10,15 @@ How a session runs on Claude Code: its argv, what it loads, where its history li
 covers the terminal it runs in. *(read, not run)* marks a fact read in the documentation or `claude --help` and
 not run.
 
+## Capabilities
+
+| Capability | Kind | Detail |
+|---|---|---|
+| Lifecycle hooks | native | Hooks in user/project settings (§ Instruction files it loads); § Gotchas: folder's hooks declared at trust prompt, message handed to its hooks shown when tool call returns |
+| Session log | native | `~/.claude/projects/<folder>/<session-id>.jsonl` (`<folder>` = working directory, non-alphanumerics replaced by `-`); deleted after `cleanupPeriodDays`, 30 by default; format changes between versions (§ Transcripts) |
+| Worker report-back | native | `hc send` via multiplexer (§ How a worker reports back): runs unasked under bypass; under `auto`/`manual` can be stopped — auto may refuse until `Bash(hc send:*)` allowed, then ask the user |
+| Remaining usage | native | `claude -p "/usage"` (§ Remaining usage): subscription prints five-hour and weekly shares with resets; API-key account has no such windows and output is unverified — ask the user |
+
 ## Launch with a brief
 
 ```sh
