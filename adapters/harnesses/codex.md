@@ -13,7 +13,7 @@ How a session runs on Codex: argv, instruction loading and history. The multiple
 
 | Capability | Kind | Detail |
 |---|---|---|
-| Lifecycle hooks | fallback | No SessionStart/Stop/PreCompact events documented in this adapter or `codex/reference.md`; § Gotchas only: `Hooks need review` after hooks-file changes is the user's to approve. Core falls back to manual orientation (reread `persona.md`, `local/Laima/persona.md`, `local/Laima/user.md` and active skills after compaction; AGENTS.md § Compact instructions, § At the start of a session) |
+| Lifecycle hooks | native | Codex documents SessionStart (resume/compact sources, additionalContext) and Stop in its tool docs *(read, not run)* — not run live here; hooks-file changes need the user's review (§ Gotchas). No hook is installed by core: until one is verified, core runs resume orientation and the end-of-turn unanswered-message check explicitly (AGENTS.md § At the start of a session, § Look before you speak) |
 | Session log | native | `~/.codex/sessions/<year>/<month>/<day>/rollout-<start time>-<session-id>.jsonl`; no scheduled deletion documented, old sessions stay (§ Transcripts) |
 | Worker report-back | native | `codex queue --thread '<recipient UUID>' --message="$m"` where the multiplexer adapter calls for the Codex queue, recipient thread/assignment verified before enqueue (§ How a worker reports back); alongside Orca supervised `worker_done`/`ask` route where that adapter applies |
 | Remaining usage | native | `codex app-server` JSON-RPC `account/rateLimits/read` (§ Remaining usage): `individualLimit` (`remainingPercent`, `resetsAt`) or `primary`/`secondary`; experimental — if empty, ask the user |

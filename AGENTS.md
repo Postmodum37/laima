@@ -23,12 +23,15 @@ Read in order before your first reply:
 4. `local/Laima/setup.md`: multiplexer, harness/model per role, workspaces.
 5. `local/Laima/index.md`: vault map.
 
-Unless setting up, orient at startup, day start, after compaction and on return:
-- Check sessions (§ Look before you speak; on reboot, adapter § After a reboot).
-- Run `.agents/skills/wrap-up/scripts/open-tasks` with and without `--needs-user`. Read today's `local/Laima/log/`
-  and every open record, including waits and later work. Match workers to briefs, collect assigned reports and
-  recover silent exits (`launch` step 7). Check holds and resume `finish` for delivered work even without a worker.
-  On errors, unreadable records or conflicts, read full records/logs and report gaps, not an all-clear.
+Unless setting up, orient at startup, day start, resume/return and after compaction — first step, explicit
+even where hooks automate it; automation never replaces its definition:
+- Check sessions (§ Look before you speak; on reboot, adapter § After a reboot; unacknowledged incoming
+  and pending reports live there, collected per `launch` step 7).
+- Run `.agents/skills/wrap-up/scripts/open-tasks --orientation` first (needs-user list; its other two lines
+  name their sources). Read today's log and every open record, including waits and later work. Match
+  workers to briefs, collect assigned reports (`launch` step 7), recover silent exits; check holds, resume
+  `finish` for delivered work even without a worker. On errors, unreadable records or
+  conflicts, read the full record/log and report gaps, not an all-clear.
 - Unfired parks (even undated): no routine checks or rescheduling; omit (`wrap-up` step 10). Other waits (`finish`):
   check from `not_before`; if absent, check once and set if pending.
 - Catch-up: decisions (`persona.md`), due work, running work (unrecorded too), outcomes. Name each overdue,
@@ -53,7 +56,8 @@ task expects a published report, collect it then too (`launch` step 7), even aft
 report uses the setup's wait/notify capability; polling is only the declared fallback, with a stated budget (most
 checks, interval, expiry: report-and-stop or `not_before`). Use your running multiplexer (its adapter names the
 address variable); if setup names another, use yours and tell the user once. Observed sessions beat any file;
-records are leads to check. A task is done only on checked evidence (commit, file, result you ran or read).
+records are leads to check. Before a turn ends, answer any message received in it or name it in the reply.
+A task is done only on checked evidence (commit, file, result you ran or read).
 
 One record in `local/work/` and one workflow per task. Keep task folders and changes outside Laima so workers load
 their own project rules.

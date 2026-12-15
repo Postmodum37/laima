@@ -14,7 +14,7 @@ not run.
 
 | Capability | Kind | Detail |
 |---|---|---|
-| Lifecycle hooks | native | Hooks in user/project settings (§ Instruction files it loads); § Gotchas: folder's hooks declared at trust prompt, message handed to its hooks shown when tool call returns |
+| Lifecycle hooks | native | Hooks in user/project settings (§ Instruction files it loads), incl. SessionStart (compact/resume sources) and Stop in the tool docs *(read, not run)*; § Gotchas: folder's hooks declared at trust prompt, message handed to its hooks shown when tool call returns. No hook is installed by core: until one is verified, core runs resume orientation and the end-of-turn check explicitly |
 | Session log | native | `~/.claude/projects/<folder>/<session-id>.jsonl` (`<folder>` = working directory, non-alphanumerics replaced by `-`); deleted after `cleanupPeriodDays`, 30 by default; format changes between versions (§ Transcripts) |
 | Worker report-back | native | `hc send` via multiplexer (§ How a worker reports back): runs unasked under bypass; under `auto`/`manual` can be stopped — auto may refuse until `Bash(hc send:*)` allowed, then ask the user |
 | Remaining usage | native | `claude -p "/usage"` (§ Remaining usage): subscription prints five-hour and weekly shares with resets; API-key account has no such windows and output is unverified — ask the user |

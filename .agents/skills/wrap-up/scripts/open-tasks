@@ -1,7 +1,11 @@
 #!/bin/sh
 # Lists the open task records in local/work/ from their frontmatter, most pressing first.
-# Usage: open-tasks [--needs-user] [DIR]. The flag lists active pending decisions (skipping
+# Usage: open-tasks [--needs-user | --orientation] [DIR]. The flag lists active pending decisions (skipping
 # future `not_before` and `parked:` records under `## Follow-ups`), due first then oldest asked.
+# --orientation prints that same list as `needs-user:`, plus pending-reports and
+# unacknowledged-incoming lines. Task records hold no collected marker for reports and no
+# incoming-message source, so both report `unknown` and name the live source (assigned-report
+# collection, live sessions) — the same limit the sibling `status` script states.
 # Both modes identify records by filename, without .md.
 # A record is open while `closed` is empty. Nothing is stored: each state is worked out from
 # `not_before`, `due` and `waiting_on` against the clock. Runs from any folder. Outside quotes, a trailing
@@ -10,13 +14,20 @@
 # `~` and `""` read as empty. The default scan lists empty records and records with missing frontmatter as unreadable.
 # A scan or read error leaves available results on stdout, reports the error on stderr and exits nonzero.
 needs_user_only=0
+orientation_only=0
 if [ "${1:-}" = "--needs-user" ]; then
   needs_user_only=1
   shift
   export LC_ALL=C
 fi
+if [ "${1:-}" = "--orientation" ]; then
+  orientation_only=1
+  needs_user_only=1
+  shift
+  export LC_ALL=C
+fi
 if [ "$#" -gt 1 ]; then
-  printf '%s\n' 'Usage: open-tasks [--needs-user] [DIR]' >&2
+  printf '%s\n' 'Usage: open-tasks [--needs-user | --orientation] [DIR]' >&2
   exit 2
 fi
 dir=${1:-}
@@ -189,13 +200,22 @@ END { exit (failed ? 1 : 0) }
 ') || status=$?
 
 if [ -z "$records" ]; then
-  if [ "$status" = 0 ] && [ "$needs_user_only" = 0 ]; then
+  if [ "$orientation_only" = 1 ] && [ "$status" = 0 ]; then
+    printf 'needs-user: none\n'
+    printf 'pending-reports: unknown (no collected marker in task records; collect assigned reports per launch step 7)\n'
+    printf 'unacknowledged-incoming: unknown (no incoming-message source in task records; check live sessions)\n'
+  elif [ "$status" = 0 ] && [ "$needs_user_only" = 0 ]; then
     printf 'no task records in %s\n' "$dir"
   fi
   exit "$status"
 fi
 sorted=$(printf '%s\n' "$records" | sort) || exit $?
-if [ "$needs_user_only" = 1 ]; then
+if [ "$orientation_only" = 1 ]; then
+  names=$(printf '%s\n' "$sorted" | cut -f4- | paste -sd, - | sed 's/,/, /g') || exit $?
+  printf 'needs-user: %s\n' "$names"
+  printf 'pending-reports: unknown (no collected marker in task records; collect assigned reports per launch step 7)\n'
+  printf 'unacknowledged-incoming: unknown (no incoming-message source in task records; check live sessions)\n'
+elif [ "$needs_user_only" = 1 ]; then
   printf '%s\n' "$sorted" | cut -f4- || exit $?
 else
   printf '%s\n' "$sorted" | cut -c3- || exit $?
