@@ -391,6 +391,7 @@ reports needing attention per completion apart from genuine decisions or repeate
 obligations, unauthorized actions or false completions; account for every review and worker disposition. Expect
 fewer interruptions (or still zero), less busy-day reading and less bookkeeping. Investigate downstream regressions
 before rollout. Restore full reading on any recovery miss. Keep results private; no runtime monitoring.
+Neither token counts nor tool-result bytes equal billed credits. Claim savings only when quality matches.
 
 ### The skills
 
