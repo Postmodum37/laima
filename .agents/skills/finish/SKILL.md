@@ -36,7 +36,9 @@ others or a release; the task stays open until you return here.
      if it moves, return to step 1.
      A merge-triggered release must pass before the change is live:
      verify the merge commit, record `waiting_on` (repository, workflow, commit) and `not_before` (expected end)
-     before steps 3 to 5, poll nothing, and tell the user: merged, not yet live. For when and how to check see
+     before steps 3 to 5, declare the watch mode — `check` (exactly one pass at or after `not_before`, then
+     report) unless `drive` or `threads-only` is stated with a polling budget — and tell the user: merged,
+     not yet live. For when and how to check see
      [`.agents/skills/finish/reference.md`](reference.md#post-merge-release-wait); step 6 needs every release verified.
 
    Use project/user skills, commands and templates for delivery (PR text, release, issue updates) and satisfy the

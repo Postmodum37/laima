@@ -56,8 +56,12 @@ delegated steps and recipient (root session entry); leave record and log updates
    `id pending` is resolved, recorded and re-checked with `check-vault` (closed records reject leftover `id pending`).
    Record unverified checks; log a failed start as `failed` in log and record.
 7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished), sent to its
-   recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a
-   background wait only where that adapter gives your harness one). Collect published messages at turn start, on
+   recipient or published as a numbered file. Wait on it through the setup's wait/notify capability (that adapter's
+   Capabilities row), one wait per expected worker; end your turn or continue other work, never foreground-wait.
+   Polling is only the declared fallback: before the first timed check, state its budget in the record (most checks,
+   interval, expiry action — report-and-stop or set `not_before`); a re-check does not extend it silently. Watching
+   delivery (a PR, CI, a deploy) likewise declares its mode at the start: `drive` (loop to the next decision),
+   `threads-only`, or `check` (exactly one status pass, then report). Collect published messages at turn start, on
    a wake and after compaction ([`reference.md`](reference.md#collect-published-reports)); missing/recovered/
    corrected reports follow [`reference.md`](reference.md#collecting-recovering-and-correcting-reports).
    At routine session checks, request a checkpoint if the worker has reached its bound. For a `blocked`

@@ -49,10 +49,11 @@ Unless setting up, orient at startup, day start, after compaction and on return:
 
 Session state lives in the multiplexer alone. While any task has a launched or adopted session, check sessions at turn
 start and before speaking about one (`adapters/multiplexers/<multiplexer>.md` § See all sessions); while any open
-task expects a published report, collect it then too (`launch` step 7), even after exit. Use your running multiplexer
-(adapter opening names its address variable); if `local/Laima/setup.md` names another, use yours and tell the user
-once. What you observe beats any file: records, index, memories and reports are leads to check. A task is done only
-on evidence you checked (commit, file, result you ran or read).
+task expects a published report, collect it then too (`launch` step 7), even after exit. Waiting on a session or
+report uses the setup's wait/notify capability; polling is only the declared fallback, with a stated budget (most
+checks, interval, expiry: report-and-stop or `not_before`). Use your running multiplexer (its adapter names the
+address variable); if setup names another, use yours and tell the user once. Observed sessions beat any file;
+records are leads to check. A task is done only on checked evidence (commit, file, result you ran or read).
 
 One record in `local/work/` and one workflow per task. Keep task folders and changes outside Laima so workers load
 their own project rules.

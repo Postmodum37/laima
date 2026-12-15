@@ -84,6 +84,10 @@ For `SKILL.md` step 7:
   the same recipient check to queued copies. If a Lead is idle without a final handoff, match its child assignments
   to published files in the child folders. For a confirmed unsent wake, point the verified Lead to the file
   by its safe message route and check receipt. Leave collection and cleanup with the Lead.
+- Waiting without a wake is polling, and polling spends only the budget declared in the record before the first
+  timed check (most checks, stated interval): at expiry, report-and-stop or set `not_before` and stop checking.
+  A `check`-mode delivery watch spends its one pass here, then reports; `drive` and `threads-only` stay inside
+  the same budget unless their declared mode states otherwise.
 - On arrival or recovery, verify the worker and compare report number, status and content with the record.
   Record new reports before advancing (a published one right after its action); if already applied from
   file/message, record receipt and stay at the current step. A later question or result from the same worker
@@ -155,6 +159,9 @@ After publication, use only the assigned wake. If submission is uncertain, recor
 ## Wake on a published message
 
 For a background wait, use the receiving session's own harness tool so its completion starts a turn there.
+Prefer the setup's declared wait/notify capability (its multiplexer adapter's Capabilities row); use the watcher
+below only where that row declares it as the fallback. Arm the one wait covering each expected worker — a
+timed re-check never arms a second one.
 
 Before the sender starts, arm the wait in the recipient for its next numbered file from each assigned sender.
 Give both sides the same absolute path; for peer traffic use a distinct stem per sender and recipient. Use the
