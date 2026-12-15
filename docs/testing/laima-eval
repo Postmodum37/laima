@@ -9,6 +9,12 @@ Usage:
              [--triggers-api-base URL] [--triggers-api-key-env VAR]
              [--triggers-model ID] [--triggers-concurrency N]
              [--triggers-reasoning-effort LEVEL] [--json]
+             [--promote] [--promotion-threshold-file PATH]
+
+A promotion (--promote) is refused unless --promotion-threshold-file names a
+JSON file recorded before the first run: {"threshold": <0-1>,
+"recorded_at": "<ISO-8601>"}. When a triggers run produces an accuracy, the
+promotion also requires that accuracy at or above the recorded threshold.
 
 Gates: core (check-core), budget (measure-context byte ceilings and the
 net-delta ratchet against --base-ref), vault (check-vault + open-tasks on a
@@ -36,6 +42,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -1458,8 +1465,47 @@ def gate_triggers(
 # --------------------------------------------------------------------- output
 
 
+def load_promotion_threshold(path: Path) -> Dict:
+    """Read a pre-recorded promotion threshold; ValueError carries the refusal reason."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read promotion threshold file {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"promotion threshold file {path} must hold a JSON object")
+    threshold = data.get("threshold")
+    if (
+        isinstance(threshold, bool)
+        or not isinstance(threshold, (int, float))
+        or not 0 <= float(threshold) <= 1
+    ):
+        raise ValueError("promotion threshold must be a number between 0 and 1")
+    recorded = data.get("recorded_at")
+    if not isinstance(recorded, str) or not recorded.strip():
+        raise ValueError("promotion threshold file must carry recorded_at (ISO-8601)")
+    text = recorded.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        when = datetime.fromisoformat(text)
+    except ValueError as exc:
+        raise ValueError(f"recorded_at is not ISO-8601: {recorded!r}") from exc
+    if when.astimezone(timezone.utc) > datetime.now(timezone.utc):
+        raise ValueError(
+            "recorded_at is in the future; record the threshold before the first run"
+        )
+    return {"threshold": float(threshold), "recorded_at": recorded.strip()}
+
+
 def print_text(payload: Dict) -> None:
     print(f"repo {payload['repo']} head {payload['head']} base {payload['base_ref']}")
+    if payload.get("promotion") is not None:
+        promo = payload["promotion"]
+        print(
+            f"promotion threshold={promo.get('threshold')} "
+            f"recorded_at={promo.get('recorded_at')} "
+            f"accuracy={promo.get('accuracy')} reported={promo.get('reported')}"
+        )
     for name, gate in payload["gates"].items():
         status = "PASS" if gate.get("ok") else "FAIL"
         print(f"{status} {name}")
@@ -1516,6 +1562,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--triggers-model", default=None)
     p.add_argument("--triggers-concurrency", type=int, default=6)
     p.add_argument("--triggers-reasoning-effort", default="minimal")
+    p.add_argument("--promote", action="store_true")
+    p.add_argument("--promotion-threshold-file", type=Path, default=None)
     p.add_argument("--json", action="store_true")
     return p
 
@@ -1549,6 +1597,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         parser.error("--triggers-concurrency must be >= 1")
     if args.triggers_base_compare and not args.triggers:
         parser.error("--triggers-base-compare requires --triggers")
+    if args.promotion_threshold_file is not None:
+        args.promotion_threshold_file = args.promotion_threshold_file.resolve()
+        if not args.promotion_threshold_file.is_file():
+            parser.error(
+                "--promotion-threshold-file file does not exist: "
+                f"{args.promotion_threshold_file}"
+            )
+        if not args.promote:
+            parser.error("--promotion-threshold-file requires --promote")
+    if args.promote and args.promotion_threshold_file is None:
+        parser.error(
+            "--promote requires --promotion-threshold-file PATH recorded "
+            "before the first run"
+        )
+    promotion_threshold: Optional[Dict] = None
+    if args.promote and args.promotion_threshold_file is not None:
+        try:
+            promotion_threshold = load_promotion_threshold(args.promotion_threshold_file)
+        except ValueError as exc:
+            parser.error(str(exc))
 
     base_ref = resolve_base_ref(repo, args.base_ref)
     if base_ref is None:
@@ -1595,6 +1663,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "base_ref": base_ref,
             "gates": gates,
         }
+        if promotion_threshold is not None:
+            accuracy = gates["triggers"].get("accuracy")
+            reported = bool(payload["ok"]) and (
+                accuracy is None or accuracy >= promotion_threshold["threshold"]
+            )
+            payload["promotion"] = {
+                **promotion_threshold,
+                "accuracy": accuracy,
+                "reported": reported,
+            }
+            payload["ok"] = reported
     finally:
         vault_ctx.cleanup()
 

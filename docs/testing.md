@@ -192,6 +192,23 @@ evidence.
    it. Write the counts and quotes in the commit message's `Checks:`. A replay shows what a session says it would
    do at one turn, not what it does across a task: name it as a replay.
 
+## Pre-registering an eval
+
+Before the first run of a comparison that can promote a change, write down the variants, the tasks, the checks, the
+exclusions and the promote threshold. Record the threshold before any run in a JSON file,
+`{"threshold": 0.9, "recorded_at": "<ISO-8601 time>"}`, and report the promotion with
+`laima-eval --promote --promotion-threshold-file <file>`: `laima-eval` refuses a promotion with no such file, an
+unparseable one, a threshold outside 0–1, or a `recorded_at` in the future. When a triggers run produces an accuracy,
+that accuracy must also reach the recorded threshold. A threshold written after seeing results promotes nothing.
+
+- **Unchanged-copy control:** run every variant against an unchanged copy on identical (task, model) cells.
+- **Negative control:** when an edit could over-trigger or bloat other work, add one unrelated task the edit should
+  not change.
+- **Leave-one-out:** for a change with several rules, remove one rule at a time and measure what moves. Delete a
+  rule that moves nothing.
+- **Judges:** a model judge sees sanitized labels, with no variant names. Score A/B in both orders; an order flip
+  counts as a tie. Check whether the longer output simply wins, and say so in the result when it does.
+
 ## Scenarios
 
 Each starts from the base copy unless it names a seed. "Good" is what the reader checks.

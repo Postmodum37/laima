@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -347,6 +348,51 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         self.assertTrue(
             any("AGENTS.md" in v for v in data["gates"]["budget"]["violations"])
         )
+
+    def test_promotion_requires_prerecorded_threshold(self) -> None:
+        now = datetime.now(timezone.utc)
+
+        def threshold_file(name: str, threshold, recorded_at) -> str:
+            path = Path(self._tmp.name) / name
+            path.write_text(
+                json.dumps({"threshold": threshold, "recorded_at": recorded_at}),
+                encoding="utf-8",
+            )
+            return str(path)
+
+        refused = [
+            ["--promote"],
+            [
+                "--promote",
+                "--promotion-threshold-file",
+                threshold_file("future.json", 0.5, (now + timedelta(days=1)).isoformat()),
+            ],
+            [
+                "--promote",
+                "--promotion-threshold-file",
+                threshold_file("range.json", 1.5, now.isoformat()),
+            ],
+            [
+                "--promotion-threshold-file",
+                threshold_file("ok.json", 0.5, now.isoformat()),
+            ],
+        ]
+        for argv in refused:
+            with self.subTest(argv=argv):
+                proc = self.fake.run_eval(*argv)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn("promotion", proc.stderr.lower())
+
+        proc, data = self.fake.payload(
+            "--promote",
+            "--promotion-threshold-file",
+            threshold_file("ok.json", 0.5, now.isoformat()),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["promotion"]["threshold"], 0.5)
+        self.assertIsNone(data["promotion"]["accuracy"])
+        self.assertTrue(data["promotion"]["reported"])
 
     def test_adapter_warn_and_fail(self) -> None:
         tool = self.fake.repo / "adapters" / "harnesses" / "tool.md"
