@@ -81,7 +81,9 @@ For `SKILL.md` steps 4 to 7 and resume, when the selected route is a FreeHand te
 For `SKILL.md` step 7:
 
 - For a missing report, check the task folder's report file and read the screen for unresolved details. Apply
-  the same recipient check to queued copies.
+  the same recipient check to queued copies. If a Lead is idle without a final handoff, match its child assignments
+  to published files in the child folders. For a confirmed unsent wake, point the verified Lead to the file
+  by its safe message route and check receipt. Leave collection and cleanup with the Lead.
 - On arrival or recovery, verify the worker and compare report number, status and content with the record.
   Record new reports before advancing (a published one right after its action); if already applied from
   file/message, record receipt and stay at the current step. A later question or result from the same worker
@@ -122,6 +124,9 @@ Write their applicable safeguards and proof into the brief (item 6), for direct 
 the planner's Locked/Proposed split, builder's stop on a contradicting test and run as a user with evidence,
 investigator's alternative check, researcher's dated sources and untrusted-content rule or reviewer's exact
 pin, facts-only checks and test reading. A role path alone reaches no worker.
+Pass this to children testing alternate environments: scope temporary HOME, state and routing overrides to
+one command or a subshell. Exports can persist across tool calls and redirect delivery. Verify the recipient
+in the original environment before sending.
 For child work include [Checkpoint restart](#checkpoint-restart) and Build step 2's inspection for changes.
 Use Build's review decision for the integrated change, not a second review just for filling the builder role.
 
@@ -171,7 +176,9 @@ A later numbered file also wakes it across a gap. On wake, collect in numeric or
 ## Collect published reports
 
 For `SKILL.md` step 7, check each open brief that **publishes to you**, including exited workers, at turn start,
-on wake and after compaction. A sender's body file on a native-mail route is not a published report.
+on wake and after compaction. For an idle Lead,
+[check for missed child handoffs](#collecting-recovering-and-correcting-reports).
+A sender's body file on a native-mail route is not a published report.
 
 For a Codex queue assignment, take `recipient_uuid` from the latest recorded assignment. If an older record omits it,
 use the UUID explicitly assigned in the brief or a confirmed transfer. Before consuming, marking or acting on either

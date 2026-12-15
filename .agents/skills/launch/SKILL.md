@@ -157,4 +157,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-14, Codex 0.177.4 on Orca 1.4.310 (skill listing only, no live handoff). Not yet run: unrun cases in cases.md.
+Verified: 2026-12-15, Codex 0.177.4 on Herdr (hc 0.1.23), OMP 19.6.1 child handoff recovery and isolated HOME replay. Not yet run: unrun cases in cases.md.
