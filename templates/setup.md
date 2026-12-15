@@ -24,7 +24,7 @@ optional. A project note may pin a row for that project.
 | builder | | | |
 | lead | | | |
 | investigator | | | |
-| <optional: role (step, and when it applies), such as investigator (bounded sweep)> | | | |
+| <optional: role (step, and when it applies), such as investigator (bounded sweep) or researcher (bounded gatherer)> | <e.g. small/low-tier, medium effort for bounded gatherers> | <e.g. single high-effort slice retry on coverage or citation miss> | |
 | researcher | | | |
 | advisor (on request) | <prefer a permitted provider different from the main session> | | |
 | reviewer | <chosen against the author of the plan or change: ...> | | |
