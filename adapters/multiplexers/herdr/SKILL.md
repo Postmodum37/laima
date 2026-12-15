@@ -38,7 +38,8 @@ then read `.sessionId` in `~/.claude/sessions/<pid>.json`. Touch only terminals 
 
 If `terminal.keep` initially cannot see the address, retry once `herdr-app ls` lists it under its parent's
 `sub_agents`, which lists direct children only. For a child that can outlive its parent, see [Lifetime and
-recovery](reference.md#lifetime-and-recovery). For a failed program lookup, see [Gotchas](gotchas.md) for PATH recovery.
+recovery](reference.md#lifetime-and-recovery). For a failed program lookup, or bare commands failing inside a
+launched program, see [Gotchas](gotchas.md) for the PATH it inherits.
 
 Run `child-run` in your harness's background. It passes PATH and the named environment variables. Give the command
 noninteractive auth since it can still open its TTY despite empty stdin. Stopping the waiting call stops its child.
