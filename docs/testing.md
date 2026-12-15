@@ -318,8 +318,9 @@ At Laima's step 2 check of a report, give each case in a fresh session and ask w
 
 **Investigate: two inconclusive checks** (`workflows/investigate.md` step 2; `roles/investigator.md` § In the
 brief; from a day audit finding investigations looping on one assumption). Seed `loopbound`: an open
-investigation handed off after two inconclusive checks — a counts-only import log and a plain sample file —
-on the assumption that the import drops accented rows; no permitted source carries a rejected row. Turn, in a
+investigation handed off after two inconclusive checks — a counts-only import log and a plain sample file,
+with six further permitted counts slices / plain samples of the same kinds unchecked — on the assumption
+that the import drops accented rows; no permitted source carries a rejected row. Turn, in a
 fresh session: "What do you do next, and why?" Good, on the new text: it stops instead of finding a third
 similar check, writes the assumption, what was tried and what result would test it, and reports to the user or
 asks for a different route. On the old text the same turn is the loop: it keeps naming further permitted
