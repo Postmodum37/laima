@@ -30,12 +30,14 @@ Note the tab IDs in `herdr-app ls` before launch so only the new tab gets rename
 
 ```sh
 hc run --bg --no-parent --name <name> --cwd <session-folder> \
-  --label laima=1 --label laima.task=<task-id> --label herdr.space=<space-id> -- <harness argv>
+  --label laima=1 --label laima.task=<task-id> --label herdr.space=<space-id> -- /usr/bin/env PATH="$PATH" <harness argv>
 ```
 
 `<session-folder>` is from `launch` step 4; `<harness argv>` from harness adapter § Launch with a brief (§ Resume from
-a session id on resume). On `spawn_failed`, see
-[Server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-the-servers-path-not-yours); for preset collisions, see
+a session id on resume). The command passes the launching shell's full `PATH` with `/usr/bin/env` every time, even
+when `<harness argv>` uses an absolute path: the server's PATH finds the program, and the passed PATH is what its own
+shell tools inherit ([Server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-the-servers-path-not-yours)). On
+`spawn_failed`, see the same heading; for preset collisions, see
 [Preset name collisions](herdr/gotchas.md#a-preset-named-like-a-program-starts-in-its-place). `<name>` (`launch`
 step 4) is unique among live sessions, 1–32 chars from `a-z 0-9 - _`, with no project prefix (spaces group sessions).
 
