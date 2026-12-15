@@ -17,6 +17,10 @@ agreeing first, use Planned build.
    For harder, multi-step, parallel-slice or multi-wave work a **Lead** (`roles/lead.md`) may fill the builder
    role throughout. Its qualifying step 3 reviewer child can replace the in-harness pass. Apply steps 2 to 5
    to the integrated result, checking child release proof and returning gaps and findings to the Lead.
+
+   When a build rests on a named shaky assumption, run a targeted check or a fresh approach check before
+   implementation, so the assumption fails before the build does. Neither replaces the final code review, which
+   still happens after the change.
 2. **Laima** checks the report against facts: the change is where the report says (the commit on its branch, or
    the files in the folder), the verification named in "Done when" ran and passed, and review was independent
    of the actual authors at the reported pin, with each finding fixed or answered. If the harness lacks an
@@ -64,7 +68,9 @@ a disagreement between reviewer and builder.
 **Done when** the project's definition of done is met and verified, with any release the merge sets off verified
 (`finish` step 2), or the user has taken the work over. Without one: the user has the change where the project keeps
 a finished one (the pull request merged where it uses them, otherwise the commit or the files in its folder) or has
-taken the work over. Outcome `delivered`.
+taken the work over. When the goal is access for a user or recipient, verification includes the intended audience
+reaching the change and a safe check of the original scenario, so a deployed but unreachable or disabled change is
+not marked verified. Outcome `delivered`.
 
 A merge that is the user's is a question in the record; a wait on others or a release is `waiting_on` with the
 next look (`not_before`). For state checks at orientation and wrap-up follow root § At the start of a session.
