@@ -59,6 +59,11 @@ their own project rules.
 
 ## A task, start to finish
 
+When a prior choice or handoff could change your next step, follow the vault index or project note to the user's
+stated decision or preference, or the handoff (`local/work/AGENTS.md` § Reading `archive/`). Check date and scope,
+later corrections and current evidence before relying on it. Pass workers only the verified context their step
+needs, keeping reviews independent (`roles/reviewer.md` § In the brief).
+
 1. **Open.** Choose and read the workflow, create the record (`local/work/AGENTS.md`) and log `opened`.
 
    | The user wants | Workflow |
