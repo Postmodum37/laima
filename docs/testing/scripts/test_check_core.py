@@ -66,11 +66,22 @@ def _init_core_repo(repo: Path) -> None:
         "| Path | Holds |\n"
         "|-|-|\n"
         "| `roles/` ★ | One file per role |\n"
+        "| `workflows/` ★ | Workflows |\n"
         "| `local/work/` ★ | Task records |\n",
         encoding="utf-8",
     )
     (repo / "roles").mkdir(parents=True)
     (repo / "roles" / "AGENTS.md").write_text("# Roles\n", encoding="utf-8")
+    (repo / "workflows").mkdir(parents=True)
+    (repo / "workflows" / "AGENTS.md").write_text("# Workflows\n", encoding="utf-8")
+    (repo / "workflows" / "build.md").write_text(
+        "# Build\n\n"
+        "check the whole change (`git diff <base>..<head>`) against `Asked`\n",
+        encoding="utf-8",
+    )
+    (repo / "workflows" / "investigate.md").write_text(
+        "# Investigate\n\nstop on decisive evidence\n", encoding="utf-8"
+    )
     (repo / "local" / "work").mkdir(parents=True)
     (repo / "local" / "work" / "AGENTS.md").write_text("# Work\n", encoding="utf-8")
     skill_dir = repo / ".agents" / "skills" / "demo"
@@ -364,17 +375,104 @@ class CheckCoreTests(unittest.TestCase):
             repo = Path(td)
             _init_core_repo(repo)
             base = (repo / "AGENTS.md").read_text(encoding="utf-8")
-            # >= 20,000 B warns but exits 0.
-            (repo / "AGENTS.md").write_text(base + ("\n" + "a" * 80) * 260, encoding="utf-8")
+
+            def padded_to(target: int) -> str:
+                text = base
+                while len(text.encode("utf-8")) < target:
+                    text += "a" * 80 + "\n"
+                return text
+
+            # >= 13,000 B warns but exits 0.
+            (repo / "AGENTS.md").write_text(padded_to(13500), encoding="utf-8")
             warn_res = _run_check(repo, "--files-only")
             self.assertEqual(warn_res.returncode, 0, msg=warn_res.stdout + warn_res.stderr)
             self.assertIn("WARN  AGENTS.md: agents-size", warn_res.stdout)
 
-            # >= 24,000 B errors and exits 1.
-            (repo / "AGENTS.md").write_text(base + ("\n" + "a" * 80) * 310, encoding="utf-8")
+            # >= 14,000 B errors and exits 1.
+            (repo / "AGENTS.md").write_text(padded_to(14500), encoding="utf-8")
             err_res = _run_check(repo, "--files-only")
             self.assertEqual(err_res.returncode, 1, msg=err_res.stdout + err_res.stderr)
             self.assertIn("ERROR AGENTS.md: agents-size", err_res.stdout)
+
+    def test_agents_size_cap_ratchet(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            base = (repo / "AGENTS.md").read_text(encoding="utf-8")
+
+            def padded_to(target: int) -> str:
+                text = base
+                while len(text.encode("utf-8")) < target:
+                    text += "a" * 80 + "\n"
+                return text
+
+            # Past warn 13,000 only: rc 0 with WARN.
+            (repo / "AGENTS.md").write_text(padded_to(13500), encoding="utf-8")
+            warn_res = _run_check(repo, "--files-only")
+            self.assertEqual(warn_res.returncode, 0, msg=warn_res.stdout + warn_res.stderr)
+            self.assertIn("WARN  AGENTS.md: agents-size", warn_res.stdout)
+
+            # Past error 14,000: rc 1.
+            (repo / "AGENTS.md").write_text(padded_to(14500), encoding="utf-8")
+            err_res = _run_check(repo, "--files-only")
+            self.assertEqual(err_res.returncode, 1, msg=err_res.stdout + err_res.stderr)
+            self.assertIn("ERROR AGENTS.md: agents-size", err_res.stdout)
+            self.assertIn("agents-size", err_res.stdout)
+
+    def test_workflow_role_file_size_caps(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            # workflows/review.md error cap is 4,700 B.
+            review = repo / "workflows" / "review.md"
+            text = "# Review\n\n"
+            while len(text.encode("utf-8")) < 4800:
+                text += "a" * 80 + "\n"
+            review.write_text(text, encoding="utf-8")
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("file-size", res.stdout)
+
+            # A roles/lead.md under its warn cap passes.
+            review.unlink()
+            (repo / "roles" / "lead.md").write_text("# Lead\n", encoding="utf-8")
+            ok = _run_check(repo, "--files-only")
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+
+    def test_unlisted_file_default_cap(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            # Unlisted workflows/*.md default error cap is 5,000 B.
+            text = "# Newflow\n\n"
+            while len(text.encode("utf-8")) < 5100:
+                text += "a" * 80 + "\n"
+            (repo / "workflows" / "newflow.md").write_text(text, encoding="utf-8")
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("file-size", res.stdout)
+
+    def test_required_phrase_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            (repo / "workflows" / "build.md").write_text(
+                "# Build\n\nSomething else.\n", encoding="utf-8"
+            )
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("required-phrase", res.stdout)
+            self.assertIn("build-whole-change", res.stdout)
+
+    def test_required_phrase_missing_file(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            (repo / "workflows" / "investigate.md").unlink()
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("required-phrase", res.stdout)
+            self.assertIn("investigate-stop-rule", res.stdout)
 
     def test_skill_limits_frontmatter_and_verified(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -447,12 +545,12 @@ class CheckCoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             _init_core_repo(repo)
-            (repo / "workflows").mkdir()
-            (repo / "workflows" / "AGENTS.md").write_text("# Workflows\n", encoding="utf-8")
+            (repo / "widgets").mkdir()
+            (repo / "widgets" / "AGENTS.md").write_text("# Widgets\n", encoding="utf-8")
             res = _run_check(repo, "--files-only")
             self.assertEqual(res.returncode, 1)
             self.assertIn("folder-map", res.stdout)
-            self.assertIn("workflows/", res.stdout)
+            self.assertIn("widgets/", res.stdout)
 
     def test_single_commit_no_upstream_and_origin_main_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -633,12 +731,12 @@ class CheckCoreTests(unittest.TestCase):
             link.unlink()
             os.symlink("../../.agents/skills/demo", link)
 
-            (repo / "workflows").mkdir()
-            (repo / "workflows" / "AGENTS.md").write_text("# Workflows\n", encoding="utf-8")
-            _git(repo, "add", "workflows/AGENTS.md")
+            (repo / "widgets").mkdir()
+            (repo / "widgets" / "AGENTS.md").write_text("# Widgets\n", encoding="utf-8")
+            _git(repo, "add", "widgets/AGENTS.md")
             agents = repo / "AGENTS.md"
             agents.write_text(
-                agents.read_text(encoding="utf-8") + "| `workflows/` \u2605 | Workflows |\n",
+                agents.read_text(encoding="utf-8") + "| `widgets/` \u2605 | Widgets |\n",
                 encoding="utf-8",
             )
 

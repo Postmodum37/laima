@@ -53,8 +53,10 @@ Owns what every session needs, and the routing to everything else.
   Start checks the folders above). On a default Claude Code setup such a file is read in place of every `AGENTS.md`,
   which switches this tree off without a message; the user's own `~/.claude/CLAUDE.md` does not count.
 - Holds no procedure, persona or user fact, and describes no folder beyond its one map line.
-- Stays well under 24,000 bytes: past that agy cuts the file, and past 32,768 Codex does, neither telling you (each
-  harness adapter § Instruction files it loads).
+- Stays under the check-core caps: warn 13,000 bytes, error 14,000 bytes (constants `AGENTS_WARN_BYTES` /
+  `AGENTS_ERROR_BYTES` in check-core — past 24,000 agy cuts the file, and past 32,768 Codex does, neither
+  telling you; each harness adapter § Instruction files it loads). Later edits that grow it offset deletions in
+  the same commit.
 
 ### Folder `AGENTS.md`
 
@@ -138,8 +140,10 @@ Owns the procedure for one kind of step.
   the skill works, because a summary there gets followed in place of the body.
 - Every step ends on a completion criterion you can check.
 - Reference that only some runs need sits in `reference.md` beside `SKILL.md`, linked with its trigger and heading
-  anchor. Keep `SKILL.md` comfortably around 12,000 bytes or less: after a compaction Claude Code keeps the first
-  5,000 tokens of a skill's body (about 20,000 characters), so a step past that point is lost in the middle of a task.
+  anchor. Keep `SKILL.md` comfortably around 12,000 bytes or less (guidance, not a machine cap —
+  check-core's machine limit is the 20,000-character body limit, `SKILL_BODY_LIMIT`): after a compaction
+  Claude Code keeps the first 5,000 tokens of a skill's body (about 20,000 characters), so a step past that
+  point is lost in the middle of a task.
 - `cases.md` beside it holds at least three requests that should start the skill and three near misses that should not
   (the description alone sorts every one correctly), plus `## Not yet run` for the full granular edge-case backlog.
   Live sessions do not load `cases.md`, and `docs/testing/make-fixture` excludes it from test copies.
@@ -192,7 +196,9 @@ Owns how one multiplexer or harness does what the core describes in general. A h
   heading that states it. The adapter points to that heading at the step where it applies, and the companion skill
   points to it too, so that one change reaches both readers. A fact only Laima needs stays in the adapter. Under
   `## Gotchas`, point to `<multiplexer>/gotchas.md` rather than mirroring every heading as a duplicate bullet list.
-- Keep `<tool>.md` comfortably around 15,000 bytes or less so it stays well under agy's 24,000-byte per-file cutoff.
+- Keep `<tool>.md` comfortably around 15,000 bytes or less so it stays well under agy's 24,000-byte per-file cutoff
+  (guidance, not a machine cap; the machine-capped files are root `AGENTS.md`, `workflows/*.md` and `roles/*.md`, whose
+  per-file warn/error caps live once in check-core's `FILE_SIZE_CAPS` — do not restate that table here).
   Move cold-path detail (reboot walkthroughs, helper panes, rare edge cases, background internals) into
   `<tool>/reference.md` beside `<tool>.md`, linked with a trigger and heading anchor. Keep every fixed H2 heading in
   `<tool>.md` in exact order (as a short summary plus pointer when its detail lives in `reference.md`) so `§`

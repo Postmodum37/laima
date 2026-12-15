@@ -43,8 +43,38 @@ FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 BLOCK_SCALAR_RE = re.compile(r"^([>|])(?:[+-]|\d|[+-]\d|\d[+-])?(?:[ \t]+#.*)?$")
 YAML_NULL_VALUES = frozenset({"null", "Null", "NULL", "~"})
 
-AGENTS_WARN_BYTES = 20000
-AGENTS_ERROR_BYTES = 24000
+AGENTS_WARN_BYTES = 13000
+AGENTS_ERROR_BYTES = 14000
+FILE_SIZE_CAPS: Dict[str, Tuple[int, int]] = {  # path -> (warn, error)
+    "workflows/answer.md": (1200, 1600),
+    "workflows/research.md": (2200, 2600),
+    "workflows/investigate.md": (2900, 3300),
+    "workflows/review.md": (4300, 4700),
+    "workflows/planned-build.md": (5200, 5600),
+    "workflows/build.md": (6600, 7000),
+    "workflows/AGENTS.md": (2200, 2600),
+    "roles/researcher.md": (1400, 1800),
+    "roles/investigator.md": (1900, 2300),
+    "roles/advisor.md": (3300, 3700),
+    "roles/planner.md": (4900, 5300),
+    "roles/builder.md": (5600, 6000),
+    "roles/reviewer.md": (8000, 8400),
+    "roles/lead.md": (8300, 8700),
+    "roles/AGENTS.md": (1900, 2300),
+}
+DEFAULT_FILE_CAPS = (4000, 5000)  # unlisted workflows/*.md, roles/*.md
+# (path, exact single-line substring, rule id). SLOT-13/SLOT-15: the S1
+# integrator adds or replaces tuples here when #13/#15 land — one tuple each.
+REQUIRED_PHRASES: Tuple[Tuple[str, str, str], ...] = (
+    (
+        "workflows/build.md",
+        "check the whole change (`git diff <base>..<head>`) against `Asked`",
+        "build-whole-change",
+    ),
+    # A2 interim guard for the existing stop rule; SLOT-13 replaces this
+    # tuple's phrase with the landed #13 sentence verbatim.
+    ("workflows/investigate.md", "stop on decisive evidence", "investigate-stop-rule"),
+)
 SKILL_BODY_LIMIT = 20000
 SKILL_DESC_LIMIT = 1024
 PROSE_WRAP_LIMIT = 120
@@ -425,25 +455,65 @@ def git_index_entries(repo: Path) -> Dict[str, Tuple[str, str]]:
     return entries
 
 
-def check_agents_size(loc: str, size: int, findings: List[Finding]) -> None:
-    if size >= AGENTS_ERROR_BYTES:
+def check_capped_size(
+    loc: str, path: str, size: int, findings: List[Finding]
+) -> None:
+    if path == "AGENTS.md":
+        warn, error = AGENTS_WARN_BYTES, AGENTS_ERROR_BYTES
+        rule = "agents-size"
+        unlisted = ""
+    else:
+        warn, error = FILE_SIZE_CAPS.get(path, DEFAULT_FILE_CAPS)
+        rule = "file-size"
+        unlisted = (
+            "; unlisted file, DEFAULT_FILE_CAPS applies"
+            " — add a FILE_SIZE_CAPS row to ratchet it"
+            if path not in FILE_SIZE_CAPS
+            else ""
+        )
+    if size >= error:
         findings.append(
             Finding(
                 "ERROR",
                 loc,
-                "agents-size",
-                f"{size} bytes meets/exceeds {AGENTS_ERROR_BYTES}-byte agy limit",
+                rule,
+                f"{size} bytes meets/exceeds {error}-byte cap for {path}"
+                f" (warn {warn}){unlisted}",
             )
         )
-    elif size >= AGENTS_WARN_BYTES:
+    elif size >= warn:
         findings.append(
             Finding(
                 "WARN",
                 loc,
-                "agents-size",
-                f"{size} bytes approaches {AGENTS_ERROR_BYTES}-byte agy limit",
+                rule,
+                f"{size} bytes approaches {error}-byte cap for {path}"
+                f" (warn {warn}){unlisted}",
             )
         )
+
+
+def check_agents_size(loc: str, size: int, findings: List[Finding]) -> None:
+    check_capped_size(loc, "AGENTS.md", size, findings)
+
+
+def check_required_phrases(
+    loc: str, path: str, text: str, findings: List[Finding]
+) -> None:
+    for req_path, phrase, rule_id in REQUIRED_PHRASES:
+        if req_path != path:
+            continue
+        if phrase not in text:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    loc,
+                    "required-phrase",
+                    f'missing required phrase for {rule_id}: "{phrase}"'
+                    " — if the wording was intentionally changed, update"
+                    " REQUIRED_PHRASES in this commit",
+                )
+            )
 
 
 def check_skill_md_text(
@@ -545,6 +615,37 @@ def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
     if root_agents.is_file():
         disk_agents_bytes = root_agents.read_bytes()
         check_agents_size("AGENTS.md", len(disk_agents_bytes), findings)
+
+    # 2b. Per-file caps for workflows/*.md and roles/*.md, plus required
+    # phrases on disk. Historical --range snapshots are not capped or
+    # phrase-checked (disk + staged only, as for root AGENTS.md above).
+    capped_disk: Dict[str, bytes] = {}
+    for base in ("workflows", "roles"):
+        for full in sorted((repo / base).glob("*.md")):
+            if not full.is_file():
+                continue
+            rel = full.relative_to(repo).as_posix()
+            data = full.read_bytes()
+            capped_disk[rel] = data
+            check_capped_size(rel, rel, len(data), findings)
+    for req_path, _phrase, rule_id in REQUIRED_PHRASES:
+        data = capped_disk.get(req_path)
+        if data is None:
+            req_full = repo / req_path
+            if not req_full.is_file():
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        req_path,
+                        "required-phrase",
+                        f"required file missing; phrase for {rule_id} cannot hold",
+                    )
+                )
+                continue
+            data = req_full.read_bytes()
+        check_required_phrases(
+            req_path, req_path, data.decode("utf-8", errors="replace"), findings
+        )
 
     # 3. Skills in .agents/skills/<name>/SKILL.md and .claude/skills/<name> symlinks.
     agents_skills = repo / ".agents" / "skills"
@@ -666,6 +767,31 @@ def check_staged_structural_invariants(
     )
     if staged_agents is not None and staged_agents != disk_agents_bytes:
         check_agents_size("staged:AGENTS.md", len(staged_agents), findings)
+
+    # 5b2. Staged workflows/*.md and roles/*.md caps + required phrases,
+    # for index entries whose blob differs from disk (mirrors 5b).
+    for rel in sorted(index_entries):
+        parts = rel.split("/")
+        if (
+            len(parts) != 2
+            or parts[0] not in ("workflows", "roles")
+            or not parts[1].endswith(".md")
+        ):
+            continue
+        blob = git_blob_bytes(repo, f":{rel}")
+        if blob is None:
+            continue
+        disk_path = repo / rel
+        disk_data = disk_path.read_bytes() if disk_path.is_file() else None
+        if blob == disk_data:
+            continue
+        check_capped_size(f"staged:{rel}", rel, len(blob), findings)
+        check_required_phrases(
+            f"staged:{rel}",
+            rel,
+            blob.decode("utf-8", errors="replace"),
+            findings,
+        )
 
     # 5c. Staged skills and .claude/skills/ symlinks.
     staged_skill_dirs: Set[str] = set()
