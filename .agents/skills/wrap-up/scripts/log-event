@@ -12,13 +12,17 @@ to <vault>/Laima/log/YYYY-MM-DD.md (a brand-new log starts with "# YYYY-MM-DD" a
 with --timeline also adds "- HH:MM <text>" (dated when the record was opened on an earlier day) at the
 end of "## Timeline" in <vault>/work/<task-id>.md.
 Date and time come from one clock read; there is deliberately no flag to set them. Prints the daily log
-line it wrote. Nothing is written when any pre-write check fails. With --timeline, record replacement
-precedes log append; an append failure attempts rollback, which is best-effort (interruption or failed
-undo can leave one side written; compare both files by handoff/event reference and repair only the
-missing side rather than re-running both writes).
+line it wrote (or the identical line already there). Nothing is written when any pre-write check fails.
+Safe to rerun: each side is derived from current state — a side whose exact line is already present
+(the log line, its timestamp minute included; the Timeline bullet) is skipped, so rerunning after an
+interrupt between the two writes completes only the missing side. Both writes go to a temp file beside
+the target and rename into place, so an interrupt mid-write leaves the old file intact; a leftover
+".<name>.<random>" dot-file beside the target is that stale temp and may be deleted. A clean log-write
+failure after a Timeline write this run still attempts rollback; if undo fails, rerun the same command
+to finish — never repair one side by hand as the first resort.
 
 Exit codes:
-  0  written
+  0  written, or already present (rerun no-op)
   1  task record or its "## Timeline" missing, symlink in vault path, or a read/write failure
   2  invalid arguments (task id, event, text, session, disposition, vault)
 """
@@ -91,15 +95,6 @@ class TargetError(Exception):
     """Missing record or Timeline, or IO failure: exit 1."""
 
 
-class AppendError(Exception):
-    """The log append failed; log_restored says whether the log is back to its old bytes."""
-
-    def __init__(self, cause: OSError, log_restored: bool) -> None:
-        super().__init__(str(cause))
-        self.cause = cause
-        self.log_restored = log_restored
-
-
 def clock_now() -> datetime:
     override = os.environ.get("LAIMA_CLOCK_NOW")
     if override is None:
@@ -151,8 +146,8 @@ def split_keepends(text: str) -> List[str]:
     return lines
 
 
-def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str]:
-    """Return (original text, new record text, bullet) without writing anything."""
+def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str, bool]:
+    """Return (original, new text, bullet, already_present) without writing anything."""
     if not record.is_file():
         raise TargetError(f"cannot update Timeline: {record} not found")
     try:
@@ -225,10 +220,12 @@ def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str
         stamp = now.strftime("%Y-%m-%d %H:%M")
     bullet = f"- {stamp} {text}"
 
+    if bullet in bare[heading + 1 : end]:
+        return original, original, bullet, True
     if insert_at > 0 and not lines[insert_at - 1].endswith("\n"):
         lines[insert_at - 1] += eol
     lines.insert(insert_at, bullet + eol)
-    return original, "".join(lines), bullet
+    return original, "".join(lines), bullet, False
 
 
 def check_vault_path(vault: Path, *parts: str) -> Path:
@@ -241,15 +238,21 @@ def check_vault_path(vault: Path, *parts: str) -> Path:
     return cur
 
 
-def replace_file(path: Path, content: str) -> None:
+def replace_file(path: Path, content, mode: Optional[int] = None) -> None:
     if path.is_symlink():
         raise OSError(f"refusing to replace symlink: {path}")
-    mode = path.lstat().st_mode & 0o7777
+    data = content.encode("utf-8") if isinstance(content, str) else content
+    if path.exists():
+        file_mode = path.lstat().st_mode & 0o7777
+    elif mode is not None:
+        file_mode = mode
+    else:
+        file_mode = 0o644
     fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
     try:
         with os.fdopen(fd, "wb") as fh:
-            fh.write(content.encode("utf-8"))
-        os.chmod(tmp, mode)
+            fh.write(data)
+        os.chmod(tmp, file_mode)
         os.replace(tmp, path)
     except BaseException:
         try:
@@ -268,37 +271,25 @@ def last_log_time(path: Path) -> str:
     return times[-1] if times else ""
 
 
-def append_line(path: Path, line: str, date: str) -> None:
-    """Append line; on failure put the log back to its old length (or remove it if new)."""
+def plan_log(path: Path, line: str, date: str) -> Optional[bytes]:
+    """Return the log's new bytes with line appended, or None when the exact line is already present."""
     data = line.encode("utf-8") + b"\n"
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        existed = path.exists()
-        size = path.stat().st_size if existed else 0
-        fh = open(path, "a+b")
+        current = path.read_bytes()
+    except FileNotFoundError:
+        return f"# {date}\n\n".encode("utf-8") + data
     except OSError as exc:
-        raise AppendError(exc, True)
-    try:
-        with fh:
-            prefix = b""
-            if size > 0:
-                fh.seek(size - 1)
-                if fh.read(1) != b"\n":
-                    prefix = b"\n"
-            else:
-                prefix = f"# {date}\n\n".encode("utf-8")
-            fh.seek(0, os.SEEK_END)
-            fh.write(prefix + data)
-            fh.flush()
-    except OSError as exc:
-        try:
-            if existed:
-                os.truncate(path, size)
-            elif path.exists():
-                path.unlink()
-        except OSError:
-            raise AppendError(exc, False)
-        raise AppendError(exc, True)
+        raise TargetError(f"cannot read {path}: {exc}")
+    present = {seg[:-1] if seg.endswith(b"\r") else seg for seg in current.split(b"\n")}
+    if line.encode("utf-8") in present:
+        return None
+    prefix = b""
+    if current:
+        if not current.endswith(b"\n"):
+            prefix = b"\n"
+    else:
+        prefix = f"# {date}\n\n".encode("utf-8")
+    return current + prefix + data
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -453,36 +444,41 @@ def run(argv: List[str]) -> int:
 
     log_path = check_vault_path(vault, "Laima", "log", f"{now.strftime('%Y-%m-%d')}.md")
     record: Optional[Path] = None
-    planned: Optional[Tuple[str, str, str]] = None
+    planned: Optional[Tuple[str, str, str, bool]] = None
     if timeline is not None:
         record = check_vault_path(vault, "work", f"{task_id}.md")
         planned = plan_timeline(record, timeline, now)
+    log_plan = plan_log(log_path, line, now.strftime("%Y-%m-%d"))
 
     previous = last_log_time(log_path)
-    if planned is not None and record is not None:
+    timeline_written = False
+    if planned is not None and record is not None and not planned[3]:
         try:
             replace_file(record, planned[1])
+            timeline_written = True
         except OSError as exc:
             raise TargetError(f"cannot write {record}, nothing written: {exc}")
-    try:
-        append_line(log_path, line, now.strftime("%Y-%m-%d"))
-    except AppendError as err:
-        left = []
-        if not err.log_restored:
-            left.append(f"{log_path} may end in a partial line")
-        if planned is not None and record is not None:
-            try:
-                replace_file(record, planned[0])
-            except OSError:
-                left.append(f"the Timeline line stays in {record}")
-        if left:
-            raise TargetError(
-                f"cannot write {log_path} ({err.cause}); could not undo: {'; '.join(left)}"
-                "; compare both files and repair only the missing side"
-            )
-        raise TargetError(f"cannot write {log_path}, nothing written: {err.cause}")
+    wrote_log = False
+    if log_plan is not None:
+        try:
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            replace_file(log_path, log_plan, mode=0o644)
+            wrote_log = True
+        except OSError as exc:
+            left = []
+            if timeline_written and planned is not None and record is not None:
+                try:
+                    replace_file(record, planned[0])
+                except OSError:
+                    left.append(f"the Timeline line stays in {record}")
+            if left:
+                raise TargetError(
+                    f"cannot write {log_path} ({exc}); could not undo: {'; '.join(left)}"
+                    "; rerun the same command — it skips lines already present and writes only the missing side"
+                )
+            raise TargetError(f"cannot write {log_path}, nothing written: {exc}")
 
-    if previous > now.strftime("%H:%M"):
+    if wrote_log and previous > now.strftime("%H:%M"):
         print(
             f"log-event: warning: wrote {now.strftime('%H:%M')} after a {previous} line;"
             " check-vault will report log-order",

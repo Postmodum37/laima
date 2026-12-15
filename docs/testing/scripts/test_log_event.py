@@ -18,7 +18,8 @@ SCRIPT = SCRIPTS / "log-event"
 CHECK_VAULT = SCRIPTS / "check-vault"
 FIXED_NOW = "2026-12-03 18:05"
 
-# Runs log-event in-process with a log file whose write or flush fails after some bytes land.
+# Runs log-event in-process with replace_file faults: a failing log write, a
+# failing rollback, or a hard exit between the Timeline and log writes.
 FAULT_DRIVER = """
 import errno, importlib.machinery, importlib.util, os, sys
 sys.dont_write_bytecode = True
@@ -26,51 +27,22 @@ script, mode, argv = sys.argv[1], sys.argv[2], sys.argv[3:]
 loader = importlib.machinery.SourceFileLoader("log_event", script)
 mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("log_event", loader))
 loader.exec_module(mod)
-real_open = open
+real_replace = mod.replace_file
+state = {"log_failed": False}
 
-def full():
-    return OSError(errno.ENOSPC, "No space left on device")
+def faulty_replace(path, content, *args, **kwargs):
+    parent = os.path.basename(os.path.dirname(str(path)))
+    if mode == "kill-after-timeline" and parent == "work":
+        real_replace(path, content, *args, **kwargs)
+        os._exit(99)
+    if mode.startswith("log-fail") and parent == "log":
+        state["log_failed"] = True
+        raise OSError(errno.ENOSPC, "No space left on device")
+    if mode == "log-fail-rollback-fail" and parent == "work" and state["log_failed"]:
+        raise OSError(errno.EROFS, "Read-only file system")
+    return real_replace(path, content, *args, **kwargs)
 
-class Faulty:
-    def __init__(self, fh):
-        self.fh = fh
-    def __enter__(self):
-        return self
-    def __exit__(self, *exc):
-        self.fh.close()
-        return False
-    def __getattr__(self, name):
-        return getattr(self.fh, name)
-    def write(self, data):
-        if mode.startswith("partial"):
-            self.fh.write(data[:10])
-            self.fh.flush()
-            raise full()
-        return self.fh.write(data)
-    def flush(self):
-        self.fh.flush()
-        if mode == "flush":
-            raise full()
-
-def fake_open(path, m="r", *args, **kwargs):
-    fh = real_open(path, m, *args, **kwargs)
-    return Faulty(fh) if "a" in m else fh
-
-def no_truncate(*args):
-    raise OSError(errno.EROFS, "Read-only file system")
-
-mod.open = fake_open
-if mode in ("partial-stuck", "partial-stuck-record"):
-    os.truncate = no_truncate
-if mode in ("record-undo-fail", "partial-stuck-record"):
-    real_replace = mod.replace_file
-    calls = {"n": 0}
-    def faulty_replace(path, content):
-        calls["n"] += 1
-        if calls["n"] >= 2:
-            raise OSError(errno.EROFS, "Read-only file system")
-        return real_replace(path, content)
-    mod.replace_file = faulty_replace
+mod.replace_file = faulty_replace
 sys.exit(mod.main(argv))
 """
 TASK = "2026-12-03-demo"
@@ -495,7 +467,7 @@ class LogEventTests(unittest.TestCase):
         before = self.record.read_bytes()
         res = self.run_log(TASK, "opened", "x", "--timeline", "y")
         self.assertEqual(res.returncode, 1)
-        self.assertIn("nothing written", res.stderr)
+        self.assertIn("cannot read", res.stderr)
         self.assertEqual(self.record.read_bytes(), before)
 
     def test_undecodable_argument_rejected_before_any_write(self) -> None:
@@ -580,46 +552,96 @@ class LogEventTests(unittest.TestCase):
         cmd = [sys.executable, "-B", str(driver), str(SCRIPT), mode, *args, "--vault", str(self.vault)]
         return subprocess.run(cmd, env=_env(), text=True, capture_output=True)
 
-    def test_partial_append_failure_restores_log_and_record(self) -> None:
+    def test_log_write_failure_rolls_back_record_cleanly(self) -> None:
         self.log.parent.mkdir(parents=True)
         self.log.write_text("- 17:00 [[laima]] usage — 40% left\n", encoding="utf-8")
         before = self.snapshot()
-        res = self.run_faulty("partial", TASK, "opened", "x", "--timeline", "y")
+        res = self.run_faulty("log-fail", TASK, "opened", "x", "--timeline", "y")
         self.assertEqual(res.returncode, 1, res.stderr)
         self.assertIn("nothing written", res.stderr)
         self.assertEqual(res.stdout, "")
         self.assertEqual(self.snapshot(), before)
 
-    def test_flush_failure_removes_new_log(self) -> None:
+    def test_log_write_failure_leaves_no_new_log(self) -> None:
         before = self.snapshot()
-        res = self.run_faulty("flush", TASK, "opened", "x", "--timeline", "y")
+        res = self.run_faulty("log-fail", TASK, "opened", "x", "--timeline", "y")
         self.assertEqual(res.returncode, 1, res.stderr)
         self.assertIn("nothing written", res.stderr)
         self.assertFalse(self.log.exists())
         self.assertEqual(self.snapshot(), before)
 
-    def test_failed_log_restore_is_reported(self) -> None:
+    def test_failed_rollback_says_rerun_same_command_and_rerun_completes(self) -> None:
         self.log.parent.mkdir(parents=True)
         self.log.write_text("- 17:00 [[laima]] usage — 40% left\n", encoding="utf-8")
-        record_before = self.record.read_bytes()
-        res = self.run_faulty("partial-stuck", TASK, "opened", "x", "--timeline", "y")
+        res = self.run_faulty("log-fail-rollback-fail", TASK, "opened", "x", "--timeline", "y")
         self.assertEqual(res.returncode, 1, res.stderr)
         self.assertIn("could not undo", res.stderr)
-        self.assertIn("may end in a partial line", res.stderr)
-        self.assertIn("compare both files", res.stderr)
-        self.assertNotIn("nothing written", res.stderr)
-        self.assertEqual(self.record.read_bytes(), record_before)
-
-    def test_failed_record_rollback_is_reported_and_timeline_remains(self) -> None:
-        self.log.parent.mkdir(parents=True)
-        self.log.write_text("- 17:00 [[laima]] usage — 40% left\n", encoding="utf-8")
-        res = self.run_faulty("partial-stuck-record", TASK, "opened", "x", "--timeline", "y")
-        self.assertEqual(res.returncode, 1, res.stderr)
-        self.assertIn("could not undo", res.stderr)
-        self.assertIn("may end in a partial line", res.stderr)
         self.assertIn("the Timeline line stays in", res.stderr)
-        self.assertIn("compare both files", res.stderr)
+        self.assertIn("rerun the same command", res.stderr)
+        self.assertIn("skips lines already present", res.stderr)
+        self.assertNotIn("partial line", res.stderr)
+        self.assertNotIn("compare both files", res.stderr)
         self.assertNotIn("nothing written", res.stderr)
+        self.assertIn("- 18:05 y\n", self.record.read_text(encoding="utf-8"))
+        self.assertNotIn("[[2026-12-03-demo]] opened", self.log.read_text(encoding="utf-8"))
+        # The rerun the error prescribes completes only the missing log side.
+        res = self.run_log(TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.record.read_text(encoding="utf-8").count("- 18:05 y\n"), 1)
+        self.assertEqual(self.log.read_text(encoding="utf-8").count(f"[[{TASK}]] opened — x"), 1)
+
+    def test_interrupt_after_timeline_rerun_completes_without_duplicates(self) -> None:
+        # Hard exit between the two writes: Timeline written, log not yet.
+        res = self.run_faulty("kill-after-timeline", TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 99, res.stdout + res.stderr)
+        self.assertEqual(self.record.read_text(encoding="utf-8").count("- 18:05 y\n"), 1)
+        self.assertFalse(self.log.exists())
+        res = self.run_log(TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.record.read_text(encoding="utf-8").count("- 18:05 y\n"), 1)
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"),
+            f"# 2026-12-03\n\n- 18:05 [[{TASK}]] opened — x\n",
+        )
+        # And a full rerun after success is a no-op on both sides.
+        res = self.run_log(TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] opened — x\n")
+        self.assertEqual(self.record.read_text(encoding="utf-8").count("- 18:05 y\n"), 1)
+        self.assertEqual(self.log.read_text(encoding="utf-8").count(f"[[{TASK}]] opened — x"), 1)
+        leftovers = [p.name for p in self.vault.rglob(".*") if p.is_file()]
+        self.assertEqual(leftovers, [])
+
+    def test_same_event_twice_yields_one_line(self) -> None:
+        first = self.run_log(TASK, "opened", "build the demo")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        second = self.run_log(TASK, "opened", "build the demo")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(second.stdout, first.stdout)
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8"),
+            f"# 2026-12-03\n\n- 18:05 [[{TASK}]] opened — build the demo\n",
+        )
+        # A distinct detail in the same minute is a distinct event, not a rerun.
+        res = self.run_log(TASK, "opened", "build the other demo")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.log.read_text(encoding="utf-8").count(f"[[{TASK}]] opened —"), 2)
+
+    def test_identical_event_in_later_minute_is_a_new_line(self) -> None:
+        # The dedupe key includes the timestamp minute: the same event legitimately
+        # logged again later (e.g. a second launch) must not be suppressed.
+        res = self.run_log(TASK, "launched", "builder", clock_now="2026-12-03 18:05")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        res = self.run_log(TASK, "launched", "builder", clock_now="2026-12-03 18:06")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.log.read_text(encoding="utf-8").count(f"[[{TASK}]] launched — builder"), 2)
+
+    def test_log_line_already_present_skips_append_but_writes_timeline(self) -> None:
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text(f"- 18:05 [[{TASK}]] opened — x\n", encoding="utf-8")
+        res = self.run_log(TASK, "opened", "x", "--timeline", "y")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(self.log.read_text(encoding="utf-8"), f"- 18:05 [[{TASK}]] opened — x\n")
         self.assertIn("- 18:05 y\n", self.record.read_text(encoding="utf-8"))
 
     def test_symlinks_inside_vault_rejected_without_touching_sentinels(self) -> None:

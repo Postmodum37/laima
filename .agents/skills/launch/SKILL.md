@@ -46,7 +46,10 @@ delegated steps and recipient (root session entry); leave record and log updates
    when applicable; log `launched` with model, effort and why that row. Add session id (adapter § Session id) to
    `sessions` and Timeline once known (`id pending` until step 6 if minted at first turn), then run
    `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before advancing. Done when
-   record, log and check pass.
+   record, log and check pass. Safe to rerun: apply only what the record and today's log lack — never repeat a
+   line or bullet already there — and write by temp-file-plus-rename where the tool allows (`log-event` does; a
+   leftover `.<name>.<random>` beside its target is a stale temp, recognisable as such). Test this step with:
+   runs twice, and stopped at any point.
 6. **See it working:** read the worker's screen (multiplexer adapter § Read a session); surface questions per
    `AGENTS.md` § Authority and harness adapter § Gotchas. Verify directory, flags and brief receipt per
    [`reference.md`](reference.md#verifying-placement-and-receipt-at-startup). Done when checks pass and any
