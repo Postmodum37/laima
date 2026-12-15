@@ -25,7 +25,8 @@ broken test or a missed spec; polish and doc wording with no functional conseque
 do not force another round. Only the sole or primary reviewer of a PR in a Review task sends two handoffs: first the
 findings, verdict and draft comments, waiting for Laima's delivery acknowledgement — or for the user to speak in
 its tab — before prompting the user to select drafts; second, once posting is settled, the reviewed head and the
-links of what it posted, or why nothing was posted.
+links of what it posted, or why nothing was posted. Report with the `launch` status (`done`,
+`done_with_concerns`, `needs_context`, `blocked` or `question`) in the head.
 
 With two providers, the primary reviewer hands back one verdict for both. Each finding says who raised
 it and how it was confirmed at the pin, and the report lists each reviewer's run (harness, model, effort, report

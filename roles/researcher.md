@@ -14,6 +14,8 @@ much the answer will decide.
 
 **Hands back.** A note with every claim sourced (a link, the date read), primary sources preferred, what could
 not be reached, and where sources disagree. The report gives the note's path and the answer in a few lines.
+Report with the `launch` status (`done`, `done_with_concerns`, `needs_context`, `blocked` or `question`) in
+the head.
 
 **In the brief.**
 - The question, why it is asked, and what decision the answer feeds.

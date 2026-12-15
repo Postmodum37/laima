@@ -34,7 +34,8 @@ branch, pull request, or the merge commit with its pre-merge checks and what the
 the report or plan path); the independent cold review's reviewer, reviewed head, findings and what became of each;
 the cleanup proof (the adapter's listing after every child was released or closed, worktrees and branches removed,
 anything left running); and anything left undone or needing a change in `local/`. No wave or final report says done
-with a child unreleased, unverified, or holding unintegrated work it has not named.
+with a child unreleased, unverified, or holding unintegrated work it has not named. Report with the `launch`
+status (`done`, `done_with_concerns`, `needs_context`, `blocked` or `question`) in the head.
 
 **In the brief.**
 - Apply the step's safeguards and evidence requirements quoted here whether doing the work or delegating it.

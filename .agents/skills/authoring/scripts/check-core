@@ -91,6 +91,20 @@ REQUIRED_PHRASES: Tuple[Tuple[str, str, str], ...] = (
 # Canonical adapter capability tables (#17). Rows are verbatim first-column
 # cell text; Kind is exactly one of CAPABILITY_KINDS.
 CAPABILITY_KINDS = frozenset({"native", "fallback", "n/a"})
+# Worker report statuses (#26) in the report-head tag (#22). Report tag
+# lines in templates may use only these, and the launch report template
+# must list all of them.
+REPORT_STATUSES: Tuple[str, ...] = (
+    "done",
+    "done_with_concerns",
+    "needs_context",
+    "blocked",
+    "question",
+)
+REPORT_TAG_RE = re.compile(
+    r"\[report [^\]]*\][ \t]*([A-Za-z_]+(?:[ \t]*\|[ \t]*[A-Za-z_]+)*)"
+)
+REPORT_TEMPLATE_PATH = ".agents/skills/launch/SKILL.md"
 MULTIPLEXER_CAPABILITIES: Tuple[str, ...] = (
     "List sessions",
     "Read a session",
@@ -827,6 +841,73 @@ def check_core_tool_commands_disk(repo: Path, findings: List[Finding]) -> None:
                 )
 
 
+def check_report_statuses_disk(repo: Path, findings: List[Finding]) -> None:
+    """Report tag lines must use only the defined worker statuses.
+
+    Disk/working-tree only, over the same core files as
+    check_core_tool_commands_disk. A tag is `[report ...]` followed by a
+    status or `|`-separated statuses; each must be in REPORT_STATUSES.
+    The launch report template, when present, must list all of them.
+    The running checker itself is exempt (its regex encodes the tag).
+    """
+    core_files = git_paths_z(
+        repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    )
+    try:
+        self_rel = (
+            Path(__file__).resolve().relative_to(repo.resolve()).as_posix()
+        )
+    except ValueError:
+        self_rel = None
+    template_seen = False
+    template_statuses: Set[str] = set()
+    for rel in core_files:
+        if not (
+            rel == "AGENTS.md"
+            or rel.startswith(("workflows/", "roles/", ".agents/skills/"))
+        ):
+            continue
+        if rel == self_rel:
+            continue
+        full = repo / rel
+        if not full.is_file() or full.is_symlink():
+            continue
+        raw = full.read_bytes()
+        if is_binary_bytes(raw):
+            continue
+        if rel == REPORT_TEMPLATE_PATH:
+            template_seen = True
+        text = raw.decode("utf-8", errors="replace")
+        for idx, line in enumerate(text.splitlines(), 1):
+            for match in REPORT_TAG_RE.finditer(line):
+                tokens = [
+                    token.strip() for token in match.group(1).split("|")
+                ]
+                if rel == REPORT_TEMPLATE_PATH:
+                    template_statuses.update(tokens)
+                for token in tokens:
+                    if token not in REPORT_STATUSES:
+                        findings.append(
+                            Finding(
+                                "ERROR",
+                                f"{rel}:{idx}",
+                                "report-status",
+                                f'report tag uses undefined status "{token}"'
+                                f" (want {' | '.join(REPORT_STATUSES)})",
+                            )
+                        )
+    if template_seen and template_statuses != set(REPORT_STATUSES):
+        findings.append(
+            Finding(
+                "ERROR",
+                REPORT_TEMPLATE_PATH,
+                "report-status",
+                "report template must list all defined statuses: "
+                + " | ".join(REPORT_STATUSES),
+            )
+        )
+
+
 def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
     # 1. Zero CLAUDE*.md files anywhere in the repo (skip .git).
     disk_claude: Set[str] = set()
@@ -971,6 +1052,9 @@ def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
 
     # 4c. Core files must not name a tool command, disk only.
     check_core_tool_commands_disk(repo, findings)
+
+    # 4d. Report tag lines must use only defined statuses, disk only.
+    check_report_statuses_disk(repo, findings)
 
     # 5. Staged index structural parity: staged faults must not hide behind disk edits.
     check_staged_structural_invariants(

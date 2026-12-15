@@ -979,6 +979,66 @@ class CheckCoreTests(unittest.TestCase):
             self.assertIn("PASS", res.stdout)
             self.assertNotIn("core-tool-command", res.stdout)
 
+    def test_report_status_undefined_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            build = repo / "roles" / "builder.md"
+            build.write_text(
+                build.read_text(encoding="utf-8")
+                + "\n[report demo builder] done | almost_done\n",
+                encoding="utf-8",
+            )
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("roles/builder.md", res.stdout)
+            self.assertIn("report-status", res.stdout)
+            self.assertIn("almost_done", res.stdout)
+
+    def test_report_template_statuses_must_be_complete(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            launch_dir = repo / ".agents" / "skills" / "launch"
+            launch_dir.mkdir(parents=True)
+            skill = launch_dir / "SKILL.md"
+            template = (
+                "---\n"
+                "name: launch\n"
+                "description: Use when testing report statuses.\n"
+                "---\n\n"
+                "# Launch\n\n"
+                "    [report <task-id> <role>] {statuses}\n\n"
+                "Verified: 2026-01-01, Codex 0.170.0.\n"
+            )
+            skill.write_text(
+                template.format(statuses="done | blocked | question"),
+                encoding="utf-8",
+            )
+            os.symlink(
+                "../../.agents/skills/launch",
+                repo / ".claude" / "skills" / "launch",
+            )
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("report-status", res.stdout)
+            self.assertIn("needs_context", res.stdout)
+
+            skill.write_text(
+                template.format(
+                    statuses=(
+                        "done | done_with_concerns | needs_context"
+                        " | blocked | question"
+                    )
+                ),
+                encoding="utf-8",
+            )
+            res_ok = _run_check(repo, "--files-only")
+            self.assertEqual(res_ok.returncode, 0, msg=res_ok.stdout + res_ok.stderr)
+            self.assertIn("PASS", res_ok.stdout)
+
     def test_subdirectory_repo_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)

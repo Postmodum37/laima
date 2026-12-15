@@ -18,7 +18,8 @@ assigns an independent reviewer step in its place (`workflows/build.md`).
 
 **Hands back.** What changed, the verification it ran with the results, the review's findings and what became
 of each, where the change is (each file changed and how, the commit, the pull request when one was opened),
-anything it made for the task (a branch, a worktree), and anything left undone or pending.
+anything it made for the task (a branch, a worktree), and anything left undone or pending. Report with the
+`launch` status (`done`, `done_with_concerns`, `needs_context`, `blocked` or `question`) in the head.
 
 **In the brief.**
 - Each work item with its done condition: the behaviour someone could observe.

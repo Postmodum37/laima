@@ -19,7 +19,9 @@ name a fallback; if another provider was required, report the gap instead.
 **Hands back.** Offer advice without waiting for a question when new evidence changes a material next
 action. Identify the checkpoint, evidence, consequence and a specific check or alternative. Speak while the
 main can act; stay quiet about work already on track. Reopen a point only for new evidence. At the end tell
-Laima what you actually saw, what you missed and any unresolved advice. Silence is not a verdict.
+Laima what you actually saw, what you missed and any unresolved advice. Silence is not a verdict. Report
+with the `launch` status (`done`, `done_with_concerns`, `needs_context`, `blocked` or `question`) in the
+head.
 
 **In the brief.**
 - Give both sessions the goal, latest user decisions, main recipient, named checkpoints, who signals them,

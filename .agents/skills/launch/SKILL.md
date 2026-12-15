@@ -131,7 +131,15 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
    absolute task folder, report path, message stem (`message-` plus brief stem, step 3). Fill delivery from the
    **recipient's** multiplexer adapter § How you learn a session finished (literal address, terminal guard; for a
    Codex queue its UUID/send command, [codex.md](../../../adapters/harnesses/codex.md#how-a-worker-reports-back)).
-   Pane checks only for a terminal-identified recipient. Choose only the applicable preparation:
+   Pane checks only for a terminal-identified recipient. Statuses in the tag: `done` (finished, evidence
+   pointed to in the head), `done_with_concerns` (finished; every concern named in the head), `needs_context`
+   (the brief lacks something needed to stay in scope: ask, do not extend scope), `blocked` (cannot proceed)
+   and `question` (needs a decision). Handle each so: `done`: verify the head's pointers, record, advance.
+   `done_with_concerns`: verify or act on each concern in the head before treating the step as done.
+   `needs_context`: supply the missing context or amend the brief, then resume or rebrief; never let the
+   worker infer past its scope. `blocked`: resolve, replace or escalate (see
+   [Checkpoint restart](reference.md#checkpoint-restart)). `question`: record it pending and surface
+   it to the user. Choose only the applicable preparation:
 
    - **Send** (e.g. Orca mail): write the short body directly to `<task folder>/<message stem>-r<n>.md` and use
      that file unchanged in the adapter's send. Native question: include the reference in the question text and
@@ -142,14 +150,17 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
 ```
 When done, blocked, or needing a decision: first write your full report to <report file> (add to it when it
 exists). Use the numbered filename as the reference: <message stem>-r1.md, then -r2.md and so on. Record that
-reference in the full report, short message and any reply or recovery. Prepare the message with your file tool (or a
-literal, non-interpolated write on a bash-only harness):
+reference in the full report, short message and any reply or recovery. The full report file starts with the same
+head as the short message (tag line first), then a `---` separator, then the body; the short message is the head
+only. Anything left out of a head must be recoverable from a pointer in it (absolute report path, commit, PR,
+`file:line`). Prepare the message with your file tool (or a literal, non-interpolated write on a bash-only harness):
 <preparation for this route>
 <delivery instructions, including the adapter's recovery on refusal or uncertain submission>
 The message:
-    [report <task-id> <role>] done | blocked | question
-    <what you did or found, in at most five lines>
-    Evidence: <handoff reference; commands and results; change location; absolute report path>
+    [report <task-id> <role>] done | done_with_concerns | needs_context | blocked | question
+    <one-paragraph result: what you did or found; concerns named for done_with_concerns, the missing
+    context named for needs_context>
+    Evidence: <handoff reference; commands and results; paths, commit, PR or file:line pointers; absolute report path>
     Calls: <n>/<budget calls> (<measured|self-reported>); rounds <r>/<budget rounds>
     Needs: <the decision or input you need, or "nothing">
 Send or publish one complete message per handoff and no progress updates. On uncertainty record the error in

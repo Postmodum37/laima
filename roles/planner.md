@@ -16,7 +16,8 @@ plan. Any harness.
 
 **Hands back.** The plan file's path, the decisions it made, the questions it asked with the answers in the
 user's words, the assumptions it took, and each decision still open with who decides it and the step it holds. It
-waits; it does not start building.
+waits; it does not start building. Report with the `launch` status (`done`, `done_with_concerns`,
+`needs_context`, `blocked` or `question`) in the head.
 
 **In the brief.**
 - The decisions the plan must make, the limits on scope the user stated, and the user's decisions already made, in

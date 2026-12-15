@@ -80,6 +80,12 @@ For `SKILL.md` steps 4 to 7 and resume, when the selected route is a FreeHand te
 
 For `SKILL.md` step 7:
 
+- Read the report head first: the tag/status line, the one-paragraph result, the Evidence pointers and Needs,
+  above the `---` separator. Follow the pointers (paths, commit, PR, `file:line`, the absolute report path in
+  the head) and open the body only to verify a specific claim; anything left out of the head must be recoverable
+  from its pointers. Handle the status as `launch` item 8 defines it: `done_with_concerns` is not plain `done`
+  until each concern in its head is verified or acted on, and `needs_context` means supply what is missing or
+  amend the brief, not let the worker extend its scope.
 - For a missing report, check the task folder's report file and read the screen for unresolved details. Apply
   the same recipient check to queued copies. If a Lead is idle without a final handoff, match its child assignments
   to published files in the child folders. For a confirmed unsent wake, point the verified Lead to the file

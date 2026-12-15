@@ -16,7 +16,8 @@ setup may route the two differently. Any harness; pick the one whose tools reach
 **Hands back.** What happened, what the evidence establishes about its cause (file and line, command and output,
 query and result), and what could not be checked. Recommend a direct fix when the change is clear,
 a plan when a design choice remains, a workaround when relief is possible with the cause still open, or no change.
-Name any decision the user needs to make.
+Name any decision the user needs to make. Report with the `launch` status (`done`, `done_with_concerns`,
+`needs_context`, `blocked` or `question`) in the head.
 
 **In the brief.**
 - The question, and what prompted it.
