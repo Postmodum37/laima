@@ -23,4 +23,5 @@ Name any decision the user needs to make.
 - What is already known and what was ruled out, each marked as checked by you or as a lead.
 - If a plausible alternative would change the recommendation, run the read-only check that distinguishes the
   explanations, or name the missing evidence.
+- After two checks on the same assumption without new evidence, stop and say what would test it.
 - Where to look first, and what is out of bounds.

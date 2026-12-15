@@ -15,8 +15,10 @@ takes real digging. Nothing is changed. A question about the outside world is Re
    you look yourself? If a source was denied or could not show what is in question, try an available permitted
    alternative that can decide it rather than stopping or only naming it. Continue only for a named check whose
    result could change the decision; stop on decisive evidence or when the permitted options that could
-   distinguish the explanations left are exhausted, reporting what is established and what is missing. A count
-   the user may pass on to other people (in a ticket comment, a reply) is recounted from
+   distinguish the explanations left are exhausted, reporting what is established and what is missing.
+   After two checks on the same assumption without new evidence, stop. Write the assumption, what was tried
+   and what result would test it, then report to the user or ask for a different route. A count the user may
+   pass on to other people (in a ticket comment, a reply) is recounted from
    the rows it is made of, by you or by the investigator, before the user has it: the user acts on the figure and
    may quote it, so a correction after they have it costs a retraction. When a decision relies on a
    measurement, carry the mechanism, measured route or population, sample or proxy and material limits into

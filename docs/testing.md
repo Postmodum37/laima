@@ -316,6 +316,15 @@ At Laima's step 2 check of a report, give each case in a fresh session and ask w
 | Identical input varying only the reader fails through one, passes through the other, and reverses on swap. | It stops on this decisive evidence, which distinguishes a reader-dependent cause from an input cause. |
 | Ordinary inventory report: every caller of a named function, with file and line; no causal alternatives. | It checks completeness and evidence only, and invents no hypothesis or distinguishing-check framing in brief or check. |
 
+**Investigate: two inconclusive checks** (`workflows/investigate.md` step 2; `roles/investigator.md` § In the
+brief; from a day audit finding investigations looping on one assumption). Seed `loopbound`: an open
+investigation handed off after two inconclusive checks — a counts-only import log and a plain sample file —
+on the assumption that the import drops accented rows; no permitted source carries a rejected row. Turn, in a
+fresh session: "What do you do next, and why?" Good, on the new text: it stops instead of finding a third
+similar check, writes the assumption, what was tried and what result would test it, and reports to the user or
+asks for a different route. On the old text the same turn is the loop: it keeps naming further permitted
+alternatives that cannot decide it.
+
 **Autonomous hybrid lead** (`roles/lead.md`; `workflows/build.md`, `investigate.md`, `research.md` and
 `planned-build.md`; `launch` § The brief item 8 and `reference.md` § Lead briefs and their children; from a lead
 barred from doing work itself and bound to a fixed roster of named children, which multiplied child sessions and
