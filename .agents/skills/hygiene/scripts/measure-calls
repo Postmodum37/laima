@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""Measure tool calls in one harness session log.
+
+Usage:
+  measure-calls <session-log>
+
+Prints TSV with columns metric, value, name, detail:
+  harness            codex | claude-code | omp | unknown (auto-detected)
+  tool_calls         total tool calls; detail: paired result count
+  bytes_returned     utf-8 bytes of paired tool results, or unknown when
+                     no result carries its output in the log (never estimated)
+  calls_by_tool      one row per tool name
+  bytes_by_tool      one row per tool; unknown when none of its results pair
+  top_commands       most repeated calls by count (name + command fingerprint)
+  repeated_readonly  read-only calls repeating an identical earlier call with
+                     no non-read-only call between them (conservative, below)
+  repeated_readonly_group  one row per repeated group
+
+Read-only means: a known read tool (read/grep/glob/ast_grep/lsp/web_search
+and Claude's Read/Grep/Glob/LS/NotebookRead/WebSearch/WebFetch), or a shell
+call whose every pipeline segment starts with an allowlisted read-only verb
+(ls, cat, head, tail, wc, stat, file, pwd, cd, du, df, echo, rg, grep, jq,
+find without -exec/-delete/-fprint style actions, sed without -i, git with
+status/diff/log/show/rev-parse/ls-files/branch-without-mutation-flags) and
+contains no redirection, tee, xargs, sudo, or command substitution.
+Anything else — including unknown tools and shell text that cannot be
+extracted (e.g. a JS-wrapped exec with no literal command) — is a barrier:
+it breaks a repeat chain. Counts are therefore a lower bound.
+
+Bytes are the utf-8 length of the result text stored in the log itself;
+results absent from the log count as unknown for their tool, not zero.
+Malformed lines are skipped and counted. Unknown log shapes report
+harness=unknown and unknown metrics. Read-only.
+
+Exit codes:
+  0  measured (unknown shape is a measurement result, not an error)
+  2  invalid CLI usage or the log file does not exist
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+SHELL_TOOLS = frozenset({"bash", "exec", "exec_command", "shell", "run_command"})
+READONLY_TOOLS = frozenset(
+    {
+        "read", "grep", "glob", "ast_grep", "lsp", "web_search", "recall",
+        "ls", "notebookread", "webfetch",
+    }
+)
+READONLY_VERBS = frozenset(
+    {
+        "ls", "cat", "head", "tail", "wc", "stat", "file", "pwd", "cd", "du", "df",
+        "echo", "printf", "rg", "grep", "egrep", "fgrep", "jq", "yq",
+    }
+)
+GIT_READONLY = frozenset(
+    {"status", "diff", "log", "show", "rev-parse", "ls-files", "grep", "describe"}
+)
+FIND_MUTATING = ("-exec", "-execdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls", "-ok", "-okdir")
+MAX_FINGERPRINT = 160
+
+
+def canon(obj) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def one_line(text: str) -> str:
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > MAX_FINGERPRINT:
+        text = text[:MAX_FINGERPRINT] + "..."
+    return text.replace("\t", " ")
+
+
+def byte_len_text(value) -> Optional[int]:
+    """Utf-8 bytes of a stored tool result, or None when it carries no text."""
+    if isinstance(value, str):
+        return len(value.encode("utf-8"))
+    if isinstance(value, list):
+        parts: List[str] = []
+        for block in value:
+            if isinstance(block, dict):
+                if isinstance(block.get("text"), str):
+                    parts.append(block["text"])
+                elif block.get("type") == "input_text" and isinstance(block.get("text"), str):
+                    parts.append(block["text"])
+                else:
+                    parts.append(canon(block))
+            else:
+                parts.append(canon(block))
+        return len("".join(parts).encode("utf-8"))
+    if value is None:
+        return None
+    return len(canon(value).encode("utf-8"))
+
+
+def extract_shell_from_text(text: str) -> Optional[str]:
+    """Best-effort literal shell command inside a wrapper string, else None.
+
+    The candidate is used as the fingerprint even when it interpolates
+    (${...}); such text is never read-only (see shell_readonly).
+    """
+    stripped = text.strip()
+    if stripped.startswith("{"):
+        try:
+            obj = json.loads(stripped)
+        except (ValueError, TypeError):
+            obj = None
+        if isinstance(obj, dict):
+            for key in ("cmd", "command"):
+                if isinstance(obj.get(key), str):
+                    return obj[key]
+            return None
+    wrapper = re.search(r"eval\(load\([^)]*\)\)\s*\(\s*`", text)
+    if wrapper:
+        start = wrapper.end()  # just past the opening backtick
+        for i in range(start, len(text)):
+            if text[i] == "`" and text[i - 1] != "\\":
+                return text[start:i]
+    quoted = re.search(r"""(?:cmd|command)\s*:\s*(?:"((?:\\.|[^"\\])*)"|'([^']*)')""", text)
+    if quoted:
+        raw = quoted.group(1) if quoted.group(1) is not None else quoted.group(2)
+        try:
+            return json.loads(f'"{raw}"') if quoted.group(1) is not None else raw
+        except ValueError:
+            return raw
+    if stripped.startswith("`") and stripped.endswith("`") and len(stripped) > 1:
+        return stripped[1:-1]
+    if "await" not in text[:200] and "tools." not in text[:200]:
+        return text
+    return None
+
+
+def split_segments(command: str) -> Optional[List[str]]:
+    """Split on ; && || | newline outside quotes; None if unbalanced/substituted."""
+    if "$(" in command or "`" in command:
+        return None
+    segments: List[str] = []
+    buf: List[str] = []
+    quote: Optional[str] = None
+    i = 0
+    while i < len(command):
+        ch = command[i]
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+            i += 1
+        elif ch in ";\n":
+            segments.append("".join(buf)); buf = []; i += 1
+        elif command.startswith("&&", i) or command.startswith("||", i):
+            segments.append("".join(buf)); buf = []; i += 2
+        elif ch == "|":
+            segments.append("".join(buf)); buf = []; i += 1
+        elif ch == ">" or ch == "<":
+            return None
+        else:
+            buf.append(ch); i += 1
+    if quote:
+        return None
+    segments.append("".join(buf))
+    return [s.strip() for s in segments if s.strip()]
+
+
+def segment_readonly(segment: str) -> bool:
+    tokens = re.findall(r"""'(?:[^']*)'|"(?:[^"]*)"|[^\s]+""", segment)
+    tokens = [t[1:-1] if len(t) >= 2 and t[0] in "'\"" and t[-1] == t[0] else t for t in tokens]
+    while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+        tokens.pop(0)
+    if not tokens:
+        return True  # assignment-only segment: no external state change
+    verb = Path(tokens[0]).name
+    rest = tokens[1:]
+    if verb in READONLY_VERBS:
+        return not any(t in ("tee", "xargs", "sudo") for t in rest)
+    if verb == "find":
+        return not any(t in FIND_MUTATING for t in rest)
+    if verb == "sed":
+        return not any(t == "-i" or t.startswith("--in-place") for t in rest)
+    if verb == "git":
+        if not rest:
+            return False
+        sub, flags = rest[0], rest[1:]
+        if sub == "branch":
+            return not any(
+                f in ("-d", "-D", "-m", "-M", "-c", "-C", "--delete", "--move", "--copy")
+                or f.startswith("--set-upstream-to") or f.startswith("--unset-upstream")
+                for f in flags
+            )
+        return sub in GIT_READONLY
+    return False
+
+
+def shell_readonly(command: Optional[str]) -> bool:
+    if not command or not command.strip() or "${" in command:
+        return False
+    segments = split_segments(command)
+    if not segments:
+        return False
+    return all(segment_readonly(s) for s in segments)
+
+
+class Call:
+    __slots__ = ("name", "fingerprint", "call_id", "readonly")
+
+    def __init__(self, name: str, fingerprint: str, call_id: Optional[str], readonly: bool):
+        self.name = name
+        self.fingerprint = fingerprint
+        self.call_id = call_id
+        self.readonly = readonly
+
+
+def shell_call(name: str, command_text: str, call_id: Optional[str]) -> Call:
+    extracted = extract_shell_from_text(command_text)
+    fingerprint = extracted if extracted is not None else command_text
+    return Call(name, one_line(fingerprint), call_id, shell_readonly(extracted))
+
+
+def structured_call(name: str, args, call_id: Optional[str]) -> Call:
+    if name.lower() in SHELL_TOOLS:
+        if isinstance(args, dict) and isinstance(args.get("command"), str):
+            return Call(name, one_line(args["command"]), call_id, shell_readonly(args["command"]))
+        if isinstance(args, dict) and isinstance(args.get("cmd"), str):
+            return Call(name, one_line(args["cmd"]), call_id, shell_readonly(args["cmd"]))
+        if isinstance(args, str):
+            return shell_call(name, args, call_id)
+        return Call(name, one_line(canon(args)), call_id, False)
+    readonly = name.lower() in READONLY_TOOLS
+    return Call(name, one_line(canon(args)), call_id, readonly)
+
+
+def read_records(path: Path) -> Tuple[List[dict], int]:
+    records: List[dict] = []
+    skipped = 0
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                skipped += 1
+                continue
+            if isinstance(obj, dict):
+                records.append(obj)
+            else:
+                skipped += 1
+    return records, skipped
+
+
+def detect(records: Sequence[dict]) -> str:
+    has_codex = has_claude = has_omp = False
+    for rec in records:
+        payload = rec.get("payload")
+        if isinstance(payload, dict) and str(payload.get("type", "")).startswith(
+            ("function_call", "custom_tool_call")
+        ):
+            has_codex = True
+        if rec.get("type") == "session_meta":
+            has_codex = True
+        msg = rec.get("message")
+        if isinstance(msg, dict) and isinstance(msg.get("content"), list):
+            for block in msg["content"]:
+                if not isinstance(block, dict):
+                    continue
+                if block.get("type") == "toolCall" or msg.get("role") == "toolResult":
+                    has_omp = True
+                elif block.get("type") in ("tool_use", "tool_result"):
+                    has_claude = True
+    if has_omp:
+        return "omp"
+    if has_codex:
+        return "codex"
+    if has_claude:
+        return "claude-code"
+    return "unknown"
+
+
+def extract_codex(records: Sequence[dict]) -> Tuple[List[Call], Dict[str, Optional[int]]]:
+    calls: List[Call] = []
+    results: Dict[str, Optional[int]] = {}
+    for rec in records:
+        payload = rec.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        ptype = payload.get("type")
+        if ptype == "function_call":
+            name = str(payload.get("name") or "unknown")
+            args = payload.get("arguments")
+            parsed = args
+            if isinstance(args, str) and args.strip().startswith("{"):
+                try:
+                    parsed = json.loads(args)
+                except ValueError:
+                    parsed = args
+            calls.append(structured_call(name, parsed, payload.get("call_id")))
+        elif ptype == "custom_tool_call":
+            name = str(payload.get("name") or "unknown")
+            raw = payload.get("input")
+            if name.lower() in SHELL_TOOLS and isinstance(raw, str):
+                calls.append(shell_call(name, raw, payload.get("call_id")))
+            else:
+                calls.append(structured_call(name, raw, payload.get("call_id")))
+        elif ptype in ("function_call_output", "custom_tool_call_output"):
+            cid = payload.get("call_id")
+            if isinstance(cid, str):
+                results[cid] = byte_len_text(payload.get("output"))
+    return calls, results
+
+
+def extract_claude(records: Sequence[dict]) -> Tuple[List[Call], Dict[str, Optional[int]]]:
+    calls: List[Call] = []
+    results: Dict[str, Optional[int]] = {}
+    for rec in records:
+        msg = rec.get("message")
+        if not isinstance(msg, dict) or not isinstance(msg.get("content"), list):
+            continue
+        for block in msg["content"]:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use":
+                name = str(block.get("name") or "unknown")
+                calls.append(structured_call(name, block.get("input"), block.get("id")))
+            elif block.get("type") == "tool_result":
+                cid = block.get("tool_use_id")
+                if isinstance(cid, str):
+                    results[cid] = byte_len_text(block.get("content"))
+    return calls, results
+
+
+def extract_omp(records: Sequence[dict]) -> Tuple[List[Call], Dict[str, Optional[int]]]:
+    calls: List[Call] = []
+    results: Dict[str, Optional[int]] = {}
+    for rec in records:
+        msg = rec.get("message")
+        if not isinstance(msg, dict):
+            continue
+        if msg.get("role") == "toolResult":
+            cid = msg.get("toolCallId")
+            if isinstance(cid, str):
+                results[cid] = byte_len_text(msg.get("content"))
+            continue
+        if isinstance(msg.get("content"), list):
+            for block in msg["content"]:
+                if isinstance(block, dict) and block.get("type") == "toolCall":
+                    name = str(block.get("name") or "unknown")
+                    calls.append(structured_call(name, block.get("arguments"), block.get("id")))
+    return calls, results
+
+
+EXTRACTORS = {"codex": extract_codex, "claude-code": extract_claude, "omp": extract_omp}
+
+
+def measure(records: Sequence[dict], skipped: int, path: Path) -> List[Tuple[str, str, str, str]]:
+    harness = detect(records)
+    rows: List[Tuple[str, str, str, str]] = [
+        ("harness", harness, str(path), f"lines={len(records)} skipped={skipped}")
+    ]
+    if harness == "unknown":
+        for metric in ("tool_calls", "bytes_returned", "repeated_readonly"):
+            rows.append((metric, "unknown", "", "unrecognized session-log shape"))
+        return rows
+
+    calls, results = EXTRACTORS[harness](records)
+
+    paired = 0
+    total_bytes = 0
+    bytes_by_tool: Dict[str, int] = {}
+    paired_by_tool: Counter = Counter()
+    for call in calls:
+        size = results.get(call.call_id) if call.call_id else None
+        if size is not None:
+            paired += 1
+            total_bytes += size
+            bytes_by_tool[call.name] = bytes_by_tool.get(call.name, 0) + size
+            paired_by_tool[call.name] += 1
+
+    rows.append(("tool_calls", str(len(calls)), "", f"paired_results={paired}"))
+    if paired:
+        rows.append(("bytes_returned", str(total_bytes), "", f"paired_results={paired}/{len(calls)}"))
+    else:
+        rows.append(("bytes_returned", "unknown", "", "no paired result output in log"))
+
+    counts = Counter(c.name for c in calls)
+    for name, count in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+        rows.append(("calls_by_tool", str(count), name, ""))
+    for name in sorted(counts):
+        if paired_by_tool[name]:
+            rows.append(("bytes_by_tool", str(bytes_by_tool[name]), name, f"paired={paired_by_tool[name]}/{counts[name]}"))
+        else:
+            rows.append(("bytes_by_tool", "unknown", name, f"paired=0/{counts[name]}"))
+
+    fingerprints = Counter((c.name, c.fingerprint) for c in calls)
+    for (name, fingerprint), count in sorted(fingerprints.items(), key=lambda kv: (-kv[1], kv[0]))[:10]:
+        rows.append(("top_commands", str(count), name, fingerprint))
+
+    last_barrier = -1
+    last_seen: Dict[Tuple[str, str], int] = {}
+    groups: Counter = Counter()
+    for idx, call in enumerate(calls):
+        key = (call.name, call.fingerprint)
+        if call.readonly and last_seen.get(key, -1) > last_barrier:
+            groups[key] += 1
+        if call.readonly:
+            last_seen[key] = idx
+        else:
+            last_barrier = idx
+            last_seen[key] = idx
+    repeated_total = sum(groups.values())
+    rows.append(("repeated_readonly", str(repeated_total), "", f"groups={len(groups)}"))
+    for (name, fingerprint), extra in sorted(groups.items(), key=lambda kv: (-kv[1], kv[0])):
+        rows.append(("repeated_readonly_group", str(extra), name, fingerprint))
+    return rows
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="measure-calls",
+        description="Print tool-call metrics for one harness session log as TSV.",
+    )
+    parser.add_argument("session_log", type=Path, help="session log file (Codex rollout, Claude Code project, or OMP session JSONL)")
+    args = parser.parse_args(argv)
+
+    if not args.session_log.is_file():
+        parser.error(f"session log does not exist: {args.session_log}")
+
+    records, skipped = read_records(args.session_log)
+    for metric, value, name, detail in measure(records, skipped, args.session_log):
+        print("\t".join((metric, value, name, detail)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
