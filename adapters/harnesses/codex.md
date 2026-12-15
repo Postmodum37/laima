@@ -13,8 +13,8 @@ How a session runs on Codex: argv, instruction loading and history. The multiple
 
 | Capability | Kind | Detail |
 |---|---|---|
-| Lifecycle hooks | native | Codex documents SessionStart (resume/compact sources, additionalContext) and Stop in its tool docs *(read, not run)* — not run live here; hooks-file changes need the user's review (§ Gotchas). No hook is installed by core: until one is verified, core runs resume orientation and the end-of-turn unanswered-message check explicitly (AGENTS.md § At the start of a session, § Look before you speak) |
-| Session log | native | `~/.codex/sessions/<year>/<month>/<day>/rollout-<start time>-<session-id>.jsonl`; no scheduled deletion documented, old sessions stay (§ Transcripts) |
+| Lifecycle hooks | native | Codex documents SessionStart (resume/compact sources, additionalContext) and Stop in its tool docs *(read, not run)* — not run live here; hooks-file changes need the user's review (§ Gotchas). No hook is installed by core: until one is verified live, core runs start/resume/after-compaction orientation, before-compaction capture at its checkpoints (no before-compaction hook documented here), and the turn-stop/end-of-turn unanswered-message check explicitly (AGENTS.md § At the start of a session, § Look before you speak) |
+| Session log | native | `~/.codex/sessions/<year>/<month>/<day>/rollout-<start time>-<session-id>.jsonl`; no scheduled deletion documented, old sessions stay, but copy task essentials into the record (§ Transcripts) |
 | Worker report-back | native | `codex queue --thread '<recipient UUID>' --message="$m"` where the multiplexer adapter calls for the Codex queue, recipient thread/assignment verified before enqueue (§ How a worker reports back); alongside Orca supervised `worker_done`/`ask` route where that adapter applies |
 | Remaining usage | native | `codex app-server` JSON-RPC `account/rateLimits/read` (§ Remaining usage): `individualLimit` (`remainingPercent`, `resetsAt`) or `primary`/`secondary`; experimental — if empty, ask the user |
 

@@ -56,8 +56,9 @@ For `SKILL.md` steps 4 to 7 and resume, when the selected route is a FreeHand te
 - Take the route only as the setup row or the user's pick names it (harness, model, effort and route). FreeHand
   alone with several eligible routes asks for the whole choice (SKILL.md § Which harness, model and effort,
   item 3); the stock ChatGPT Responses route and a custom-base route are distinct and never silent substitutes.
-  For the ChatGPT route, preflight `freehand status` read-only before launch and confirm the session's
-  config/metadata only after its first call; stop if either does not show the stock route (adapter § Gotchas).
+  For the ChatGPT route, preflight the harness status command read-only (adapter § Remaining usage)
+  before launch and confirm the session's config/metadata only after its first call; stop if either does
+  not show the stock route (adapter § Gotchas).
 - Pre-trust only a resolved, owned folder with explicit authority (the adapter's command, while no FreeHand
   process writes the config). On a trust dialog, stop and surface it; never send the brief or any follow-up into
   a dialog or a drafted prompt.
@@ -165,20 +166,22 @@ After publication, use only the assigned wake. If submission is uncertain, recor
 ## Wake on a published message
 
 For a background wait, use the receiving session's own harness tool so its completion starts a turn there.
-Prefer the setup's declared wait/notify capability (its multiplexer adapter's Capabilities row); use the watcher
-below only where that row declares it as the fallback. Arm the one wait covering each expected worker — a
-timed re-check never arms a second one.
+Prefer the setup's declared wait/notify capability (its multiplexer adapter's Capabilities row); use an
+adapter-declared watcher only where that row declares it as the fallback. Arm the one wait covering each
+expected worker — a timed re-check never arms a second one.
 
 Before the sender starts, arm the wait in the recipient for its next numbered file from each assigned sender.
 Give both sides the same absolute path; for peer traffic use a distinct stem per sender and recipient. Use the
 recipient's own label: Rex `$REX_BLOCK` (includes `block:`) or Herdr `herdr:$HC_TERMINAL_ID`. Sort paths for
 comparison. Reconcile after launch, intake, turn start and compaction.
 
-```sh
-'<Laima folder>/adapters/multiplexers/rex/scripts/worker-wait' '<recipient label>' 'receipt=<path>' ...
-```
+Run the watcher the receiving multiplexer adapter's Capabilities Wait/notify row declares for this route
+(Rex declares its `worker-wait` recipe there, with the recipient label and receipt path as that row gives
+them); core carries no operational watcher command — the adapter capability is the recipe. A Herdr recipient
+told to arm this wait follows the same adapter-declared recipe for its route.
 
-Check `ps -axww -o pid=,command=` for a Bash command starting with that exact script path and your recipient label.
+Check `ps -axww -o pid=,command=` for a Bash command starting with that adapter-declared watcher script
+path and your recipient label.
 Keep one wait with the current targets. For a changed target list or duplicate waits, send `kill -TERM <pid>` to
 each verified wait of yours and confirm it exited before replacing it. If a possible wait cannot be verified,
 leave it in place and defer replacement. Start with Claude Code's Bash tool (`run_in_background: true`) or agy's

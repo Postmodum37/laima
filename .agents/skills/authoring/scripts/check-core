@@ -118,32 +118,38 @@ HARNESS_CAPABILITIES: Tuple[str, ...] = (
     "Worker report-back",
     "Remaining usage",
 )
-# A fallback Detail must say what core does instead: at least this many
-# alphanumeric characters (empty or punctuation-only text fails).
-FALLBACK_MIN_ALNUM = 10
+# A fallback Detail must contain alphanumeric text (nonempty and not
+# punctuation-only). Length is not a semantic test: "Ask user" passes
+# mechanically and its adequacy is review, not a character count.
+_TOOL_ALT = r"(?:hc|cmux|orca|rex|agy|codex|claude|omp|herdr-app|freehand)"
 # A backticked span starting with a tool name followed by a subcommand or
 # flag names that tool's command; the bare tool name alone does not.
 TOOL_COMMAND_RE = re.compile(
-    r"^(hc|cmux|orca|rex|agy|codex|claude|omp|herdr-app)"
-    r"[ \t]+(?:--?[A-Za-z]|[a-z])"
+    rf"^{_TOOL_ALT}[ \t]+(?:--?[A-Za-z]|[a-z])"
+)
+# Bare (unbackticked) command in command position only: after an imperative
+# Run/run/Use/use, or at the start of a joined paragraph/item. Mere prose
+# mentions ("cmux by default ...") are not command position.
+BARE_TOOL_COMMAND_RE = re.compile(
+    rf"(?:(?<=\bRun[ \t])|(?<=\brun[ \t])|(?<=\bUse[ \t])|(?<=\buse[ \t])"
+    rf"|^[ \t]*(?:[-*][ \t]+|\d+[.)][ \t]+)?)"
+    rf"({_TOOL_ALT}[ \t]+(?:--?[A-Za-z]|[a-z][A-Za-z0-9_-]*))"
 )
 ADAPTER_SCRIPT_PATH_RE = re.compile(
     r"adapters/(?:multiplexers|harnesses)/[A-Za-z0-9._-]+/scripts/"
 )
-# (path, exact single-line substring). A line containing the substring is
-# exempt from core-tool-command. Entries are genuine examples, diagnostic
-# citations, or provenance mentions, not instructions to run the tool:
-# the codex diagnostic examples, the agy trust-prompt example, the rex
-# worker-wait wait-arming path, and the wrap-up status docstring's source
-# citation for its session listing.
+# (path, exact substring). Only that exact occurrence is exempt from
+# core-tool-command (it is blanked before scanning); a second, unapproved
+# command on the same line or paragraph still fails. Entries are genuine
+# examples, diagnostic citations, or provenance mentions, not instructions
+# to run the tool: the codex diagnostic examples, the agy trust-prompt
+# example, and the wrap-up status docstring's source citation for its
+# session listing. Operational recipes do not belong here; they live
+# behind the adapter capability that declares them.
 TOOL_COMMAND_ALLOWLIST: Tuple[Tuple[str, str], ...] = (
     ("AGENTS.md", "`codex debug prompt-input`"),
     (".agents/skills/hygiene/SKILL.md", "`codex debug prompt-input`"),
     (".agents/skills/launch/reference.md", "`agy -i`"),
-    (
-        ".agents/skills/launch/reference.md",
-        "adapters/multiplexers/rex/scripts/worker-wait",
-    ),
     (".agents/skills/wrap-up/scripts/status", "`hc ls --json`"),
 )
 SKILL_BODY_LIMIT = 20000
@@ -671,12 +677,137 @@ def _capability_table_cells(line: str) -> List[str]:
     return [cell.strip() for cell in stripped.split("|")]
 
 
+def _check_capability_table_text(
+    loc: str,
+    text: str,
+    canonical: Tuple[str, ...],
+    findings: List[Finding],
+) -> None:
+    """Validate one Capabilities section as a real markdown table.
+
+    The first nonblank line after the heading must be the
+    Capability|Kind|Detail header, the next nonblank line its separator,
+    and the contiguous pipe rows after it must carry exactly one row per
+    canonical capability. A fenced block, a headerless list of pipe
+    lines, or a duplicate canonical row is not a table.
+    """
+    lines = text.splitlines()
+    heading_at = None
+    for idx, line in enumerate(lines):
+        if re.match(r"^## Capabilities[ \t]*$", line):
+            heading_at = idx
+            break
+    if heading_at is None:
+        findings.append(
+            Finding("ERROR", loc, "capabilities-table", "missing ## Capabilities table")
+        )
+        return
+
+    def _next_nonblank(start: int) -> Optional[int]:
+        for j in range(start, len(lines)):
+            if lines[j].strip():
+                return j
+        return None
+
+    def _table_error(msg: str) -> None:
+        findings.append(Finding("ERROR", f"{loc}:{heading_at + 1}", "capabilities-table", msg))
+
+    header_at = _next_nonblank(heading_at + 1)
+    if (
+        header_at is None
+        or not lines[header_at].lstrip().startswith("|")
+        or _capability_table_cells(lines[header_at]) != ["Capability", "Kind", "Detail"]
+    ):
+        _table_error(
+            "Capabilities heading is not followed by a "
+            "Capability|Kind|Detail markdown table header"
+        )
+        return
+    sep_at = _next_nonblank(header_at + 1)
+    sep_cells = _capability_table_cells(lines[sep_at]) if sep_at is not None else []
+    if (
+        sep_at is None
+        or not lines[sep_at].lstrip().startswith("|")
+        or len(sep_cells) != 3
+        or not all(re.fullmatch(r":?-{3,}:?", cell) for cell in sep_cells)
+    ):
+        _table_error("Capabilities table header has no markdown separator row")
+        return
+
+    rows: Dict[str, Tuple[int, str, str]] = {}
+    for idx in range(sep_at + 1, len(lines)):
+        line = lines[idx]
+        if not line.strip() or not line.lstrip().startswith("|"):
+            break
+        cells = _capability_table_cells(line)
+        if not cells:
+            continue
+        capability = cells[0]
+        kind = cells[1] if len(cells) > 1 else ""
+        detail = "|".join(cells[2:]) if len(cells) > 2 else ""
+        if capability in rows:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{loc}:{idx + 1}",
+                    "capabilities-row",
+                    f'duplicate capability row "{capability}"',
+                )
+            )
+            continue
+        rows[capability] = (idx + 1, kind, detail)
+    for capability in canonical:
+        row = rows.get(capability)
+        if row is None:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    loc,
+                    "capabilities-row",
+                    f'missing capability row "{capability}"',
+                )
+            )
+            continue
+        lineno, kind, detail = row
+        row_loc = f"{loc}:{lineno}"
+        if kind not in CAPABILITY_KINDS:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    row_loc,
+                    "capabilities-row",
+                    f'row "{capability}" has invalid Kind "{kind}"'
+                    " (want native, fallback or n/a)",
+                )
+            )
+        elif not any(ch.isalnum() for ch in detail):
+            if kind == "fallback":
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        row_loc,
+                        "capabilities-fallback",
+                        f'row "{capability}" is fallback with no fallback'
+                        " text (Detail is empty or punctuation-only)",
+                    )
+                )
+            else:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        row_loc,
+                        "capabilities-row",
+                        f'row "{capability}" has empty Detail',
+                    )
+                )
+
+
 def check_capability_tables_disk(repo: Path, findings: List[Finding]) -> None:
     """Every glob-present adapter file carries its canonical table.
 
-    Disk/working-tree only, deliberately not staged-mirrored: the tables
-    landed as unstaged edits, so checking staged blobs would fail
-    ``--files-only`` on a tree whose working-tree tables are valid.
+    Working-tree text here; changed staged blobs are validated
+    independently by ``check_staged_structural_invariants`` (5e) with
+    the same helper.
     """
     suites = (
         ("adapters/multiplexers", MULTIPLEXER_CAPABILITIES),
@@ -690,97 +821,120 @@ def check_capability_tables_disk(repo: Path, findings: List[Finding]) -> None:
             if not full.is_file():
                 continue
             rel = full.relative_to(repo).as_posix()
-            lines = full.read_text(encoding="utf-8", errors="replace").splitlines()
-            heading_at = None
-            for idx, line in enumerate(lines):
-                if re.match(r"^## Capabilities[ \t]*$", line):
-                    heading_at = idx
-                    break
-            if heading_at is None:
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        rel,
-                        "capabilities-table",
-                        "missing ## Capabilities table",
-                    )
-                )
+            _check_capability_table_text(
+                rel,
+                full.read_text(encoding="utf-8", errors="replace"),
+                canonical,
+                findings,
+            )
+
+
+def _is_core_tool_scope(rel: str) -> bool:
+    return rel == "AGENTS.md" or rel.startswith(
+        ("workflows/", "roles/", ".agents/skills/")
+    )
+
+
+def _check_tool_command_text(
+    loc: str, rel: str, text: str, findings: List[Finding]
+) -> None:
+    """Scan one core text for tool commands (see disk wrapper).
+
+    Allowlisted substrings are blanked occurrence by occurrence first, so
+    a second unapproved command beside an approved one still fails; there
+    is no whole-line or metadata-line exemption. Paragraph lines are
+    joined before scanning, so an inline command wrapped across lines is
+    seen whole. Fenced-block lines are scanned as shell commands.
+    """
+    for path, substring in TOOL_COMMAND_ALLOWLIST:
+        if path == rel and substring:
+            text = text.replace(substring, " " * len(substring))
+
+    def _flag(at: int, what: str) -> None:
+        findings.append(
+            Finding(
+                "ERROR",
+                f"{loc}:{at}",
+                "core-tool-command",
+                f"{what} — cite the capability or adapter instead",
+            )
+        )
+
+    def _scan_scripts(scan: str, at: int) -> None:
+        for match in ADAPTER_SCRIPT_PATH_RE.finditer(scan):
+            _flag(at, f'core file names adapter script path "{match.group(0)}..."')
+
+    def _scan_paragraph(joined: str, at: int) -> None:
+        for match in BACKTICK_SPAN_RE.finditer(joined):
+            span = match.group(1).strip()
+            if TOOL_COMMAND_RE.match(span):
+                _flag(at, f'core file names tool command "{span[:80]}"')
+        for match in BARE_TOOL_COMMAND_RE.finditer(joined):
+            _flag(at, f'core file names tool command "{match.group(1)[:80]}"')
+        _scan_scripts(joined, at)
+
+    lines = text.splitlines()
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    para: List[str] = []
+    para_at = 0
+
+    def _flush() -> None:
+        if para:
+            _scan_paragraph(" ".join(para), para_at)
+            para.clear()
+
+    for idx, line in enumerate(lines, 1):
+        if in_fence:
+            stripped = line.lstrip(" ")
+            indent = len(line) - len(stripped)
+            if (
+                indent <= 3
+                and stripped.startswith(fence_char * fence_len)
+                and stripped.lstrip(fence_char).strip() == ""
+            ):
+                in_fence = False
+            else:
+                cmd = stripped.strip()
+                if cmd.startswith("$ "):
+                    cmd = cmd[2:].lstrip()
+                if TOOL_COMMAND_RE.match(cmd):
+                    _flag(idx, f'core file names tool command "{cmd[:80]}"')
+                _scan_scripts(line, idx)
+            continue
+        fm = FENCE_OPEN_RE.match(line)
+        if fm:
+            marker, info = fm.group(1), fm.group(2)
+            if not (marker[0] == "`" and "`" in info):
+                _flush()
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
                 continue
-            rows: Dict[str, Tuple[int, str, str]] = {}
-            for idx in range(heading_at + 1, len(lines)):
-                line = lines[idx]
-                if re.match(r"^##[ \t]+", line):
-                    break
-                if not line.lstrip().startswith("|"):
-                    continue
-                cells = _capability_table_cells(line)
-                if not cells or cells[0] == "Capability":
-                    continue
-                if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
-                    continue
-                capability = cells[0]
-                kind = cells[1] if len(cells) > 1 else ""
-                detail = "|".join(cells[2:]) if len(cells) > 2 else ""
-                if capability not in rows:
-                    rows[capability] = (idx + 1, kind, detail)
-            for capability in canonical:
-                row = rows.get(capability)
-                if row is None:
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            rel,
-                            "capabilities-row",
-                            f'missing capability row "{capability}"',
-                        )
-                    )
-                    continue
-                lineno, kind, detail = row
-                loc = f"{rel}:{lineno}"
-                if kind not in CAPABILITY_KINDS:
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            loc,
-                            "capabilities-row",
-                            f'row "{capability}" has invalid Kind "{kind}"'
-                            " (want native, fallback or n/a)",
-                        )
-                    )
-                elif not detail:
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            loc,
-                            "capabilities-row",
-                            f'row "{capability}" has empty Detail',
-                        )
-                    )
-                elif kind == "fallback" and (
-                    sum(ch.isalnum() for ch in detail) < FALLBACK_MIN_ALNUM
-                ):
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            loc,
-                            "capabilities-fallback",
-                            f'row "{capability}" is fallback with no fallback'
-                            f" text (Detail has <{FALLBACK_MIN_ALNUM}"
-                            " alphanumeric chars)",
-                        )
-                    )
+        if not line.strip():
+            _flush()
+            continue
+        if not para:
+            para_at = idx
+        para.append(line.strip())
+    _flush()
 
 
 def check_core_tool_commands_disk(repo: Path, findings: List[Finding]) -> None:
     """Core prose cites capabilities, never a specific tool command.
 
-    Disk/working-tree only over ``--cached --others`` files (see
-    check_capability_tables_disk for the scope decision). Detection is
-    narrow: a backticked span starting with a tool name plus a
-    subcommand/flag, or an adapter ``scripts/`` path. Mere tool-name
-    mentions, META_LINE_RE provenance lines, and allowlisted lines pass.
-    The running checker script itself is exempt: its source necessarily
-    encodes the tool names and allowlist it enforces.
+    Working-tree files over ``--cached --others``; changed staged blobs
+    are validated independently by
+    ``check_staged_structural_invariants`` (5e) with the same helper.
+    Detection covers, for every shipped
+    adapter tool (including freehand): a backticked span starting with a
+    tool name plus subcommand/flag (joined across wrapped paragraph
+    lines), a fenced shell-block line starting with such a command, a
+    bare command in command position (after Run/Use, or at paragraph
+    start), and an adapter ``scripts/`` path. Mere tool-name mentions
+    pass. The running checker script itself is exempt: its source
+    necessarily encodes the tool names and allowlist it enforces.
     """
     core_files = git_paths_z(
         repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]
@@ -792,10 +946,7 @@ def check_core_tool_commands_disk(repo: Path, findings: List[Finding]) -> None:
     except ValueError:
         self_rel = None
     for rel in core_files:
-        if not (
-            rel == "AGENTS.md"
-            or rel.startswith(("workflows/", "roles/", ".agents/skills/"))
-        ):
+        if not _is_core_tool_scope(rel):
             continue
         if rel == self_rel:
             continue
@@ -805,40 +956,9 @@ def check_core_tool_commands_disk(repo: Path, findings: List[Finding]) -> None:
         raw = full.read_bytes()
         if is_binary_bytes(raw):
             continue
-        text = raw.decode("utf-8", errors="replace")
-        allow = [
-            substring
-            for path, substring in TOOL_COMMAND_ALLOWLIST
-            if path == rel
-        ]
-        for idx, line in enumerate(text.splitlines(), 1):
-            if META_LINE_RE.match(line):
-                continue
-            if any(substring in line for substring in allow):
-                continue
-            for match in BACKTICK_SPAN_RE.finditer(line):
-                span = match.group(1).strip()
-                if TOOL_COMMAND_RE.match(span):
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            f"{rel}:{idx}",
-                            "core-tool-command",
-                            f'core file names tool command "{span[:80]}"'
-                            " — cite the capability or adapter instead",
-                        )
-                    )
-            for match in ADAPTER_SCRIPT_PATH_RE.finditer(line):
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        f"{rel}:{idx}",
-                        "core-tool-command",
-                        f'core file names adapter script path'
-                        f' "{match.group(0)}..."'
-                        " — cite the capability or adapter instead",
-                    )
-                )
+        _check_tool_command_text(
+            rel, rel, raw.decode("utf-8", errors="replace"), findings
+        )
 
 
 def check_report_statuses_disk(repo: Path, findings: List[Finding]) -> None:
@@ -1047,10 +1167,10 @@ def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
     if root_agents.is_file():
         disk_actual_folders = check_folder_map_parity(repo, root_agents, findings)
 
-    # 4b. Adapter capability tables, disk only (see check_capability_tables_disk).
+    # 4b. Adapter capability tables, disk (staged parity at 5e).
     check_capability_tables_disk(repo, findings)
 
-    # 4c. Core files must not name a tool command, disk only.
+    # 4c. Core files must not name a tool command, disk (staged parity at 5e).
     check_core_tool_commands_disk(repo, findings)
 
     # 4d. Report tag lines must use only defined statuses, disk only.
@@ -1241,6 +1361,58 @@ def check_staged_structural_invariants(
             staged_actual,
             findings,
         )
+
+    # 5e. Changed staged capability tables and core tool commands: a bad
+    # staged blob must not hide behind good working-tree text. Scoped to
+    # blobs actually changed in the index (``git diff --cached``), so an
+    # unstaged working-tree fix ahead of HEAD does not trip on HEAD text
+    # the index merely inherits, as the other 5x checks allow.
+    try:
+        self_rel = (
+            Path(__file__).resolve().relative_to(repo.resolve()).as_posix()
+        )
+    except ValueError:
+        self_rel = None
+    adapter_suites = {
+        "adapters/multiplexers": MULTIPLEXER_CAPABILITIES,
+        "adapters/harnesses": HARNESS_CAPABILITIES,
+    }
+    staged_changes = set(
+        git_paths_z(repo, ["diff", "--cached", "--name-only", "-z"])
+    )
+    for rel in sorted(index_entries):
+        if rel not in staged_changes:
+            continue
+        parts = rel.split("/")
+        base = "/".join(parts[:2]) if len(parts) >= 2 else ""
+        is_adapter_doc = (
+            base in adapter_suites
+            and len(parts) == 3
+            and parts[2].endswith(".md")
+        )
+        is_core_doc = _is_core_tool_scope(rel) and rel != self_rel
+        if not (is_adapter_doc or is_core_doc):
+            continue
+        blob = git_blob_bytes(repo, f":{rel}")
+        if blob is None or is_binary_bytes(blob):
+            continue
+        disk_path = repo / rel
+        disk_data = (
+            disk_path.read_bytes()
+            if disk_path.is_file() and not disk_path.is_symlink()
+            else None
+        )
+        if blob == disk_data:
+            continue
+        staged_text = blob.decode("utf-8", errors="replace")
+        if is_adapter_doc:
+            _check_capability_table_text(
+                f"staged:{rel}", staged_text, adapter_suites[base], findings
+            )
+        if is_core_doc:
+            _check_tool_command_text(
+                f"staged:{rel}", rel, staged_text, findings
+            )
 
 
 def check_folder_map_text(

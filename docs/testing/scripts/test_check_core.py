@@ -979,6 +979,171 @@ class CheckCoreTests(unittest.TestCase):
             self.assertIn("PASS", res.stdout)
             self.assertNotIn("core-tool-command", res.stdout)
 
+    def test_capability_table_must_be_real_and_single_row(self) -> None:
+        def _mutate_headerless(text: str) -> str:
+            return "\n".join(
+                ln
+                for ln in text.splitlines()
+                if ln
+                not in ("| Capability | Kind | Detail |", "|---|---|---|")
+            ) + "\n"
+
+        def _mutate_fenced(text: str) -> str:
+            lines = text.splitlines()
+            start = lines.index("| Capability | Kind | Detail |")
+            return (
+                "\n".join(lines[:start] + ["```"] + lines[start:] + ["```"])
+                + "\n"
+            )
+
+        def _mutate_duplicate(text: str) -> str:
+            lines = [ln for ln in text.splitlines() if ln.startswith("| Send a message |")]
+            return text.rstrip("\n") + "\n" + lines[0] + "\n"
+
+        cases = [
+            (_mutate_headerless, "capabilities-table"),
+            (_mutate_fenced, "capabilities-table"),
+            (_mutate_duplicate, "duplicate capability row"),
+        ]
+        for mutate, needle in cases:
+            with self.subTest(case=needle), tempfile.TemporaryDirectory() as td:
+                repo = Path(td)
+                _init_core_repo(repo)
+                mux = repo / "adapters" / "multiplexers" / "demo.md"
+                mux.write_text(
+                    mutate(mux.read_text(encoding="utf-8")), encoding="utf-8"
+                )
+
+                res = _run_check(repo, "--files-only")
+                self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+                self.assertIn("capabilities-", res.stdout)
+                self.assertIn(needle, res.stdout)
+
+    def test_capability_fallback_short_real_text_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            harness = repo / "adapters" / "harnesses" / "demo.md"
+            good = harness.read_text(encoding="utf-8")
+            lines = [
+                "| Lifecycle hooks | fallback | Ask user |"
+                if ln.startswith("| Lifecycle hooks |")
+                else ln
+                for ln in good.splitlines()
+            ]
+            harness.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+            self.assertIn("PASS", res.stdout)
+
+    def test_core_tool_command_forms_fail(self) -> None:
+        cases = [
+            (
+                "fenced shell block",
+                "\n```sh\nhc send <address> 'text'\n```\n",
+                "hc send",
+            ),
+            (
+                "bare prose command position",
+                "\nRun hc send <address> 'text' to message the worker.\n",
+                "hc send",
+            ),
+            (
+                "wrapped inline command",
+                "\nRun `hc send <address>\n'message'` to message the worker.\n",
+                "hc send",
+            ),
+            (
+                "freehand inline",
+                "\nRun `freehand status` before launch.\n",
+                "freehand status",
+            ),
+            (
+                "freehand bare",
+                "\nRun freehand status before launch.\n",
+                "freehand status",
+            ),
+        ]
+        for label, addition, needle in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as td:
+                repo = Path(td)
+                _init_core_repo(repo)
+                build = repo / "workflows" / "build.md"
+                build.write_text(
+                    build.read_text(encoding="utf-8") + addition,
+                    encoding="utf-8",
+                )
+
+                res = _run_check(repo, "--files-only")
+                self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+                self.assertIn("core-tool-command", res.stdout)
+                self.assertIn(needle, res.stdout)
+
+    def test_core_tool_command_exemptions_are_occurrence_scoped(self) -> None:
+        cases = [
+            (
+                "AGENTS.md",
+                "\nExample `codex debug prompt-input`; run `hc send <address> 'x'`.\n",
+                "AGENTS.md",
+            ),
+            (
+                "workflows/build.md",
+                "\nVerified: run `hc send <address> 'x'`.\n",
+                "workflows/build.md",
+            ),
+        ]
+        for rel, addition, needle in cases:
+            with self.subTest(case=rel), tempfile.TemporaryDirectory() as td:
+                repo = Path(td)
+                _init_core_repo(repo)
+                target = repo / rel
+                target.write_text(
+                    target.read_text(encoding="utf-8") + addition,
+                    encoding="utf-8",
+                )
+
+                res = _run_check(repo, "--files-only")
+                self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+                self.assertIn(needle, res.stdout)
+                self.assertIn("core-tool-command", res.stdout)
+                self.assertIn("hc send", res.stdout)
+
+    def test_staged_capability_and_tool_command_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            mux = repo / "adapters" / "multiplexers" / "demo.md"
+            good_mux = mux.read_text(encoding="utf-8")
+            mux.write_text(
+                good_mux.replace("## Capabilities", "## Capability"),
+                encoding="utf-8",
+            )
+            _git(repo, "add", "adapters/multiplexers/demo.md")
+            mux.write_text(good_mux, encoding="utf-8")
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("staged:adapters/multiplexers/demo.md", res.stdout)
+            self.assertIn("capabilities-table", res.stdout)
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            build = repo / "workflows" / "build.md"
+            good_build = build.read_text(encoding="utf-8")
+            build.write_text(
+                good_build + "\nRun `hc send <address> 'x'` to message.\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", "workflows/build.md")
+            build.write_text(good_build, encoding="utf-8")
+
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("staged:workflows/build.md", res.stdout)
+            self.assertIn("core-tool-command", res.stdout)
+
     def test_report_status_undefined_fails(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
