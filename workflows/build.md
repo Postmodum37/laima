@@ -26,8 +26,9 @@ agreeing first, use Planned build.
    Run or read it yourself when it is cheap. Claim only what ran: report
    the runner's exit status and its own counts apart, since a target can exit green with no example run (or only
    skipped ones), and credit only the build or fixture steps its output shows; without counts the claim stops at
-   the target's status. Before crediting a pass, check the change yourself. Under Git verify HEAD matches the
-   reported head and run `git diff --name-status --no-renames <base> <head>` with pinned fork and head SHAs:
+   the target's status. Before crediting a pass,
+   check the whole change (`git diff <base>..<head>`) against `Asked` yourself. Under Git verify HEAD matches
+   the reported head and run `git diff --name-status --no-renames <base> <head>` with pinned fork and head SHAs:
    a clean checkout can hide committed edits. Read the relevant hunks in `git diff --no-renames <base> <head>`.
    Run `git status --short -uall`; if dirty, inspect `git diff --cached`,
    `git diff` and untracked files separately. Distinguish pre-existing changes; a dirty run cannot prove a clean pin.
@@ -52,9 +53,7 @@ agreeing first, use Planned build.
 4. **Builder** fixes what the reviewer found and reports the new state. Brief the fix with the findings to fix and
    nothing more: anything else the builder finds goes in its report for you to decide, because each unasked fix
    is new code for the next round to review. Read the fix yourself (under git, `git diff <reviewed>..<new>`;
-   otherwise the files the builder lists as changed). Before ending review, even after a non-blocking fix,
-   check the whole change (`git diff <base>..<head>`) against `Asked` for drift outside the latest fix.
-   Safety hazards introduced by the change block delivery. When a blocking fix changed logic, repeat steps 2 to 4
+   otherwise the files the builder lists as changed). When a blocking fix changed logic, repeat steps 2 to 4
    and write in the record which fix and why. A third round of review needs the user.
 5. **Deliver and finish** with the `finish` skill: its step 2 says how the reviewed change is delivered, and the
    task stays open while a pull request, a merge or its release waits. Where the project ships by pull request,
