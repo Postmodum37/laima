@@ -62,7 +62,10 @@ that runs `hc run`. A server started by the app or at login has the login shell'
 without what an interactive profile such as `.zshrc` adds *(read, not run)*. A program your shell finds only through
 a version manager's shims or a PATH set there fails with `spawn_failed`, `cannot start "<program>": No such file or
 directory`, and nothing starts. Hand your PATH to it: `hc run ... -- /usr/bin/env PATH="$PATH" <program> <args>`.
-A program in a folder the server's PATH holds starts as given.
+A program in a folder the server's PATH holds starts as given. The PATH handed over at launch also becomes the
+launched program's PATH for its own shell tools, so a trimmed PATH breaks the bare commands inside it (`hc`, `git`,
+`jq`) even when `<program>` itself starts from an absolute path. Hand the launching shell's full PATH every time, not
+only when the program needs finding.
 
 ## A space closes with its last tab, and one without a name renames itself
 

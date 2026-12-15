@@ -34,8 +34,10 @@ hc run --bg --no-parent --name <name> --cwd <session-folder> \
 ```
 
 `<session-folder>` is from `launch` step 4; `<harness argv>` from harness adapter § Launch with a brief (§ Resume from
-a session id on resume). On `spawn_failed`, see
-[Server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-the-servers-path-not-yours); for preset collisions, see
+a session id on resume). Pass the launching shell's full PATH to the launched program even when its argv is absolute
+([Server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-the-servers-path-not-yours): the server PATH finds the
+program, and the passed PATH is the one its own shell tools inherit); on `spawn_failed`, see the same heading; for
+preset collisions, see
 [Preset name collisions](herdr/gotchas.md#a-preset-named-like-a-program-starts-in-its-place). `<name>` (`launch`
 step 4) is unique among live sessions, 1–32 chars from `a-z 0-9 - _`, with no project prefix (spaces group sessions).
 
