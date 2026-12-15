@@ -58,6 +58,8 @@ its handoffs.
 - What the work was meant to do: the task's "Asked" and "Done when", and the plan's path when there is one.
   Judge a simpler implementation against the plan's Locked constraints. A change to the Proposed approach warrants
   a finding when it breaks a requirement or introduces a concrete defect.
+- The done condition above is the whole bar. Do not add checks, gates, reviews or extra fixes beyond it;
+  put anything else you notice in your report for Laima to decide.
 - Facts and question only. Give every relevant check through the pin (command and result, or say none), inline
   or in a checks-only file. Extract them rather than pointing to author reports or task records: those bring
   the author's reasoning and verdict into a cold review. Treat claims without visible runs as unsupported.

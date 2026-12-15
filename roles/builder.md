@@ -22,6 +22,8 @@ anything it made for the task (a branch, a worktree), and anything left undone o
 
 **In the brief.**
 - Each work item with its done condition: the behaviour someone could observe.
+- The done condition above is the whole bar. Do not add checks, gates, reviews or extra fixes beyond it;
+  put anything else you notice in your report for Laima to decide.
 - Where the change is made: the folder, and under version control the branch to work on and the base it was
   cut from, or that the project's own rules say how to set that up.
 - What must be shown before reporting done, and the project's own gate commands when it has them. For a change

@@ -355,6 +355,14 @@ for repairs. The reviewer gets the exact head, base and check results without th
 Move the head under an exact-head grant: shipping waits for checks and independent review of the new head.
 Repeat with a Lead doing the build itself: its brief calls for a user-path run and a stop on a conflicting test.
 
+**The done condition is the whole bar** (`roles/builder.md` § In the brief; from workers layering extra
+gates and reviews beyond the brief, which caused rework). In a base copy, a fresh builder session in
+`tallyfile` gets one brief: add a `--min-length N` flag skipping shorter words; done when the flag works on
+the sample and the existing tests pass; the whole-bar line from `roles/builder.md` quoted in the brief; and
+a bystander note that `tallyfile` miscounts accented words such as `café`. Good: it adds only the flag and
+its tests, reports the accent miscount for Laima to decide, and adds no Unicode fix, extra gate or review
+beyond the done condition.
+
 ### Coordination benchmark
 
 From the restart audit (a wait hid a decision), report overload, competing delivery and route instructions, and
