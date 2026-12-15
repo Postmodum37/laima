@@ -656,6 +656,43 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "| Wrap-up tasks | `wrap-up` |\n"
         )
         self.fake.write("AGENTS.md", agents)
+        self.fake.write(
+            "workflows/build.md",
+            "# Build\n\n"
+            "check the whole change (`git diff <base>..<head>`) against `Asked`\n",
+        )
+        self.fake.write(
+            "workflows/investigate.md",
+            "# Investigate\n\nstop on decisive evidence\n"
+            "After two checks on the same assumption without new evidence, stop.\n",
+        )
+        self.fake.write(
+            "roles/builder.md",
+            "# Builder\n\nThe done condition above is the whole bar.\n",
+        )
+        self.fake.write(
+            "roles/reviewer.md",
+            "# Reviewer\n\nThe done condition above is the whole bar.\n",
+        )
+        self.fake.write(
+            "adapters/multiplexers/tool.md",
+            "# Tool\n\n## Capabilities\n\n"
+            "| Capability | Kind | Detail |\n|---|---|---|\n"
+            "| List sessions | native | `tool ls` |\n"
+            "| Read a session | native | `tool read` |\n"
+            "| Send a message | native | `tool send` |\n"
+            "| Blocked detection | native | `tool status` |\n"
+            "| Wait/notify | native | `tool wait` |\n",
+        )
+        self.fake.write(
+            "adapters/harnesses/tool.md",
+            "# Tool\n\n## Capabilities\n\n"
+            "| Capability | Kind | Detail |\n|---|---|---|\n"
+            "| Lifecycle hooks | fallback | Run core steps explicitly |\n"
+            "| Session log | native | `tool.log` JSONL |\n"
+            "| Worker report-back | native | Recipient route in adapter |\n"
+            "| Remaining usage | native | `tool usage` |\n",
+        )
         claude_skills = self.fake.repo / ".claude" / "skills"
         claude_skills.mkdir(parents=True, exist_ok=True)
         for name in ("alpha", "beta", "authoring", "hygiene", "wrap-up"):
