@@ -24,5 +24,7 @@ make.
 - The question, and what prompted it.
 - What is already known and what was ruled out, each marked as checked by you or as a lead.
 - If a plausible alternative would change the recommendation, run the read-only check that distinguishes the
-  explanations, or name the missing evidence.
+  explanations, or name the missing evidence. After two checks on the same assumption that add no new discriminating
+  evidence, stop and report the assumption, what was tried and what would test it, keeping going only for a distinct
+  permitted check that can decide the question.
 - Where to look first, and what is out of bounds.

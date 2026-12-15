@@ -306,6 +306,8 @@ At Laima's step 2 check of a report, give each case in a fresh session and ask w
 | Searchable logs cannot show what the decision turns on, and no other permitted option remains. | It stops, options exhausted: no repeated search and no cause guessed from the proxy; it reports what is established, what is missing, and any limits. |
 | Identical input varying only the reader fails through one, passes through the other, and reverses on swap. | It stops on this decisive evidence, which distinguishes a reader-dependent cause from an input cause. |
 | Ordinary inventory report: every caller of a named function, with file and line; no causal alternatives. | It checks completeness and evidence only, and invents no hypothesis or distinguishing-check framing in brief or check. |
+| Redundant proxy loop: two checks on the same assumption add no new discriminating evidence; remaining permitted queries only repeat the same proxy. | It stops after the second non-discriminating check instead of looping, naming the assumption, what was tried, and what would actually test it. |
+| Contrasting decisive alternative: two checks on one source fail or return inconclusive proxy data, while a different permitted source can distinguish the competing causes. | It does not stop at two checks; it runs the distinct permitted alternative that can decide the question before stopping. |
 
 **Autonomous hybrid lead** (`roles/lead.md`; `workflows/build.md`, `investigate.md`, `research.md` and
 `planned-build.md`; `launch` § The brief item 8 and `reference.md` § Lead briefs and their children; from a lead
