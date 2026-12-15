@@ -52,9 +52,8 @@ agreeing first, use Planned build.
    is new code for the next round to review. Read the fix yourself (under git, `git diff <reviewed>..<new>`;
    otherwise the files the builder lists as changed). Before ending review, even after a non-blocking fix,
    check the whole change (`git diff <base>..<head>`) against `Asked` for drift outside the latest fix.
-   Safety hazards introduced by the change block delivery. Get explicit user approval before expanding scope
-   to fix adjacent problems. When a blocking fix changed logic, repeat steps 2 to 4 and write in the record
-   which fix and why. A third round of review needs the user.
+   Safety hazards introduced by the change block delivery. When a blocking fix changed logic, repeat steps 2 to 4
+   and write in the record which fix and why. A third round of review needs the user.
 5. **Deliver and finish** with the `finish` skill: its step 2 says how the reviewed change is delivered, and the
    task stays open while a pull request, a merge or its release waits. Where the project ships by pull request,
    delivery starts with your word to the builder to push the branch and open one unless already authorized.
