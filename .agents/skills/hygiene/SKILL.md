@@ -31,7 +31,14 @@ Run `.agents/skills/wrap-up/scripts/status` for the one-call sessions + open-tas
   cross-provider parity gaps.
 - **Laima's own startup stack:** measure root `AGENTS.md`, `persona.md`, `local/Laima/AGENTS.md` and the `local/Laima/`
   files read at start (`user.md`, `setup.md`, `index.md`, `persona.md`), flagging any file approaching a harness cutoff
-  or carrying dated history and superseded rules.
+or carrying dated history and superseded rules.
+- **Volatile content in always-loaded files:** providers cache only an unchanged prompt prefix, so always-loaded
+  files hold stable content only — `measure-context` flags ISO-dated lines, today/yesterday state and live counts in
+  the first 20 lines of the global instruction files and Laima's startup files (`AGENTS.md`, `persona.md`, `user.md`,
+  `setup.md`, …). Judge each hit: move volatile lines (dates, today's state, counts) out of the top to read on demand
+  later in the session, or drop them when a lookup answers them. Where a harness session log records cached input
+  tokens (each adapter's `Session log` row names the fields), report the cached share from it; where it does not, the
+  share is unknown — never estimate it.
 - **Hidden prompt and runtime taxes:** measure skill catalog frontmatter rendered per harness (global and repo-local),
   configured MCP servers and tool schemas (eager injection vs deferred tool search vs shell CLI, plus actual call
   counts from recent transcripts or logs), harness-owned memory indexes, and hook error logs or per-call latency.
@@ -64,6 +71,8 @@ Audit global, workspace and `local/Laima/` startup instruction files line by lin
 - Keep non-obvious rules that change model behavior in the environments where the file loads.
 - Move project- or tool-specific rules out of global files into their owning repository, project note or skill.
 - Archive historical transcripts, trial logs and superseded quotes out of startup files into logs or linked notes.
+- Batch edits to always-loaded files: collect the changes and land them through `authoring`/`consolidate` in one
+  pass, not ad hoc edits across sessions — each edit busts the cached prefix for every later session.
 - Cut duplicate copies, stale tables and facts that a quick look at the folder or `--help` answers.
 - When the audit judges a skill itself, use the review rubric in `docs/authoring.md` § Skill rather than prose quality.
 

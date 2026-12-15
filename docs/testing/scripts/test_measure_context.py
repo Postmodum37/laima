@@ -319,5 +319,53 @@ class MeasureContextTests(unittest.TestCase):
         self.assertEqual(data["skill_descriptions"]["laima"]["skills"]["sample"], 876)
 
 
+    def test_volatile_top_lines_flagged_and_stable_file_clean(self) -> None:
+        # Seeded fixture: volatile lines near the top of an always-loaded
+        # file are flagged by kind; a stable file and a dated line below
+        # the scanned top are not.
+        self.write(
+            self.repo,
+            "local/Laima/setup.md",
+            "updated: 2026-12-15\n"
+            "Today: 3 open tasks\n"
+            "Stable rules follow.\n"
+            + "filler\n" * 17
+            + "Dated 2026-01-01 below the top\n",
+        )
+        self.write(self.repo, "AGENTS.md", "Stable rules only.\nNo dates here.\n")
+
+        proc = self.run_measure()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Volatile content near tops (first 20 lines)", proc.stdout)
+        self.assertIn("local/Laima/setup.md:", proc.stdout)
+        self.assertIn("1 dated: updated: 2026-12-15", proc.stdout)
+        self.assertIn("2 today-state: Today: 3 open tasks", proc.stdout)
+        self.assertNotIn("below the top", proc.stdout)
+        self.assertNotIn("AGENTS.md:", proc.stdout.split("Skill descriptions")[0].split("Laima startup")[1])
+
+        proc = self.run_measure("--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        flagged = data["volatile_content"]["flagged"]
+        self.assertEqual(data["volatile_content"]["top_lines"], 20)
+        self.assertEqual(list(flagged), ["local/Laima/setup.md"])
+        self.assertEqual(
+            [(h["line"], h["kind"]) for h in flagged["local/Laima/setup.md"]],
+            [(1, "dated"), (2, "today-state")],
+        )
+
+    def test_volatile_count_kind_and_clean_run(self) -> None:
+        self.write(self.repo, "AGENTS.md", "Currently 12 pending reports await review.\n")
+        proc = self.run_measure("--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        flagged = json.loads(proc.stdout)["volatile_content"]["flagged"]
+        self.assertEqual(flagged["AGENTS.md"][0]["kind"], "count")
+
+        self.write(self.repo, "AGENTS.md", "Stable rules only.\n")
+        proc = self.run_measure()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Volatile content near tops (first 20 lines)\n  none", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

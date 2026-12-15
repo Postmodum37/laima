@@ -20,7 +20,7 @@ Facts marked *(read, not run)* are not live-verified.
 | Capability | Kind | Detail |
 |---|---|---|
 | Lifecycle hooks | fallback | Only `pre_bash` documented, in global config `${FREEHAND_HOME:-~/.freehand}/config.json` (§ Launch with a brief, § Gotchas); no session start/resume/after-compaction or turn-stop hook documented — `pre_bash` is a command gate, not a lifecycle hook; core runs start/resume/after-compaction orientation, before-compaction capture at its checkpoints, and the turn-stop/end-of-turn unanswered-message check explicitly (§ Launch with a brief, § Resume from a session id) |
-| Session log | native | `${FREEHAND_HOME:-~/.freehand}/sessions/<id>/log/journal.jsonl` (calls, tokens, tools, replies) (§ Transcripts) |
+| Session log | native | `${FREEHAND_HOME:-~/.freehand}/sessions/<id>/log/journal.jsonl` (calls, tokens, tools, replies) (§ Transcripts); no cached-input field is documented for this log, so the cached share is unknown |
 | Worker report-back | fallback | No native file tool, dispatch id or `worker_done` preamble: literal shell heredoc writes the report to the brief's absolute path, multiplexer send to the lead, lead collects the mail and rechecks the file (§ How a worker reports back) |
 | Remaining usage | fallback | `freehand status` shows auth expiry only, no remaining plan windows; `freehand stats` token/estimate sums and `.state/meta.json`/`result.usage` per-session counters (§ Remaining usage); plan windows via `adapters/harnesses/codex.md` § Remaining usage as a proxy only after confirming the same account and pool *(read, not run)*; if that equality cannot be confirmed there is no plan-window figure — stop and ask the user rather than launching the run on a paid key (§ Remaining usage) |
 

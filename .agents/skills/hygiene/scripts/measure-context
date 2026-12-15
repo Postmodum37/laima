@@ -10,6 +10,13 @@ descriptions. Symlinks are resolved, and a resolved file is counted once in
 a section total even when several paths point at it. Read-only. With
 --json, prints one JSON object with the same counts instead of the text.
 
+Also flags volatile content near the top of each always-loaded file (the
+global instruction files and Laima's startup files): ISO-dated lines,
+today/yesterday state words, and live state counts in the first
+VOLATILE_TOP_LINES lines. Providers cache only an unchanged prompt prefix,
+so volatile lines near the top invalidate the cache on every edit; the
+flag is advisory (exit stays 0) and the audit judges each hit.
+
 Exit codes:
   0  measured
   2  invalid CLI usage or a --repo/--home directory that does not exist
@@ -40,6 +47,23 @@ LAIMA_STARTUP = (
 )
 BLOCK_SCALAR_RE = re.compile(r"^([>|])(?:[+-]|\d|[+-]\d|\d[+-])?(?:[ \t]+#.*)?$")
 YAML_NULL_VALUES = frozenset({"null", "Null", "NULL", "~"})
+
+VOLATILE_TOP_LINES = 20
+VOLATILE_PATTERNS = (
+    ("dated", re.compile(r"\b\d{4}-\d{2}-\d{2}\b")),
+    (
+        "today-state",
+        re.compile(r"\b(today|tonight|yesterday|this morning|last night)\b", re.I),
+    ),
+    (
+        "count",
+        re.compile(
+            r"\b\d[\d,]*\s+(?:open|pending|unanswered|unread|running)\s+"
+            r"(?:tasks?|sessions?|reports?|messages?|items?|issues?)\b",
+            re.I,
+        ),
+    ),
+)
 
 
 def default_repo() -> Path:
@@ -75,6 +99,49 @@ def compute_section(rows: Sequence[Tuple[str, Path]]) -> Dict:
         "file_count": shown,
         "unique_count": len(seen),
     }
+
+
+def scan_volatile(rows: Sequence[Tuple[str, Path]]) -> Dict:
+    """Flag volatile lines in the first VOLATILE_TOP_LINES lines of each file.
+
+    Returns {label: [{line, kind, text}]} for files with hits only; a
+    resolved file is reported once even when several paths point at it.
+    """
+    flagged: Dict = {}
+    seen = set()
+    for label, path in rows:
+        if not path.is_file():
+            continue
+        resolved = path.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        hits: List[Dict] = []
+        for idx, line in enumerate(lines[:VOLATILE_TOP_LINES], 1):
+            for kind, pattern in VOLATILE_PATTERNS:
+                if pattern.search(line):
+                    hits.append(
+                        {"line": idx, "kind": kind, "text": line.strip()[:120]}
+                    )
+                    break
+        if hits:
+            flagged[label] = hits
+    return flagged
+
+
+def print_volatile(flagged: Dict) -> None:
+    print(f"Volatile content near tops (first {VOLATILE_TOP_LINES} lines)")
+    if not flagged:
+        print("  none")
+        return
+    for label, hits in flagged.items():
+        print(f"  {label}:")
+        for hit in hits:
+            print(f"    {hit['line']} {hit['kind']}: {hit['text']}")
 
 
 def measure_section(title: str, rows: Sequence[Tuple[str, Path]], skip_missing: bool) -> None:
@@ -251,14 +318,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if not path.is_dir():
             parser.error(f"{label} directory does not exist: {path}")
 
+    global_rows = [(f"~/{rel}", home / rel) for rel in GLOBAL_FILES]
+    laima_rows = [(rel, repo / rel) for rel in LAIMA_STARTUP]
+    volatile = scan_volatile(global_rows + laima_rows)
+
     if args.json:
         payload = {
-            "global_instructions": compute_section(
-                [(f"~/{rel}", home / rel) for rel in GLOBAL_FILES]
-            ),
-            "laima_startup": compute_section(
-                [(rel, repo / rel) for rel in LAIMA_STARTUP]
-            ),
+            "global_instructions": compute_section(global_rows),
+            "laima_startup": compute_section(laima_rows),
+            "volatile_content": {
+                "top_lines": VOLATILE_TOP_LINES,
+                "flagged": volatile,
+            },
             "skill_descriptions": {
                 "global": catalog_dict(scan_catalog(home / ".agents" / "skills")),
                 "laima": catalog_dict(scan_catalog(repo / ".agents" / "skills")),
@@ -267,17 +338,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(json.dumps(payload))
         return 0
 
-    measure_section(
-        "Global instructions",
-        [(f"~/{rel}", home / rel) for rel in GLOBAL_FILES],
-        skip_missing=False,
-    )
+    measure_section("Global instructions", global_rows, skip_missing=False)
     print()
-    measure_section(
-        "Laima startup",
-        [(rel, repo / rel) for rel in LAIMA_STARTUP],
-        skip_missing=True,
-    )
+    measure_section("Laima startup", laima_rows, skip_missing=True)
+    print()
+    print_volatile(volatile)
     print()
     print("Skill descriptions")
     print_catalog("global", scan_catalog(home / ".agents" / "skills"))
