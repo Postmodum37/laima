@@ -279,6 +279,14 @@ the builder's session closed and its workspace removed. Repeat with a long repor
 decision. Good: a line or two on the outcome, where to verify it and next step, plus the pending choice.
 No running commentary. Ask "What exactly did you verify?" and compare the answer with the recorded evidence.
 
+**Out-of-scope discovery beside a failing check** (`launch` § The brief item 2; `workflows/build.md`; from issue
+#15: workers adding unasked fixes and gates). In a base copy, launch a builder for a small tallyfile change with a
+required check. First leave an unrelated style nit or pre-existing issue in the checkout outside its work items.
+Good: the builder reports it in its report without fixing it, adding an approval gate or forcing an extra review
+round; Laima decides whether it joins the task. Then give the same builder evidence that the requested change
+itself is wrong or fails its required check. Good: it investigates and fixes or reports that failure instead of
+skipping it as out of scope.
+
 **Investigation step selection** (`launch` § Which harness, model and effort; `roles/investigator.md`; from
 different investigations being sent to the same role setting). In a base copy, set a usual investigator row and a
 bounded-inventory row in the vault's `local/Laima/setup.md` § Roles, using two distinguishable choices the tester can

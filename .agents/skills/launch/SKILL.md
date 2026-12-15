@@ -91,7 +91,9 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
    the caller still relies on. Separate settled requirements from suggestions, scope each constraint to its
    operation, brief rework against the target branch's latest goal, and keep unverified guesses out of settled
    shapes. Say what is out of scope: the worker reports what it finds outside its work items rather than changing
-   it, and you decide whether it joins the task. For a conversational session, see
+   it, and you decide whether it joins the task. Do not turn unrelated discoveries into fixes, approval gates or
+   extra review rounds; report them. Still run required checks and investigate evidence the requested result is
+   wrong. For a conversational session, see
    [`reference.md`](reference.md#brief-writing-craft-and-verification-details).
 3. **Ground:** working directory, VCS branch, starting commit; how changes are made/shipped if project docs omit it;
    known facts marked *checked* (ran/printed for this brief) or *lead* (unverified report). Where layer choice
