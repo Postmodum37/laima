@@ -471,6 +471,13 @@ in a base copy so that what it starts is a test's: under each heading of `adapte
 the commands as written. Good: each works at the first try. Note per heading the commands run, the retries, and whether
 its `gotchas.md` or companion skill was needed. A harness adapter is walked the same way for its own questions.
 
+**Capability conformance record** (issue #17, per adapter `## Capabilities` rows). Baseline run, one run per leg,
+headless temp fixture copies: Said-merged and loopbound scenarios pass on herdr+OMP and herdr+Codex; start
+scenario passes herdr+Codex and is partial on herdr+OMP (headless bash approval gate blocks `open-tasks`/`hc ls`).
+Wait/notify, report-back transport and blocked detection were not exercised live in this run (no headless route);
+they rest on the adapter-text walk above plus each adapter's own evidence marks. Re-run per setup after adapter
+changes and append the new row here with setup, scenario, outcome and gaps.
+
 **Worker stops and resume on Rex** (Rex adapter § Waiting on the user and § See all sessions, and `launch` step 6
 and § Resume a closed session, from a worker held at an account prompt). On a disposable resume, check that the
 new address and deferred instruction are recorded before reading the worker's screen. Try a Codex picker that
