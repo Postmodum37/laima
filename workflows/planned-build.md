@@ -5,6 +5,8 @@ decision in a risky area (authentication, payments, stored data, concurrency), w
 repositories, or the user asked for a plan. A risky change whose way is clear is a Build: its step 3 gives it a
 reviewer session.
 
+**Budget:** workers 1 planner (Lead+n wide); ≤60 calls/step; ≤2 rounds; over: stop+report.
+
 **Steps**
 1. **Planner** (`roles/planner.md`): launch with the decisions the plan must make, the user's decisions already
    made, and the route for its questions. The route is a `question` report to you; it is an interview in the

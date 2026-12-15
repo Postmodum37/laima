@@ -113,6 +113,10 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
    whichever comes first (earlier for a tighter brief or window). Use available counters. Without them, name a
    checkable slice: stop at its end or on a repeated failure without new evidence. If unfinished at the bound,
    report `blocked` with the reason and [checkpoint evidence](reference.md#checkpoint-restart), then stop.
+   **Effort budget:** put this step's workflow-header workers/calls/rounds in the brief (Lead own calls = 2× step,
+   each child = step). Count after handoff with `measure-calls` on the session log, else worker self-report marked
+   `self-reported`. At the limit: stop; report verified + remaining + reason. The worker never widens itself: calls
+   widen only by your recorded decision before resume; rounds past a workflow user gate wait for the user.
 5. **Evidence:** the proof this step owes before handoff. Name commands only for required gates; pick a check a
    plausible wrong solution fails (next request after a fix, existing caller for a feature). For review name the
    behavior to compare with base; for simple changes the done condition suffices.
@@ -146,6 +150,7 @@ The message:
     [report <task-id> <role>] done | blocked | question
     <what you did or found, in at most five lines>
     Evidence: <handoff reference; commands and results; change location; absolute report path>
+    Calls: <n>/<budget calls> (<measured|self-reported>); rounds <r>/<budget rounds>
     Needs: <the decision or input you need, or "nothing">
 Send or publish one complete message per handoff and no progress updates. On uncertainty record the error in
 your full report; don't repeat the send unless confirmed not sent or the adapter provides an idempotent retry.

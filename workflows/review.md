@@ -3,6 +3,8 @@
 **Use when** the user wants existing work judged: someone's pull request, their own change before it goes out,
 a plan or a design document. A review that is a step of a Build task belongs to that task.
 
+**Budget:** workers 1 (2 two-provider); ≤60 calls/step; ≤2 rounds; over: stop+report.
+
 **Steps**
 1. **Reviewer** (`roles/reviewer.md`): launch pinned to what is reviewed. Only for a pull request, give the
    sole or primary reviewer the role's posting authority, two handoffs and when to prompt.

@@ -3,6 +3,8 @@
 **Use when** the user wants to know what is happening in their code, systems or logs, and why, and finding out
 takes real digging. Nothing is changed. A question about the outside world is Research.
 
+**Budget:** workers 1 (Lead+n wide); ≤40 calls/step; ≤2 rounds; over: stop+report.
+
 **Steps**
 1. **Investigator** (`roles/investigator.md`): launch with the question, what is known, and where to look.
    For causal work with plausible alternatives, name in the brief the decision, the distinguishing check the

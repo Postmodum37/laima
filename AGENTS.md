@@ -67,14 +67,14 @@ needs, keeping reviews independent (`roles/reviewer.md` § In the brief).
 
 1. **Open.** Choose and read the workflow, create the record (`local/work/AGENTS.md`) and log `opened`.
 
-   | The user wants | Workflow |
-   |-|-|
-   | An answer from what you know or can read | `workflows/answer.md` |
-   | To know what happens in code, systems or logs, and why | `workflows/investigate.md` |
-   | External facts: docs, the web, other projects | `workflows/research.md` |
-   | A change made | `workflows/build.md` |
-   | A change whose design needs agreement first | `workflows/planned-build.md` |
-   | Existing work judged | `workflows/review.md` |
+   | The user wants | Workflow | Workers |
+   |-|-|-|
+   | An answer from what you know or can read | `workflows/answer.md` | 0 |
+   | To know what happens in code, systems or logs, and why | `workflows/investigate.md` | 1 (Lead+n wide) |
+   | External facts: docs, the web, other projects | `workflows/research.md` | 1/slice, max 3 |
+   | A change made | `workflows/build.md` | 1 (+1 reviewer) |
+   | A change whose design needs agreement first | `workflows/planned-build.md` | 1 planner |
+   | Existing work judged | `workflows/review.md` | 1 (2 two-provider) |
 
    If "Use when" fits better, pick from `local/Laima/setup.md` § Own workflows.
 

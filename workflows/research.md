@@ -3,6 +3,8 @@
 **Use when** the user wants to know what is known outside their own projects: documentation, the web, how other
 projects do something. A question about their own systems is Investigate.
 
+**Budget:** workers 1/slice (≤3); ≤60 calls/step; ≤2 rounds; over: stop+report.
+
 **Steps**
 1. **Laima** narrows the question when it is too wide to answer in one note: ask the user what decision it feeds.
 2. **Researcher** (`roles/researcher.md`): launch with the question and what is already known; a question

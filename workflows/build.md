@@ -3,6 +3,8 @@
 **Use when** the user wants a change made and the way to make it is clear enough to brief. When the design needs
 agreeing first, use Planned build.
 
+**Budget:** workers 1 (+1 reviewer); ≤80 calls/step; ≤2 rounds; over: stop+report.
+
 **Steps**
 1. **Builder** (`roles/builder.md`): launch in the place the project gives for a change (`launch` step 2), on a
    harness with an independent in-harness review route unless you also plan the independent reviewer step below.
