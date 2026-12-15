@@ -44,6 +44,8 @@ What happened, with evidence: commands and their results, and where the change i
 
 - **Status is read from the record and the multiplexer.** Empty `closed` means open. Read pending decisions with
   `.agents/skills/wrap-up/scripts/open-tasks --needs-user`. What a session is doing comes from the multiplexer.
+- **Timeline and Decisions are one line each.** Timeline: `- HH:MM <event>`, 160 characters or fewer; evidence
+  goes to `## Outcome` or a linked file. Decisions stay one line each: `- <decision>, because <reason>`.
 - **Ask and answer in the record.** Before sending, write the full question verbatim in "Questions and answers"
   and, in the same edit, set a scalar such as `needs_user: "2026-01-31 15:02 — Approve login fallback for review"`.
   When a decision has an expiry or deadline, put it in `due` when it applies and in the cue. The cue belongs to an

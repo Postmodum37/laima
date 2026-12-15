@@ -1361,6 +1361,59 @@ class CheckVaultTests(unittest.TestCase):
             self.assertEqual(lookalike.returncode, 1, msg=lookalike.stdout + lookalike.stderr)
             self.assertIn('core role "lead"', lookalike.stdout)
 
+    def test_timeline_length_and_record_size_warnings(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            rec = vault / "work" / "2026-12-03-records.md"
+            prefix = "- 10:00 opened "
+            compliant_line = prefix + "x" * (160 - len(prefix))
+            self.assertEqual(len(compliant_line), 160)
+
+            def record(timeline_line: str, outcome: str = "short\n") -> str:
+                return (
+                    "---\n"
+                    "id: 2026-12-03-records\n"
+                    "opened: 2026-12-03 10:00\n"
+                    "needs_user:\n"
+                    "closed:\n"
+                    "outcome:\n"
+                    "sessions: []\n"
+                    "---\n"
+                    "## Timeline\n"
+                    f"{timeline_line}\n"
+                    "## Questions and answers\n"
+                    "## Outcome\n"
+                    f"{outcome}"
+                    "## Follow-ups\n"
+                )
+
+            # A 160-character Timeline line is compliant and silent under --strict.
+            _write_record(rec, record(compliant_line))
+            ok = _run_vault(vault, "--strict")
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+            self.assertNotIn("timeline-line-too-long", ok.stdout)
+            self.assertNotIn("record-too-large", ok.stdout)
+
+            # A Timeline line over 160 characters warns (exit 0, fails --strict).
+            _write_record(rec, record(prefix + "x" * 200))
+            warn = _run_vault(vault)
+            self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
+            self.assertIn(
+                "WARN  work/2026-12-03-records.md:10: timeline-line-too-long", warn.stdout
+            )
+            strict = _run_vault(vault, "--strict")
+            self.assertEqual(strict.returncode, 1)
+
+            # A record over 12 KB warns even with a compliant Timeline.
+            _write_record(rec, record(compliant_line, outcome="x" * 13000 + "\n"))
+            warn2 = _run_vault(vault)
+            self.assertEqual(warn2.returncode, 0, msg=warn2.stdout + warn2.stderr)
+            self.assertIn("WARN  work/2026-12-03-records.md: record-too-large", warn2.stdout)
+            self.assertNotIn("timeline-line-too-long", warn2.stdout)
+            strict2 = _run_vault(vault, "--strict")
+            self.assertEqual(strict2.returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

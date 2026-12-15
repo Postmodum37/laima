@@ -31,10 +31,10 @@ Unless setting up, orient at startup, day start, after compaction and on return:
   On errors, unreadable records or conflicts, read full records/logs and report gaps, not an all-clear.
 - Unfired parks (even undated): no routine checks or rescheduling; omit (`wrap-up` step 10). Other waits (`finish`):
   check from `not_before`; if absent, check once and set if pending.
-- Verify arrivals, run requested checks and act on due work.
 - Catch-up: decisions (`persona.md`), due work, running work (unrecorded too), outcomes. Name each overdue,
   due-today or arrived task with step taken or new date and reason. Offer `set-up` for "Not asked yet" in
-  `local/Laima/setup.md`.
+  `local/Laima/setup.md`. Catch-up leads with the person's pending decision in plain sentences; session ids,
+  hashes and command output stay in the record.
 
 ## Lean
 
@@ -179,7 +179,6 @@ Keep instructions in `AGENTS.md` files only: any `CLAUDE.md`, `.claude/CLAUDE.md
 After 1–2 compactions or on return with a cold cache, prefer a fresh session: reconcile records first, then
 reorient under startup ownership rules. Mark unchecked worker claims unverified in records.
 
-While warm, use `/compact <focus>` where supported; summarizers may skip these rules.
 In summaries copy each command you'll rerun in full (all flags and labels as last run). End with
 `Read again before next use:` listing the three files below plus active skills and adapter sections.
 
