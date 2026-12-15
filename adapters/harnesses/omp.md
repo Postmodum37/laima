@@ -52,6 +52,14 @@ explicit policies still apply.
 `thinking.defaultLevel`, which must be one of that model's efforts. Whether `off` reaches the server depends on the
 provider's `compat.reasoningDisableMode` (§ Gotchas).
 
+**Helper and subagent models.** `--model` sets the main model only; helper roles keep the assignments in the agent
+directory's `config.yml` and the preset chosen at launch (§ Gotchas). When subagents must stay on one provider, pin the
+preset and the helper roles in the launch argv (`--preset <name>` and the per-role flags `omp --help` lists, each as
+`<provider>/<id>:<level>`) *(read, not run)*. A later model write to a subagent accepts a role kind such as
+`task:high`, resolved from the role's configured assignment, and rejects a full `<provider>/<id>` or a preset name, so
+pinning a provider outside the configured role kinds needs a relaunch with pins rather than a later write *(read, not
+run)*.
+
 **Single-model servers.** A local server that holds one model at a time may answer with whichever model is loaded,
 whatever id the request names. Before launching, check the server is up and the row's model and context are loaded
 (`local/Laima/setup.md` names the commands), and check again when a session misbehaves.
@@ -117,6 +125,25 @@ a task needs into its record.
 For **Folders worked in** (for `set-up`), read the `cwd` of each file's `session` line under `<agent dir>/sessions/`
 and `archive/sessions/`; the folder names lose information.
 
+**Proving a subagent's model.** A session's main model is proven by its `model_change` entry (`model`, plus
+`resolvedModelIsFallback`); a subagent's own view lacks resolution attestation (`resolvedModelIdentity`,
+`resolvedThinkingLevel`, `resolvedModelIsFallback`), so it cannot prove from inside what actually served it. The parent
+proves it from its own session file: the
+`"customType":"job_result"` entry's `data.result.details.progress[]` carries `resolvedModel`,
+`resolvedModelIdentity`, `resolvedThinkingLevel` and `modelRole` for each child that ran, so select the launched
+child's entry rather than assuming `progress[0]`. List the entries with their identifiers, then pass the launched
+child's `id` or exact `task`:
+
+```sh
+jq -c 'select(.type == "custom" and .customType == "job_result")
+  | .data.result.details.progress[]? | {index, id, agent, task}' <parent session file>
+jq -c --arg child '<child id or task>' '
+  select(.type == "custom" and .customType == "job_result")
+  | .data.result.details.progress[]?
+  | select(.id == $child or .task == $child)
+  | {id, agent, task, resolvedModel, resolvedModelIdentity, resolvedThinkingLevel, modelRole}' <parent session file>
+```
+
 ## How a worker reports back
 
 Under Orca's full access the approval gate is answered for it (§ Launch with a brief), so the send runs;
@@ -143,9 +170,9 @@ ones included *(read, not run)*.
   `reasoning_effort: none`, `qwen-enable-thinking-false` sends `enable_thinking: false`, `omit` sends nothing. A
   server that ignores the sent field keeps reasoning while the session records `off`. Check the reply for a
   reasoning stream when off seems ignored.
-- **Helper models are separate.** `--model` sets the main model only. OMP's helper roles (`smol`, `slow`, `plan`,
-  `task`, `commit`, `memory` and the rest of `modelRoles`) and auxiliary calls keep their own assignments, which may
-  point at another provider *(read, not run)*. The agent directory's `config.yml` decides where they go: `modelRoles`
+- **Helper models are separate.** Their launch-time pinning is under § Launch with a brief; OMP's helper roles (`smol`,
+  `slow`, `plan`, `task`, `commit`, `memory` and the rest of `modelRoles`) keep their own assignments, which may point
+  at another provider *(read, not run)*. The agent directory's `config.yml` decides where they go: `modelRoles`
   assigns each role; `models.offline` keeps helper calls (judge, Spotlight, image and speech) and web search on the
   session's provider, so web search fails where that provider has no search backend, and `models.noJudge` or
   `models.noSpotlight` does so for that one kind; `retry.modelFallback` and `contextPromotion` can move a session to
