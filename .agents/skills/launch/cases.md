@@ -42,9 +42,11 @@ Near misses, with what handles each:
 - Report block's subagents line.
 - Live end-to-end execution of a Lead brief carrying an optional bounded child envelope (concurrency cap, child or
   wave budget check-in, pre-checked quoted pools, fix-pass cap, optional named children, solo election without quota
-  or duplicate work) with the lead as report recipient and release duty, and a missing `lead` setup row held and
-  asked rather than substituted with `builder` (static before/after brief-writing replay run across broad sweep,
-  focused fix, separate slices, single-operator release, restricted pool and solo election).
+  or duplicate work) with the lead as report recipient and release duty, pure single-operator vs mixed release
+  (independent read-only preflight checks alongside sole-actor production actions and approvals), and a missing `lead`
+  setup row held and asked rather than substituted with `builder` (static before/after brief-writing replay run on
+  broad sweep, focused fix, separate slices, pure single-operator release, restricted pool and solo election; mixed vs
+  pure release covered statically after repair).
 - Numbered second brief.
 - Distinct handoff references in repeated cmux sends.
 - Untrusted-folder `agy` launch without brief.
