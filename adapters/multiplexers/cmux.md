@@ -112,9 +112,9 @@ Choose by receiving harness. For local Codex use [its queue](../harnesses/codex.
 alone where reachable *(read, not run on cmux)*. Otherwise use § Message a session's guarded submit for Codex;
 an inbox entry alone will not wake it.
 
-For agy without a verified hook wake, flag the missing wake before launch. Give the worker `launch` item 8's
-Publish instructions and "Leave the numbered file for collection. Send nothing else." Collect it on return
-(`launch` step 7).
+For a harness without a verified hook wake (such as hookless agy or OMP), flag the missing wake before launch. Give the
+worker `launch` item 8's Publish instructions and "Leave the numbered file for collection. Send nothing else." Collect
+it on return (`launch` step 7).
 
 For a recipient whose hooks wake it, give the worker this send with its surface UUID. Include agy only after
 verifying that a hook message wakes the idle session. Installed hooks alone do not establish this.

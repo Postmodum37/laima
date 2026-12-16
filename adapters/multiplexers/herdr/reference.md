@@ -21,7 +21,7 @@ and the trailing adapter sections follow `adapters/multiplexers/herdr.md`'s `Ver
 
 At turn start and on a wake, match the compact listing to recorded addresses and collect published reports
 (`launch` step 7). Use a wait only where the receiving harness wakes on background command completion
-([Claude Code and agy](../../../.agents/skills/launch/reference.md#wake-on-a-published-message)). In Codex, use the
+([Claude Code, agy and OMP](../../../.agents/skills/launch/reference.md#wake-on-a-published-message)). In Codex, use the
 numbered queue, peer alerts and required session checks. Keep the assigned publish and wake route armed separately.
 
 For one recorded target already working or just sent input, use the

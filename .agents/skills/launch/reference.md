@@ -168,8 +168,9 @@ comparison. Reconcile after launch, intake, turn start and compaction.
 Check `ps -axww -o pid=,command=` for a Bash command starting with that exact script path and your recipient label.
 Keep one wait with the current targets. For a changed target list or duplicate waits, send `kill -TERM <pid>` to
 each verified wait of yours and confirm it exited before replacing it. If a possible wait cannot be verified,
-leave it in place and defer replacement. Start with Claude Code's Bash tool (`run_in_background: true`) or agy's
-shell tool (short `WaitMsBeforeAsync`; let the turn finish normally, since an interrupted turn does not wake).
+leave it in place and defer replacement. Start with Claude Code's Bash tool (`run_in_background: true`), agy's
+shell tool (short `WaitMsBeforeAsync`; let the turn finish normally, since an interrupted turn does not wake), or
+OMP's `bash` tool (`cmd &` as a background `proc://` job, then end the turn; waking flow *(read, not run)*).
 If the last target is dropped, settled or released, retire the wait. It checks at entry and every 15 seconds.
 A later numbered file also wakes it across a gap. On wake, collect in numeric order and rearm for remaining targets.
 

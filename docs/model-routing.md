@@ -70,7 +70,7 @@ Each harness adapter owns full launch mechanics; use this lookup to translate fl
 | [Claude Code](../adapters/harnesses/claude-code.md#launch-with-a-brief) | `--effort <level>` | `claude --help` (`low`–`max`) | Effort scales thinking tokens sharply; verify actual model version behind aliases. |
 | [Codex CLI](../adapters/harnesses/codex.md#launch-with-a-brief) | `-c model_reasoning_effort=<level>` (Orca: `--effort`) | `~/.codex/models_cache.json` `supported_reasoning_levels` | `-c` is deprecated in `--help` yet still the CLI flag; levels vary by model (`low`–`persistent`). |
 | [Antigravity CLI](../adapters/harnesses/agy.md#launch-with-a-brief) | `--model <id> --effort <level>` | `agy --help` (`none`–`max`); `agy models` per model | Pass the unsuffixed model ID; mixing a suffixed ID with `--effort` is unverified. |
-| [OMP](../adapters/harnesses/omp.md#launch-with-a-brief) | `--thinking <level>` (Orca: `--effort`) | `omp --help`; `omp models` | `off` depends on `compat.reasoningDisableMode`; helper `modelRoles` stay separate unless pinned. |
+| [OMP](../adapters/harnesses/omp.md#launch-with-a-brief) | `--thinking <level>` (Orca: `--effort`) | `omp --help` (`off`, `minimal`–`persistent`, `auto`); `omp models` | `off` depends on `compat.reasoningDisableMode`; helper `modelRoles` stay separate unless pinned. |
 | [FreeHand](../adapters/harnesses/freehand.md#launch-with-a-brief) | `--effort <level>` | `freehand --help`; `freehand check` | Rejects unsupported efforts with exit 2; transforms supported levels per provider and host. |
 
 When applying a tier or fallback to a model with a lower ceiling, cap at that model's max

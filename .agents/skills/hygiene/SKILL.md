@@ -35,7 +35,7 @@ Run `.agents/skills/hygiene/scripts/measure-context` for the byte baseline.
 
 Done when: you have a dated baseline table of measured bytes, tool or schema counts, hook errors or latency, and
 cross-harness parity gaps for every surface in scope, read directly from disk, live configs, transcripts or harness
-diagnostics (such as `/context`, `codex debug prompt-input`, or the harness's MCP listing).
+diagnostics (such as `/context`, `codex debug prompt-input`, `omp render-system`, or the harness's MCP listing).
 
 ## 2. Check behavioral evidence before adding rules
 
@@ -104,7 +104,7 @@ inside the task workspace.
   directly, keeping active rules and required state markers (such as the latest `Set-up runs` entry) intact and
   archiving history to logs or linked notes. Worker sessions leave `local/` untouched because Laima is its sole writer.
 - After each edit, verify syntax (`jq`, TOML/YAML parser), relative symlinks, dry-run hook exit codes and stderr, and
-  live harness or tool health (such as `codex debug prompt-input`, MCP listings and auth checks).
+  live harness or tool health (such as `codex debug prompt-input`, `omp render-system`, MCP listings and auth checks).
 
 **Tier 2 (user decision required):** leave these untouched and present them ranked with exact measured savings,
 behavior tradeoffs and reversibility:

@@ -13,7 +13,7 @@ body:
     attributes:
       label: Harness and version
       description: The harness that ran the session showing the bug, and its version (`<harness> --version`).
-      placeholder: "e.g. Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.27"
+      placeholder: "e.g. Claude Code 2.1.341, Codex CLI 0.175.0, Antigravity CLI 1.5.27, OMP 19.7.0"
     validations:
       required: true
   - type: input

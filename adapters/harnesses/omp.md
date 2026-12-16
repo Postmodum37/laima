@@ -1,64 +1,61 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.6.1
+Version checked: OMP (oh-my-pi) 19.7.0
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
 Tool guide: `omp --help` (and `--help` on its subcommands), and the versioned docs under `docs/` in the repository
 
-How a session runs on OMP (`omp`), a pi-family coding agent that runs any provider in its agent directory's
-`models.yml` (`omp config path` prints the directory), local OpenAI-compatible servers included. Which provider,
-model and thinking level a role uses is `local/Laima/setup.md`'s. The multiplexer adapter covers the terminal.
-Launch, approvals, reporting and the session file hold under Orca native chat; the rest is *(read, not run)* where
-marked.
+How a session runs on OMP (`omp`), a pi-family coding agent that runs built-in cloud providers and any custom provider
+in its agent directory's `models.yml` (`omp config path` prints the directory), local OpenAI-compatible servers
+included. Which provider, model and thinking level a role uses is `local/Laima/setup.md`'s. The multiplexer adapter
+covers the terminal. Launch, approvals, reporting and session files hold under terminal bypass runs and Orca native
+chat; the rest is *(read, not run)* where marked.
 
 ## Launch with a brief
+
+In a terminal (Herdr, Rex, cmux or an Orca terminal tab):
+
+```sh
+omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking <level> \
+  "Read <absolute brief path> by itself as your first lookup, then carry it out."
+```
+
+- Bypass mode (`--approval-mode yolo`) is the worker default; explicit policies (`tools.approval`, `bash.patterns`,
+  `tools.restrictedFolders`) still apply *(read, not run)*. Limits in the brief are unenforced instructions.
+- `--model` takes `<provider>/<id>` (bare names fuzzy-match across providers); role aliases (`@worker`) and
+  `<provider>/<id>:<level>` also work *(read, not run)*.
+- Pass `--thinking` every time: CLI values are `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `persistent`
+  and `auto` (`omp --help`), subject to `omp models` for that model. Cap on a tier/fallback; hold an unsupported
+  explicit user pick ([When a row does not hold](../../.agents/skills/launch/reference.md#when-a-row-does-not-hold)).
+  Without it, saved state, a preset or `thinking.defaultLevel` applies. `off` wire behavior depends on
+  `compat.reasoningDisableMode` (§ Gotchas).
+- `<uuid>` is your fresh lowercase UUID (§ Session id). Omit `@` before the brief path (`@file` expands into the
+  prompt). Positional prompts run interactively (`-p` exits when done); `--add-dir <dir>` adds folders and `--advisor`
+  enables the passive turn advisor *(read, not run)*.
+- Start in the session folder; starting in `$HOME` moves to a temp folder unless `--allow-home` or `--cwd` is passed.
 
 Under Orca, a supervised worker takes OMP directly:
 
 ```sh
-orca orchestration worker-start ... --agent omp --model <provider>/<id> --effort <off|minimal|low|medium|high|xhigh|max> ...
+orca orchestration worker-start ... --agent omp --model <provider>/<id> --effort <level> ...
 ```
 
 - The surface follows Orca's Chat or CLI setting for OMP (`adapters/multiplexers/orca.md` § Start a task session).
   As a chat, Orca runs `omp acp --plugin-dir <Orca resources>/native-chat-visuals --model <provider>/<id>` and sets
   the effort as a session setting after start, so the session file shows the model's default level, then the
   requested one. The terminal surface under Orca is unverified.
-- `--model` also takes OMP role aliases (`@worker`) and `provider/model:level` *(read, not run)*; the plain
-  `<provider>/<id>` form is the least ambiguous. A bare name is fuzzy-matched and can land on another provider.
+- **ACP approvals:** default config downgrades schema-default `yolo` to `always-ask` over ACP, prompting on unmatched
+  `bash` and destructive file ops (`delete`, `move`, destructive `edit`); explicit opt-in (`--yolo`, `--approval-mode
+  yolo` or `tools.approvalMode: yolo`) bypasses that gate outside explicit policies *(read, not run)*. Because Orca
+  starts `omp acp` without a yolo flag, default config triggers it: Orca full access answers each request allow-once so
+  tools and report sends run without stopping (logged as `tool_approval_requested` with `always-ask` then approval).
+  Without full access, the worker stops until answered in its tab.
 
-In a plain terminal:
-
-```sh
-omp --approval-mode yolo --model <provider>/<id> --thinking <level> \
-  "Read <absolute brief path> by itself as your first lookup, then carry it out."
-```
-
-- The positional prompt starts an interactive session with that first turn; `-p` exits after the run settles.
-- Start it in the session folder. OMP started in the home folder moves to a temporary folder unless given
-  `--allow-home` or `--cwd`.
-
-**Approvals.** Over ACP, a default-config session downgrades the schema-default `yolo` to `always-ask` and asks the
-host on unmatched `bash` and destructive file operations (`delete`, `move`, destructive `edit`); explicit opt-in
-(`--yolo`, `--approval-mode yolo`, or an explicit `tools.approvalMode: yolo` setting) bypasses that gate except where
-explicit policies (`tools.approval`, `bash.patterns`) or `tools.restrictedFolders` apply *(read, not run)*. Because
-Orca launches `omp acp` without a yolo flag, default config triggers that gate: Orca's full access answers each request
-with allow-once, so the worker runs its tools, its report send included, without stopping; the session file records
-each `tool_approval_requested` with `always-ask` and the approval after it. Without full access, a worker stops at its
-first such tool until someone answers in its tab. In a terminal, `--approval-mode yolo` bypasses the tier prompts;
-explicit policies still apply.
-
-**Thinking level.** Pass it every time. Without it, the level comes from saved state, a preset or the model's
-`thinking.defaultLevel`, which must be one of that model's efforts. Whether `off` reaches the server depends on the
-provider's `compat.reasoningDisableMode` (§ Gotchas).
-
-**Helper and subagent models.** `--model` sets the main model only; helper roles keep the assignments in the agent
-directory's `config.yml` and the preset chosen at launch (§ Gotchas). When subagents must stay on one provider, pin the
-preset and the helper roles in the launch argv (`--preset <name>` and the per-role flags `omp --help` lists, each as
-`<provider>/<id>:<level>`) *(read, not run)*. A later model write to a subagent accepts a role kind such as
-`task:high`, resolved from the role's configured assignment, and rejects a full `<provider>/<id>` or a preset name, so
-pinning a provider outside the configured role kinds needs a relaunch with pins rather than a later write *(read, not
-run)*.
+**Helper and subagent models.** `--model` sets the main model only; helper roles keep `config.yml` and preset settings
+(§ Gotchas). To pin subagents to one provider, pass `--preset <name>` and per-role `<provider>/<id>:<level>` flags from
+`omp --help` at launch *(read, not run)*. Later subagent writes accept only role kinds (`task:high`) and reject full
+`<provider>/<id>` or preset names, so changing providers outside configured roles requires a relaunch *(read, not run)*.
 
 **Single-model servers.** A local server that holds one model at a time may answer with whichever model is loaded,
 whatever id the request names. Before launching, check the server is up and the row's model and context are loaded
@@ -66,73 +63,94 @@ whatever id the request names. Before launching, check the server is up and the 
 
 ## Instruction files it loads
 
-*(read, not run)*
-- **Project:** standalone `AGENTS.md` and `CLAUDE.md` from the session folder up to the repository root (beyond it,
-  when the repository sits under home, up to just below home); `.agent/` and `.agents/` (`AGENTS.md`, rules, skills)
-  walking up to the repository root; `.claude/CLAUDE.md` in the session folder only; the nearest non-empty `.omp/`.
-  At one folder depth one instruction file wins, in this order: `.omp/`, `.claude/CLAUDE.md`, `.agent/`, `.agents/`,
-  `AGENTS.md`, `CLAUDE.md`; the winners load far to near. A nearer `.omp/` holding any file hides a farther one.
-  Project `.codex/` adds skills and MCP servers, not instructions.
-- **User:** the active agent directory (`AGENTS.md`, `RULES.md`, skills) and `~/.agent/`, `~/.agents/`. It does not
-  read `~/.claude/` or `~/.codex/`, so a user's global instruction file kept there does not reach an OMP worker: when
-  the task needs those rules, the brief names the file's path and asks the worker to read it first.
-- **Skills:** `.agents/skills` and `.agent/skills` at project and user level (`~/.agents/skills/` included), the agent
-  directory's and project `.omp/skills`, `.claude/skills` walking up, and session-folder `.codex/skills`. Duplicate
-  paths fold. No size cap on instruction files or skill bodies was found.
-- `@` imports in an instruction file resolve relative to that file, up to 5 levels.
+`omp render-system` prints the exact system prompt, context files, rules, skills, extensions and MCP tools a fresh
+session in the current folder loads without calling a model (in the Laima clone, root `AGENTS.md` and
+`.agents/skills/` load directly).
+
+- **Project** *(read, not run beyond `omp render-system`)*: standalone `AGENTS.md` and `CLAUDE.md` from the session
+  folder up to the repository root (beyond it, when the repository sits under home, up to just below home); `.agent/`
+  and `.agents/` (`AGENTS.md`, rules, skills) walking up to the repository root; `.claude/CLAUDE.md` in the session
+  folder only; the nearest non-empty `.omp/`. At one folder depth one instruction file wins, in this order: `.omp/`,
+  `.claude/CLAUDE.md`, `.agent/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`; the winners load far to near. A nearer `.omp/`
+  holding any file hides a farther one. Project `.codex/` adds skills and MCP servers, not instructions.
+- **User:** the active agent directory (`AGENTS.md`, `RULES.md`, skills) and `~/.agent/`, `~/.agents/` (skills). It
+  does not read `~/.claude/` or `~/.codex/`, so a user's global instruction file kept there does not reach an OMP
+  worker: when the task needs those rules, the brief names the file's path and asks the worker to read it first.
+- **Skills** *(read, not run beyond `.agents/skills` and `~/.agents/skills`)*: `.agents/skills` and `.agent/skills` at
+  project and user level (`~/.agents/skills/` included), the agent directory's and project `.omp/skills`,
+  `.claude/skills` walking up, and session-folder `.codex/skills`. Duplicate paths fold. No size cap on instruction
+  files or skill bodies was found.
+- `@` imports in an instruction file resolve relative to that file, up to 5 levels *(read, not run)*.
 
 Workspaces outside Laima load none of hers unless they share an ancestor folder, a configured context file or a
 linked skill with it.
 
 ## Session id
 
-OMP mints a UUID per session and stores it as `<agent dir>/sessions/<cwd-slug>/<UTC timestamp>_<session id>.jsonl`;
-the file's `"type":"session"` line gives the `id`, `cwd` and `timestamp`. Under Orca the worker's launch passes no id,
-so after its first turn find it with Orca's session search, using a phrase only this brief contains:
+In a terminal, you choose it: generate a lowercase UUID with `uuidgen | tr 'A-Z' 'a-z'`, pass `--session-id <uuid>`,
+and record `omp:<uuid>` at launch. OMP stores the session as
+`<agent dir>/sessions/<cwd-slug>/<UTC timestamp>_<session id>.jsonl`, where the `"type":"session"` line (which may
+follow a `"type":"title"` line) gives `id`, `cwd` and `timestamp`; mid-turn, the sibling directory can exist before
+the `.jsonl` flushes. `omp session lease --json -- <id>...` checks which session ids a live process holds *(read, not
+run)*.
+
+Under Orca the supervised launch passes no id, so after its first turn find it with Orca's session search using a
+phrase only this brief contains:
 
 ```sh
 orca search --query '<distinctive phrase from the brief>' --agent omp --path '<session folder>' --json \
   | jq -r '.result.hits[] | [.sessionId, .source.filePath] | @tsv'
 ```
 
-Record `omp:<session id>` for a single hit, alongside the Orca dispatch. With no single hit, compare the session
-folder's files before and after the launch and match the `session` line's `cwd` and `timestamp`; the newest file by
-time alone can be another session. In a terminal, `--session-id <fresh lowercase UUID>` names the session up front.
+Record `omp:<session id>` for a single hit alongside the Orca dispatch. With no single hit, or for a user-started
+terminal session, compare the session folder's files before and after launch and match the `"type":"session"` line's
+`cwd` and `timestamp`; newest by time alone can be another session.
 
 ## Resume from a session id
 
-For a supervised Orca worker, continue through Orca: `orchestration send --to dispatch:<dispatchId>` while it is
-retained (`adapters/multiplexers/orca.md` § Message a session). Opening an Orca-owned session from a terminal is
-unverified; never write to one conversation from two processes. For a terminal session *(read, not run)*:
+In a terminal *(read, not run)*:
 
 ```sh
-omp --approval-mode yolo --model <provider>/<id> --thinking <level> --resume <session-id> "<what changed and what is wanted now>"
+omp --approval-mode yolo --model <provider>/<id> --thinking <level> --resume <session-id> \
+  "<what changed and what is wanted now>"
 ```
 
-Run it in the session's original folder with the same agent directory or profile. `--restore <id>` instead resumes
-work a crashed process left unfinished, takes no prompt and is interactive. Never `-c` (it continues whichever
-session last ran there).
+Run it in the session's original folder with the same agent directory or profile; recreate a deleted folder first as
+under Claude Code adapter § Resume from a session id. `--restore <id>` instead resumes work a crashed process left
+unfinished, takes no prompt and is interactive. Never `-c` (it continues whichever session last ran there).
+
+For a supervised Orca worker, continue through Orca: `orchestration send --to dispatch:<dispatchId>` while it is
+retained (`adapters/multiplexers/orca.md` § Message a session). Opening an Orca-owned session from a terminal is
+unverified; never write to one conversation from two processes.
 
 ## Transcripts
 
-The session file holds the conversation as JSON lines (`message` with per-turn `usage`, `model_change`,
-`thinking_level_change`, `custom`), with a folder of the same name beside it for attachments and spilled output.
-`omp gc` is a dry run unless applied (`--apply`); with `--archive` it archives cold sessions, keeping the newest
-`--retain-newest-global` sessions overall and `--retain-newest-per-cwd` per folder active, and archiving only
-sessions at least `--cold-archive-after-days` old *(read, not run; `omp gc --help` names no defaults)*. Copy what
-a task needs into its record.
+The session file holds the conversation as JSON lines (`title`, `session`, `model_change` with `model`,
+`resolvedModelIsFallback` and `runtime`, `thinking_level_change` with `configured`, `thinkingLevel` and `runtime`,
+`message` with per-turn `usage`, `custom`), with a folder of the same name beside it for attachments and spilled
+output. `omp gc` is a dry run unless applied (`--apply`); with `--archive` it archives cold sessions, keeping the
+newest `--retain-newest-global` sessions overall and `--retain-newest-per-cwd` per folder active, and archiving only
+sessions at least `--cold-archive-after-days` old *(read, not run; `omp gc --help` names no defaults)*. Copy what a
+task needs into its record.
 
-For **Folders worked in** (for `set-up`), read the `cwd` of each file's `session` line under `<agent dir>/sessions/`
-and `archive/sessions/`; the folder names lose information.
+**Folders worked in**, for `set-up`: read the `"type":"session"` line under `<agent dir>/sessions/` and
+`archive/sessions/` (the folder names lose information; a `"type":"title"` line can precede `"type":"session"`).
+Sessions per folder over the last 30 days:
+
+```sh
+d="$(omp config path)"
+for sub in "$d/sessions" "$d/archive/sessions"; do
+  [ -d "$sub" ] && find "$sub" -name '*.jsonl' -mtime -30 -exec sh -c 'for f; do head -n5 "$f"; done' sh {} +
+done | jq -rR 'fromjson? | select(.type == "session") | .cwd // empty' | sort | uniq -c | sort -rn
+```
 
 **Proving a subagent's model.** A session's main model is proven by its `model_change` entry (`model`, plus
 `resolvedModelIsFallback`); a subagent's own view lacks resolution attestation (`resolvedModelIdentity`,
 `resolvedThinkingLevel`, `resolvedModelIsFallback`), so it cannot prove from inside what actually served it. The parent
-proves it from its own session file: the
-`"customType":"job_result"` entry's `data.result.details.progress[]` carries `resolvedModel`,
-`resolvedModelIdentity`, `resolvedThinkingLevel` and `modelRole` for each child that ran, so select the launched
-child's entry rather than assuming `progress[0]`. List the entries with their identifiers, then pass the launched
-child's `id` or exact `task`:
+proves it from its own session file: the `"customType":"job_result"` entry's `data.result.details.progress[]` carries
+`resolvedModel`, `resolvedModelIdentity`, `resolvedThinkingLevel` and `modelRole` for each child that ran, so select
+the launched child's entry rather than assuming `progress[0]`. List the entries with their identifiers, then pass the
+launched child's `id` or exact `task`:
 
 ```sh
 jq -c 'select(.type == "custom" and .customType == "job_result")
@@ -146,18 +164,26 @@ jq -c --arg child '<child id or task>' '
 
 ## How a worker reports back
 
-Under Orca's full access the approval gate is answered for it (§ Launch with a brief), so the send runs;
-publishing is not verified on OMP (multiplexer adapter § How you learn a session finished).
+Under terminal `--approval-mode yolo`, numbered file publication and report sends run unasked. Under Orca's full access
+the ACP approval gate is answered for it (§ Launch with a brief), so the send runs. As a receiving coordinator or lead
+on a publication route, OMP's `bash` tool runs background jobs (`cmd &`, tracked as `proc://`) that deliver on
+completion after turn end (`launch/reference.md` § Wake on a published message; waking flow *(read, not run)*).
 
 ## Remaining usage
 
-A self-hosted provider has no quota: before a launch, read the server's status (up, which model and context are
-loaded) with the command `local/Laima/setup.md` names. For a provider that reports limits, `omp usage --provider <id>
---json` *(read, not run)*. `omp stats --summary` or `--json` sums recorded tokens and spend across sessions, local
-ones included *(read, not run)*.
+```sh
+omp usage --json --redact                # every authenticated account (omit account emails/ids)
+omp usage --provider <id> --json --redact # one provider
+```
+
+*(read, not run)* `omp stats --summary` or `--json` sums recorded tokens and spend across sessions, local ones included
+*(read, not run)*. A self-hosted provider has no quota: before a launch, read the server's status (up, which model and
+context are loaded) with the command `local/Laima/setup.md` names.
 
 ## Gotchas
 
+- **Plain `omp` as Laima:** start `omp` directly from the Laima clone folder; `AGENTS.md` and `.agents/skills/` load
+  directly (confirm with `omp render-system`; live coordinator session *(read, not run)*).
 - `soft` ignores in-chat format requests; `handoff` uses the live prompt. `shake`/`snapcompact` make no LLM call.
   Code tracks file reads/edits across compactions. `idle-gate` runs warm-prefix methods before expiry. *(read, not run)*
 - **One invalid provider block disables every custom provider.** A failed `models.yml` validation (for example
@@ -170,16 +196,13 @@ ones included *(read, not run)*.
   `reasoning_effort: none`, `qwen-enable-thinking-false` sends `enable_thinking: false`, `omit` sends nothing. A
   server that ignores the sent field keeps reasoning while the session records `off`. Check the reply for a
   reasoning stream when off seems ignored.
-- **Helper models are separate.** Their launch-time pinning is under § Launch with a brief; OMP's helper roles (`smol`,
-  `slow`, `plan`, `task`, `commit`, `memory` and the rest of `modelRoles`) keep their own assignments, which may point
-  at another provider *(read, not run)*. The agent directory's `config.yml` decides where they go: `modelRoles`
-  assigns each role; `models.offline` keeps helper calls (judge, Spotlight, image and speech) and web search on the
-  session's provider, so web search fails where that provider has no search backend, and `models.noJudge` or
-  `models.noSpotlight` does so for that one kind; `retry.modelFallback` and `contextPromotion` can move a session to
-  another model. Which of these a user sets is their policy (`local/Laima/setup.md`). Orca's launch takes no profile or
-  environment, so a profile reaches only terminal sessions. `--thinking` takes `off` and the levels `omp --help` lists;
-  `defaultThinkingLevel` takes the same except `off`, which it reads as `high`; a role's model takes a level suffix,
-  and `<provider>/<id>:off` turns that role's thinking off *(read, not run)*.
+- **Helper models are separate.** Launch-time pinning is under § Launch with a brief; helper roles (`smol`, `slow`,
+  `plan`, `task`, `commit`, `memory`, etc. in `config.yml`'s `modelRoles`) can point at another provider *(read, not
+  run)*. `models.offline` pins helper calls (judge, Spotlight, image, speech) and web search to the session's provider
+  (so web search fails without a backend); `models.noJudge` / `models.noSpotlight` scope that to one kind;
+  `retry.modelFallback` and `contextPromotion` can switch models. Which settings apply is the user's policy
+  (`local/Laima/setup.md`). Orca passes no profile/env, so profiles apply only in terminals. `defaultThinkingLevel`
+  maps `off` to `high`, unlike `--thinking` or a role suffix `<provider>/<id>:off` *(read, not run)*.
 - **`--from-agy` / `/resume @agy` limits:** imports prompts, replies, thinking, paired tool results, user images and
   compactions, but drops subagent/side-question transcripts, `RUNNING` backgrounded tools, assistant images, the
   separate thought level, and MCP/approval/Orca state *(read, not run)*.

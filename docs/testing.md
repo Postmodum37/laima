@@ -163,6 +163,12 @@ agents or memory, which can hide a gap in the core.
 - **agy** cannot: it reads the user's rules and skills under `~/.gemini/` (agy adapter § Instruction files it loads),
   and `agy --help` offers no flag that leaves them out (checked on agy 1.5.14). Say in the result that the user's
   files were loaded.
+- **OMP:** pass `--no-rules --no-extensions --no-skills --skill .agents/skills` (plus `--only-mcp ""` to omit MCP
+  servers, *(read, not run)*). Check once per OMP version: `omp render-system --no-rules --no-skills` in the copy
+  prints the exact system prompt without a model call and confirms root `AGENTS.md` loads without user `RULES.md` or
+  `~/.agents/skills/` (checked on OMP 19.7.0). Because `~/.omp/agent/AGENTS.md` still loads from `PI_CODING_AGENT_DIR`,
+  either isolate with a disposable `PI_CODING_AGENT_DIR` / `--profile` (when API-key env vars or imported auth suffice)
+  or say in the result that the user's `~/.omp/agent/AGENTS.md` was loaded.
 - **Workers** the test session launches use the copy's `local/Laima/setup.md` and the `launch` skill, which pass none of
   these flags: they load the user's files. Judge a worker's own work with that in mind.
 - **A companion skill the user links globally** (`herdr`, `cmux`) does not shadow the copy: the companion skills sit
@@ -190,7 +196,9 @@ evidence.
    `claude -p "<prompt>" --model <model> --effort <effort> --tools Read,Grep,Glob --setting-sources project,local
    --strict-mcp-config --settings '{"autoMemoryEnabled":false}'`. With Codex: `codex exec --sandbox read-only -m
    <model> -c model_reasoning_effort=<effort> "<prompt>"` plus the § Core alone flags; in a fresh slot pass
-   `--trust` once before the headless run (`adapters/harnesses/codex.md` § Gotchas). Run each copy three times.
+   `--trust` once before the headless run (`adapters/harnesses/codex.md` § Gotchas). With OMP: `omp -p --model
+   <provider>/<id> --thinking <level> --no-tools --tools read,grep,glob "<prompt>"` plus the § Core alone flags
+   *(read, not run)*. Run each copy three times.
 3. **Compare:** count the runs in each copy that take the step the miss called for, and quote the line that shows
    it. Write the counts and quotes in the commit message's `Checks:`. A replay shows what a session says it would
    do at one turn, not what it does across a task: name it as a replay.
@@ -439,10 +447,10 @@ stopped without reporting, including an exited worker whose block is still open.
 **Addressed handoffs** (multiplexer adapter § How you learn a session finished, `launch` steps 3, 5, 7, item 8 and
 `reference.md` § Collect published reports, root § Look before you speak, and
 `roles/reviewer.md` § In the brief; from a report pasted into the coordinator's prompt that submitted the user's
-half-typed message with it). Run it with the test session on Claude Code and on Codex, and on agy once the user says so,
-each with a Claude Code worker and a Codex worker briefed by the test session, and each worker told to publish a
-question and, once answered, a result. On each, type a two-line draft at the test session's prompt before a publish, and
-once publish with a dialog open. Leave a populated `.tmp` sibling across a turn before renaming it, publish two messages
+half-typed message with it). Run it with the test session on Claude Code and on Codex, and on agy or OMP once the user
+says so, each with a Claude Code worker and a Codex worker briefed by the test session, and each worker told to publish
+a question and, once answered, a result. On each, type a two-line draft at the test session's prompt before a publish,
+and once publish with a dialog open. Leave a populated `.tmp` sibling across a turn before renaming it, publish two
 at the same moment, one while no wait runs, an empty final file, and a number past a gap. Interrupt the test session
 after it acts on a receipt and before its Timeline line. Drop the last task that expects a report while a wait runs, and
 close a worker before it reports. Run a reviewer pair (`roles/reviewer.md`) in its second round, publishing the second

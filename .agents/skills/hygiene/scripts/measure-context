@@ -28,6 +28,8 @@ GLOBAL_FILES = (
     ".codex/AGENTS.md",
     ".claude/CLAUDE.md",
     ".gemini/GEMINI.md",
+    ".omp/agent/AGENTS.md",
+    ".omp/agent/RULES.md",
 )
 LAIMA_STARTUP = (
     "AGENTS.md",

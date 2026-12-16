@@ -51,7 +51,7 @@ no status.
 ## A preset named like a program starts in its place
 
 hc matches the first word of a launch's argv against the preset names (`hc templates`) before programs, so a preset
-named `claude`, `codex` or `agy` starts instead of the harness and sends the flags after it as message text. The
+named `claude`, `codex`, `agy` or `omp` starts instead of the harness and sends the flags after it as message text. The
 launch output's `template` field shows a match. Whether a launch with `--` before the argv is matched as well is
 *(read, not run)*. Give presets names no program uses.
 

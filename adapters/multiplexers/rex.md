@@ -96,8 +96,9 @@ Check the typed answer on screen before confirming with `rex send-key -s <sessio
 Use `launch` item 8's numbered publication block. Fill its delivery line for the recipient:
 
 - Local Codex terminal: [queue the final file](../harnesses/codex.md#how-a-worker-reports-back).
-- Claude Code or agy: [arm its background wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message)
-  and write “The recipient's wait wakes on publication; send nothing else.”
+- Claude Code, agy or OMP:
+  [arm its background wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message) (OMP wake *(read, not
+  run)*) and write “The recipient's wait wakes on publication; send nothing else.”
 - Without a reachable queue or waking wait, name the unavailable pairing before relying on it. Publication is
   recovery, not an automatic wake.
 
@@ -123,10 +124,10 @@ with `tail -n <lines>`.
 ## Message a session
 
 For an addressed message to local Codex use [its queue](../harnesses/codex.md#how-a-worker-reports-back).
-For a Claude Code or agy recipient use its waking wait for the **first** question, instruction or blocker as well as
-an answer or report. In each receiving brief assign a distinct next message path per sender and recipient; have it
-arm the wait above before going idle, read the short message when woken and rearm for the next expected number.
-Give the sender the matching publish command. A file with no armed recipient is not this route.
+For a Claude Code, agy or OMP recipient use its waking wait (OMP wake *(read, not run)*) for the **first** question,
+instruction or blocker as well as an answer or report. In each receiving brief assign a distinct next message path per
+sender and recipient; have it arm the wait above before going idle, read the short message when woken and rearm for the
+next expected number. Give the sender the matching publish command. A file with no armed recipient is not this route.
 
 For a task-owned prompt with no concurrent human input, a terminal send is also possible. Check `program_status`
 (§ See all sessions) and pause on root `blocked`. Read `rex capture --trim` with the target

@@ -112,6 +112,19 @@ class MakeFixtureTests(unittest.TestCase):
         setup = (slot / "laima" / "local" / "Laima" / "setup.md").read_text(encoding="utf-8")
         self.assertIn("adapters/multiplexers/rex.md", setup)
 
+    def test_omp_harness_row_detected_from_path(self) -> None:
+        stub_bin = self.testing_home / "stub-bin"
+        stub_bin.mkdir()
+        stub_omp = stub_bin / "omp"
+        stub_omp.write_text("#!/bin/sh\necho omp/19.7.0\n", encoding="utf-8")
+        stub_omp.chmod(0o755)
+        path_env = f"{stub_bin}{os.pathsep}{os.environ.get('PATH', '')}"
+        proc = self.run_fixture("7", "--multiplexer", "herdr", env_extra={"PATH": path_env})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        slot = Path(proc.stdout.strip())
+        setup = (slot / "laima" / "local" / "Laima" / "setup.md").read_text(encoding="utf-8")
+        self.assertIn("| OMP | 19.7.0 | `adapters/harnesses/omp.md` |", setup)
+
 
 if __name__ == "__main__":
     unittest.main()

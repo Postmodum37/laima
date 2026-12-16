@@ -125,10 +125,10 @@ Owns the path a task takes: its steps, where the user is asked, and what done me
 ### Skill
 
 Owns the procedure for one kind of step.
-- Lives at `.agents/skills/<name>/SKILL.md`, with a relative symlink `.claude/skills/<name>` to that folder. Codex scans
-  `.agents/skills` and Claude Code scans `.claude/skills`. This is the only kind of symlink in the repository. A
-  multiplexer's companion skill is the exception: it lives beside its adapter, with no link and no row in the Skills
-  table (§ Adapter document).
+- Lives at `.agents/skills/<name>/SKILL.md`, with a relative symlink `.claude/skills/<name>` to that folder. Codex, agy
+  and OMP scan `.agents/skills` and Claude Code scans `.claude/skills`. This is the only kind of symlink in the
+  repository. A multiplexer's companion skill is the exception: it lives beside its adapter, with no link and no row in
+  the Skills table (§ Adapter document).
 - Has its row in the root's Skills table. A pointer in a file that is always loaded starts a skill more reliably than
   its description does.
 - Frontmatter holds `name` (lowercase and hyphens, same as the folder) and `description`. Add another field only if
@@ -248,6 +248,7 @@ Run the ones that apply after an edit, from the Laima folder.
 | `/context` | A Claude Code session | The instruction files and skills loaded into the session, with their token cost | The root `AGENTS.md` is listed, no `CLAUDE*.md` from the Laima folder is, and a changed skill appears |
 | `/doctor prompt-audit` | A Claude Code session | An audit of everything that loads in the session, the user's global instructions, skills, agents and plugins included: emphasis, contradictions between files, leftovers, paths and commands that no longer resolve. It proposes a diff and applies nothing | Each finding on the file you changed is fixed or answered |
 | `codex debug prompt-input` | A shell | As JSON, the exact input Codex gives the model, without calling one | The root `AGENTS.md` appears whole in the first user message, and a skill appears by name with its description. Folder files are absent at a root start; that is expected |
+| `omp render-system` | A shell | The exact system prompt OMP sends a fresh session in the current folder, without calling a model: settings, skills, rules, context files, extensions and MCP tools included | The root `AGENTS.md` appears whole, and each core skill appears by name with its description |
 | A scenario from `docs/testing.md` | A fresh session in a throwaway copy, on the real multiplexer | What a session does with the changed file, judged against the guide's goals | Each scenario that uses the changed file passes on the model `local/Laima/setup.md` names for the role |
 | `claude plugin eval <skill folder> --trust-plugin --no-publish --model <model> --runs <n> --max-cost-usd <usd>` | A session started through the multiplexer (root `AGENTS.md` § A task, start to finish, step 2) | Runs each case under the skill's `evals/` (a folder per case with `prompt.md` and `graders/*.md`; `claude plugin eval init --bare <name>` writes a blank one) with and without the skill, and scores the difference. It writes `evals/results/` there | It exits 0: no case scored below `--threshold` |
 

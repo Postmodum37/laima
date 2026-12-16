@@ -29,8 +29,8 @@ Illustrative — what using her feels like:
 > the reviewer I'll take that. The release is still to do; I'll follow it unless you'd rather.
 
 - **Plain files.** Roles, workflows, skills and adapters in Markdown — read and change all of it.
-- **Bring your own harness.** Claude Code, Codex or Antigravity coordinates; workers may use another
-  provider, OMP on local models included. She brings no harness or tools of her own.
+- **Bring your own harness.** Claude Code, Codex, Antigravity or OMP coordinates; workers may use any
+  supported harness and provider, local models included. She brings no harness or tools of her own.
 - **Visible sessions.** Workers are ordinary multiplexer sessions in each project — watch, answer
   or take over a tab.
 
@@ -60,13 +60,13 @@ d=$(pwd -P); while :; do for f in CLAUDE.md .claude/CLAUDE.md CLAUDE.local.md; d
 Expected output is empty. If it prints a path, clone elsewhere (or remove that `CLAUDE.md`) before
 starting Claude Code — such a file shadows Laima's `AGENTS.md` and switches her off without a message.
 
-**2. Open your harness from the clone, in your multiplexer.** Run `claude`, `codex` or `agy` from the
-clone folder. Codex and `agy` load `AGENTS.md` directly; Claude Code reads `AGENTS.md` by default, but
-only where none of the three `CLAUDE.md` files above shadows it in that folder. **OMP runs workers
-only so far** — do not start Laima herself with `omp`. Codex also reads `.codex/config.toml` once the
-clone is trusted (under Herdr, start it with `codex --no-daemon`); some harnesses ask you to trust the
-folder on first launch. A plain answer means `AGENTS.md` did not load: in Claude Code, `/context` lists
-it under Memory files; in Codex, `/status` names it on its `Agents.md` line.
+**2. Open your harness from the clone, in your multiplexer.** Run `claude`, `codex`, `agy` or `omp` from
+the clone folder. Codex, `agy` and `omp` load `AGENTS.md` directly; Claude Code reads `AGENTS.md` by
+default, but only where none of the three `CLAUDE.md` files above shadows it in that folder. Codex also
+reads `.codex/config.toml` once the clone is trusted (under Herdr, start it with `codex --no-daemon`);
+some harnesses ask you to trust the folder on first launch. A plain answer means `AGENTS.md` did not
+load: in Claude Code, `/context` lists it under Memory files; in Codex, `/status` names it on its
+`Agents.md` line; in OMP, `omp render-system` includes it.
 
 **3. Say hello; the first turn runs `set-up`.** It is a short, resumable interview — you, your projects,
 and which harness and model runs each role — and it is safe to re-run. Before it writes, know what it
@@ -139,7 +139,7 @@ until one is written — see the [authoring guide](docs/authoring.md#adapter-doc
 | [Claude Code](https://claude.com/product/claude-code) · [adapter](adapters/harnesses/claude-code.md) | Coordinator and worker use run; skills/permissions follow your setup. |
 | [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | Worker and scoped coordinator use run; delivery varies with prompt and multiplexer. |
 | [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker and plain-`agy` coordinator use run; default-permission path unverified. |
-| [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | Worker only so far (Orca, local model); coordinator/plain-terminal use unverified. |
+| [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | Worker use run (Orca and terminal, cloud and local models); coordinator use and default-permission path unverified. |
 | [FreeHand](https://github.com/microsoft/FreeHand) (`freehand`) · [adapter](adapters/harnesses/freehand.md) | Worker in an Orca terminal tab run; no approvals or sandbox; coordinator, ACP and other multiplexers unverified. |
 
 ### Multiplexers

@@ -291,6 +291,7 @@ For zero-token live usage before a launch (`launch` § Which harness, model and 
 from `orca account list --json`: `claude` and `codex` (5h, weekly) always, `antigravity` (`session`, `weekly`,
 `buckets`) while Orca's "Antigravity usage" switch is on (on by default; Settings -> Appearance in Orca 1.4.292).
 With it off, `antigravity.status` reads `unavailable`: use `adapters/harnesses/agy.md` § Remaining usage instead.
+For OMP providers absent there, use `adapters/harnesses/omp.md` § Remaining usage.
 
 ## Removing a task worktree at finish
 

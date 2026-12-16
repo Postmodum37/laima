@@ -60,6 +60,8 @@ class MeasureContextTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("10  ~/.codex/AGENTS.md", proc.stdout)
         self.assertIn("~/.gemini/GEMINI.md (missing)", proc.stdout)
+        self.assertIn("~/.omp/agent/AGENTS.md (missing)", proc.stdout)
+        self.assertIn("~/.omp/agent/RULES.md (missing)", proc.stdout)
         self.assertIn("15 (2 files, 2 unique)", proc.stdout)
         self.assertIn("30 (3 files, 3 unique)", proc.stdout)
         self.assertNotIn("setup.md", proc.stdout)
@@ -145,6 +147,7 @@ class MeasureContextTests(unittest.TestCase):
     def test_json_output_structure_and_totals(self) -> None:
         self.write(self.home, ".codex/AGENTS.md", "a" * 10)
         self.write(self.home, ".claude/CLAUDE.md", "b" * 5)
+        self.write(self.home, ".omp/agent/AGENTS.md", "o" * 6)
         self.write(self.repo, "AGENTS.md", "c" * 20)
         self.write(self.repo, "persona.md", "d" * 7)
         self.write(self.repo, "local/Laima/AGENTS.md", "e" * 4)
@@ -168,11 +171,16 @@ class MeasureContextTests(unittest.TestCase):
         self.assertEqual(glob["bytes_by_path"]["~/.codex/AGENTS.md"], 10)
         self.assertEqual(glob["bytes_by_path"]["~/.claude/CLAUDE.md"], 5)
         self.assertIsNone(glob["bytes_by_path"]["~/.gemini/GEMINI.md"])
-        self.assertEqual(glob["total_bytes"], 15)
-        self.assertEqual(glob["file_count"], 2)
-        self.assertEqual(glob["unique_count"], 2)
+        self.assertEqual(glob["bytes_by_path"]["~/.omp/agent/AGENTS.md"], 6)
+        self.assertIsNone(glob["bytes_by_path"]["~/.omp/agent/RULES.md"])
+        self.assertEqual(glob["total_bytes"], 21)
+        self.assertEqual(glob["file_count"], 3)
+        self.assertEqual(glob["unique_count"], 3)
         missing = [f for f in glob["files"] if f["missing"]]
-        self.assertEqual([f["path"] for f in missing], ["~/.gemini/GEMINI.md"])
+        self.assertEqual(
+            [f["path"] for f in missing],
+            ["~/.gemini/GEMINI.md", "~/.omp/agent/RULES.md"],
+        )
         laima = data["laima_startup"]
         self.assertEqual(laima["total_bytes"], 34)
         self.assertEqual(laima["bytes_by_path"]["AGENTS.md"], 20)
