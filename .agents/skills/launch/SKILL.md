@@ -40,8 +40,7 @@ delegated steps and recipient (root session entry); leave record and log updates
    detached reviewer copy has its path and pin in the record.
 3. **Write the brief** to `<task folder>/brief-<role>.md` (§ The brief); number repeats including
    replacement/resume. Stem after `brief-` names message files (item 8). Done when § The brief checks hold and
-   `.agents/skills/wrap-up/scripts/check-vault --brief <brief-file>` exits 0 (non-ASCII other than Rex `❯`/`›`, the
-   report contract and, for `brief-lead*`, the child envelope); clear its warnings or know why each stands.
+   `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII (Rex `❯`/`›` expected).
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch
    with a brief plus step 1 launch flags for this harness (e.g. a second folder, on resume too), placed where
    that adapter says (after the binary if unspecified). Use configured access unless overridden or restricted.

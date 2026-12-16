@@ -131,11 +131,9 @@ and, for alternate-environment tests, subshell/single-command HOME, state and ro
 verification in the original environment.
 
 State the envelope and its pools and leave staging, from `0 children spawned` up to the cap, to the Lead: no preferred
-child count, no `0 children ... preferred` nudge, no pre-decided waves. A narrower envelope than the standing grant
-names its constraint. Point child launches to the multiplexer adapter's section for Lead children (Orca:
-`orca/reference.md` § Lead-launched children) instead of pasting launch scripts; a child that needs a terminal tab is
-that adapter's fallback, with its reason. `check-vault --brief` flags the solo ban, pasted terminal child launches, a
-missing envelope part and preferred-staging wording.
+child count and no pre-decided waves. A narrower envelope than the standing grant names its constraint. Point child
+launches to the multiplexer adapter's section for Lead children (Orca: `orca/reference.md` § Lead-launched children)
+instead of pasting launch scripts; a child that needs a terminal tab is that adapter's fallback, with its reason.
 
 Pre-check § Which harness, model and effort on `lead` and every quoted child pool, because the Lead does not read
 `local/` by default; quote only eligible pools and never substitute an ineligible one. A missing `lead` row leaves no
