@@ -130,10 +130,8 @@ Run these checks during `set-up` and before `launch` commits scarce capacity:
 1. **Live harness support:** verify the exact model ID and effort level exist in the installed harness (`agy models`,
    `~/.codex/models_cache.json`, `omp models`, `claude --help`, `freehand check`) and verify effective settings on
    startup readback.
-2. **Live quota and headroom:** before paid-pool or `xhigh`/`max` launches, and before switching pools, read remaining
-   usage through the harness adapter § Remaining usage (`claude -p "/usage"`, Codex `account/rateLimits/read`,
-   `agy usage --json`, `omp usage` / server health, `freehand status` plus verified account proxy). Never commit
-   scarce capacity on missing or stale readings.
+2. **Quota:** follow [the launch budget check](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort)
+   and the harness adapter's remaining-usage instructions. A provider listing is not proof of available quota.
 3. **Billing, cliffs and data policy:** check whether the route crosses a pricing cliff, peak-hour window, cache-write
    charge, regional surcharge, retention minimum or training-eligible tier; prefer fresh checkpoint restarts over
    replaying huge stale transcripts.

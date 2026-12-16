@@ -76,3 +76,5 @@ Near misses, with what handles each:
   checkpoints escalating instead of a third attempt, versus a newly passing test or verified work item.
 - § Which harness, model and effort item 4 consulting `docs/model-routing.md` when comparing providers, translating
   effort levels across harnesses or checking a better-value route or fallback.
+- Live fallback after a provider refusal (routing replay passed): the exempt route skips the manual spend check.
+  A fallback to a different paid route still requires its own live check.

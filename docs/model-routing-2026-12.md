@@ -36,11 +36,12 @@ e.g. `41 / $0.0773 ≈ 530.4` vs `512.5` from `$0.08`).
 **Availability classes:** `Harness/API` = listed by a first-party provider supported by Laima's stock harnesses
 (`claude`, `codex`, `agy`, `freehand`, `omp`), subject to the user's actual account entitlements; `API/Custom` =
 public provider or third-party host API requiring custom harness config (for example `omp` `models.yml` or
-`freehand --api-base`), not a stock first-party CLI default.
+`freehand --api-base`), not a stock first-party CLI default. OMP 19.7 lists Ember 1.1 and Wonder 1.0 under its native
+`meta` provider. API billing alone does not mean a custom endpoint is required.
 
 | # | Source row (model & effort) | Provider / tier | Availability | AA v5 | Source $/task (verified) | Source min (verified) | List In / Out / Cache read (/1M) | Status & confidence | Key caveat or correction |
 |-:|---|---|---|---:|---|---|---|---|---|
-| 1 | Muse Ember 1.1 (Max) | Meta · Budget | API/Custom | 41 | $0.08 ($0.0773) | 10.1 (10.1) | $0.07 / $0.35 / $0.002 | High | Standard mode only (no training), flat across 1M context; pair weak factual recall with deterministic tests |
+| 1 | Muse Ember 1.1 (Max) | Meta · Budget | Harness/API | 41 | $0.08 ($0.0773) | 10.1 (10.1) | $0.07 / $0.35 / $0.002 | High | Standard mode only (no training), flat across 1M context; pair weak factual recall with deterministic tests |
 | 2 | GPT-6 Luna (Max) | OpenAI · Budget | Harness/API | 28 | $0.20 ($0.20) | 8.3 (8.3) | $0.10 / $0.50 / $0.01 | Medium | Observed ~152 tok/s vs source ~128; Low costs $0.0056/0.4m on AA but scores 10 (do not pair Max score with Low cost); >272K cliff |
 | 3 | GPT-6.2 Sol (Medium) | OpenAI · Workhorse | Harness/API | 52 | $0.41 ($0.41) | 3.4 (3.4) | $2.00 / $10.00 / $0.10 | High | >272K input cliff (2× in/cache, 1.5× out); 30m/12h cache writes cost 1.25×/2.5× |
 | 4 | DeepSeek V4.1 Flash 1214 (Max — 3rd-party) | DeepSeek · Budget+ (Open) | API/Custom | 41 | $0.32–$0.36 (host varies) | 10.9–11.2 (host varies) | Varies by host | Corrected | Synthetic range hides slow/unreliable hosts: AA shows Bitdeer $0.32/11.0m, Fireworks $0.36/12.4m, Makora $0.29/19.8m, Parasail $0.32/26.5m (9.9% err), Crusoe $1.68/17.3m (31% err); no "Engy" in AA's 9 hosts |
@@ -55,7 +56,7 @@ public provider or third-party host API requiring custom harness config (for exa
 | 13 | Gemini 3.8 Flash (High) | Google · Budget (Prev-Gen) | Harness/API | 31 | $3.02 ($3.02) | 12.8 (12.8) | $0.75 / $3.75 / $0.075 (doubles 2027-01-01) | High | On 2027-01-01 rises to $1.50/$7.50/$0.15 read (+$1.00/1M tok-hr cache storage), making cache reads 2× Hydrogen's while scoring far lower (31 vs 54) |
 | 14 | Gemini 4 Neon (xHigh) | Google · Flagship | Harness/API | 62 | $6.44 ($6.44) | 20.7 (20.7–20.8) | $3.00 / $15.00 / $0.15 | High | #2 Arena Task Outcome (1,433; #4 overall Agent Arena); flat 1M; note Neon High scores 60 at $3.74/11.7m on AA; 1.25× cache writes 2027-01-12 |
 | 15 | Gemini 4 Carbon (High) | Google · Flagship | Harness/API | 60 | $7.76 ($7.76) | 26.5 (26.1–26.2) | $4.00 / $20.00 / $0.20 | Medium | 88.58% AA-Omniscience non-hallucination (11.42% hallucination on that metric only — not a universal guarantee); AA 5-day error rate 9.4%; 1.25× cache writes 2027-01-12 |
-| 16 | Muse Wonder 1.0 (Max) | Meta · Flagship | API/Custom | 44 | $6.95 ($6.95) | 12.3 (12.3) | $4.00 / $20.00 / $0.20 | Medium | Base Wonder (`muse-wonder-1.0`), distinct from Wonder Full; Standard mode only, flat context; trails peer flagships on AA v5 |
+| 16 | Muse Wonder 1.0 (Max) | Meta · Flagship | Harness/API | 44 | $6.95 ($6.95) | 12.3 (12.3) | $4.00 / $20.00 / $0.20 | Medium | Base Wonder (`muse-wonder-1.0`), distinct from Wonder Full; Standard mode only, flat context; trails peer flagships on AA v5 |
 | 17 | Claude Opus 5.5 (Max) | Anthropic · Flagship | Harness/API | 59 | $10.04 ($10.04) | 25.5 (25.5–25.6) | $4.00 / $20.00 / $0.20 | Medium | #2 Arena Agent/Coding; AA notes Default Fallback; Opus High scores 52 at $3.46/9.0m (xHigh: 58/$6.05); "19.8% paid dev share" on OpenRouter unverified |
 | 18 | Claude Sonnet 5.5 (Max) | Anthropic · Workhorse | Harness/API | 55 | $10.02 ($10.02) | 31.9 (31.9–32.0) | $2.00 / $10.00 / $0.10 | Corrected | Extremely verbose at Max; dialing Max→Medium cuts cost 12.85× ($0.78/3.5m) but drops AA 55→31 (High: 41/$1.64; xHigh: 50/$4.09), refuting "minimal quality loss" |
 | 19 | Claude Fable 5.2 (Max) | Anthropic · Flagship | Harness/API | 65 | $26.54 ($26.54) | 41.9 (41.9–42.0) | $8.00 / $40.00 / $0.20 | High | #1 AA v5 (65) & #1 Arena Agent/Coding; highest API bill/wait; requires 30-day retention unless legacy ZDR authorized; AA notes Default Fallback; High scores 62 at $9.08/15.3m |
@@ -162,30 +163,30 @@ number:
 
 All checked `2026-12-16`:
 
-- **OpenAI:** pricing `https://developers.openai.com/api/docs/pricing`; prompt caching
-  `https://developers.openai.com/api/docs/guides/prompt-caching`; models
-  `https://developers.openai.com/api/docs/models/gpt-6.3-astra`,
-  `https://developers.openai.com/api/docs/models/gpt-6.2-sol`,
-  `https://developers.openai.com/api/docs/models/gpt-6-luna`
-- **Anthropic:** pricing `https://platform.claude.com/docs/en/about-claude/pricing`; models overview
-  `https://platform.claude.com/docs/en/about-claude/models/overview`; Fable 5.2
-  `https://platform.claude.com/docs/en/models/fable-5-2/overview`
-- **Google:** Gemini API pricing `https://ai.google.dev/gemini-api/docs/pricing`; caching
-  `https://ai.google.dev/gemini-api/docs/caching`; Hydrogen
-  `https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen`; Gemini 3.8
-  `https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.8`; Vertex partner models
-  `https://cloud.google.com/vertex-ai/generative-ai/docs/partner-models/use-partner-models#multi-region`
-- **DeepSeek:** pricing `https://api-docs.deepseek.com/quick_start/pricing`; thinking mode
-  `https://api-docs.deepseek.com/guides/thinking_mode`
-- **Meta:** pricing & rate limits `https://ai.developer.meta.com/docs/pricing-rate-limits`; Ember
-  `https://dev.meta.ai/docs/muse-ember`; Wonder `https://dev.meta.ai/docs/muse-wonder`
+- **OpenAI:** pricing <https://developers.openai.com/api/docs/pricing>; prompt caching
+  <https://developers.openai.com/api/docs/guides/prompt-caching>; models
+  <https://developers.openai.com/api/docs/models/gpt-6.3-astra>,
+  <https://developers.openai.com/api/docs/models/gpt-6.2-sol>,
+  <https://developers.openai.com/api/docs/models/gpt-6-luna>
+- **Anthropic:** pricing <https://platform.claude.com/docs/en/about-claude/pricing>; models overview
+  <https://platform.claude.com/docs/en/about-claude/models/overview>; Fable 5.2
+  <https://platform.claude.com/docs/en/models/fable-5-2/overview>
+- **Google:** Gemini API pricing <https://ai.google.dev/gemini-api/docs/pricing>; caching
+  <https://ai.google.dev/gemini-api/docs/caching>; Hydrogen
+  <https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen>; Gemini 3.8
+  <https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.8>; Vertex partner models
+  <https://cloud.google.com/vertex-ai/generative-ai/docs/partner-models/use-partner-models#multi-region>
+- **DeepSeek:** pricing <https://api-docs.deepseek.com/quick_start/pricing>; thinking mode
+  <https://api-docs.deepseek.com/guides/thinking_mode>
+- **Meta:** pricing & rate limits <https://dev.meta.ai/docs/pricing-rate-limits>; Ember
+  <https://dev.meta.ai/docs/muse-ember>; Wonder <https://dev.meta.ai/docs/muse-wonder>
 - **Benchmarks and rankings:** Artificial Analysis methodology
-  `https://artificialanalysis.ai/methodology/intelligence-benchmarking`, provider tables
-  `https://artificialanalysis.ai/providers/openai`, `https://artificialanalysis.ai/providers/anthropic`,
-  `https://artificialanalysis.ai/providers/google`, and model/provider pages
-  `https://artificialanalysis.ai/models/muse-ember-1-1`, `https://artificialanalysis.ai/models/muse-wonder`,
-  `https://artificialanalysis.ai/models/deepseek-v4-1-flash/providers`,
-  `https://artificialanalysis.ai/models/gpt-6-2-sol/providers`; Arena
-  `https://arena.ai/leaderboard/agent`, `https://arena.ai/leaderboard/agent/code`,
-  `https://arena.ai/leaderboard/agent/task-feedback`, `https://arena.ai/blog/agent-arena-methodology/`; OpenRouter
-  `https://openrouter.ai/rankings?benchmark=coding`
+  <https://artificialanalysis.ai/methodology/intelligence-benchmarking>, provider tables
+  <https://artificialanalysis.ai/providers/openai>, <https://artificialanalysis.ai/providers/anthropic>,
+  <https://artificialanalysis.ai/providers/google>, and model/provider pages
+  <https://artificialanalysis.ai/models/muse-ember-1-1>, <https://artificialanalysis.ai/models/muse-wonder>,
+  <https://artificialanalysis.ai/models/deepseek-v4-1-flash/providers>,
+  <https://artificialanalysis.ai/models/gpt-6-2-sol/providers>; Arena
+  <https://arena.ai/leaderboard/agent>, <https://arena.ai/leaderboard/agent/code>,
+  <https://arena.ai/leaderboard/agent/task-feedback>, <https://arena.ai/blog/agent-arena-methodology/>; OpenRouter
+  <https://openrouter.ai/rankings?benchmark=coding>

@@ -73,7 +73,9 @@ delegated steps and recipient (root session entry); leave record and log updates
    inference, listing, rank, effort or headroom alone grants none. For conflicts or no route:
    [When a row does not hold](reference.md#when-a-row-does-not-hold).
 2. **Budget:** before paid-pool or `xhigh`/`max` launches check live headroom (native usage, else harness
-   § Remaining usage), including before switching pools. Never commit scarce capacity on missing or stale data.
+   § Remaining usage), including before switching pools. Skip the manual spend check only for a route the
+   user explicitly exempts in setup § Roles. The exemption does not authorize another route or override a provider
+   limit. Never commit scarce capacity on missing or stale data.
 3. **Rank eligible routes:** user's pick, unexpired `Today's rule`, project pin, raised cell if applicable and
    filled, usual cell. Prefer free capacity within a choice. A model alone takes tier effort capped at its max;
    a harness alone takes its one eligible route for the tier. If several fit, ask for the full choice. For a short pool
