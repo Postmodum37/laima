@@ -223,8 +223,10 @@ own project rules. See the [review workflow](workflows/review.md).
   detail; multiplexers also have a `gotchas.md`, and Herdr/cmux a companion skill beside it.
 - `.codex/config.toml`: Codex defaults for Laima's own session, loaded once the clone is trusted.
 - `templates/`: starters `set-up` copies into your vault. `docs/`: the
-  [authoring guide](docs/authoring.md), [testing guide](docs/testing.md) and
-  [model routing reference](docs/model-routing.md).
+  [authoring guide](docs/authoring.md) and [testing guide](docs/testing.md).
+- Model selection: [routing guide](docs/model-routing.md) for choosing a model and effort,
+  [December 2026 report](docs/model-routing-2026-12.md) for the reasoning, and
+  [19-configuration comparison](docs/model-routing-2026-12.md#comparison) for the data and sources.
 - `CONTRIBUTING.md`: what a contribution needs before its pull request.
 - `local/`: your private vault — you, your projects, task records, the log, your notes. Its own git
   repo, never pushed, committed by her at each wrap-up so a bad write can be undone. `local/work/`
