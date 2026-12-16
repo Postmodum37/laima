@@ -21,7 +21,7 @@ others or a release; the task stays open until you return here.
    authority. A dropped task skips to step 3 with the reason.
 2. **Deliver** per workflow, `AGENTS.md` § Authority and the project note (workflows add only what is specific to
    them):
-   - Answers or findings go to the user.
+   - Answers or findings go to the user (steps 4 and 6 check sent coverage before release or closure).
    - Drafted messages for others are delivered once saved in the record and the user is told where; sending is theirs.
      For text still in a live input, use step 4's hold.
    - For reviewed changes, tell the user the verified stage (local, PR or shipped) and who acts next.
@@ -58,13 +58,29 @@ others or a release; the task stays open until you return here.
    stands on its own without transcripts or workspace, each brief has been checked against its reports, and no
    deliverable remains in the task folder.
 4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts. Hand internal
-   results to the verified next owner. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold
-   handoff until recovered or replaced by a verified durable source.
-   - For each result or decision owed to the user, check that a reply you already sent covers that finding or
-     revision (Codex: harness adapter § Gotchas, Result delivery). Until then, record pending delivery and the report
-     reference on the Timeline, keep the task open and hold the worker if present. Include the synthesis in your
-     next reply and recheck on the next turn or return. A duplicate wake doesn't settle or repeat delivery.
-     Before linking a report, save it where task cleanup and record rotation won't break the link.
+   results to the verified next owner; once verified, preserved and handed on, an internal handoff does not wait on a
+   user reply. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until recovered or
+   replaced by a verified durable source.
+   - For each result, decision or verified delivery/release outcome owed to the user, match the latest verified report
+     revision (or step 2's latest verified facts where there is no worker report) against the actual final replies
+     already sent for that task (Codex: harness adapter § Gotchas, Result delivery) before releasing the worker or
+     closing the task. The check passes only when those clearly related sent finals together state each applicable
+     element the latest revision or outcome establishes or leaves open: material findings, implications and why
+     (decisive evidence, material scope or limits), the recommendation, and any outstanding user decision. Earlier
+     claims superseded, contradicted or withdrawn by a later revision or outcome do not count: deliver the correction
+     or withdrawal in a later sent final clearly tied to the task (without repeating unchanged elements already
+     covered), and clear any moot decision cue while settling its `Q` entry. A concise synthesis — standalone or
+     grouped — passes when it carries every applicable element (omit elements the source does not raise; no essays or
+     invented questions). A status or headline aside omitting any applicable element fails, even with a report link or
+     a `delivered` label or record note, because links and labels drop what the user needs to judge or decide. If any
+     applicable element is missing — or a later revision or outcome adds, changes or withdraws one not yet in sent
+     final text — record pending delivery, the revision or outcome reference and what is missing on the Timeline, keep
+     the task open and hold the worker if present, deliver the missing synthesis or delta in your next final reply
+     (recording `needs_user` per step 2 for any open decision), and recheck on the next turn or return. A duplicate
+     notification or wake neither settles an undelivered revision nor calls for re-sending one those sent finals
+     already cover. Once verified in sent final text, an eligible one-shot worker whose role lifetime has ended
+     releases even while a recorded decision or follow-up keeps the task open. Before linking a report, save it where
+     task cleanup and record rotation won't break the link.
    - Check the active step and role lifetime first. Keep the planner through plan approval and the builder
      through review and repairs, including a Lead filling either role. Record the hold. Before releasing a
      repair owner, save its session id, workspace, pin and next action for `launch` § Resume a closed session
@@ -115,13 +131,18 @@ others or a release; the task stays open until you return here.
    standalone Review copy), delete any merged local branch once no checkout is on it (`git branch -D` for
    squash/rebase-merged branches), remove the task folder, and clear `worktree`. Done when nothing task-only remains,
    the task folder is gone and `worktree` is empty; verify separately from step 4.
-6. **Record follow-ups and close.** Before setting `closed` and `outcome`, give each accepted, unresolved obligation an
-   open record (reuse or create one), adding the parent link in `source` while preserving provenance, recording
-   actor/dependency, next verifiable step and dates, and linking it under Follow-ups. Carry any already-asked
-   actionable decision's full question, decision-specific `due` and `needs_user` into its open record
-   (`local/work/AGENTS.md`), leaving `needs_user:` empty on deferred/parked follow-ups not yet re-asked; then clear
-   the parent cue. Optional ideas and settled evidence stay prose; lessons for later tasks start with `lesson:` under
-   Follow-ups for `consolidate`. Done when every owed action links to its open record, parent `closed` and `outcome`
+6. **Record follow-ups and close.** Before setting `closed` and `outcome`:
+   - Apply step 4's sent-final coverage check to every result, decision or verified delivery/release outcome owed to
+     the user — even with no worker, such as direct step 6 resume after a post-merge deploy (using step 2's latest
+     verified facts where there is no worker report). If anything owed is uncovered, record pending delivery on the
+     Timeline, leave `closed` and `outcome` empty, send the missing outcome or delta, and close on readback.
+   - Give each accepted, unresolved obligation an open record (reuse or create one), adding the parent link in
+     `source` while preserving provenance, recording actor/dependency, next verifiable step and dates, and linking it
+     under Follow-ups. Carry any already-asked actionable decision's full question, decision-specific `due` and
+     `needs_user` into its open record (`local/work/AGENTS.md`), leaving `needs_user:` empty on deferred/parked
+     follow-ups not yet re-asked; then clear the parent cue. Optional ideas and settled evidence stay prose; lessons
+     for later tasks start with `lesson:` under Follow-ups for `consolidate`.
+   Done when sent-final coverage passes, every owed action links to its open record, parent `closed` and `outcome`
    are set, and `.agents/skills/wrap-up/scripts/check-vault --record <record file>` reports no error (and no
    unexpected `workflow-outcome-mismatch`).
 7. **Log** `finished` starting the detail with the record's outcome and colon (`delivered:`, `answered:` or
@@ -129,6 +150,8 @@ others or a release; the task stays open until you return here.
    Where `local/.git` exists, commit the vault for undo:
    `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without `local/.git`, commit nothing
    (it would hit the core repo) and say the vault has no history.
-8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user).
+8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user). Prior sent finals
+   already verified by step 4 or 6 satisfy this step: do not repeat an already-covered result or location on readback
+   or a duplicate wake; report only new information (such as a newly settled drop, follow-up, or kept session).
 
-Verified: 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (sent-reply and stable-link replays, synthetic decision lists). Not yet run: live judgment turns in docs/testing.md and unrun cases in cases.md.
+Verified: 2026-12-16, Codex 0.178.0 and OMP 19.7.0 (offline skill listing, check-core, synthetic fixture); 2026-12-14, Codex 0.177.4 on Herdr 0.1.23. Not yet run: live delivery-substance replays and cases.md backlog.

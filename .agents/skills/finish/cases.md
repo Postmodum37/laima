@@ -46,9 +46,11 @@ Near misses, with what handles each:
 - An absent worker with a failed listing or an unsettled dispatch.
 - Step 7 writing the record's outcome as a colon label before the session and evidence.
 - Brief delivery with a long verification record and an unrelated pending decision.
-- A merge that sets off a release (seed `postmerge-deploy` in `docs/testing.md`): steps 3 to 5 run at the merge and
-  the task waits open without early polling across restart; on arrival a running, failed or green run is handled per
-  `reference.md` § Post-merge release wait.
+- A merge that sets off a release (seed `postmerge-deploy` in `docs/testing.md`): steps 3 to 5 run at the merge (or
+  pause on a step 4 delivery hold if an owned builder is still present, finishing on readback without polling) and the
+  task waits open without early polling across restart; on arrival a running, failed or green run is handled per
+  `reference.md` § Post-merge release wait, keeping the record open through the final carrying the verified green
+  release and closing on step 6 readback.
 - A hold that watches a window past wrap-up, rechecked at the next orientation: the final observation or the
   uncovered interval recorded before the window is called covered or the worker released.
 - Standing user grant covering a merge and release versus an excluded effect.
@@ -56,3 +58,11 @@ Near misses, with what handles each:
   limit and another push before merge. Contrast a Review task requiring the user's word for a new review.
 - Live interruption after a commentary-only result: confirm the sent final on return before release, and open the
   linked report after task cleanup and record rotation.
+- Delivery substance gate in steps 4 and 6: a two-line status/headline aside (even with a report link or `delivered`
+  label) or a grouped final omitting one applicable element (e.g. recommendation) holds release and closure until
+  missing elements are sent and rechecked; a concise grouped synthesis passes without essays or invented questions;
+  a late revision adding a caveat, changing a recommendation or withdrawing a moot pilot choice fails until its
+  correction or withdrawal is sent (superseded claims do not count; moot cues cleared), then passes across related
+  sent finals on recheck or duplicate wake without resending unchanged synthesis or repeating the delivered result or
+  location in step 8; direct step 6 resume after green deploy holds open until the live outcome is sent and read back;
+  internal handoffs release without waiting on a user reply.

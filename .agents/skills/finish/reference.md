@@ -79,7 +79,8 @@ When a merge sets off a release or deploy on the target branch (`SKILL.md` step 
      After a fix or rerun, apply the close condition below. After a revert the task closes `failed`, and `dropped`
      only on the user's word.
 4. **Close** after every required release and outcome check passes (or the user takes over). When `waiting_on`
-   and `not_before` are empty, go on to `SKILL.md` step 6, outcome `delivered`.
+   and `not_before` are empty, go on to `SKILL.md` step 6 (outcome `delivered` once its sent-final coverage check
+   passes).
 5. **No release on merge:** use the project's delivery target and `SKILL.md` step 2 for any remaining outcome check.
    If the user takes over watching the release, record the handoff.
 
