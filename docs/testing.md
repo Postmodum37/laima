@@ -497,6 +497,8 @@ For the multiplexer in use, go through the fixed questions of `docs/authoring.md
 in a base copy so that what it starts is a test's: under each heading of `adapters/multiplexers/<multiplexer>.md`, run
 the commands as written. Good: each works at the first try. Note per heading the commands run, the retries, and whether
 its `gotchas.md` or companion skill was needed. A harness adapter is walked the same way for its own questions.
+Where an adapter keeps live replays of its riskiest answers (`orca/cases.md`, `herdr/evals/cases.md`), run the ones
+the change touches as well.
 
 **Worker stops and resume on Rex** (Rex adapter § Waiting on the user and § See all sessions, and `launch` step 6
 and § Resume a closed session, from a worker held at an account prompt). On a disposable resume, check that the

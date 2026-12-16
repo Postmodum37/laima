@@ -2,6 +2,19 @@
 
 Cold-path procedures and details linked from [`orca.md`](../orca.md).
 
+## Worker-start settings and surfaces
+
+Surface and permission mode follow Orca's settings for new agent tabs (no flag), and a cross-agent worker is capped by
+its own agent's permission setting *(read, not run)*; under full access, Antigravity runs `agy acp
+--dangerously-skip-permissions`, Codex runs unrestricted, approval `never`, and OMP runs `omp acp`
+(`adapters/harnesses/omp.md` § Launch with a brief). Concise `worker-show --json` reports
+`.result.settings.configured.{model, effort}`, `.result.settings.runtime` (`source: "admitted"` for provider-admitted
+model/effort when present; fall back to the live harness display where absent, such as terminal workers or providers
+without admission evidence) and `activity`; `worker-show --full` instead prints the full record
+(`.result.worker.startOptions.{mode, launch.effective}` for surface and launch-time agent, model and effort).
+`agent installed` also lists ids such as `gemini`, `copilot` and `claude-agent-teams`; installed is not
+Laima-usable without a harness adapter.
+
 ## Terminal tab details
 
 ### Shell-integration wrappers
@@ -37,6 +50,10 @@ To add Orca orchestration supervision (`worker_done`, `worker-read`, `dispatch:<
    orca orchestration worker-start --environment local --terminal <handle> \
      --task-title "<name>" --spec-file "<brief-file>" --keep-open --json
    ```
+
+Only a coordinator seat can attach: from a supervised worker (a Lead), `worker-start --terminal` is refused
+(`invalid_argument`: a worker starts helpers in a new agent on this host; no effects). `--model` and `--effort` cannot
+combine with `--terminal`, so the effort rides in the terminal's harness argv.
 
 Note that `worker-release` leaves externally attached `--terminal` tabs open (`state: "retained", reason:
 "user_requested"`), so close the terminal tab afterwards per `orca.md` § Close a session.
@@ -107,15 +124,52 @@ On failure or if the prompt stays occupied or unclear, stop and leave the report
 
 ## Lead-launched children
 
-A lead session starts its authorized children as supervised workers ([`orca.md`](../orca.md)
-§ Start a task session) with itself as starter, so their `worker_done` and `ask` reach it; the
-draft-guard block above applies with the lead's literal handle when it runs in an Orca terminal.
-It releases each child by dispatch and proves the `worker-list` clean before reporting. Parallel
-mutable slices start with `--worktree new-top-level` (with the creation flags in [`orca.md`](../orca.md)
-§ Start a task session); supervision keeps their dispatches and mail grouped under the lead as starter.
-For `>=2` dependent slices, a lead may track readiness inside its Run with
-`orca orchestration task-create --deps '["<taskId>",...]'` and `orca orchestration task-list --ready --json`;
-skip for single-worker tasks (the task record stays the ledger).
+A Lead starts each authorized child as a supervised worker with itself as starter, so the child's `ask`,
+`worker_done` and escalations reach the Lead. Lead briefs point here rather than carrying their own launch script.
+
+```sh
+# Read-only child: at the pin, in the Lead's workspace or a registered folder workspace (orca.md § Start a task session)
+orca orchestration worker-start --environment local --worktree '<id:<repoId>::<path>>' \
+  --agent <agent> --model <model> --effort <level> \
+  --task-title "<child> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
+# Writing child: its own worktree cut from the Lead's base
+orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <child> \
+  --base-branch <base> --agent <agent> --model <model> --effort <level> \
+  --task-title "<child> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
+# Lineage proof: the child's creator is the Lead's own dispatch, depth one deeper
+orca orchestration worker-show --dispatch <child> --full --json | jq -c '.result.dispatch | {creatorDispatchId, depth}'
+# What the child was told (effective preamble and brief)
+orca orchestration brief --dispatch <child> --json
+# Release, then prove it
+orca orchestration worker-release --dispatch <child> --json
+orca orchestration worker-show --dispatch <child> --json | jq -c '.result | {state, liveness, terminalState}'
+```
+
+- Record every child dispatch, failed starts included (`orca.md` § Start a task session), and answer a child's `ask`
+  as `orca.md` § Message a session says, holding it first when the question goes up to Laima.
+- `worker-release` must show `terminalState: "released"`. `worker-stop` on a child also stops every helper it
+  started; a `--keep-open` child stays `retained` after a stop until released.
+- From a worker seat `worker-start --terminal` is refused ([attach](#attaching-supervision-to-a-custom-argv-terminal)):
+  a child needing argv `worker-start` lacks is a terminal-tab fallback (`orca.md` § Terminal tab (fallback)), its
+  reason recorded, its tab closed at cleanup, or a `question` report to Laima.
+- A child may post passive progress with `orca orchestration task-update --note '<status>'` (500 characters, active
+  workers, no `--id`); it wakes no one and shows in `worker-show --full` `.result.dispatch.progressNote`.
+- For an Orca chat the Lead does not supervise, `orca agent send <id> '<text>'` then `orca agent wait <request-id>
+  --timeout 600` (exit 0 done, 2 timed out) waits for that turn without polling.
+- A Lead may send `--to @worktree:<id>` only for a workspace it created for its own children; never `@all`/`@idle`.
+- For `>=2` dependent slices, a Lead may track readiness inside its Run with `orca orchestration task-create --deps
+  '["<taskId>",...]'` and `orca orchestration task-list --ready --json`; skip it for single-worker tasks (the task
+  record stays the ledger).
+- In an Orca terminal, the Lead puts the draft-guard block above into child briefs with its literal handle.
+
+## Delivery modes and dialog commands
+
+Queued delivery is the default. `--delivery immediate` refuses busy, held or settled local workers instead of
+queueing, and `--interrupt` stops a busy worker's turn so the message is its next input. Group addresses
+(`@all`, `@idle`, `@<agent>`) reach every live dispatch of your Run and `@worktree:<id>` every agent and coordinator in
+that workspace, so Laima, whose Run and workspace span many tasks, never uses them. `orchestration deny` (listed)
+refuses a permission prompt once; `orchestration approve` (hidden from the command list, Settings-gated) stays unused
+unless the user changes root `AGENTS.md` § Authority.
 
 ## Split panes, sidebar cards and adoption
 
@@ -140,15 +194,17 @@ Where a task runs in its own Orca workspace, mirror short checkpoints onto the s
 ```sh
 orca worktree set --worktree <selector> --comment "<short status>" --workspace-status in-progress|in-review|completed --json
 orca worktree set --worktree <selector> --pr <n> [--issue <n>] --json
-orca worktree create --repo <selector> --name <name> [--pr <n>] [--reference <url-or-jira-key>] --json
+orca worktree create --repo <selector> --name <name> [--pr <n> | --reference <url-or-jira-key>] --json
 orca reference add <pr-or-issue-url> --worktree <selector> --json
 orca reference list --worktree <selector> --json
 orca reference find <url-or-issue-key> --json   # reverse lookup: which workspace owns this PR/issue
 orca reference remove <url> --worktree <selector> --json
 ```
 
-`reference add` accepts PR, MR and issue URLs (bare repository URLs are rejected); `reference list` shows a
-workspace's refs before adding, `reference find` is the wrap-up lookup for PR ownership, and `remove` detaches.
+`worktree create --reference` cannot combine with the legacy link flags (`--pr`, `--issue` and the like).
+`worktree set --pr` links a GitHub PR to an existing workspace. `reference add` accepts PR, MR and issue URLs (bare
+repository URLs are rejected); `reference list` shows a workspace's refs before adding, `reference find` is the
+wrap-up lookup for PR ownership, and `remove` detaches.
 
 **PR-open ritual:** link the PR and set the card (`orca worktree set --worktree <selector> --pr <n>
 --workspace-status in-review --comment "<summary>" --json`), check `orca bot item list --bot "<bot>" --link <pr-url>
@@ -230,8 +286,8 @@ prompt guard, so use them only on dialogs within your authority.
 - **Utilities:** `orca ports [--worktree <selector>] [--all] --json` (dev-server discovery without `lsof`; folder
   workspaces need `--all`); `orca chat rename [--session <id>] --name "<title>" --json` (native-chat tabs);
   `orca workspace cleanup preview|report --json` (Settings-rule evaluations and run history; never `cleanup run`
-  unsupervised); `orca host list --json` (verify live connectivity before promising remote execution or `--on` workers
-  — never assume a paired server exists); `orca orchestration request-show --request <requestId> --json` (check whether
+  unsupervised); `orca host list [--include-wsl] --json` (verify live connectivity before promising remote execution
+  or `--on` workers — never assume a paired server exists); `orca orchestration request-show --request <requestId> --json` (check whether
   a dropped mutation receipt took effect; `--retry-request` replays it, while `absent` is not proof nothing happened).
 
 ## Helper bots
