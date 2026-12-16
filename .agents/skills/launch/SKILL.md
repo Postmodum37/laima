@@ -78,11 +78,12 @@ delegated steps and recipient (root session entry); leave record and log updates
    limit. Never commit scarce capacity on missing or stale data.
 3. **Rank eligible routes:** user's pick, unexpired `Today's rule`, project pin, raised cell if applicable and
    filled, usual cell. Prefer free capacity within a choice. A model alone takes tier effort capped at its max;
-   a harness alone takes its one eligible route for the tier. If several fit, ask for the full choice. For a short pool
-   use [fallback](reference.md#fallback-when-a-pool-runs-short).
+   a harness alone takes its one eligible route for the tier; an effort alone applies to the tier's eligible route
+   when supported (hold and ask if unsupported). If several fit, ask for the full choice. For a short pool use
+   [fallback](reference.md#fallback-when-a-pool-runs-short).
 4. **Visibility:** give row and reason at plan approval and in `launched`; recommend better value when warranted.
-   When comparing providers, translating effort levels across harnesses, or checking whether a better-value route or
-   fallback fits a role, read `docs/model-routing.md`.
+   When comparing providers or modalities, translating effort levels across harnesses, or checking whether a
+   better-value route or fallback fits a role, read `docs/model-routing.md`.
 
 ## The brief
 

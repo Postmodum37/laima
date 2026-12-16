@@ -1,47 +1,100 @@
 # Model routing report · 16 December 2026
 
-**Astra Medium is worth trying when someone is waiting for a decision. Sol High is worth testing on long builds.**
-Astra Medium matched Sol Max on rounded score and cost, finishing in about a quarter of the time. Sol High gave
-up two points for a lower task cost, and Sol's standard input, output and cache read rates were a quarter of
-Astra's. The benchmark already includes multi-turn work (3.14M cumulative input tokens for Sol Max). It cannot
-tell us how much a particular build will save.
+Volatile cross-provider snapshot verified on `2026-12-16` against primary provider docs, Artificial Analysis (AA)
+provider/model tables, Arena leaderboards and OpenRouter rankings. Use the durable [routing guide](model-routing.md)
+for authority, effort-flag translation and fallback rules; `local/Laima/setup.md` owns availability, spend and
+assignments.
 
-Use the [routing guide](model-routing.md) to evaluate candidates for a role. Jump to the [comparison](#comparison),
-[corrections](#corrections), [billing](#billing) or [sources](#primary-sources).
+**Headline tradeoffs.** Mid-effort frontier tiers often beat blind `max`: `gpt-6.3-astra` at Medium matched
+`gpt-6.2-sol` Max in a quarter of the time, while `gpt-6.3-astra` High and `gemini-4-neon` High kept near-frontier
+quality well below `max` latency. On multi-turn API builds, `gpt-6.2-sol` High ran at a quarter of Astra's base rates
+(AA includes multi-turn work: `3.14M` cumulative input tokens for Sol Max). Subscription quotas and real retry loops
+still outweigh API benchmark cost per task.
 
-## Where the choice changes
+Jump to: [Model catalog](#model-catalog) · [Strengths, limitations and use cases](#strengths-limitations-and-use-cases)
+· [Comparison](#comparison) · [Billing](#billing) · [Corrections](#corrections) · [Limits](#limits) ·
+[Primary sources](#primary-sources).
 
-- **Bounded work.** For tests, lint or extraction with a reliable check, Ember 1.1 Max had the lowest cost in
-  the table. The source flagged weak recall. Flash 1214 offers an open-weight alternative, but host errors and
-  retries can outweigh a low quote. OMP 19.7 listed Ember 1.1 and Wonder 1.0 under its native `meta` provider.
-  API billing alone implies no need for a custom endpoint.
-- **Independent review.** For a Sol author, Opus is a candidate from another family. Fable and Opus Max placed
-  first and second on Arena Agent and Coding. Fable Max also led the index, just ahead of Astra Max and Neon xHigh,
-  at much higher cost and latency. These ranks cannot predict detection of a specific defect. Intermediate
-  options included Opus xHigh (58 points, $6.05) and Fable High (62, $9.08, 15.3 min).
-- **Long documents and media.** Neon Medium offers flat long-context pricing. Neon High scored 60 at $3.74 in
-  11.7 min. Neon xHigh placed second on Arena Task Outcome (1,433) and fourth overall on Agent. Compare Hydrogen
-  for throughput and Carbon for factual accuracy on the actual material. Carbon's five-day error rate was 9.4%
-  on Artificial Analysis. Its factual benchmark measures a different risk. Check citations and missing evidence.
-- **Popularity.** Arena combines signals from agent traces. OpenRouter ranked Flash 1214 first by coding tokens
-  over 24 hours. Neither measures the cost of getting a change accepted.
+## Model catalog
+
+Verified on `2026-12-16` from primary provider docs. Rates are Standard API USD per 1M tokens (input / output / cache
+read) before cliffs, cache-write charges, fast tiers or regional surcharges (§ Billing).
+
+| Provider | Model (`API ID`) | Context / Max out | Input modalities | Efforts (API default) | Standard $/1M (In/Out/Cache) |
+|---|---|---|---|---|---|
+| OpenAI | GPT-6.3 Astra (`gpt-6.3-astra`) | 1.05M (922K in) / 128K | Text, image, audio; video via Responses `video_read` | `low`–`max`; `persistent` beta (omit effort; no `none`) | $8 / $40 / $0.40 |
+| OpenAI | GPT-6.2 Sol (`gpt-6.2-sol`) | 1.05M (922K in) / 128K | Text, image | `low`–`max` (rejects `none`) | $2 / $10 / $0.10 |
+| OpenAI | GPT-6.1 Terra (`gpt-6.1-terra`) | 1.05M (922K in) / 128K | Text, image | `none`, `low`–`max` (`medium`) | $1 / $5 / $0.05 |
+| OpenAI | GPT-6 Luna (`gpt-6-luna`) | 1.05M (922K in) / 128K | Text, image | `none`, `low`–`max` (`medium`) | $0.10 / $0.50 / $0.01 |
+| Anthropic | Claude Fable 5.2 (`claude-fable-5-2`) | 1M / 128K | Text, image, PDF | `low`–`max` (`high`; adaptive thinking always on) | $8 / $40 / $0.20 |
+| Anthropic | Claude Opus 5.5 (`claude-opus-5-5`) | 1M / 128K | Text, image, PDF | `low`–`max` (`medium`; adaptive thinking always on) | $4 / $20 / $0.20 |
+| Anthropic | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | 1M / 128K | Text, image, PDF | `low`–`max` (`high`) | $2 / $10 / $0.10 |
+| Anthropic | Claude Haiku 5.5 (`claude-haiku-5-5`) | 1M / 128K | Text, image, PDF | `low`–`max` (`medium`) | $0.10 / $0.50 / $0.01 (<=100K) |
+| Google | Gemini 4 Carbon (`gemini-4-carbon`) | 1M shared / 64K sync (1M bg) | Text, image, audio, video, PDF/Office/ODF | `low`, `medium`, `high` (`medium`; no `xhigh`/`max`) | $4 / $20 / $0.20 |
+| Google | Gemini 4 Neon (`gemini-4-neon`) | 1M shared / 64K sync (1M bg) | Text, image, audio, video, PDF/Office/ODF | `low`, `medium`, `high`, `xhigh` (`high`; no `max`) | $3 / $15 / $0.15 |
+| Google | Gemini 4 Hydrogen (`gemini-4-hydrogen`) | 1M shared / 64K sync (1M bg) | Text, image, audio, video, PDF/Office/ODF | `low`, `medium`, `high`, `xhigh` (`high`; no `max`) | $1.50 / $7.50 / $0.075 |
+| Google | Gemini 3.8 Flash (`gemini-3.8-flash`) | 1M / 64K | Text, image, video, audio, PDF | `low`, `medium`, `high` (`medium`) | $0.75 / $3.75 / $0.075 (2x `2027-01-01`) |
+| DeepSeek | DeepSeek-V4.1-Flash-1214 (`deepseek-flash`, MIT open-weight) | 1M / 384K | Text, image (vision) | `none`, `low`, `high` (default), `max` (`medium`/`xhigh` -> `high`, `minimal` -> `low`, `ultra` -> `max`) | $0.30 / $1.20 / $0.006 peak (0.5x off-peak) |
+| Meta | Muse Ember 1.1 (`muse-ember-1.1`) | 1M / 524K | Text, image, video, audio, PDF | `minimal`–`max` (`max`) | $0.07 / $0.35 / $0.002 |
+| Meta | Muse Spark 1.3 (`muse-spark-1.3`) | 1M | Text, image, video, audio, PDF | `minimal`–`max` (`high`) | $1.25 / $4.25 / $0.15 |
+| Meta | Muse Wonder 1.0 (`muse-wonder-1.0`) | 1M | Text, image, video, audio, PDF | `minimal`–`max` (`max`; `Wonder Full` is Muse Code Power/Max only, no API ID) | $4 / $20 / $0.20 |
+
+Note: `gemini-4-argon` is deprecated and removed from Google AI Studio; since `2026-12-15`, API calls from existing
+projects route to `gemini-4-carbon` at Carbon rates.
+
+## Strengths, limitations and use cases
+
+Match candidate families to the task's risk, latency, modality and review-independence needs (exact AA scores, costs
+and times live in § Comparison):
+
+- **Planning, hard debugging and cross-family review:**
+  - *GPT-6.3 Astra:* strongest OpenAI reasoning with fast Medium/High/xHigh turnaround when someone waits for a
+    decision. Limitations: 4x Sol rates, >272K cliff, video needs Responses `video_read` rather than raw video input,
+    and `persistent` beta costs 3x Max for a lower AA score.
+  - *Claude Fable 5.2 and Opus 5.5:* #1 (`1,433` Agent / `1,472` Coding) and #2 (`1,361` / `1,396`) on Arena; strong
+    cross-family review counterparts to OpenAI or Google authors. Fable High and Opus xHigh avoid Max's steep latency
+    and cost spike. Limitations: sharp AA drops at lower efforts, ~30% denser tokenizer (Claude 4.7+), no native
+    audio/video input, and Fable 5.2 requires 30-day retention unless Legacy ZDR is expressly authorized.
+  - *Gemini 4 Neon and Carbon:* native multimodal (video, audio, image, PDF/Office/ODF) and flat 1M context. Neon
+    High/xHigh (#2 Arena Task Outcome `1,433`, #4 Agent `1,331`, #1 AutomationBench `79.3%`) fit cross-family reviews
+    and long-document or media analysis. Carbon High reached `88.58%` AA-Omniscience non-hallucination. Limitations:
+    Neon caps at `xhigh`; Carbon caps at `high` and had a `9.4%` five-day AA error rate.
+- **Everyday coding, multi-turn builds and visual/UI tasks:**
+  - *GPT-6.2 Sol:* balanced multi-turn coding workhorse at Medium/High with Fast (2x) and promo Ultrafast (3x).
+    Limitations: rejects `none`, >272K cliff, text/image only.
+  - *GPT-6.1 Terra:* visual reasoning, computer use and fast drafting at Low–High (supports `none`). Limitations: tool
+    calling requires Responses API; Max is slower and weaker than Sol Max.
+  - *Claude Sonnet 5.5:* fast Claude coding option at xHigh/Max; quality falls sharply at High and Medium.
+  - *Gemini 4 Hydrogen:* fast everyday multimodal coding and media inspection with flat 1M pricing. Limitations: Free
+    tier trains Google products (keep private code on Paid tier). Gemini 3.8 Flash doubles on `2027-01-01` and rarely
+    beats Hydrogen.
+- **Bounded work, parallel sweeps, extraction and triage:**
+  - *Muse Ember 1.1:* lowest verified task cost (`Terminal-Bench 4.1 54.0%`, `AutomationBench 71.6%`), flat 1M
+    multimodal input, Standard no-training API mode and native `meta` provider in OMP 19.7. Fits bounded tests, lint,
+    extraction and parallel slices backed by strict checks. Limitations: weak factual recall (`24.97%` AA-Omniscience
+    accuracy); keep verification on stronger checks or models.
+  - *DeepSeek-V4.1-Flash-1214:* MIT open-weight alternative (`AutomationBench 73.4%`, `Terminal-Bench 4.1 53.0%`, 384K
+    output, vision, off-peak half price). Limitations: third-party hosts vary widely in price, latency and error rate
+    (up to `31%` on AA), with unverified uniform caching, retention and regions. OpenRouter ranked Flash first by 24h
+    coding tokens, which measures traffic rather than accepted-change cost.
+  - *GPT-6 Luna and Claude Haiku 5.5:* ultra-low-cost routing and triage. Limitations: Luna requires `none` for Chat
+    Completions function calling (use Responses API for reasoning with tools); Haiku hits a 5x cliff above 100K prompt
+    tokens.
+  - *Muse Spark 1.3 and Wonder 1.0:* Spark 1.3 is Meta's mid-tier multimodal agentic model; Wonder 1.0 is expensive on
+    API relative to AA score (`Wonder Full` is Muse Code Power/Max only).
 
 ## Comparison
 
-The Gemini report *LLM Model Comparison Summary — December 2026* (PDF pp. 2–4 and companion CSV) supplied 19 rows.
-An independent check matched the PDF extraction and recomputed both ratios for every row and range endpoint to
-one decimal. A second pass reconciled the checks with provider and benchmark pages on 2026-12-16. The figures
-below use the checked values. Parentheses show the original where it differed. Time ranges reflect changing
-observations. Row 4 uses the model score across hosts.
-
-Artificial Analysis (AA) Intelligence Index v5.0.2 weighted coding, knowledge work, science and general tasks
-equally across nine evaluations. Task prices estimate API use with provider token counts where available and
-typical cache hits. Dividing the score by cost or minutes obscures quality thresholds and amplifies rounding.
-For example, Ember yields 530.4 points per dollar at full precision versus 512.5 using the rounded price.
+The 19 numbered rows below reconcile *LLM Model Comparison Summary — December 2026* (PDF/CSV) against primary provider
+and AA pages on `2026-12-16`. Parentheses show the original summary value where it differed. AA Intelligence Index
+v5.0.2 weights coding, knowledge work, science and general tasks equally across nine evaluations; task costs estimate
+API use with typical cache hits. Do not rank by `AA / USD` or `AA / min`: dividing an ordinal score by small costs
+obscures quality thresholds and amplifies rounding (Ember yields `530.4` pts/$ at full precision versus `512.5`
+rounded).
 
 | Row | Model and effort | AA | USD per task | Minutes | Evidence |
 |---:|---|---:|---:|---:|---|
-| 1 | Muse Ember 1.1 (Max) | 41 | $0.0773 ($0.08) | 10.1 | High |
+| 1 | Muse Ember 1.1 (Max) | 41 | $0.0773 ($0.08) | 10.0–10.1 | High |
 | 2 | GPT-6 Luna (Max) | 28 | $0.20 | 8.3 | Medium |
 | 3 | GPT-6.2 Sol (Medium) | 52 | $0.41 | 3.4 | High |
 | 4 | DeepSeek V4.1 Flash 1214 (Max — 3rd-party) | 41 | By host ($0.32–0.36) | By host (10.9–11.2) | Corrected |
@@ -56,109 +109,146 @@ For example, Ember yields 530.4 points per dollar at full precision versus 512.5
 | 13 | Gemini 3.8 Flash (High) | 31 | $3.02 | 12.8 | High |
 | 14 | Gemini 4 Neon (xHigh) | 62 | $6.44 | 20.7–20.8 | High |
 | 15 | Gemini 4 Carbon (High) | 60 | $7.76 | 26.1–26.2 (26.5) | Medium |
-| 16 | Muse Wonder 1.0 (Max) | 44 | $6.95 | 12.3 | Medium |
+| 16 | Muse Wonder 1.0 (Max) | 44 | $6.95 | 12.3–12.5 | Medium |
 | 17 | Claude Opus 5.5 (Max) | 59 | $10.04 | 25.5–25.6 | Medium |
 | 18 | Claude Sonnet 5.5 (Max) | 55 | $10.02 | 31.9–32.0 | Corrected |
 | 19 | Claude Fable 5.2 (Max) | 65 | $26.54 | 41.9–42.0 | High |
 
-High means the main figures matched primary tables. Medium flags timing, version or speed differences
-(Luna showed 152 tokens/s against roughly 128 supplied, Wonder is the base version, distinct from Full).
-Corrected means a source claim materially changed. AA marked Opus, Sonnet and Fable with Default Fallback.
+`High` means primary tables matched; `Medium` flags timing, speed or variant differences (Luna ran `152` vs ~`128`
+tok/s; Wonder is base, not Full; row 4 uses the model score across hosts); `Corrected` means a source claim materially
+changed. AA marked Opus, Sonnet and Fable with Default Fallback.
 
-## Corrections
+### Additional effort options and models
 
-- **Rows 2 and 5–7.** Sol High scored 55 at $0.56 in 5.0 min. The source used the cost of xHigh
-  (56, $0.65, 6.0 min). Luna Low really did cost $0.0056 in 0.4 min, a gap in the first check, but scored
-  only 10. For Sol Max, AA listed OpenAI Standard, Fast ($2, 5.9 min) and Ultrafast ($3.03, 4.2 min).
-  Google's partner listing did not establish the CSV's Vertex 8.0 min (absent from the PDF), Vertex 85 tokens/s
-  or Ultrafast 141 tokens/s.
-- **Rows 4 and 8.** In two readings, Bitdeer cost $0.32 for 11.0–11.2 min, Fireworks $0.36 for 11.3–12.4 min,
-  Makora $0.29 for 19.8 min and Parasail $0.32 for 26.5–27.4 min (9.9% errors in one reading). Crusoe cost
-  $1.68 for 17.3 min (31% errors). Engy was absent among nine hosts. Uniform cache prices, surge exemptions,
-  retention and regions remain unverified. Only the CSV labelled the direct price as peak. Off-peak would
-  cost $0.43 at identical usage. The PDF omitted the holiday exception.
-- **Rows 10, 17 and 18.** The suggested effort cuts saved money but lost substantial index points.
-  Haiku Medium scored 25 at $0.34 (5.5× cost reduction), Low 19 at $0.12. Sonnet Medium scored 31 at $0.78
-  in 3.5 min (12.85× reduction), High 41 at $1.64 and xHigh 50 at $4.09. Opus High scored 52 at $3.46 in 9 min.
-- **Speed and causality.** Fable Max cost 4.33× as much and took 3.43× as long as Astra Max using source times.
-  The 274k versus 44.6k tokens counted total output. Reasoning alone cannot be isolated from reuse and throughput.
-  Flash 1214 emitted 208k tokens at 232 tokens/s. Its 14.9 min is 1.51× Sol Max's 9.9 min or 2.98× High's 5 min.
-- **Cache writes.** The PDF missed OpenAI write charges. The second check corrected the first check's 12-hour
-  multiplier from 2× to 2.5×. Google's scheduled change also limits the PDF's no-fee assumption.
-- **Unsupported claims.** The checks found no matching evidence for Astra planning accuracy of 88.5%, Sol's
-  73% versus 65% implementation result or 42–75% savings over 15–20 turns, Flash's 73.4% AutomationBench lead,
-  DeepSeek's 31–34% request share, Opus's 19.8% developer share, paid spend leadership, Wonder's Active Memory
-  advantage or universal role winners. Carbon's 88.58% AA-Omniscience non-hallucination implies 11.42% on that
-  metric alone. It establishes neither universal leadership nor error-free answers.
+Key intermediate efforts and active models omitted from the 19-row summary (AA provider tables, `2026-12-16`):
+
+| Model and effort | AA | USD per task | Minutes | Takeaway |
+|---|---:|---:|---:|---|
+| GPT-6.3 Astra (High) | 61 | $1.95 | 3.9 | Fast near-frontier planning/review; 3.1x cheaper than Astra Max |
+| GPT-6.3 Astra (xHigh) | 62 | $2.74 | 5.6 | Matches Neon xHigh AA in roughly a quarter of the time |
+| GPT-6.3 Astra (Persistent) | 63 | $18.53 | 23.6 | Routine cost/latency trap: 3x Max cost for 1 pt less |
+| GPT-6.2 Sol (xHigh) | 56 | $0.65 | 6.0 | Small gain over Sol High ($0.56, 5.0m); summary mislabelled as High |
+| GPT-6.1 Terra (High / Max) | 43 / 51 | $0.26 / $0.96 | 4.5 / 16.1 | Useful at Low–High for visual/UI work; Max trails Sol Max |
+| Claude Fable 5.2 (High / xHigh) | 62 / 62 | $9.08 / $14.83 | 15.3 / 24.9 | High captures most capability at ~1/3 Fable Max cost and time |
+| Claude Opus 5.5 (Med / High / xHigh) | 48 / 52 / 58 | $2.45 / $3.46 / $6.05 | 6.8 / 9.0 / 15.4 | API defaults to Medium (48); xHigh sits 1 pt under Max at 60% cost |
+| Claude Sonnet 5.5 (Med / High / xHigh) | 31 / 41 / 50 | $0.78 / $1.64 / $4.09 | 3.5 / 6.5 / 14.1 | Steep quality cliff below xHigh despite large cost savings |
+| Claude Haiku 5.5 (Low / Med / High) | 19 / 25 / 30 | $0.12 / $0.34 / $0.66 | 2.1 / 3.9 / 6.2 | Sharp capability drop below Max; pair with strict checks |
+| Gemini 4 Neon (High) | 60 | $3.74 | 11.7 | Matches Carbon High AA faster, cheaper and 0.7% vs 9.4% errors |
+| Gemini 4 Hydrogen (Med / High) | 41 / 51 | $0.80 / $1.87 | 3.5 / 7.3 | High delivers most of xHigh (54) at 59% of the cost and time |
+| Muse Wonder 1.0 (High) | 41 | n/a | n/a | Matches Ember Max AA (41) at ~57x Ember's token rates |
 
 ## Billing
 
-Standard API USD per million tokens (input/output/cache read) as of 2026-12-16, before premiums and tool fees.
+Pricing traps, multipliers, retention/training rules and scheduled changes as of `2026-12-16` (base $/1M rates are in
+§ Model catalog):
 
-- **OpenAI:** `gpt-6-luna` ($0.10/$0.50/$0.01), `gpt-6.2-sol` ($2/$10/$0.10), `gpt-6.3-astra` ($8/$40/$0.40). Above
-  272K input tokens, all three double input/cache rates and multiply output by 1.5× for the full request. **Cache
-  writes are not free on GPT-5.6+:** default 30-minute writes cost **1.25×** input and 12-hour writes (Responses API)
-  cost **2.5×** input (total write rate replacing ordinary input, not an additive fee). Fast mode is 2× Standard;
-  promotional Ultrafast (3×) on GPT-6.2 Sol ends `2027-02-28` PT, rising to 6× on `2027-03-01`. Regional data
-  residency adds 10%. On `gpt-6-luna`, Chat Completions function calling requires `none` reasoning (use Responses API
-  for reasoning with tools).
-- **Anthropic:** Fable 5.2 ($8/$40/$0.20), Opus 5.5 ($4/$20/$0.20), Sonnet 5.5 ($2/$10/$0.10) and
-  Haiku 5.5 ($0.10/$0.50/$0.01 up to 100K). Prompt cache writes cost **1.25×** (5m) or **2×** (1h).
-  Haiku 5.5 jumps **5×** across the whole request above 100K total prompt tokens (counting cache reads
-  and writes). Claude 4.7+ uses a newer tokenizer producing ~30% more tokens for the same text. US-only inference
-  costs 1.1×. Claude Fable 5.2 requires 30-day retention unless legacy Zero Data Retention is expressly authorized.
-- **Google (Gemini Developer API):** flat pricing across 1M context for Carbon ($4/$20/$0.20), Neon ($3/$15/$0.15) and
-  Hydrogen ($1.50/$7.50/$0.075). Only Hydrogen among these three has a Free tier, and **Free-tier content is used to
-  improve Google's products** (Paid tier is not). **Scheduled `2027-01-12`:** cache writes on all Gemini 4 models cost
-  **1.25×** base input (with 5m minimum TTL for 95% read discount; opt-out available). **Scheduled `2027-01-01`:**
-  Gemini 3.8 Flash doubles from $0.75/$3.75/$0.075 to $1.50/$7.50/$0.15 read (and $1.00/1M tok-hr explicit storage).
-- **DeepSeek:** `deepseek-flash` served `DeepSeek-V4.1-Flash-1214` (1M context, 384K max output, vision).
-  Peak rates ($0.30/$1.20/$0.006) apply Mon–Fri `01:00–04:00Z` and `06:00–10:00Z` except Chinese public holidays.
-  All other hours are off-peak at half price ($0.15/$0.60/$0.003). Server-side web search/fetch tool fees were waived
-  starting `2026-11-18` (returned context still bills as tokens).
-- **Meta:** Standard mode (content not used to train Meta models) confirmed for `muse-ember-1.1` ($0.07/$0.35/$0.002)
-  and `muse-wonder-1.0` ($4/$20/$0.20), both flat across context with no long-context premium (unlike `muse-ember-1.0`,
-  which has a >200K cliff). Pay-as-you-go Contributor mode on Muse Spark ends `2026-12-16` 8am PT; note that **Muse
-  Code subscriptions default to Contributor mode** (training-eligible) unless turned off in settings.
+- **OpenAI:** above 272K input tokens, all four GPT-6 models double input/cache rates and multiply output by 1.5x for
+  the whole request (`gpt-6.3-astra` Standard >272K output is `$60`, not Fast short-context `$80`). Cache writes are
+  not free on GPT-5.6+: 30-minute writes cost `1.25x` base input and 12-hour writes (Responses API) cost `2.5x` base
+  input (replacing base input, not added on top). Fast mode is 2x Standard; promotional Ultrafast (3x) on `gpt-6.2-sol`
+  ends `2027-02-28` PT, rising to 6x on `2027-03-01`. Regional data residency adds 10%. `gpt-6-luna` Chat Completions
+  function calling requires `none` reasoning (use Responses API for reasoning with tools); `gpt-6.1-terra` tool calling
+  requires Responses API; `gpt-6.2-sol` rejects `none`.
+- **Anthropic:** prompt cache writes cost `1.25x` (5m) or `2x` (1h). `claude-haiku-5-5` jumps `5x` across the whole
+  request above 100K total prompt tokens (counting cache reads and writes). Claude 4.7+ uses a denser tokenizer (~30%
+  more tokens for the same text). US-only inference costs `1.1x`. `claude-fable-5-2` requires 30-day data retention
+  unless Legacy ZDR is expressly authorized.
+- **Google (Gemini Developer API):** flat pricing across 1M context for Carbon, Neon and Hydrogen; `gemini-4-argon`
+  calls redirect to Carbon rates since `2026-12-15`. Only Hydrogen among those three has a Free tier, and Free-tier
+  content is used to improve Google's products (Paid tier is not). Scheduled `2027-01-12`: Gemini 4 cache writes cost
+  `1.25x` base input (5m minimum TTL for 95% read discount; opt-out available). Scheduled `2027-01-01`:
+  `gemini-3.8-flash` doubles to `$1.50/$7.50/$0.15` read and `$1.00/1M tok-hr` explicit cache storage.
+- **DeepSeek:** peak rates apply Mon–Fri `01:00–04:00Z` and `06:00–10:00Z` except Chinese public holidays; all other
+  hours are off-peak (`0.5x`: `$0.15/$0.60/$0.003`). Server-side web search/fetch tool fees were waived starting
+  `2026-11-18` (returned context still bills as tokens).
+- **Meta:** Standard mode (content not used to train Meta models) applies on Model API for `muse-ember-1.1`,
+  `muse-spark-1.3` and `muse-wonder-1.0`, all flat across 1M context (unlike `muse-ember-1.0`, which jumps above 200K).
+  Web search grounding adds `$2.50` per 1,000 queries. Pay-as-you-go Contributor mode on Muse Spark ends `2026-12-16`
+  8am PT; Muse Code subscriptions default to Contributor mode (training-eligible) unless turned off in settings.
+
+## Corrections
+
+Material errors and disputed claims in the December 2026 summary PDF/CSV checked against primary sources on
+`2026-12-16`:
+
+- **OpenAI efforts and speeds (rows 2, 5–7):** Sol High scored `55` at `$0.56` in `5.0 min`; the summary used Sol
+  xHigh's cost (`56`, `$0.65`, `6.0 min`). Luna Low cost `$0.0056` in `0.4 min` but scored only `10`. For Sol Max, AA
+  listed OpenAI Standard, Fast (`$2.00`, `5.9 min`) and Ultrafast (`$3.03`, `4.2 min`); Google's partner listing did
+  not establish the CSV's Vertex `8.0 min` (absent from the PDF), Vertex `85` tok/s or Ultrafast `141` tok/s.
+- **DeepSeek host variance and holidays (rows 4, 8):** AA host readings diverged sharply — Bitdeer `$0.32`
+  (`11.0–11.2m`), Fireworks `$0.36` (`11.3–12.4m`), Makora `$0.29` (`19.8m`), Parasail `$0.32` (`26.5–27.4m`, `9.9%`
+  errors) and Crusoe `$1.68` (`17.3m`, `31%` errors); Engy was absent among nine hosts. Uniform cache pricing, surge
+  exemptions, retention and regions remain unverified. Only the CSV marked direct pricing as peak; off-peak costs
+  `$0.43` at identical usage, and the PDF omitted the Chinese public holiday exception.
+- **Anthropic downgrade cliffs (rows 10, 17, 18):** dialing Haiku or Sonnet down to Medium cut API cost `5.5x`–`12.85x`
+  but lost `12`–`24` AA points (Haiku `37 -> 25`, Sonnet `55 -> 31`), contradicting the summary's "minimal quality
+  loss" claim.
+- **AutomationBench score vs. lead:** `DeepSeek-V4.1-Flash-1214` scored `73.4%` on AA `AutomationBench-AA` (verified on
+  its AA model page, ahead of `Muse Ember 1.1` at `71.6%`), so the score itself holds; the overall-lead claim is false
+  — `Gemini 4 Neon (xHigh)` led at `79.3%`, followed by `Gemini 4 Neon (High)` (`79.2%`) and `Gemini 4 Carbon (High)`
+  (`77.8%`).
+- **Cache writes and hallucination framing:** OpenAI's `1.25x`/`2.5x` write multipliers and Google's scheduled
+  `2027-01-12` `1.25x` write rate refute the summary's free-write assumption. Carbon's `88.58%` AA-Omniscience
+  non-hallucination (`11.42%` on that metric) establishes neither universal leadership nor error-free answers and sits
+  beside a `9.4%` five-day AA error rate.
+- **Verbosity and throughput:** Fable Max cost `4.33x` and took `3.43x` as long as Astra Max using summary times; the
+  `274k` vs `44.6k` figure counted total output (reasoning cannot be isolated from reuse and throughput). Flash 1214
+  emitted `208k` output tokens at `232` tok/s (`14.9 min`, `1.51x` Sol Max or `2.98x` Sol High).
+- **Unverified claims:** primary sources did not confirm Astra `88.5%` planning accuracy, Sol `73%` vs `65%`
+  implementation or `42–75%` savings over 15–20 turns, DeepSeek `31–34%` request share, Opus `19.8%` developer share,
+  paid spend leadership, Wonder's Active Memory advantage or universal role winners.
 
 ## Limits
 
-A separate Ember High replay answered five questions about the earlier guide, including an exempt route and
-a fallback. It tested interpretation only. The comparison did not reproduce benchmarks, test provider refusal,
-verify account access, all modalities or speeds, measure invoices or compare accepted production outcomes.
-Scheduled prices reflect announcements at the check date.
+This snapshot reflects primary sources as published on `2026-12-16` and scheduled changes announced by that date. It
+did not reproduce benchmarks locally, test provider refusals, verify individual account access or custom gateways,
+measure live invoices or compare accepted production outcomes across harnesses.
 
 ## Primary sources
 
-Sources consulted on 2026-12-16. For AA use the effort tables. Model pages can open on Max.
+Consulted `2026-12-16`. On AA, check effort tables — model pages can open on `Max`.
 
 - **OpenAI:** pricing <https://developers.openai.com/api/docs/pricing>; prompt caching
-  <https://developers.openai.com/api/docs/guides/prompt-caching>; models
+  <https://developers.openai.com/api/docs/guides/prompt-caching>; reasoning
+  <https://developers.openai.com/api/docs/guides/reasoning>; persistent reasoning
+  <https://developers.openai.com/api/docs/guides/persistent-reasoning>; models
   <https://developers.openai.com/api/docs/models/gpt-6.3-astra>,
   <https://developers.openai.com/api/docs/models/gpt-6.2-sol>,
+  <https://developers.openai.com/api/docs/models/gpt-6.1-terra>,
   <https://developers.openai.com/api/docs/models/gpt-6-luna>
 - **Anthropic:** pricing <https://platform.claude.com/docs/en/about-claude/pricing>; models overview
-  <https://platform.claude.com/docs/en/about-claude/models/overview>; Fable 5.2
+  <https://platform.claude.com/docs/en/models/overview>; effort
+  <https://platform.claude.com/docs/en/build-with-claude/effort>; PDF support
+  <https://platform.claude.com/docs/en/build-with-claude/pdf-support>; Fable 5.2
   <https://platform.claude.com/docs/en/models/fable-5-2/overview>
-- **Google:** Gemini API pricing <https://ai.google.dev/gemini-api/docs/pricing>; caching
-  <https://ai.google.dev/gemini-api/docs/caching>; Hydrogen
-  <https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen>; Gemini 3.8
-  <https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.8>; Vertex partner models
+- **Google:** Gemini API pricing <https://ai.google.dev/gemini-api/docs/pricing>; models
+  <https://ai.google.dev/gemini-api/docs/models>; thinking
+  <https://ai.google.dev/gemini-api/docs/thinking>; caching
+  <https://ai.google.dev/gemini-api/docs/caching>; deprecations
+  <https://ai.google.dev/gemini-api/docs/deprecations>; Gemini 4 Neon/Carbon/Hydrogen
+  <https://ai.google.dev/gemini-api/docs/models/gemini-4-neon>,
+  <https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon>,
+  <https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen>; Gemini 3.8 Flash
+  <https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash>; Vertex partner models
   <https://cloud.google.com/vertex-ai/generative-ai/docs/partner-models/use-partner-models#multi-region>
 - **DeepSeek:** pricing <https://api-docs.deepseek.com/quick_start/pricing>; thinking mode
-  <https://api-docs.deepseek.com/guides/thinking_mode>
-- **Meta:** pricing & rate limits <https://ai.developer.meta.com/docs/pricing-rate-limits>; Ember
-  <https://dev.meta.ai/docs/muse-ember>; Wonder <https://dev.meta.ai/docs/muse-wonder>
+  <https://api-docs.deepseek.com/guides/thinking_mode>; vision
+  <https://api-docs.deepseek.com/guides/vision>
+- **Meta:** pricing & rate limits <https://dev.meta.ai/docs/pricing-rate-limits>; Ember
+  <https://dev.meta.ai/docs/muse-ember>; Spark <https://dev.meta.ai/docs/muse-spark>; Wonder
+  <https://dev.meta.ai/docs/muse-wonder>
 - **Benchmarks and rankings:** Artificial Analysis methodology
-  <https://artificialanalysis.ai/methodology/intelligence-benchmarking>, provider tables
+  <https://artificialanalysis.ai/methodology/intelligence-benchmarking>, AutomationBench-AA
+  <https://artificialanalysis.ai/evaluations/automationbench-aa>, provider tables
   <https://artificialanalysis.ai/providers/openai>, <https://artificialanalysis.ai/providers/anthropic>,
   <https://artificialanalysis.ai/providers/google>, and model/provider pages
   <https://artificialanalysis.ai/models/muse-ember-1-1>, <https://artificialanalysis.ai/models/muse-wonder>,
+  <https://artificialanalysis.ai/models/deepseek-v4-1-flash>,
   <https://artificialanalysis.ai/models/deepseek-v4-1-flash/providers>,
   <https://artificialanalysis.ai/models/gpt-6-2-sol/providers>,
   <https://artificialanalysis.ai/models/gpt-6-2-sol>, <https://artificialanalysis.ai/models/gpt-6-3-astra>,
   <https://artificialanalysis.ai/models/claude-fable-5-2>, <https://artificialanalysis.ai/models/gemini-4-carbon>.
   Arena
   <https://arena.ai/leaderboard/agent>, <https://arena.ai/leaderboard/agent/code>,
-  <https://arena.ai/leaderboard/agent/task-feedback>, <https://arena.ai/blog/agent-arena-methodology/>; OpenRouter
+  <https://arena.ai/leaderboard/agent/task-feedback>, <https://arena.ai/blog/agent-arena-methodology>; OpenRouter
   <https://openrouter.ai/rankings?benchmark=coding>

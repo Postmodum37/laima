@@ -28,8 +28,12 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
   stop for permissions *(read, not run)*). `--mode plan` is unused: an open issue reports it executes too *(read, not
   run)*.
 - `--model` and `--effort` (both optional) come from `local/Laima/setup.md`: write the model id without an effort
-  suffix (e.g. `--model gemini-4-neon --effort xhigh`) and cap `--effort` to what `agy models` supports for that model
-  (mixing a suffixed id with `--effort` is unverified). Without `--model`, `agy` uses `settings.json`'s default.
+  suffix (e.g. `--model gemini-4-neon --effort xhigh`; mixing a suffixed id with `--effort` is unverified). Valid
+  CLI `--effort` values are `none`, `low`, `medium`, `high`, `xhigh` and `max` (`agy --help` *(read, not run)*),
+  subject to what `agy models` supports for that model: cap to the model's max when applying a tier or fallback, and
+  hold an unsupported explicit user pick
+  ([When a row does not hold](../../.agents/skills/launch/reference.md#when-a-row-does-not-hold)). Without `--model`,
+  `agy` uses `settings.json`'s default.
 - Pass the brief's absolute path; `@file` is not expanded *(read, not run)*.
 - Read the folder's current id before launching (§ Session id) and launch only one `agy` session at a time per folder
   until the new id is recorded.
