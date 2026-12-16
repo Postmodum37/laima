@@ -35,6 +35,12 @@ a plan or a design document. A review that is a step of a Build task belongs to 
    she cannot confirm is passed on as unconfirmed. She delivers the findings to the user, most serious first.
    Comments for other people are drafts the user posts.
 
+On any disputed replay in step 2 or step 3, apply the disputed-replay rule in `roles/reviewer.md` § In the
+brief: when relevant inputs differ or equivalence is `unknown`, treat the replay as inconclusive and keep the
+original finding's evidence, confirmation, severity and blocking disposition intact (note Laima's own replay
+limit separately instead of downgrading a confirmed finding to unconfirmed); clear or refute it only on a
+matched replay.
+
 **Ask the user:** nothing beyond what the reviewer asks in its own session. Posting is the reviewer's, on the
 user's yes there, or the user's own.
 

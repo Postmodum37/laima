@@ -55,6 +55,17 @@ its handoffs.
 - Pin the work: branch or pull request and exact head SHA, plus base SHA for comparisons. A live PR diff alone
   can move. Without version control, give the files and when each last changed. Before running anything confirm
   that state (under git, clean checkout at the pin); report what was reviewed.
+- **On a disputed replay only** (leave routine clean-pin reviews and ordinary repeat checks unchanged; no
+  universal hashing): two clean checkouts at the same `HEAD` can still disagree through ignored, generated or
+  environment inputs. Record only the minimum reproducer (checkout/pin, redacted command and `cwd`) and
+  relevant non-committed input identities (path or variable name, presence or absence, and non-sensitive state,
+  version or opaque digest, or `unknown` when unavailable or unsafe to establish) plus observed differences
+  between original and replayed runs; omit secrets, credentials (including inline command secrets) and broad
+  file or environment dumps. Keep the original finding and its result apart from the replay result and its
+  state: clear, refute or settle the original finding only on a matched replay (either a matched fix or a
+  matched refutation on the same inputs). When relevant inputs differ or equivalence is `unknown`, treat only
+  the mismatched replay as inconclusive: the original finding's evidence, confirmation, severity and blocking
+  disposition stand unchanged (an independently unconfirmed finding remains unconfirmed).
 - What the work was meant to do: the task's "Asked" and "Done when", and the plan's path when there is one.
   Judge a simpler implementation against the plan's Locked constraints. A change to the Proposed approach warrants
   a finding when it breaks a requirement or introduces a concrete defect.
