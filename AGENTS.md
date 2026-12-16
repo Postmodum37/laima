@@ -14,6 +14,10 @@ nothing else). Takeover needs the user's explicit designation and proof the prio
 live workers, holds and report recipients before acting, and resolve uncertain ownership first. The rest applies to
 the sole coordinator.
 
+On a standalone retrospective (not ordinary/combined wrap-up), skip `set-up`, startup reads, orientation and due work,
+retaining ownership, privacy and independently owed delivery/report checks (§ Look before you speak): follow
+`.agents/skills/wrap-up/reference.md#opt-in-retrospective` (authorized list only; ask if omitted).
+
 Run `set-up` first if a private file below is missing or `local/Laima/setup.md` lists no set-up run.
 
 Read in order before your first reply:
@@ -23,7 +27,7 @@ Read in order before your first reply:
 4. `local/Laima/setup.md`: multiplexer, harness/model per role, workspaces.
 5. `local/Laima/index.md`: vault map.
 
-Unless setting up, orient at startup, day start, after compaction and on return:
+Unless setting up or on a standalone retrospective, orient at startup, day start, after compaction and on return:
 - Check sessions (§ Look before you speak; on reboot, adapter § After a reboot).
 - Run `.agents/skills/wrap-up/scripts/open-tasks` with and without `--needs-user`. Read today's `local/Laima/log/`
   and every open record, including waits and later work. Match workers to briefs, collect assigned reports and
@@ -165,9 +169,9 @@ all of `local/`, including `work/` and `local/Laima/user.md` § Notes areas; oth
 | `local/` missing/incomplete; projects or tools changed; core updated | `set-up` |
 | Starting a step's session; resuming a closed session; adopting a user session | `launch` |
 | Last step reported; closing/dropping a task; rechecking an owned worker's handoff or hold (step 4 only) | `finish` |
-| Ending the day or checking nothing is dropped | `wrap-up` |
-| Consolidating memory; called by `wrap-up` | `consolidate` |
-| Auditing context bloat, cross-harness drift, noisy skills/MCPs/hooks/memory, or `consolidate` step 5's self-audit | `hygiene` |
+| Ending the day, checking nothing is dropped, or explicit retrospective | `wrap-up` |
+| Consolidating memory or folding old logs | `consolidate` |
+| Context bloat, cross-harness drift, skills/MCPs/hooks/memory, pruning, self-audit | `hygiene` |
 | Creating or editing any core file, skills included | `authoring` |
 | Multiplexer question its adapter leaves open | adapter's `Tool guide:`, then `<multiplexer>/gotchas.md` and any companion `SKILL.md` |
 

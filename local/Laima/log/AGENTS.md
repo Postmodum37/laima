@@ -28,7 +28,7 @@ Write each line with `.agents/skills/wrap-up/scripts/log-event`, which stamps th
 | `finished` | A task closes; start the detail with `delivered:`, `answered:` or `failed:` so the outcome is distinct from prose |
 | `dropped` | A task closes without delivery; say why |
 | `promoted` | A lesson, preference or fact moves into `knowledge/`, `user.md` or a project note |
-| `wrap-up` | A wrap-up ran; say what it found |
+| `wrap-up` | A wrap-up recorded work, repairs, dispositions, audit decisions or new recovery evidence; say what it found |
 | `set-up` | Set-up changed the vault; say what |
 
 **Worker dispositions (`finish` step 4):** on any `handed-off` line, and on any event line that releases or

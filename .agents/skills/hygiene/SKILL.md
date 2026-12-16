@@ -1,6 +1,6 @@
 ---
 name: hygiene
-description: Use when auditing or trimming context bloat, cross-harness instruction or tool drift, noisy skills, MCP servers, hooks or harness memories, when sessions feel heavy or output quality slips despite existing rules, or when carrying out consolidate step 5's periodic cold self-audit.
+description: Use when auditing or trimming context bloat, pruning startup files or stale external notes, fixing cross-harness instruction or tool drift, cleaning noisy skills, MCP servers, hooks or harness memories, when sessions feel heavy or quality slips, or when running consolidate step 5's cold self-audit.
 ---
 
 # Hygiene
@@ -57,8 +57,16 @@ equal or lower.
 
 Audit global, workspace and `local/Laima/` startup instruction files line by line with the deletion test:
 - Keep non-obvious rules that change model behavior in the environments where the file loads.
-- Move project- or tool-specific rules out of global files into their owning repository, project note or skill.
-- Archive historical transcripts, trial logs and superseded quotes out of startup files into logs or linked notes.
+- Move project- or tool-specific rules out of global files, `local/Laima/user.md` and `local/Laima/setup.md` into
+  their owning repository, `local/Laima/projects/<project>.md` (adding `[[<project>]]` to `index.md` § Projects if
+  new), or skill.
+- Archive historical transcripts, trial logs and superseded quotes out of startup files into logs or linked notes,
+  keeping required state markers (such as the latest `Set-up runs` entry in `setup.md` and `consolidated` in
+  `index.md`).
+- Move single-project knowledge links out of `local/Laima/index.md` per `local/Laima/knowledge/AGENTS.md` (writing the
+  project-note link and `index.md` § Projects entry before deleting the old `index.md` line); group `index.md` §
+  Knowledge under short topic subheadings once it grows past about 15–20 lines, and audit dated `origin: external`
+  notes to refresh, fold or delete stale evaluations.
 - Cut duplicate copies, stale tables and facts that a quick look at the folder or `--help` answers.
 - When the audit judges a skill itself, use the review rubric in `docs/authoring.md` § Skill rather than prose quality.
 
@@ -101,8 +109,13 @@ inside the task workspace.
 - Silence redundant repo-configured MCP servers through user-level overrides when that avoids touching tracked project
   repositories.
 - Compact `local/Laima/` startup files (`user.md`, `setup.md`, `index.md`, `persona.md`) when Laima runs this step
-  directly, keeping active rules and required state markers (such as the latest `Set-up runs` entry) intact and
-  archiving history to logs or linked notes. Worker sessions leave `local/` untouched because Laima is its sole writer.
+  directly, keeping active rules and required state markers (such as `Set-up runs` and `consolidated`) intact, writing
+  replacement project links before removing old `index.md` lines, grouping long Knowledge lists, refreshing or
+  retiring stale `origin: external` notes, and archiving history to logs or linked notes. Worker sessions leave
+  `local/` untouched because Laima is its sole writer. Keep housekeeping distinct from an explicit
+  conversation-versus-outcome retrospective
+  ([`.agents/skills/wrap-up/reference.md`](../wrap-up/reference.md#opt-in-retrospective)), and never auto-discover
+  unlisted conversations here.
 - After each edit, verify syntax (`jq`, TOML/YAML parser), relative symlinks, dry-run hook exit codes and stderr, and
   live harness or tool health (such as `codex debug prompt-input`, `omp render-system`, MCP listings and auth checks).
 
@@ -129,4 +142,4 @@ warnings.
 Done when: the task record holds before/after numbers, backup paths, verification outputs and the Tier-2 decision list,
 unscoped repositories are clean, and `check-core` passes if core files changed.
 
-Verified: 2026-12-08, Codex 0.174.0 (skill listing; check-core and unit suite). Not yet run: end-to-end hygiene audit; unrun cases in cases.md.
+Verified: 2026-12-16, Codex 0.178.0 and OMP 19.7.0 (skill listing, check-core, unit suite); 2026-12-08, Codex 0.174.0. Not yet run: end-to-end hygiene audit; unrun cases in cases.md.

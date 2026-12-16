@@ -215,10 +215,10 @@ own project rules. See the [review workflow](workflows/review.md).
 - `AGENTS.md`: how Laima works, written for her — the entry point to understand or change her.
 - `persona.md`, `roles/`, `workflows/`, `adapters/`, `docs/`, `templates/`: the tracked core.
 - `.agents/skills/`: the seven tracked skills — `authoring` (create or edit a core file), `consolidate`
-  (file what the day taught), `finish` (close a task when its last step reports), `hygiene` (audit
-  context bloat and tool drift), `launch` (start a step's session), `set-up` (first run and repairs) and
-  `wrap-up` (end the day, check nothing is dropped). `.claude/skills/` holds a symlink to each, for
-  harnesses that look there.
+  (file what closed tasks taught and fold old logs), `finish` (close a task when its last step reports), `hygiene`
+  (audit context bloat, startup pruning and tool drift), `launch` (start a step's session), `set-up` (first run and
+  repairs) and `wrap-up` (end the day, check nothing is dropped, opt-in retrospective). `.claude/skills/` holds a
+  symlink to each, for harnesses that look there.
 - `adapters/harnesses/`, `adapters/multiplexers/`: one file per tool, with optional `reference.md`
   detail; multiplexers also have a `gotchas.md`, and Herdr/cmux a companion skill beside it.
 - `.codex/config.toml`: Codex defaults for Laima's own session, loaded once the clone is trusted.
@@ -229,8 +229,8 @@ own project rules. See the [review workflow](workflows/review.md).
   [19-configuration comparison](docs/model-routing-2026-12.md#comparison) for the benchmark data and sources.
 - `CONTRIBUTING.md`: what a contribution needs before its pull request.
 - `local/`: your private vault — you, your projects, task records, the log, your notes. Its own git
-  repo, never pushed, committed by her at each wrap-up so a bad write can be undone. `local/work/`
-  holds tasks; `local/Laima/` holds operating context, knowledge, project notes and the log.
+  repo, never pushed, committed by her when wrap-up or finish changes the vault so a bad write can be undone.
+  `local/work/` holds tasks; `local/Laima/` holds operating context, knowledge, project notes and the log.
 
 ## Making her yours
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -331,21 +332,95 @@ class CheckVaultTests(unittest.TestCase):
                 self.assertNotIn("missing-opened", result.stdout)
 
     def test_documented_archive_move_never_replaces_a_record(self) -> None:
-        skill = (SCRIPT.parents[1] / "SKILL.md").read_text()
+        skill = (SCRIPT.parents[1] / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("4. **Archive", skill)
+        self.assertIn("5. **Consolidate", skill)
         archive = skill.split("4. **Archive", 1)[1].split("5. **Consolidate", 1)[0]
         command = archive.split("sh -c '", 1)[1].split("'", 1)[0]
         with tempfile.TemporaryDirectory() as td:
-            src = Path(td) / "an active record.md"
-            dst = Path(td) / "an archived record.md"
+            root = Path(td)
+            src = root / "an active record.md"
+            dst = root / "an archived record.md"
             src.write_bytes(b"later")
             dst.write_bytes(b"earlier")
             args = ["sh", "-c", command, "archive", src, dst]
+
+            # 1. Existing different destination is refused; both copies remain intact.
             self.assertNotEqual(subprocess.run(args, capture_output=True).returncode, 0)
             self.assertEqual((src.read_bytes(), dst.read_bytes()), (b"later", b"earlier"))
+
+            # 2. Directory destination, symlinks, and identical paths are refused without data loss.
+            sub = root / "subdir"
+            sub.mkdir()
+            self.assertNotEqual(
+                subprocess.run(["sh", "-c", command, "archive", src, sub], capture_output=True).returncode, 0
+            )
+            self.assertNotEqual(
+                subprocess.run(["sh", "-c", command, "archive", src, src], capture_output=True).returncode, 0
+            )
+            self.assertNotEqual(
+                subprocess.run(
+                    ["sh", "-c", command, "archive", "./an active record.md", "an active record.md"],
+                    cwd=root,
+                    capture_output=True,
+                ).returncode,
+                0,
+            )
+            sym_src = root / "sym-src.md"
+            sym_dst = root / "sym-dst.md"
+            os.symlink(dst, sym_src)
+            os.symlink(src, sym_dst)
+            self.assertNotEqual(
+                subprocess.run(["sh", "-c", command, "archive", sym_src, dst], capture_output=True).returncode, 0
+            )
+            self.assertNotEqual(
+                subprocess.run(["sh", "-c", command, "archive", src, sym_dst], capture_output=True).returncode, 0
+            )
+            self.assertEqual((src.read_bytes(), dst.read_bytes()), (b"later", b"earlier"))
+
+            # 3. Normal archive when destination is absent succeeds.
             dst.unlink()
             subprocess.run(args, check=True)
             self.assertFalse(src.exists())
             self.assertEqual(dst.read_bytes(), b"later")
+
+            # 4. Interrupted link-before-unlink (same inode in a real vault) recovers cleanly and
+            # restores strict reconciliation from duplicate-id + needs-archive to OK.
+            vault = root / "vault"
+            (vault / "work" / "archive" / "2026-12").mkdir(parents=True)
+            (vault / "Laima" / "log").mkdir(parents=True)
+            (vault / "Laima" / "index.md").write_text("---\nconsolidated: never\n---\n# Index\n", encoding="utf-8")
+            done = vault / "work" / "2026-12-03-done.md"
+            done_arch = vault / "work" / "archive" / "2026-12" / "2026-12-03-done.md"
+            done.write_text(
+                "---\nid: 2026-12-03-done\nproject: demo\nworkflow: answer\n"
+                "opened: 2026-12-03 09:00\nclosed: 2026-12-03 11:00\noutcome: answered\n---\n"
+                "## Timeline\n- 09:00 opened\n- 11:00 finished\n",
+                encoding="utf-8",
+            )
+            (vault / "Laima" / "log" / "2026-12-03.md").write_text(
+                "- 09:00 [[2026-12-03-done]] opened — demo\n"
+                "- 11:00 [[2026-12-03-done]] finished — answered: done\n",
+                encoding="utf-8",
+            )
+            inode = done.stat().st_ino
+            os.link(done, done_arch)
+            before = _run_vault(vault, "--reconcile", "--strict", clock_now="2026-12-03 18:00")
+            self.assertEqual(before.returncode, 1, msg=before.stdout + before.stderr)
+            self.assertIn("duplicate-id", before.stdout)
+            self.assertIn("needs-archive", before.stdout)
+
+            res = subprocess.run(
+                ["sh", "-c", command, "archive", done, done_arch], capture_output=True, text=True
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+            self.assertFalse(done.exists())
+            self.assertTrue(done_arch.is_file())
+            self.assertEqual(done_arch.stat().st_ino, inode)
+
+            after = _run_vault(vault, "--reconcile", "--strict", clock_now="2026-12-03 18:00")
+            self.assertEqual(after.returncode, 0, msg=after.stdout + after.stderr)
+            self.assertIn("OK (0 errors, 0 warnings)", after.stdout)
 
     def test_clean_vault_passes(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -1360,6 +1435,238 @@ class CheckVaultTests(unittest.TestCase):
             lookalike = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
             self.assertEqual(lookalike.returncode, 1, msg=lookalike.stdout + lookalike.stderr)
             self.assertIn('core role "lead"', lookalike.stdout)
+
+    def test_reconcile_controls_for_quiet_gaps_and_clean_vaults(self) -> None:
+        log_event = SCRIPT.parent / "log-event"
+
+        def init_vault(path: Path, consolidated: str = "2026-12-01 18:00") -> None:
+            (path / "work" / "archive" / "2026-12").mkdir(parents=True)
+            (path / "Laima" / "log").mkdir(parents=True)
+            (path / "Laima" / "index.md").write_text(
+                f"---\nconsolidated: {consolidated}\n---\n# Index\n", encoding="utf-8"
+            )
+
+        def log_at(vault: Path, when: str, *args: str) -> None:
+            subprocess.run(
+                [sys.executable, str(log_event), "--vault", str(vault), *args],
+                env=_vault_env(when),
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+        def rec(task_id: str, opened: str, closed: str = "", outcome: str = "", extra: str = "", body: str = "") -> str:
+            return (
+                f"---\nid: {task_id}\nproject: demo\nworkflow: answer\n"
+                f"opened: {opened}\n{extra}closed: {closed}\noutcome: {outcome}\n---\n"
+                f"## Timeline\n- {opened[11:]} opened\n{body}"
+            )
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # 1. Quiet absent-log gap passes; an unlogged record on an absent-log day returns WARN
+            # log-coverage (exit 0 default, exit 1 --strict), becoming ERROR missing-opened once logged.
+            gap = root / "gap"
+            init_vault(gap)
+            log_at(gap, "2026-12-01 18:00", "laima", "wrap-up", "prior checkpoint")
+            (gap / "work" / "2026-12-05-active.md").write_text(rec("2026-12-05-active", "2026-12-05 08:00"), encoding="utf-8")
+            log_at(gap, "2026-12-05 08:00", "2026-12-05-active", "opened", "started")
+            ok = _run_vault(gap, "--reconcile", "--since", "2026-12-01", clock_now="2026-12-05 13:00")
+            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+            self.assertIn("OK (0 errors, 0 warnings)", ok.stdout)
+
+            (gap / "work" / "2026-12-02-missed.md").write_text(rec("2026-12-02-missed", "2026-12-02 09:00"), encoding="utf-8")
+            warn_default = _run_vault(gap, "--reconcile", "--since", "2026-12-01", clock_now="2026-12-05 13:00")
+            self.assertEqual(warn_default.returncode, 0)
+            self.assertIn("log-coverage", warn_default.stdout)
+            warn_strict = _run_vault(gap, "--reconcile", "--since", "2026-12-01", "--strict", clock_now="2026-12-05 13:00")
+            self.assertEqual(warn_strict.returncode, 1)
+            self.assertIn("log-coverage", warn_strict.stdout)
+
+            log_at(gap, "2026-12-02 18:00", "laima", "set-up", "updated setup")
+            missing = _run_vault(gap, "--reconcile", "--since", "2026-12-01", clock_now="2026-12-05 13:00")
+            self.assertEqual(missing.returncode, 1)
+            self.assertIn("missing-opened", missing.stdout)
+
+            # 2. Scoped --since misses an older archived missing-terminal on a clean vault; full
+            # --reconcile catches missing-terminal alongside stale-task-dir and missing-role-row.
+            stale = root / "stale"
+            tasks_dir, roles_dir = root / "tasks", root / "roles"
+            init_vault(stale)
+            (tasks_dir / "2026-12-03-closed").mkdir(parents=True)
+            roles_dir.mkdir(parents=True)
+            (roles_dir / "builder.md").write_text("# Builder\n", encoding="utf-8")
+            (roles_dir / "investigator.md").write_text("# Investigator\n", encoding="utf-8")
+            (stale / "Laima" / "setup.md").write_text(
+                "---\nupdated: 2026-12-01\n---\n# Setup\n\n## Roles\n"
+                "| Role or step | Usual |\n|-|-|\n| builder | codex |\n",
+                encoding="utf-8",
+            )
+            log_at(stale, "2026-12-03 09:00", "2026-12-03-closed", "opened", "started")
+            (stale / "work" / "archive" / "2026-12" / "2026-12-03-closed.md").write_text(
+                rec("2026-12-03-closed", "2026-12-03 09:00", "2026-12-03 14:00", "answered"), encoding="utf-8"
+            )
+            log_at(stale, "2026-12-05 12:00", "laima", "wrap-up", "later marker")
+
+            scoped = _run_vault(stale, "--reconcile", "--since", "2026-12-05", clock_now="2026-12-05 13:00")
+            self.assertEqual(scoped.returncode, 0, msg=scoped.stdout + scoped.stderr)
+            self.assertNotIn("missing-terminal", scoped.stdout)
+
+            full = _run_vault(
+                stale, "--reconcile", "--tasks-dir", str(tasks_dir), "--roles-dir", str(roles_dir),
+                clock_now="2026-12-05 13:00",
+            )
+            self.assertEqual(full.returncode, 1, msg=full.stdout + full.stderr)
+            for rule in ("missing-terminal", "stale-task-dir", "missing-role-row"):
+                self.assertIn(rule, full.stdout)
+
+            # 3. Clock transition on unchanged bytes flips not_before from OK to unanswered-question.
+            clk = root / "clock"
+            init_vault(clk, consolidated="never")
+            (clk / "work" / "2026-12-05-wait.md").write_text(
+                rec(
+                    "2026-12-05-wait", "2026-12-05 08:00",
+                    extra="not_before: 2026-12-05 14:00\nneeds_user:\n",
+                    body="## Questions and answers\n- 09:00 Q: Still needed?\n",
+                ),
+                encoding="utf-8",
+            )
+            log_at(clk, "2026-12-05 08:00", "2026-12-05-wait", "opened", "wait")
+            before = _run_vault(clk, "--reconcile", "--since", "2026-12-05", clock_now="2026-12-05 13:59")
+            self.assertEqual(before.returncode, 0)
+            self.assertIn("OK (0 errors, 0 warnings)", before.stdout)
+            after = _run_vault(clk, "--reconcile", "--since", "2026-12-05", clock_now="2026-12-05 14:00")
+            self.assertIn("unanswered-question", after.stdout)
+
+    def test_documented_pending_log_inspection_finds_untracked_and_staged_checkpoints(self) -> None:
+        wrap_skill = (SCRIPT.parents[1] / "SKILL.md").read_text(encoding="utf-8")
+        step8 = wrap_skill.split("8. **Log**", 1)[1].split("9. **Commit", 1)[0]
+        status_match = re.search(r"`(git -C local status [^`]+)`", step8)
+        diff_match = re.search(r"`(git -C local diff [^`]+)`", step8)
+        self.assertIsNotNone(status_match, "Step 8 must document the git status command for pending logs")
+        self.assertIsNotNone(diff_match, "Step 8 must document the git diff command for pending logs")
+        status_args = status_match.group(1).split()[3:]  # drop `git -C local`
+        diff_args = diff_match.group(1).split()[3:]
+
+        log_event = SCRIPT.parent / "log-event"
+
+        def run_git(vault: Path, *args: str) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                ["git", "-C", str(vault), *args],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+        def log_at(vault: Path, when: str, *args: str) -> None:
+            subprocess.run(
+                [sys.executable, str(log_event), "--vault", str(vault), *args],
+                env=_vault_env(when),
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+        def inspect_pending(vault: Path) -> tuple[str, list[str]]:
+            st_out = run_git(vault, *status_args).stdout
+            df_out = run_git(vault, *diff_args).stdout
+            lines = [
+                ln[1:] for ln in df_out.splitlines() if ln.startswith("+") and not ln.startswith("+++")
+            ]
+            for row in st_out.splitlines():
+                if row.startswith("?? "):
+                    rel = row[3:].strip()
+                    p = vault / rel
+                    if p.is_file():
+                        lines.extend(p.read_text(encoding="utf-8").splitlines())
+            return st_out, lines
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # 1. Brand-new first daily log (Laima/log/ not yet tracked): interrupted before and after git add -A,
+            # retried across midnight (23:59 -> 00:01).
+            v1 = root / "first_day"
+            (v1 / "work").mkdir(parents=True)
+            (v1 / "Laima").mkdir(parents=True)
+            (v1 / "Laima" / "index.md").write_text("---\nconsolidated: never\n---\n# Index\n", encoding="utf-8")
+            run_git(v1, "init", "-q")
+            run_git(v1, "config", "user.name", "Test")
+            run_git(v1, "config", "user.email", "test@example.com")
+            run_git(v1, "add", "-A")
+            run_git(v1, "commit", "-qm", "init")
+
+            log_at(v1, "2026-12-15 23:59", "laima", "wrap-up", "open=0 archived=1")
+            st_untracked, lines_untracked = inspect_pending(v1)
+            self.assertIn("?? Laima/log/2026-12-15.md", st_untracked)
+            self.assertTrue(any("23:59 [[laima]] wrap-up" in ln for ln in lines_untracked), lines_untracked)
+
+            run_git(v1, "add", "-A")
+            _, lines_staged_new = inspect_pending(v1)
+            self.assertTrue(any("23:59 [[laima]] wrap-up" in ln for ln in lines_staged_new), lines_staged_new)
+            strict_new = _run_vault(v1, "--reconcile", "--strict", clock_now="2026-12-16 00:01")
+            self.assertEqual(strict_new.returncode, 0, msg=strict_new.stdout + strict_new.stderr)
+
+            # Seal once; repeat inspection sees nothing and keeps HEAD, log bytes and event count unchanged.
+            run_git(v1, "commit", "-qm", "wrap-up 2026-12-16 00:01")
+            head1 = run_git(v1, "rev-parse", "HEAD").stdout.strip()
+            log1_path = v1 / "Laima" / "log" / "2026-12-15.md"
+            bytes1 = log1_path.read_bytes()
+            st_clean, lines_clean = inspect_pending(v1)
+            self.assertEqual((st_clean.strip(), lines_clean), ("", []))
+            self.assertEqual(run_git(v1, "rev-parse", "HEAD").stdout.strip(), head1)
+            self.assertEqual(log1_path.read_bytes(), bytes1)
+            self.assertEqual(log1_path.read_text(encoding="utf-8").count("[[laima]] wrap-up"), 1)
+
+            # 2. Existing tracked daily log with a 23:59 append: interrupted before and after git add -A.
+            log_at(v1, "2026-12-15 23:59", "laima", "wrap-up", "open=0 archived=2")
+            _, lines_unstaged_mod = inspect_pending(v1)
+            self.assertTrue(any("archived=2" in ln for ln in lines_unstaged_mod), lines_unstaged_mod)
+
+            run_git(v1, "add", "-A")
+            _, lines_staged_mod = inspect_pending(v1)
+            self.assertTrue(any("archived=2" in ln for ln in lines_staged_mod), lines_staged_mod)
+            strict_mod = _run_vault(v1, "--reconcile", "--strict", clock_now="2026-12-16 00:01")
+            self.assertEqual(strict_mod.returncode, 0, msg=strict_mod.stdout + strict_mod.stderr)
+
+    def test_edited_skill_links_resolve(self) -> None:
+        skills_root = REPO_ROOT / ".agents" / "skills"
+        link_re = re.compile(r"\[[^\]]+\]\(([^)#:\s]+\.md)(?:#([^)\s]+))?\)")
+
+        def heading_slugs(path: Path) -> set[str]:
+            slugs = set()
+            for m in re.finditer(r"(?m)^#{1,6}\s+(.+)$", path.read_text(encoding="utf-8")):
+                s = re.sub(r"[`*_]", "", m.group(1).strip().lower())
+                s = re.sub(r"[^a-z0-9\s-]", "", s)
+                slugs.add(re.sub(r"\s+", "-", s).strip("-"))
+            return slugs
+
+        for skill_name, rel_file in (
+            ("wrap-up", "SKILL.md"),
+            ("wrap-up", "reference.md"),
+            ("consolidate", "SKILL.md"),
+            ("hygiene", "SKILL.md"),
+        ):
+            src = skills_root / skill_name / rel_file
+            text = src.read_text(encoding="utf-8")
+            bases = [src.parent]
+            claude_dir = REPO_ROOT / ".claude" / "skills" / skill_name
+            if claude_dir.exists():
+                bases.append(claude_dir)
+            for target_rel, anchor in link_re.findall(text):
+                for base in bases:
+                    resolved = (base / target_rel).resolve()
+                    self.assertTrue(resolved.is_file(), f"broken link {target_rel} from {base / rel_file}")
+                    if anchor:
+                        self.assertIn(anchor, heading_slugs(resolved), f"missing #{anchor} in {resolved}")
+
+        agents_text = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        for target_rel, anchor in re.findall(r"`(\.agents/skills/[^`#:\s]+\.md)(?:#([^`\s]+))?`", agents_text):
+            resolved = (REPO_ROOT / target_rel).resolve()
+            self.assertTrue(resolved.is_file(), f"broken link {target_rel} from AGENTS.md")
+            if anchor:
+                self.assertIn(anchor, heading_slugs(resolved), f"missing #{anchor} in {resolved}")
 
 
 if __name__ == "__main__":
