@@ -108,8 +108,9 @@ such a worker with `orca orchestration worker-read --dispatch <id>` and close it
 ## A worker's `ask` held for its coordinator
 
 A worker's `ask` that its coordinator relays to a person stays `held` only while the coordinator has sent that dispatch
-mail threaded to the question (the hold in `orca.md` § Message a session); without it, Orca
-tells the worker the question went unanswered when the coordinator's turn ends (hold added in 1.4.311, #68851). The
-hold ends on a reply, a coordinator change or the ask's own timeout. The hold note is ordinary mail: it wakes the
-worker, which may end its turn again and set off a "stopped without reporting" escalation. A worker told its question
-went unanswered re-asks with `orchestration ask --resume <message_id>` rather than deciding alone.
+mail threaded to the question (the hold in `orca.md` § Message a session); without it, when the coordinator's turn ends
+Orca mails the worker "Decide it yourself and say what you chose when you report" (the same for a withdrawn question or
+a Run with no coordinator; hold added in 1.4.311, #68851). The hold ends on a reply, a coordinator change or the ask's
+own timeout. The hold note is ordinary mail: it wakes the worker, which may end its turn again and set off a "stopped
+without reporting" escalation. A worker told its question went unanswered decides only what its brief leaves to it and
+re-asks the rest with `orchestration ask --resume <message_id>`: silence grants no permission.
