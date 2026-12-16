@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Return one lifecycle check for recorded Herdr targets, then stop the subscription."""
+
+import argparse
+import json
+import signal
+import subprocess
+import threading
+
+
+def action(message, pending):
+    method = message.get("method")
+    if method == "missed":
+        return {"type": "missed"}
+    if "terminals" in message:
+        records = {record["address"]: record for record in message["terminals"]
+                   if record["address"] in pending}
+        for address, baseline in pending.items():
+            record = records.get(address)
+            if record is None:
+                return {"type": "missing", "address": address}
+            state = record["state"]
+            status = (record.get("status") or {}).get("state")
+            if (state == "finished" or status in ("blocked", "error") or
+                    record.get("turn", 0) > baseline):
+                return {"type": "snapshot", "address": address, "state": state, "status": status}
+    if method == "event":
+        event = message["params"]
+        address = event.get("terminal")
+        if address not in pending:
+            return None
+        kind, data = event["type"], event.get("data") or {}
+        if kind == "turn" and data["turn"] > pending[address]:
+            return {"type": kind, "address": address, "status": data.get("state"), "turn": data["turn"]}
+        status = (data.get("status") or {}).get("state")
+        if kind == "status" and status in ("blocked", "error"):
+            return {"type": kind, "address": address, "status": status}
+        if kind in ("finished", "lost", "removed", "restarted", "labels"):
+            return {"type": kind, "address": address, "exit_code": data.get("exit_code")}
+    return None
+
+
+def wait_once(task, timeout, pending):
+    expired = threading.Event()
+    with subprocess.Popen(["hc", "events", "--json", "--label", f"laima.task={task}"],
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as stream:
+        def expire():
+            expired.set()
+            stream.kill()
+
+        timer = threading.Timer(timeout, expire)
+        try:
+            timer.start()
+            for line in stream.stdout:
+                try:
+                    result = action(json.loads(line), pending)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    return {"type": "unreadable"}
+                if result is not None:
+                    return result
+            return {"type": "deadline" if expired.is_set() else "disconnected"}
+        finally:
+            timer.cancel()
+            stream.kill()
+
+
+def cancel(_signal, _frame):
+    raise SystemExit(143)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("task", help="laima.task label")
+    parser.add_argument("seconds", type=float, help="maximum wait in seconds")
+    parser.add_argument("baselines", type=json.loads, help='last checked turn per address, e.g. {"t12": 4}')
+    args = parser.parse_args()
+    pending = args.baselines
+    if not 0 < args.seconds <= threading.TIMEOUT_MAX:
+        parser.error("seconds must be a positive finite deadline")
+    if not isinstance(pending, dict) or not pending or any(
+        not address or type(turn) is not int or turn < 0 for address, turn in pending.items()
+    ):
+        parser.error("baselines must map pending addresses to nonnegative turn counts")
+    signal.signal(signal.SIGTERM, cancel)
+    print(json.dumps(wait_once(args.task, args.seconds, pending), separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,10 +1,10 @@
 # Herdr reference: orchestration API and window behaviour
 
 For the advanced cases linked from [the skill](SKILL.md) and `adapters/multiplexers/herdr.md`. For the companion-skill
-API sections below (`Watching many terminals` through `From cmux`), source pins are herdr-core v0.1.21 (`1b0393f`)
-and herdr-app v0.1.16 (`034f8b8`) unless stated otherwise (*Source* = read in that code, *live* = reproduced there;
-the skill's `Verified:` line covers newer installed versions). The trailing adapter sections (`Helper panes…`,
-`Free-text…`, `After a reboot`) follow `adapters/multiplexers/herdr.md`'s `Version checked:` line.
+API sections below (`Watching many terminals` through `From cmux`, except `Task lifecycle checks`), source pins are
+herdr-core v0.1.21 (`1b0393f`) and herdr-app v0.1.16 (`034f8b8`) unless stated otherwise (*Source* = read in that code,
+*live* = reproduced there). The skill's `Verified:` line covers newer installed versions. `Task lifecycle checks`
+and the trailing adapter sections follow `adapters/multiplexers/herdr.md`'s `Version checked:` line.
 
 ## Watching many terminals: `hc events`
 
@@ -16,6 +16,48 @@ the skill's `Verified:` line covers newer installed versions). The trailing adap
   `foreground`, `labels` and `doc` (source). Working agents emit many `title` events. Drop them when tracking status.
 - There is no message, output text or launch-delivery receipt in the stream. Collect results from reports.
 - `hc ls --json` has compact records. Use `hc get` or the snapshot for fields such as pid, labels and foreground (live).
+
+## Task lifecycle checks
+
+At turn start and on a wake, match the compact listing to recorded addresses and collect published reports
+(`launch` step 7). Use a wait only where the receiving harness wakes on background command completion
+([Claude Code and agy](../../../.agents/skills/launch/reference.md#wake-on-a-published-message)). In Codex, use the
+numbered queue, peer alerts and required session checks. Keep the assigned publish and wake route armed separately.
+
+For one recorded target already working or just sent input, use the
+[turn-aware wait](gotchas.md#waiting-for-a-turn-to-end). It handles startup settling and
+unrelated wakes from `hc wait`.
+
+```sh
+set -o pipefail
+'<Laima folder>/adapters/multiplexers/herdr/scripts/turn-wait' "$address" |
+  jq -c '{address, state, status: .status.state, turn, exit_code, reason}'
+```
+
+For several targets in one task, run [events-once](scripts/events-once) in the receiving harness's background tool.
+Pass the task label, seconds until the next required check, and a JSON map of pending addresses to their last checked
+`hc get` turn counts. The command completes on the first actionable check or the deadline and stops its subscription.
+
+```sh
+'<Laima folder>/adapters/multiplexers/herdr/scripts/events-once' "$task" 900 '{"t12": 4, "t13": 0}'
+```
+
+On completion, reconcile the recorded targets. Rearm only for work still running or starting, with fresh turn
+counts. Leave reconciled stops, label changes and user waits settled until work resumes. After a deadline,
+unreadable stream or disconnect, recheck coverage before depending on another wait.
+
+Check a blocked target's dialog and escalate under `AGENTS.md` § Authority. For errors, start with
+`hc get "$address" --json | jq -r '.status.msg // empty'`. On stop or exit, check the numbered files first. Read only
+the affected screen for a missing report, unresolved dialog or unclear error. At required session checks, also read
+the screen of a recorded live terminal with no status, including startup and a recovered shell. Verify receipt by the
+assigned numbered publish and wake route, independently of lifecycle checks.
+
+On a missed event, disconnect or unexpected address/label change, reconcile exact recorded addresses, their reports
+and fresh lifecycle state before rearming. If a Lead exits, reconcile its launch log against the full listing and
+the task's reports, including peer survivors with `parent: null`. Use parent and owner labels as leads for unrecorded
+survivors, surface unknowns and preserve held sessions. For each recorded survivor, check status and route, and read
+the screen only as above. Treat a missing address as unknown and follow `launch` step 7. A background stream counts
+as active coverage for native helpers only if it surfaces exceptions to the named supervisor even when idle.
 
 ## Waiting and wakeups
 

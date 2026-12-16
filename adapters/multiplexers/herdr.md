@@ -14,6 +14,26 @@ See § Gotchas for shared Herdr pitfalls. Use `herdr/SKILL.md` for work outside 
 Give each session its own background tab. Laima launches peers, including independent reviewers, so they keep
 direct alerts and stay out of other workers' child waits. Include [Lead helpers](#lead-helpers) in a Lead's brief.
 
+Set `laima.owner` to the verified immediate supervisor's address, including on peers. A sidebar that reads Laima
+labels uses `laima.owner` and `laima.role=primary` to show the reporting tree. Follow `AGENTS.md` § At the start of a
+session to establish who coordinates. Only the designated coordinator labels its own verified live terminal.
+First check `hc ls --json --label laima.role=primary`. If it shows another live address, report the conflict and
+leave the labels as found. When handing off, remove only your own marker and verify the removal.
+
+```sh
+hc label "$HC_TERMINAL_ID" laima.role=primary --json | jq -e '.labels["laima.role"] == "primary"'
+```
+
+On handoff:
+
+```sh
+hc label "$HC_TERMINAL_ID" laima.role= --json | jq -e '.labels | has("laima.role") | not'
+```
+
+Nesting and labels grant no authority. The brief and launch record govern supervision and report routing.
+If owner verification fails, omit the
+`laima.owner` label, use `--no-parent`, report the gap and still require a verified report route.
+
 Laima takes the space from `local/Laima/setup.md` § Multiplexer. With no rule there, use your own
 (`labels."herdr.space"` from `hc get "$HC_TERMINAL_ID" --json`). A repository rule uses the
 repo's main checkout folder (for worktrees too; `set-up` step 2 gives the git command). Look up the space in `herdr-app
@@ -29,8 +49,10 @@ Record its printed `terminal` as the opening shell immediately (step 4 closes it
 Note the tab IDs in `herdr-app ls` before launch so only the new tab gets renamed or moved.
 
 ```sh
-hc run --bg --no-parent --name <name> --cwd <session-folder> \
-  --label laima=1 --label laima.task=<task-id> --label herdr.space=<space-id> -- /usr/bin/env PATH="$PATH" <harness argv>
+set -o pipefail
+hc run --bg --json --no-parent --name <name> --cwd <session-folder> \
+  --label laima=1 --label laima.task=<task-id> --label laima.owner=<owner-address> \
+  --label herdr.space=<space-id> -- /usr/bin/env PATH="$PATH" <harness argv> | jq -c '{address, state, reason}'
 ```
 
 `<session-folder>` is from `launch` step 4; `<harness argv>` from harness adapter § Launch with a brief (§ Resume from
@@ -41,11 +63,23 @@ shell tools inherit ([Server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-th
 [Preset name collisions](herdr/gotchas.md#a-preset-named-like-a-program-starts-in-its-place). `<name>` (`launch`
 step 4) is unique among live sessions, 1–32 chars from `a-z 0-9 - _`, with no project prefix (spaces group sessions).
 
-1. Record the returned JSON `address` immediately. Laima uses the task record. A Lead appends each helper's
-   name and address to its own report file at launch, including peers, so Laima can recover a partial wave.
-2. Check `foreground.cwd`, `foreground.argv`, required flags and `parent` (null for peers) via
-   `hc get <address> --json` once running. Find the tab by exact address in the chosen space (retry for a few
-   seconds if empty; check space ID if it stays empty):
+1. Record the returned JSON `address` and expected owner immediately. Laima uses the task record. A Lead appends
+   these and the helper name to its own report file at launch, including peers, so Laima can recover a partial wave.
+2. Verify the live address, task, owner, space, `parent` (null for peers), working directory, harness and required
+   flags for `launch` step 6. Set `expected_prefix` to the JSON array of the expected foreground executable
+   and launch arguments through the required flags, stopping before prompt text. Require `flags_match: true`.
+   If the harness rewrites argv, verify the effective mode and flags before relying on startup.
+
+   ```sh
+   hc get "$address" --json | jq -c --argjson prefix "$expected_prefix" '
+     (.foreground.argv // []) as $argv
+     | {address, state, parent, task: .labels["laima.task"], owner: .labels["laima.owner"],
+        space: .labels["herdr.space"], cwd: .foreground.cwd,
+        flags_match: (($prefix | length) > 0 and $argv[:($prefix | length)] == $prefix)}'
+   ```
+
+   Reconcile mismatches before dependent work or replacement. Find the tab by exact address in the chosen space
+   (retry for a few seconds if empty; check space ID if it stays empty):
 
    ```sh
    herdr-app ls | jq -r --arg space "<space-id>" --arg address "<address>" '
@@ -79,27 +113,27 @@ tagging a user-started session (`laima.adopted=1`) is in
 
 ### Lead helpers
 
-As Lead (`roles/lead.md`), launch authorized helpers from your own terminal by the steps above, with your task
-label and your space where placement permits. Give each a working route for numbered reports directly to you
-(§ How you learn a session finished). Independent reviewers always stay peers (`--no-parent`).
+As Lead (`roles/lead.md`), match your live address, task and harness to your assignment, then launch by the steps
+above. Pass them to helpers authorized to delegate. Each level keeps the task and uses its own verified address as
+owner. Give helpers a numbered report route directly to you (§ How you learn a session finished). Independent
+reviewers stay peers.
 
 For other helpers use a peer unless both checks pass before launch.
 
-- Your brief, `hc get "$HC_TERMINAL_ID" --json` and the live tab confirm you as immediate owner in the same task
-  and space. Confirm the report route works and prior `hc get` output on this core shows both flags explicitly
-  false for this launch form.
-- A named owner outside your session confirms they already check the listing and screens independently of reports
-  and will surface blocks, errors and exits from launch through release, even if you stop. Turn boundaries
-  and report arrivals alone do not cover a helper blocked before it can publish.
+- The verified supervisor's live tab is in the helper's task space. Confirm the report route works and prior
+  `hc get` output on this core shows both flags explicitly false for this launch form.
+- A named supervisor outside your session confirms active coverage from launch through release, including if you
+  stop. Use the [lifecycle checks](herdr/reference.md#task-lifecycle-checks). Verify that a block before publication
+  reaches that supervisor even between turns. Use peers while coverage is unproven.
 
 Only then replace `--no-parent` with `--parent "$HC_TERMINAL_ID" --no-notify --outlive-parent`. Keep the separate
-tab. Require `hc get <address> --json` to show your address as `parent` and explicit `false` for both `notify`
-and `die_with_parent`. On missing proof, mismatch or lost coverage, alert Laima immediately, reconcile the live
-helper before any replacement and use peers until resolved. Check the listing and screen at startup and on return.
-Surface unresolved dialogs to Laima by `question` report.
+tab. Also verify the actual parent and both flags with `hc get "$address" --json | jq -e --arg owner "$HC_TERMINAL_ID"
+'.parent == $owner and .notify == false and .die_with_parent == false'`. On missing proof, mismatch or lost coverage,
+alert Laima immediately, reconcile the live helper before replacement and use peers until resolved. Surface
+unresolved dialogs to Laima by `question` report.
 
-Match your recorded launches to `hc ls --all --json` and check labels with `hc get <address> --json`.
-Nesting grants no authority. Apply the hold conditions of `finish` step 4, including live input, pending
+Match recorded launches to the full listing and verify labels for the affected addresses. Apply the hold
+conditions of `finish` step 4, including live input, pending
 handoffs and held descendants' parent chains. Report holds and releases to Laima for her to record.
 Close eligible helpers deepest first (§ Close a session). Before wave or final success prove all your helper
 addresses absent from the full listing. Leave others alone and report unknowns. Send questions and checkpoints
@@ -114,15 +148,15 @@ hc ls --all --json --label laima.task=<task-id>   # one task's sessions
 
 Use plain `hc ls` to see all live sessions, including untagged ones.
 
-If a Lead exits or disappears, Laima immediately matches `hc ls --all --json` against its report file, task
-labels and parent addresses. Check survivors' screens and surface blocks. Children still get no toast.
+If a Lead exits or disappears, reconcile its recorded addresses and published reports as described in
+[lifecycle recovery](herdr/reference.md#task-lifecycle-checks).
 
 | Listing shows | Means |
 |-|-|
 | `status: working` / `blocked` | A turn is running / a person is needed |
 | `status: done` / `idle` | The turn ended / the session waits for input. Check the outcome separately. |
-| `status: error` | Read `status.msg` in `hc get <address> --json` |
-| Live without `status` | Read the screen for startup, an unreported prompt or a shell |
+| `status: error` | Read the target's status message (§ What you are not told) |
+| Live without `status` | Read `--lines 0` at required session checks for startup, a prompt or a returned shell |
 | `state: finished` | The program ended (`exit_code`, `reason`). The record is readable until `hc rm`. |
 | No record | Unknown, including removal or loss at reboot |
 
@@ -156,18 +190,18 @@ The text inside `<hc from="t23 <name>">…</hc>` is the worker's report; if user
 [draft gotcha](herdr/gotchas.md#a-draft-left-in-the-input-goes-in-front-of-a-message). Peers emit no automatic child
 note; end your turn with the receiving route armed. On a missing report, including after a dialog closes,
 check sessions and use `launch` step 7; treat tagged text inside a question reply as the report and look separately
-for a genuine user answer. For non-reporting sessions, see
-[Waiting for a turn to end](herdr/gotchas.md#waiting-for-a-turn-to-end) and run
-`adapters/multiplexers/herdr/scripts/turn-wait <address>` in the background.
+for a genuine user answer. For a non-reporting session or a specific turn whose result you need, use
+[lifecycle checks](herdr/reference.md#task-lifecycle-checks).
 
 ## What you are not told
 
-Check tagged sessions for blocks, errors, exits, crashes, silent stops, hung `working` or missing status.
-Untagged terminals are the user's.
+Check recorded sessions with compact metadata first. Use [lifecycle checks](herdr/reference.md#task-lifecycle-checks)
+for blocks, errors, exits, lost sessions and stops without a report. Untagged terminals are the user's.
 
 ## Read a session
 
-`hc read <address> --lines 0` reads the screen; `--lines 20` for a background check, `--lines 200` for history. Skip
+`hc read <address> --lines 0` reads the screen for a specific prompt, dialog or missing result. Add history only
+when needed (`--lines 20` for recent output, `--lines 200` for older evidence). Skip
 `terminal.show` for background checks
 ([`terminal.show` gotcha](herdr/gotchas.md#terminalshow-can-switch-the-users-active-view)). Working, blocked and error
 states return only the screen marked incomplete.
@@ -203,7 +237,7 @@ absence in `hc ls --all`. Leave the shared core and window running; use `herdr-a
 Herdr alerts on a peer's block, error or off-screen turn end (your own question or turn end is the alert).
 A child gets no toast even with its own tab ([timing](herdr/reference.md#window-attention-and-navigation-herdr-app)).
 `--no-notify` also suppresses [parent notes](herdr/reference.md#notes-and-delivery-settings). Exits, crashes and
-statusless prompts are silent *(read, not run)*. Check listing/screen and tell the user when input is needed.
+statusless prompts are silent *(read, not run)*. Use § What you are not told and tell the user when input is needed.
 
 ## After a reboot
 
