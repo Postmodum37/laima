@@ -79,11 +79,12 @@ nothing else. A project's files, the harnesses' global settings and the core are
     word, which steps get a review before approval and which must be independent. With one provider an independent
     review is a fresh session there; with several, the user may choose another provider to review an author's work.
     Write each value the user did not confirm as `(inferred, not confirmed)`; an inferred costly route grants no
-    consent. Project questions stay with step 10. Then the task folders' location (create the folder); tools a brief
-    can rely on. Suggest a task-folder path outside the Laima folder and any project repo (e.g.
-    `~/.local/state/laima/tasks/`): under `local/` puts `project: none` workers (which start in their task folder)
-    under this folder's `AGENTS.md`, while inside a repo risks `git clean` and does not fit multi-repo or no-project
-    tasks.
+    consent. Project questions stay with step 10. Then the task folders' location (create the folder) and whether a
+    multiplexer workspace is registered over it (its selector, or `none`); tools a brief can rely on. Suggest a
+    task-folder path outside the Laima folder and any project repo (e.g.
+    `~/.local/state/laima/tasks/`): under `local/` puts `project: none` workers (which start in their task folder
+    or a workspace registered over it) under this folder's `AGENTS.md`, while inside a repo risks `git clean` and
+    does not fit multi-repo or no-project tasks.
     A multiplexer or harness without an adapter is listed as found and unusable until one is written (`authoring`). When
     more than one multiplexer found has an adapter, recommend the one this session runs in. When cmux and agy are both
     found, ask the user once whether cmux may keep the hooks its `agy` wrapper adds to their agy configuration (cmux

@@ -10,21 +10,24 @@ delegated steps and recipient (root session entry); leave record and log updates
 
 ## Steps
 
-1. **Read the ground:** check the active step in `workflows/<workflow>.md` against the record's Done when,
-   Decisions and applicable grant. Where the workflow allows a Lead, default by work shape: keep focused integrated
-   fixes, single-track steps and purely serialized single-operator releases on a single worker; pick a Lead for broad
-   multi-item sweeps, genuinely separate slices or multi-stage synthesis, including mixed releases whose independent
-   read-only checks separate from production actions and approvals kept with the sole authorized actor. Read
+1. **Read the ground:** check the active step in `workflows/<workflow>.md` against the record's Done when, Decisions and
+   applicable grant. Where the workflow allows a Lead, this is where Lead or solo is decided: keep bounded one-step
+   integrated fixes, single-track steps and purely serialized single-operator releases on a single worker; start a Lead
+   when the task has `>=2` genuinely independent slices or waves, would cost you `>=4` wakeups across its plan, build,
+   review and verify loops, or whenever you are about to launch `>=2` parallel workers for it yourself (hand them to one
+   Lead). A mixed release's independent read-only checks count as a slice; production actions and approvals stay with
+   the sole authorized actor. Record `Lead` or `solo` and the reason in the record's Decisions before launch. Read
    `roles/<role>.md` (user files under `local/Laima/`); for a Lead use
    [Lead briefs](reference.md#lead-briefs-and-their-children). Check `local/Laima/projects/registry.md` and the note
-   (`project: none` starts in its task folder), project and ancestor instructions, globals (adapter § Instruction
-   files it loads), `local/Laima/user.md` § Their rules, `local/Laima/setup.md` § Tools found and § Which harness,
-   model and effort below. Done when the folder exists and you know the route, reason, workspace, skills, commands and
-   gates for edits, tests, review, commits, PRs and issues. For a builder or Build Lead, settle Build step 3's review
-   route and delivery authority (including any merge grant) before launch.
+   (`project: none`: step 2), project and ancestor instructions, globals (adapter § Instruction files it loads),
+   `local/Laima/user.md` § Their rules, `local/Laima/setup.md` § Tools found and § Which harness, model and effort
+   below. Done when the folder exists and you know the route, reason, workspace, skills, commands and gates for edits,
+   tests, review, commits, PRs and issues. For a builder or Build Lead, settle Build step 3's review route and delivery
+   authority (including any merge grant) before launch.
 2. **Prepare the workspace.**
    - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports/
-     messages and plans only.
+     messages and plans only. `project: none` starts on the adapter's supervised route in the workspace § Workspaces
+     registers over the task folders, its brief naming the task folder; with none registered, in the task folder.
    - **Builder or Build Lead:** follow project instructions, user rules and project note § Workspaces (in place,
      branch or worktree, concurrency). The worker sets it up and reports it unless the note puts that
      on you. One task changes a folder at a time; when no rule gives separate places or none is free, see
@@ -37,7 +40,8 @@ delegated steps and recipient (root session entry); leave record and log updates
    detached reviewer copy has its path and pin in the record.
 3. **Write the brief** to `<task folder>/brief-<role>.md` (§ The brief); number repeats including
    replacement/resume. Stem after `brief-` names message files (item 8). Done when § The brief checks hold and
-   `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII (Rex `❯`/`›` expected).
+   `.agents/skills/wrap-up/scripts/check-vault --brief <brief-file>` exits 0 (non-ASCII other than Rex `❯`/`›`, the
+   report contract and, for `brief-lead*`, the child envelope); clear its warnings or know why each stands.
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch
    with a brief plus step 1 launch flags for this harness (e.g. a second folder, on resume too), placed where
    that adapter says (after the binary if unspecified). Use configured access unless overridden or restricted.
@@ -46,7 +50,8 @@ delegated steps and recipient (root session entry); leave record and log updates
    trust-prompt/typed-only first command: [`reference.md`](reference.md#deferred-brief-and-typed-first-launches).
    Done when the session is started under its task name/tag where intended; step 6 verifies placement/flags.
 5. **Record it** on return: Timeline line with role, address, harness, model, effort, mode, flags, folder, report
-   recipient (Codex queue: its UUID), report/message paths. Set `worktree` once a task-only place exists and `branch`
+   recipient (Codex queue: its UUID), report/message paths, a terminal-tab start's fallback reason and a Lead's live
+   headroom reading (or its exemption). Set `worktree` once a task-only place exists and `branch`
    when applicable; log `launched` with model, effort and why that row. Add session id (adapter § Session id) to
    `sessions` and Timeline once known (`id pending` until step 6 if minted at first turn), then run
    `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before advancing. Done when
@@ -108,10 +113,11 @@ The worker loads project/global rules and nothing of Laima's; the brief adds the
    wrong. For a conversational session, see
    [`reference.md`](reference.md#brief-writing-craft-and-verification-details).
 3. **Ground:** working directory, VCS branch, starting commit; how changes are made/shipped if project docs omit it;
-   known facts marked *checked* (ran/printed for this brief) or *lead* (unverified report). Where layer choice
-   matters, point to entry point/precedent and what to trace; leave unchecked answers open. Where a schedule time,
-   live precondition or status/exit-code rule is in play, ground the host timezone (`date` on that host), live
-   precondition state, and every named status/exit state.
+   known facts marked *checked* (ran/printed for this brief) or *lead* (unverified report). A mechanism, flag or cap set
+   as a requirement is *checked* against the file or help; else brief the outcome and mark the mechanism *lead*. Where
+   layer choice matters, point to entry point/precedent and what to trace; leave unchecked answers open. Where a
+   schedule time, live precondition or status/exit-code rule is in play, ground the host timezone (`date` on that host),
+   live precondition state, and every named status/exit state.
 4. **Authority:** what the role may change. Quote any applicable recorded decision, rule or standing grant with
    source (actor, action, effect, target/stage); conditions, carry-over and outward proposals per
    [`reference.md`](reference.md#brief-writing-craft-and-verification-details). Unsettled caller-contract policy
@@ -161,7 +167,7 @@ your full report; don't repeat the send unless confirmed not sent or the adapter
 End your turn. <Single worker: "Start no other agent sessions; the subagents of your own harness, such as a
 review skill's, are not sessions." Lead: replace with `roles/lead.md` § In the brief's optional bounded child
 envelope (or the named constraint withholding children — no boilerplate solo ban), with the lead as report
-recipient and release duty.>
+recipient and release duty; no preferred child count, and child launches by pointer to the adapter.>
 ```
 
 ## Resume a closed session
@@ -174,4 +180,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-16, Codex 0.178.0 and OMP 19.7.0 on Herdr (hc 0.1.23, blind before/after brief-writing replay); 2026-12-15, Codex 0.177.4, OMP 19.6.1 child handoff recovery. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-16, Claude Code 2.1.349 and OMP 19.7.0 on Orca 1.4.311 (folder-workspace start, held `ask`, `check-vault --brief`); Codex 0.178.0 on Herdr hc 0.1.23. Not yet run: unrun cases in cases.md.

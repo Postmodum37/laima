@@ -31,7 +31,7 @@ For `SKILL.md` step 4:
 - Name it `<subject>-<name word>` (task id without date + role's name word; second session adds harness when
   different, e.g. `-review-codex`, else `-2`; live collisions add `-2` or next free number; drop trailing
   `<subject>` words to fit adapter limits/prefixes; no date, stays as set, since the tag carries the task id).
-- Tag with task id and start in the place for the change or project folder (task folder for `project: none`;
+- Tag with task id and start in the place for the change or project folder (`project: none` per step 2;
   primary folder with others listed in the brief for multi-repo).
 
 ## Verifying placement and receipt at startup
@@ -130,6 +130,13 @@ inspection for changes, Build's review decision for the integrated head (not a s
 and, for alternate-environment tests, subshell/single-command HOME, state and routing overrides with recipient
 verification in the original environment.
 
+State the envelope and its pools and leave staging, from `0 children spawned` up to the cap, to the Lead: no preferred
+child count, no `0 children ... preferred` nudge, no pre-decided waves. A narrower envelope than the standing grant
+names its constraint. Point child launches to the multiplexer adapter's section for Lead children (Orca:
+`orca/reference.md` § Lead-launched children) instead of pasting launch scripts; a child that needs a terminal tab is
+that adapter's fallback, with its reason. `check-vault --brief` flags the solo ban, pasted terminal child launches, a
+missing envelope part and preferred-staging wording.
+
 Pre-check § Which harness, model and effort on `lead` and every quoted child pool, because the Lead does not read
 `local/` by default; quote only eligible pools and never substitute an ineligible one. A missing `lead` row leaves no
 eligible candidate: hold and ask ([When a row does not hold](#when-a-row-does-not-hold)), do not substitute `builder`.
@@ -193,9 +200,11 @@ record the new UUID, deliver it to the worker as in step 7, and reconcile prior 
   later number. Record the gap as `missing` and note when a closed block makes the screen unavailable.
 - For a brief issued before numbering, reconcile its legacy message and full report against recorded actions; do not
   treat a later copy as new. Do not mix numbering schemes within an outstanding brief.
-- Check each receipt against the brief, full report and live evidence as in step 7. After acting, record its file
-  name and the action on the Timeline. For a question, record it as pending, log its receipt, then ask the user.
-  Skip recorded receipts. If evidence shows the action already happened, record it without repeating it.
+- Check each receipt against the brief, full report and live evidence as in step 7. After acting, record its file name
+  and the action on the Timeline. For a question, record it as pending, log its receipt, then ask the user. A question
+  that came through the adapter's native `ask` gets the adapter's hold first (Orca: § Message a session), or the worker
+  may be told to decide alone when your turn ends. Skip recorded receipts. If evidence shows the action already
+  happened, record it without repeating it.
 - Record an unverifiable receipt as `rejected` with the reason after checking the full report and screen (or noting
   the screen is unavailable). Missing and rejected numbers both advance the receipt count.
 - Check that a worker in a sandbox or on another host can write the task folder before using this route.
@@ -236,9 +245,11 @@ Extended rules and illustrations for `SKILL.md` § The brief:
   mentioned in a draft is not a requirement to keep a cache. Keep each constraint scoped to the operation it governs:
   a display rule need not change stored data, and a lookup budget is not a deadline for the whole request.
 - **Exact character-level verification (item 3):** `*checked*` means you ran or printed it while writing the brief and
-  copied from that output, because the worker builds on the brief as true. Print exact file contents with a tool that
-  shows every character unambiguously, such as Python's `repr()` (`od -c` and rendered Markdown make runs of spaces
-  hard to count), and state what code returns from running it rather than reading it.
+  copied from that output, because the worker builds on the brief as true. This covers mechanisms: a brief that
+  prescribes a cap, flag or file shape as settled without reading the file can send the worker after a false premise (a
+  cap the file already enforces another way); state the outcome and mark the mechanism *lead* until checked. Print exact
+  file contents with a tool that shows every character unambiguously, such as Python's `repr()` (`od -c` and rendered
+  Markdown make runs of spaces hard to count), and state what code returns from running it rather than reading it.
 - **Multi-step authority and standing grants (item 4):** when a task spans resumes or updated instructions, carry
   each applicable grant's conditions, exceptions and report-back rules forward and check for newer decisions
   before releasing a held step. Any outward proposal beyond a standing grant goes privately to the coordinator via
