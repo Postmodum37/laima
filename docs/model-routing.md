@@ -14,26 +14,30 @@ Volatile model specs, prices and benchmark checks live separately in the
 [billing and data terms](model-routing-2026-12.md#billing) or
 [corrections](model-routing-2026-12.md#corrections).
 
-## Decision path
+## What to check before selecting a route
 
-Walk these four steps in order before committing a route or editing `local/Laima/setup.md`:
+[Which harness, model and effort](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort) owns the ordered
+launch gate sequence (eligibility and budget, then ranking and fallback) and
+[startup readback](../.agents/skills/launch/reference.md#verifying-placement-and-receipt-at-startup) is the final
+post-launch check. Before committing a route or editing `local/Laima/setup.md`, check these routing factors:
 
-1. **Eligibility and boundaries.** Separate models configured in an installed harness under an authorized account from
-   API-only, third-party or unverified endpoints. Check that the route supports required modalities (text, image, PDF,
-   audio, video), context length and tools. Check the actual host's region, retention and training terms for the data
-   and billing tier. Keep billing and data boundaries explicit: do not cross silently from a subscription pool onto a
-   paid API key, from a paid no-training tier onto a free or contributor training-eligible tier, or onto a third-party
-   host with unverified retention or region terms.
-2. **Role shape, effort and independence.** Start from the role's **Suited to** section and the table below. Optimize
-   for completed, accepted work through verification and retries, not headline list price, streaming speed or composite
-   ratios. Pick an observable `Raise when` condition rather than escalating to `max` by habit. For reviews, verify
-   independence against all actual authors including children; another harness or account on the same model family is
-   still the same family.
-3. **Cross-harness effort translation.** Translate the chosen effort to the target harness's flag below without assuming
-   label equivalence across providers, then confirm the active model and effort at
-   [startup readback](../.agents/skills/launch/reference.md#verifying-placement-and-receipt-at-startup).
-4. **Capacity, exemptions and fallback.** Check live headroom before paid-pool, `xhigh`/`max` or pool-switching
-   launches, and walk the configured fallback order or hold and ask when no route qualifies (§ Capacity and fallback).
+- **Eligibility, boundaries and effective effort.** Separate models configured in an installed harness under an
+  authorized account from API-only, third-party or unverified endpoints. Check that the route supports required
+  modalities (text, image, PDF, audio, video), context length and tools. Check the actual host's region, retention and
+  training terms for the data and billing tier. Keep billing and data boundaries explicit: do not cross silently from a
+  subscription pool onto a paid API key, from a paid no-training tier onto a free or contributor training-eligible
+  tier, or onto a third-party host with unverified retention or region terms. When an effort is explicitly requested,
+  verify before selection that the exact harness, host and model deliver it effectively — not merely an accepted flag,
+  lower-bucket alias or echoed label.
+- **Role shape, effort and independence.** Start from the role's **Suited to** section and the table below. Optimize
+  for completed, accepted work through verification and retries, not headline list price, streaming speed or composite
+  ratios. Pick an observable `Raise when` condition rather than escalating to `max` by habit. For reviews, verify
+  independence against all actual authors including children; another harness or account on the same model family is
+  still the same family.
+- **Capacity, exemptions and fallback.** Check live headroom before paid-pool, `xhigh`/`max` or pool-switching
+  launches, and walk the configured fallback order or hold and ask when no route qualifies (§ Capacity and fallback).
+- **Cross-harness effort translation.** Translate the selected effort to the target harness's flag (§ Harness effort
+  translation) without assuming cross-provider label equivalence.
 
 ## What usual and raised choices optimize
 
@@ -60,8 +64,10 @@ cross-provider scale. Three differences break 1:1 translation:
   [December 2026 model catalog](model-routing-2026-12.md#model-catalog)).
 - **Omitted defaults differ:** omitting effort can run a model at `medium`, `high` or `max`, or inherit saved harness
   state. Pass the effort explicitly on every worker launch.
-- **Downgrade cliffs differ:** stepping one level down saves cost on every provider, while capability drops gently on
-  some families and steeply on others ([comparison](model-routing-2026-12.md#comparison)).
+- **Downgrade effects vary:** lowering effective effort can reduce cost, while capability drops gently on some families
+  and steeply on others ([comparison](model-routing-2026-12.md#comparison)). Stepping across labels that alias the same
+  internal bucket (such as `xhigh` to `high` on `deepseek-flash`) changes neither effective effort nor cost; compare
+  measured total cost through verification and retries rather than assuming savings from the flag name.
 
 Each harness adapter owns full launch mechanics; use this lookup to translate flags and find live per-model caps:
 
@@ -73,10 +79,19 @@ Each harness adapter owns full launch mechanics; use this lookup to translate fl
 | [OMP](../adapters/harnesses/omp.md#launch-with-a-brief) | `--thinking <level>` (Orca: `--effort`) | `omp --help` (`off`, `minimal`–`persistent`, `auto`); `omp models` | `off` depends on `compat.reasoningDisableMode`; helper `modelRoles` stay separate unless pinned. |
 | [FreeHand](../adapters/harnesses/freehand.md#launch-with-a-brief) | `--effort <level>` | `freehand --help`; `freehand check` | Rejects unsupported efforts with exit 2; transforms supported levels per provider and host. |
 
-When applying a tier or fallback to a model with a lower ceiling, cap at that model's max
-([launch item 3](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort)). When the user explicitly requests
-an effort the model does not support, hold the conflicting step and ask rather than capping silently
-([When a row does not hold](../.agents/skills/launch/reference.md#when-a-row-does-not-hold)).
+Distinguish tier-derived caps from explicit user requests before selecting a route:
+
+- **Tier-derived or fallback effort:** when applying a setup row's tier or fallback to an otherwise eligible model with
+  a lower ceiling, cap at that model's max
+  ([launch item 3](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort)).
+- **Explicitly requested effort:** verify before selection that the exact harness, host and model deliver that
+  effective effort — not merely a CLI or API flag that accepts an alias (for example `deepseek-flash` mapping `xhigh`
+  to `high`), silently clamps, or echoes the requested label. If effective support is absent, mapped lower or
+  unverified on that exact route, hold the conflicting step and ask rather than committing or capping silently
+  ([launch item 1](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort);
+  [When a row does not hold](../.agents/skills/launch/reference.md#when-a-row-does-not-hold)). Keep
+  [startup readback](../.agents/skills/launch/reference.md#verifying-placement-and-receipt-at-startup) as the final
+  post-launch check, never a substitute for pre-selection eligibility.
 
 ## Capacity and fallback
 

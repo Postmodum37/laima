@@ -31,7 +31,7 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
   suffix (e.g. `--model gemini-4-neon --effort xhigh`; mixing a suffixed id with `--effort` is unverified). Valid
   CLI `--effort` values are `none`, `low`, `medium`, `high`, `xhigh` and `max` (`agy --help` *(read, not run)*),
   subject to what `agy models` supports for that model: cap to the model's max when applying a tier or fallback, and
-  hold an unsupported explicit user pick
+  hold an explicit user pick whose effective effort is unsupported, mapped lower or unverified
   ([When a row does not hold](../../.agents/skills/launch/reference.md#when-a-row-does-not-hold)). Without `--model`,
   `agy` uses `settings.json`'s default.
 - Pass the brief's absolute path; `@file` is not expanded *(read, not run)*.

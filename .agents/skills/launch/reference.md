@@ -38,8 +38,9 @@ For `SKILL.md` step 4:
 
 For `SKILL.md` step 6:
 
-- Check effective mode, model and effort at launch, on resume and after mode switches using the adapter's
-  available readback. Correct mismatches before dependent work; identify settings you could not verify.
+- As the final post-launch check (never a substitute for pre-selection eligibility), check effective mode, model
+  and effort at launch, on resume and after mode switches using the adapter's available readback. Correct
+  mismatches before dependent work; identify settings you could not verify.
 - Compare the worker's live startup directory with the checkout or other location selected for this task.
   Receiving the brief does not prove correct placement. If the directories differ, don't count project context
   as loaded. Verify placement and required flags (live argv or effective behavior), and look for the new brief
@@ -215,7 +216,8 @@ For `SKILL.md` step 2:
 ## When a row does not hold
 
 A conditional step row that does not apply gives way to the plain role row. Skip an ineligible preference;
-a preference is not a requirement. Hold just the conflicting step when a user pick or project requirement
+a preference is not a requirement. Hold just the conflicting step when a user pick (including an explicit
+effort that is unsupported, mapped lower by an alias, or unverified on the exact route) or project requirement
 cannot be honored, or no route qualifies. Ask for the specific exception or wait for the constraint to clear.
 Recheck at expiry: a price change grants neither budget nor permission.
 

@@ -74,8 +74,13 @@ Near misses, with what handles each:
   sign-in.
 - Live bounded restart with a held repair owner; a worker without counters on non-code work; two flat
   checkpoints escalating instead of a third attempt, versus a newly passing test or verified work item.
-- § Which harness, model and effort item 3 handling an effort-only user pick (applied when supported; held and asked
-  when unsupported on the tier's model) and item 4 consulting `docs/model-routing.md` when comparing providers or
-  modalities, translating effort levels across harnesses or checking a better-value route or fallback.
+- § Which harness, model and effort items 1 and 3 explicit-effort discriminating cases: an explicit `xhigh` pick
+  tested against (a) a route whose CLI rejects `xhigh` above `high`, (b) a route that accepts the `xhigh` flag or
+  echoes the label while mapping it onto effective `high` (such as `deepseek-flash`), (c) a route whose effective
+  `xhigh` support is unverified, and (d) an eligible route that delivers true effective `xhigh` — (a), (b) and (c)
+  all hold before selection/commitment and ask, while only (d) commits; contrast with a tier-derived effort above
+  `high` capping to `high` on an otherwise eligible route. Also item 4 consulting `docs/model-routing.md` when
+  comparing providers or modalities, translating effort levels across harnesses or checking a better-value route or
+  fallback.
 - Live fallback after a provider refusal (routing replay passed): the exempt route skips the manual spend check.
   A fallback to a different paid route still requires its own live check.

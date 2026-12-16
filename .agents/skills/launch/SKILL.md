@@ -68,18 +68,21 @@ delegated steps and recipient (root session entry); leave record and log updates
 
 1. **Eligibility first:** take the matching step row, else the role row. Check every candidate (children and
    fallbacks too) against `AGENTS.md` § Authority, project rules, `roles/<role>.md` § Suited to, independence from
-   actual authors, provider limits and item 2's budget. Apply setup § Roles' `Costliest models / efforts` guard.
-   Costly routes need user consent for this use. Honor matching grants and user-confirmed cells within that guard;
-   inference, listing, rank, effort or headroom alone grants none. For conflicts or no route:
-   [When a row does not hold](reference.md#when-a-row-does-not-hold).
+   actual authors, provider limits and item 2's budget. For an explicitly requested effort, verify before selection
+   that the exact harness, host and model deliver it as an effective effort — not just an accepted flag, lower-bucket
+   alias or echoed label; hold and ask if unsupported, mapped lower or unverified. Apply setup § Roles'
+   `Costliest models / efforts` guard. Costly routes need user consent for this use. Honor matching grants and
+   user-confirmed cells within that guard; inference, listing, rank, effort or headroom alone grants none. For
+   conflicts or no route: [When a row does not hold](reference.md#when-a-row-does-not-hold).
 2. **Budget:** before paid-pool or `xhigh`/`max` launches check live headroom (native usage, else harness
    § Remaining usage), including before switching pools. Skip the manual spend check only for a route the
    user explicitly exempts in setup § Roles. The exemption does not authorize another route or override a provider
    limit. Never commit scarce capacity on missing or stale data.
 3. **Rank eligible routes:** user's pick, unexpired `Today's rule`, project pin, raised cell if applicable and
-   filled, usual cell. Prefer free capacity within a choice. A model alone takes tier effort capped at its max;
-   a harness alone takes its one eligible route for the tier; an effort alone applies to the tier's eligible route
-   when supported (hold and ask if unsupported). If several fit, ask for the full choice. For a short pool use
+   filled, usual cell. Prefer free capacity within a choice. A model alone takes the tier-derived effort capped at
+   its max; a harness alone takes its one eligible route for the tier; an effort alone applies to the tier's route
+   only when item 1 verifies effective support on that exact route (else hold and ask — never cap an explicit pick
+   like a tier-derived effort). If several fit, ask for the full choice. For a short pool use
    [fallback](reference.md#fallback-when-a-pool-runs-short).
 4. **Visibility:** give row and reason at plan approval and in `launched`; recommend better value when warranted.
    When comparing providers or modalities, translating effort levels across harnesses, or checking whether a
