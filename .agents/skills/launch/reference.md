@@ -120,23 +120,27 @@ errors in the report. An adapter's user alert can call for attention; neither al
 
 ## Lead briefs and their children
 
-A Lead may do the work itself. Alongside `roles/lead.md`, read the role it fills and any permitted child roles.
-Write their applicable safeguards and proof into the brief (item 6), for direct work and for the Lead to pass on:
-the planner's Locked/Proposed split, builder's stop on a contradicting test and run as a user with evidence,
-investigator's alternative check, researcher's dated sources and untrusted-content rule or reviewer's exact
-pin, facts-only checks and test reading. A role path alone reaches no worker.
-Pass this to children testing alternate environments: scope temporary HOME, state and routing overrides to
-one command or a subshell. Exports can persist across tool calls and redirect delivery. Verify the recipient
-in the original environment before sending.
-For child work include [Checkpoint restart](#checkpoint-restart) and Build step 2's inspection for changes.
-Use Build's review decision for the integrated change, not a second review just for filling the builder role.
+Give a Lead an optional bounded child envelope by default (`roles/lead.md` § In the brief), replacing item 8's
+single-worker ban so the Lead decides whether remaining independent work earns a child or elects solo (`0 children
+spawned`) without duplicating work or meeting a quota. Withhold or narrow children only for a concrete constraint:
+an explicit user solo limit, a single-operator/serialized/credential/approval/external-action boundary, or when
+§ Which harness, model and effort leaves only a restricted subset or no eligible child pool. Name that constraint
+(or use a single worker when no Lead coordination is needed); do not add a boilerplate solo ban or substitute an
+ineligible pool.
 
-Before writing it, run § Which harness, model and effort on the `lead`
-row and on every child pool the brief will quote, since the lead does not read `local/` by default and checks none of
-them itself. Children report to the lead by the recipient route for the lead's surface (item 8, filled for the lead as
-recipient); the lead collects their numbered messages as step 7 does, verifies each against facts, and records
-them in its own report — the task record stays Laima's to write. A missing setup row for `lead` leaves no eligible
-candidate: hold and ask ([When a row does not hold](#when-a-row-does-not-hold)), do not substitute the builder row.
+Alongside `roles/lead.md`, read the filled and permitted child roles and write their safeguards and proof into the
+brief (item 6), since role paths reach no worker: planner's Locked/Proposed split, builder's stop on contradicting
+tests and user-path run, investigator's alternative check, researcher's dated sources and untrusted-content rule,
+reviewer's exact pin, facts-only checks and test reading. Include [Checkpoint restart](#checkpoint-restart), Build
+step 2's inspection for changes, Build's review decision for the integrated head (not a second review just for
+filling builder) and, for alternate-environment tests, subshell/single-command HOME, state and routing overrides
+with recipient verification in the original environment.
+
+Pre-check § Which harness, model and effort on `lead` and every quoted child pool, because the Lead does not read
+`local/` by default. A missing `lead` row leaves no eligible candidate: hold and ask
+([When a row does not hold](#when-a-row-does-not-hold)), do not substitute `builder`. Children report to the Lead
+by the Lead's surface route (item 8, Lead as recipient); the Lead collects numbered messages as step 7 does,
+verifies facts and records them in its report — the task record stays Laima's.
 
 ## Publish a handoff
 

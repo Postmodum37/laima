@@ -40,9 +40,11 @@ Near misses, with what handles each:
 - Worker wait for Laima's dialog in a real brief.
 - Exclusive Herdr terminal prompt fallback and cmux hook send block.
 - Report block's subagents line.
-- A lead brief carrying a bounded child envelope (concurrency cap, child or wave budget check-in, pre-checked
-  quoted pools, fix-pass cap, optional named children) with the lead as report recipient and release duty; a
-  missing `lead` setup row held and asked, not substituted with `builder`.
+- Live end-to-end execution of a Lead brief carrying an optional bounded child envelope (concurrency cap, child or
+  wave budget check-in, pre-checked quoted pools, fix-pass cap, optional named children, solo election without quota
+  or duplicate work) with the lead as report recipient and release duty, and a missing `lead` setup row held and
+  asked rather than substituted with `builder` (static before/after brief-writing replay run across broad sweep,
+  focused fix, separate slices, single-operator release, restricted pool and solo election).
 - Numbered second brief.
 - Distinct handoff references in repeated cmux sends.
 - Untrusted-folder `agy` launch without brief.

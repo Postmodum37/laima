@@ -11,13 +11,16 @@ delegated steps and recipient (root session entry); leave record and log updates
 ## Steps
 
 1. **Read the ground:** check the active step in `workflows/<workflow>.md` against the record's Done when,
-   Decisions and applicable grant. Read `roles/<role>.md` (user files under `local/Laima/`); for a Lead use
-   [Lead briefs](reference.md#lead-briefs-and-their-children). Check `local/Laima/projects/registry.md` and the note
-   (`project: none` starts in its task folder), project and ancestor instructions, globals (adapter § Instruction
-   files it loads), `local/Laima/user.md` § Their rules, `local/Laima/setup.md` § Tools found and § Which harness,
-   model and effort below. Done when the folder exists and you know the route, reason, workspace, skills,
-   commands and gates for edits, tests, review, commits, PRs and issues. For a builder or Build Lead, settle
-   Build step 3's review route and delivery authority (including any merge grant) before launch.
+   Decisions and applicable grant. Where the workflow allows a Lead, pick single worker vs Lead by work shape: keep
+   focused integrated fixes, single-track steps and single-operator releases on a single worker; pick a Lead for
+   broad multi-item sweeps, genuinely separate slices or multi-stage synthesis. Read `roles/<role>.md` (user files
+   under `local/Laima/`); for a Lead use [Lead briefs](reference.md#lead-briefs-and-their-children). Check
+   `local/Laima/projects/registry.md` and the note (`project: none` starts in its task folder), project and ancestor
+   instructions, globals (adapter § Instruction files it loads), `local/Laima/user.md` § Their rules,
+   `local/Laima/setup.md` § Tools found and § Which harness, model and effort below. Done when the folder exists and
+   you know the route, reason, workspace, skills, commands and gates for edits, tests, review, commits, PRs and issues.
+   For a builder or Build Lead, settle Build step 3's review route and delivery authority (including any merge grant)
+   before launch.
 2. **Prepare the workspace.**
    - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports/
      messages and plans only.
@@ -154,9 +157,10 @@ The message:
     Needs: <the decision or input you need, or "nothing">
 Send or publish one complete message per handoff and no progress updates. On uncertainty record the error in
 your full report; don't repeat the send unless confirmed not sent or the adapter provides an idempotent retry.
-End your turn. Start no other agent sessions (a `roles/lead.md` brief carries its child authorization bounds
-instead, with the lead as their report recipient and release duty); the subagents of your own harness,
-such as a review skill's, are not sessions.
+End your turn. <Single worker: "Start no other agent sessions; the subagents of your own harness, such as a
+review skill's, are not sessions." Lead: replace with the optional bounded child envelope from `roles/lead.md`
+and `reference.md#lead-briefs-and-their-children` (or the concrete user, single-operator or pool constraint
+withholding children — no boilerplate solo ban), with the lead as report recipient and release duty.>
 ```
 
 ## Resume a closed session
@@ -169,4 +173,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-15, Codex 0.177.4 on Herdr (hc 0.1.23), OMP 19.6.1 child handoff recovery and isolated HOME replay. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-16, Codex 0.178.0 and OMP 19.7.0 on Herdr (hc 0.1.23, blind before/after brief-writing replay); 2026-12-15, Codex 0.177.4, OMP 19.6.1 child handoff recovery. Not yet run: unrun cases in cases.md.
