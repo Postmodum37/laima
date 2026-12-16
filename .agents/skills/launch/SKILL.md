@@ -11,12 +11,12 @@ delegated steps and recipient (root session entry); leave record and log updates
 ## Steps
 
 1. **Read the ground:** check the active step in `workflows/<workflow>.md` against the record's Done when, Decisions and
-   applicable grant. Where the workflow allows a Lead, this is where Lead or solo is decided: keep bounded one-step
-   integrated fixes, single-track steps and purely serialized single-operator releases on a single worker; start a Lead
-   when the task has `>=2` genuinely independent slices or waves, would cost you `>=4` wakeups across its plan, build,
-   review and verify loops, or whenever you are about to launch `>=2` parallel workers for it yourself (hand them to one
-   Lead). A mixed release's independent read-only checks count as a slice; production actions and approvals stay with
-   the sole authorized actor. Record `Lead` or `solo` and the reason in the record's Decisions before launch. Read
+   applicable grant. Where the workflow allows a Lead, this is where Lead or solo is decided: a direct role for
+   single-track work one session carries to a verified result (a bounded fix, one investigation, a serialized
+   single-operator release); a phase Lead when the step needs integration of several pieces, fan-out (including
+   whenever you are about to launch two or more parallel workers for it yourself) or co-design across sessions. A mixed
+   release's independent read-only checks count as a piece; production actions and approvals stay with the sole
+   authorized actor. Record `Lead` or `solo` and the reason in the record's Decisions before launch. Read
    `roles/<role>.md` (user files under `local/Laima/`); for a Lead use
    [Lead briefs](reference.md#lead-briefs-and-their-children). Check `local/Laima/projects/registry.md` and the note
    (`project: none`: step 2), project and ancestor instructions, globals (adapter § Instruction files it loads),
@@ -101,23 +101,34 @@ delegated steps and recipient (root session entry); leave record and log updates
 The worker loads project/global rules and nothing of Laima's; the brief adds the task and what it cannot load, once
 (extended examples: [`reference.md`](reference.md#brief-writing-craft-and-verification-details)).
 
-1. **Header:** task id, role, one-line outcome wanted, and why.
-2. **The ask:** user's words where short, work items first, each with its done condition. For code changes, lead with
-   the caller that needs the change, the module that owns the invariant and the closest working precedent, plus what
-   the caller still relies on. Separate settled requirements from suggestions, scope each constraint to its
-   operation, brief rework against the target branch's latest goal, and keep unverified guesses out of settled
-   shapes. Say what is out of scope: the worker reports what it finds outside its work items rather than changing
-   it, and you decide whether it joins the task. Do not turn unrelated discoveries into fixes, approval gates or
-   extra review rounds; report them. Still run required checks and investigate evidence the requested result is
-   wrong. For a conversational session, see
+1. **Outcome:** task id, role, the result wanted and why, and a done condition facts can show. Brief the result, not
+   your route to it: your own diagnosis, fix or expected figures go in item 3 as *lead* for the worker to test.
+2. **The ask:** user's words where short, then work items as outcomes, each with its done condition. For code changes,
+   name the caller that needs the change and what it still relies on. Only the user's words or a recorded decision
+   settle a requirement; behavior an earlier brief or code written to it chose is a suggestion the worker may change,
+   and an open choice among such behaviors that the user owns goes in item 4. Separate settled requirements from
+   suggestions, scope each constraint to its operation, brief rework against the target branch's latest goal, and keep
+   unverified guesses out of settled shapes. Say what is out of scope: the worker reports what it finds outside its work
+   items rather than changing it, and you decide whether it joins the task. Do not turn unrelated discoveries into
+   fixes, approval gates or extra review rounds; report them. Still run required checks and investigate evidence the
+   requested result is wrong. For a conversational session, see
    [`reference.md`](reference.md#brief-writing-craft-and-verification-details).
 3. **Ground:** working directory, VCS branch, starting commit; how changes are made/shipped if project docs omit it;
-   known facts marked *checked* (ran/printed for this brief) or *lead* (unverified report). A mechanism, flag or cap set
-   as a requirement is *checked* against the file or help; else brief the outcome and mark the mechanism *lead*. Where
+   known facts marked *checked* (ran/printed for this brief) or *lead* (unverified report or inference). Check what the
+   brief rests on, not the answer the worker is there to find. A mechanism, flag or cap set as a requirement is
+   *checked* against the file or help; else brief the outcome and mark the mechanism *lead*. The brief stands alone:
+   state what is decided, done and verified and what is open, so no earlier brief, transcript or report is needed to
+   know the task or its authority. Point to those as evidence by path or commit, never for a decision or grant, and
+   name the ones superseded. An answer whose question cannot be recovered (a bare "Yes") settles nothing. Where
    layer choice matters, point to entry point/precedent and what to trace; leave unchecked answers open. Where a
    schedule time, live precondition or status/exit-code rule is in play, ground the host timezone (`date` on that host),
    live precondition state, and every named status/exit state.
-4. **Authority:** what the role may change. Quote any applicable recorded decision, rule or standing grant with
+4. **Decisions and authority:** the worker decides its method, order, tools, checks and the implementation choices
+   within the outcome, tests the assumptions they rest on and reports what it chose, without asking first; never brief
+   it to ask before each step. Name each choice the record leaves to the user (visible behavior, public names, outside
+   commitments) that the work may meet, and whether the worker stops on it or works around it and reports; one that
+   blocks the start goes to the user before launch. Then the real boundaries: what the role may change. A silent
+   recipient or a tool's timeout releases none. Quote any applicable recorded decision, rule or standing grant with
    source (actor, action, effect, target/stage); conditions, carry-over and outward proposals per
    [`reference.md`](reference.md#brief-writing-craft-and-verification-details). Unsettled caller-contract policy
    to its owner. Carry only this step's stops: where to wait, who can release it, on what condition and who acts next.
@@ -164,9 +175,8 @@ The message:
 Send or publish one complete message per handoff and no progress updates. On uncertainty record the error in
 your full report; don't repeat the send unless confirmed not sent or the adapter provides an idempotent retry.
 End your turn. <Single worker: "Start no other agent sessions; the subagents of your own harness, such as a
-review skill's, are not sessions." Lead: replace with `roles/lead.md` § In the brief's optional bounded child
-envelope (or the named constraint withholding children — no boilerplate solo ban), with the lead as report
-recipient and release duty; no preferred child count, and child launches by pointer to the adapter.>
+review skill's, are not sessions." Lead: replace with the child envelope of `roles/lead.md` § In the brief, or the
+named constraint withholding children.>
 ```
 
 ## Resume a closed session
@@ -179,4 +189,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-16, Claude Code 2.1.349 and OMP 19.7.0 on Orca 1.4.311 (folder-workspace start, held `ask`, `check-vault --brief`); Codex 0.178.0 on Herdr hc 0.1.23. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-17, OMP 19.7.0 (meta/muse-ember-1.1) on Orca 1.4.311: steps 1 and 3 replayed before/after on a bounded fix, a conflicting-evidence investigation and a checkpoint replacement; Claude Code 2.1.349 (folder-workspace start, held `ask`); Codex 0.178.0 on Herdr hc 0.1.23. Not yet run: unrun cases in cases.md.

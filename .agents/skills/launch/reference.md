@@ -275,11 +275,13 @@ exit status and raw runner summary with its counts. Otherwise use the role's own
    current, both rename ends and dirty changes), not cumulative stats. If paths overlap, both sets are empty or
    the same non-code item remains open, look for a newly passing test under the same selection or a newly
    verified work item. With neither, pause and escalate with both results instead of restarting.
-3. **Start fresh** to avoid paying for the old transcript again. Recheck authority and budget, confirm the
-   old worker stopped writing and launch a fresh numbered brief (steps 1–6) with verified evidence and remaining
-   work. Record the replacement's ownership including repairs, workspace, pin and next action before releasing
-   the old worker under `finish` step 4. Before releasing a Lead, transfer each unreleased child and its report
-   route to the replacement. Keep the old Lead while any live child still reports to it. Preserve outstanding holds.
+3. **Start fresh** to avoid paying for the old transcript again. Recheck authority and budget, confirm the old worker
+   stopped writing and launch a fresh numbered brief (steps 1–6) that stands alone (§ The brief item 3): the work you
+   verified, what earlier reports only claimed or inferred (*lead*), the remaining outcome, current authority restated
+   and the earlier briefs it supersedes. Record the replacement's ownership including repairs, workspace, pin and next
+   action before releasing the old worker under `finish` step 4. Before releasing a Lead, transfer each unreleased child
+   and its report route to the replacement. Keep the old Lead while any live child still reports to it. Preserve
+   outstanding holds.
 
 ## Resume a closed session
 

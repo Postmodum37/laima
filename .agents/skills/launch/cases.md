@@ -93,3 +93,5 @@ Near misses, with what handles each:
 - Step 1's Lead-or-solo decision recorded in Decisions, on a request for parallel workers and on a bounded fix.
 - `project: none` start in a workspace registered over the task folders, on a multiplexer other than Orca.
 - A held native `ask` relayed to the user across a coordinator turn end.
+- A worker run on a replacement brief written to item 2's settled-only-by-the-user rule; step 3 replayed on the
+  capable coordinator model rather than a probe model.

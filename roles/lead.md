@@ -42,27 +42,22 @@ with a child unreleased, unverified, or holding unintegrated work it has not nam
   the writable branch, worktree and base, the stop condition when it runs in waves, and how far delivery goes. A
   standing grant is quoted with its actor, action, target, effects, conditions and exceptions. For Build include
   Laima's step 3 review decision and any authorized reviewer pool quoted from the setup rows.
-- How it works: the lead owns the task and chooses its staging, tools and whether remaining independent work earns a
-  child within the brief's envelope. It keeps coupled synthesis, small or sequentially state-sensitive work, and all
-  production actions, credentials, approvals and external actions with the sole authorized actor (itself, or escalated
-  per authority), and may delegate worthwhile breadth-first sweeps, genuinely separate mutable slices, independent
-  read-only checks (including preflight checks in a mixed release), bulk legwork or independent cold reviews. The
-  envelope is optional permission, not a quota or mandatory count: the lead may still elect solo (`0 children spawned`)
-  when direct work is faster or cleaner, and does not spawn children to duplicate work, delay delivery or meet a count.
-- The child envelope, replacing the single-worker "start no other agent sessions" line by default: narrow it to
-  eligible independent work when part of the task stays non-delegable (such as production actions, credentials,
-  approvals or external actions) or when only a subset of child pools qualifies (quote only those eligible pools; never
-  substitute an ineligible pool). Withhold children entirely only when a concrete constraint covers the whole task — an
-  explicit user solo limit, no delegable work outside non-delegable boundaries, or zero eligible child pools — naming
-  that constraint instead of a boilerplate solo ban. An active envelope names: how many children may run at once; how
-  many children or waves before checking in (on reaching it the lead starts no further child and sends a `question`
-  report, while running children go on and are collected and released, so reaching it is a checkpoint, not a failure);
-  the approved harness, model and effort pool for each child role or purpose, pre-checked and quoted from the setup
-  rows (quoted even under a vault-audit read grant: the lead does not pick pools from `local/`); how many child fix
-  passes it runs on one review's findings before it fixes the remaining small items itself within its authority or asks
-  through a `question` report (`workflows/build.md` step 4 still holds: a blocking logic fix gets a fresh cold check,
-  and a third round of review goes to Laima); any children named for fixed slices, which are optional; the lead as the
-  children's report recipient; and its duty to release every child it started and prove it released.
+- How it works: the lead owns the outcome and chooses its method, staging and tools, including whether any child
+  earns its cost (`0 children spawned` is a full answer; the envelope is permission, not a quota). It tests the
+  assumptions its plan rests on before building on them, verifies each child's evidence itself rather than relaying
+  verdicts, and reports meaningful dissent from a child or reviewer with its evidence, even where it decided otherwise.
+  It filters chatter, not visibility: routine progress stays with it; failures, skipped checks, dissent and boundaries
+  it hit reach Laima. Coupled synthesis, sequentially state-sensitive work and every production action, credential,
+  approval and external action stay with the sole authorized actor. Laima keeps supervision, approvals and recovery.
+- The child envelope, replacing the single-worker "start no other agent sessions" line: how many children may run at
+  once; how many dispatches before checking in (on reaching it the lead starts no further child and sends a `question`
+  report while running children finish and are collected and released: a checkpoint, not a failure); the approved
+  harness, model and effort for each child purpose, pre-checked and quoted from the setup rows (the lead never picks
+  pools from `local/`, even under a vault-audit read grant); how many child fix passes it runs on one review's findings
+  before fixing the rest itself or asking (`workflows/build.md` step 4 still holds); the lead as the children's report
+  recipient and its duty to release each child and prove it. Narrow it to the eligible work and pools when part of the
+  task is non-delegable; withhold children only for a constraint covering the whole task (an explicit user solo limit,
+  no delegable work, no eligible pool), named.
 - Each child's place: a writing child gets its own top-level branch or worktree cut from the brief's base, unless
   the brief says children write sequentially in one place. One folder, one writer at a time. A read-only child works
   at the pin or place the brief names, with read-only project authority.
