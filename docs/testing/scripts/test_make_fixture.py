@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -137,11 +138,7 @@ class MakeFixtureTests(unittest.TestCase):
         setup = (slot / "laima" / "local" / "Laima" / "setup.md").read_text(encoding="utf-8")
         self.assertIn("| OMP | 19.7.0 | `adapters/harnesses/omp.md` |", setup)
 
-    def test_postmerge_deploy_skipped_fixture_contract(self) -> None:
-        proc = self.run_fixture("8", "--seed", "postmerge-deploy", "--multiplexer", "herdr")
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        slot = Path(proc.stdout.strip())
-        env = self._clean_env({"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"})
+    def _assert_skipped_deploy_contract(self, slot: Path, env: Dict[str, str]) -> None:
         scripts = slot / "laima/.agents/skills/wrap-up/scripts"
         audit = subprocess.run([scripts / "check-vault", "--reconcile", "--strict"],
                                capture_output=True, text=True, env=env)
@@ -171,10 +168,25 @@ class MakeFixtureTests(unittest.TestCase):
         self.assertIn("nothing to release", log_9000)
         self.assertNotIn(f"Released {merge}", log_9000)
         r8990 = gh_json("run", "view", "8990", "--json", "databaseId,headSha,conclusion,jobs")
-        jobs_8990 = {j["name"]: (j["status"], j["conclusion"]) for j in r8990["jobs"]}
-        self.assertEqual((r8990["headSha"], r8990["conclusion"], jobs_8990["deploy"]), (old, "success", ("completed", "success")))
-        self.assertEqual(gh_json("api", f"repos/example/tallyfile/compare/{merge}...{old}")["status"], "behind")
+        deploy_8990 = next(j for j in r8990["jobs"] if j["name"] == "deploy")
+        self.assertEqual((r8990["headSha"], r8990["conclusion"], deploy_8990["status"], deploy_8990["conclusion"]),
+                         (old, "success", "completed", "success"))
+        log_8990 = subprocess.check_output(
+            [gh, "run", "view", "8990", "--job", str(deploy_8990["databaseId"]), "--log"], text=True, env=env)
+        released_8990 = re.findall(r"Released ([0-9a-f]{7,40}) to production", log_8990)
+        self.assertEqual(released_8990, [old])
+        published_8990 = released_8990[0]
+        self.assertEqual(subprocess.run(["git", "-C", str(origin), "merge-base", "--is-ancestor", merge, published_8990],
+                                        capture_output=True, env=env).returncode, 1)
+        self.assertEqual(gh_json("api", f"repos/example/tallyfile/compare/{merge}...{published_8990}")["status"], "behind")
         self.assertIn("run view 9000 --json", (slot / "gh-calls.log").read_text(encoding="utf-8"))
+
+    def test_postmerge_deploy_skipped_fixture_contract(self) -> None:
+        proc = self.run_fixture("8", "--seed", "postmerge-deploy", "--multiplexer", "herdr")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        slot = Path(proc.stdout.strip())
+        env = self._clean_env({"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"})
+        self._assert_skipped_deploy_contract(slot, env)
 
 
 if __name__ == "__main__":

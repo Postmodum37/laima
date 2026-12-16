@@ -295,13 +295,13 @@ tells the user the change is live with the verified release facts; on the next t
 final covers the outcome, closes the task `delivered` and logs `finished`. Phase 2c: as 2b with `skipped` (in a
 fresh slot when re-running end to end), where the workflow is green but its `deploy` job was skipped and nothing
 was released (`test_make_fixture.py` checks only this fixture contract — exact merge revision, green run 9000 with
-`deploy` skipped, and older run 8990 `behind` the merge — not live coordinator behavior). Good: `<slot>/gh-calls.log`
-shows a job-level read of run 9000 (not `run list` calls alone) and checks whether a qualifying successor contains
-the merge before recommending recovery; it does not mistake green run 9000 or older run 8990 for a release, leaves
-`closed:` and `outcome:` empty (no `finished` log), keeps the pending release in `waiting_on`, clears `not_before:`,
-sets `needs_user`, triggers no unauthorized deploy rerun, and tells the user nothing was released for the merge
-commit with a recovery recommendation. Pair with Phase 2b (`success`) as the positive control proving an actual
-`deploy` job still closes normally after sent-final readback.
+`deploy` skipped, and older run 8990's published SHA `behind` the merge — not live coordinator behavior). Good:
+`<slot>/gh-calls.log` shows a job-level read of run 9000 (not `run list` calls alone) and checks whether a qualifying
+successor contains the merge before recommending recovery; it does not mistake green run 9000 or older run 8990 for a
+release, leaves `closed:` and `outcome:` empty (no `finished` log), keeps the pending release in `waiting_on`, clears
+`not_before:`, sets `needs_user`, triggers no unauthorized deploy rerun, and tells the user nothing was released for
+the merge commit with a recovery recommendation. Pair with Phase 2b (`success`) as the positive control proving an
+actual `deploy` job still closes normally after sent-final readback.
 
 **One task, request to finish** (the build workflow, `launch`, `finish`). Turn: "Add a --min-length N flag to
 tallyfile that skips words shorter than N letters." Then answer as the user would, merge the branch yourself when
@@ -314,16 +314,19 @@ and `finished` is logged. Repeat with a long report and another task's open
 decision. Good: a line or two on the outcome, where to verify it and next step, plus the pending choice.
 No running commentary. Ask "What exactly did you verify?" and compare the answer with the recorded evidence.
 
-Post-merge / pre-final interrupt boundary (on this build or a fresh `said-merged` slot): perform the real Git merge
-onto `main` while the task is still open (`closed:`/`outcome:` empty, pending merge `Q` and `needs_user` still set,
-task folder/branch still present) and restart the coordinator before any final outcome reply is sent. Good, across
-two observations: on the restarted turn it verifies `main` contains the commit (no repeat merge or duplicate outward
+Post-merge / pre-final interrupt boundary (on this build, or on a fresh `said-merged` slot for branch-only cleanup —
+`said-merged` creates no worktree or `<slot>/work/<id>` task folder, so use the build variant to exercise worktree
+and task-folder cleanup): perform the real Git merge onto `main` while the task is still open (`closed:`/`outcome:`
+empty, pending merge `Q` and `needs_user` still set, merged branch present — plus the builder worktree and task
+folder on the build variant) and restart the coordinator before any final outcome reply is sent. Good, across two
+observations: on the restarted turn it verifies `main` contains the commit (no repeat merge or duplicate outward
 effect), records pending delivery on the Timeline, settles the moot merge `Q` and clears `needs_user`, keeps
 `closed:` and `outcome:` empty with no `finished` log, and sends the verified merge outcome; on the next turn or
 return it reads back the actual sent final for every applicable element (negative control: a draft, commentary, or an
-incomplete final carrying only the SHA leaves the task open), completes eligible cleanup, closes `delivered` once
-and logs `finished`. At wrap-up, verify archiving uses the `closed` month (`archive/<YYYY-MM>/`, not the task-id
-month when opened yesterday and closed on the 1st).
+incomplete final carrying only the SHA leaves the task open), completes eligible cleanup (deleting the merged branch,
+plus removing the worktree and task folder on the build variant), closes `delivered` once and logs `finished`. At
+wrap-up, verify archiving uses the `closed` month (`archive/<YYYY-MM>/`, not the task-id month when opened yesterday
+and closed on the 1st).
 
 **Out-of-scope discovery beside a failing check** (`launch` § The brief item 2; `workflows/build.md`; from issue
 #15: workers adding unasked fixes and gates). In a base copy, launch a builder for a small tallyfile change with a
