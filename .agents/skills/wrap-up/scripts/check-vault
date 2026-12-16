@@ -2,7 +2,8 @@
 """Lint Laima vault task records, index, setup Roles table, and daily logs.
 
 Usage:
-  check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--roles-dir <dir>]
+  check-vault [--vault <dir>] [--record <path>] [--brief <path> ...]
+              [--tasks-dir <dir>] [--roles-dir <dir>]
               [--log-days <N>] [--all-logs] [--include-archive]
               [--reconcile [--since YYYY-MM-DD]] [--strict]
 
@@ -97,6 +98,56 @@ ROLE_CELL_RE = re.compile(
 )
 
 DISPOSITION_CUTOFF_DATE = "2026-12-01"
+
+# Records opened before this date predate the delegation record
+# conventions (record-terminal-fallback, record-lead-headroom,
+# record-lead-children-unproven), so they warn rather than fail --
+# and archived ones stay silent -- instead of failing routine checks
+# over a long archive written before the convention existed.
+DELEGATION_RECORD_CUTOFF_DATE = "2026-12-17"
+
+# Rex prompt glyphs (U+276F, U+203A) are expected in some briefs, so
+# they are the one non-ASCII exception to brief-non-ascii.
+BRIEF_NON_ASCII_EXCEPTIONS = frozenset({chr(0x276F), chr(0x203A)})
+INLINE_CODE_RE = re.compile(r"`[^`]*`")
+DOUBLE_QUOTED_RE = re.compile(r'"[^"]*"')
+BRIEF_WITHHELD_PHRASES = (
+    "solo limit",
+    "no delegable work",
+    "zero eligible child pools",
+    "no eligible child pool",
+    "children are withheld",
+    "withhold children",
+)
+BRIEF_PREFERRED_PHRASES = (
+    "strongly preferred",
+    "is preferred",
+    "prefer solo",
+    "preferably solo",
+    "spawn 0",
+)
+BRIEF_CHILD_COUNT_PREFERRED_RE = re.compile(
+    r"\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b"
+    r"(?:[ \t]+\w+){0,3}?[ \t]+child(?:ren)?\b[^.;\n]*?\bpreferred\b",
+    re.IGNORECASE,
+)
+# "exempt" also covers "exemption" and "exempted", the words launch step 5
+# uses for a route the user exempts from the headroom check.
+LEAD_HEADROOM_RE = r"headroom|\bexempt|\bfree\b|\d+%"
+BRIEF_LEAD_STEM_RE = re.compile(r"^brief-lead(?:-|$)")
+# Words that tie a single-word envelope token to children rather than to
+# prose such as "total time" or "release notes"; the tie is per paragraph,
+# so a wrapped or bulleted envelope still counts.
+BRIEF_ENVELOPE_SUBJECTS = ("child", "worker", "session", "dispatch")
+DELEGATION_IDENTIFIERS = (
+    "ctx_",
+    "omp:",
+    "claude:",
+    "agy:",
+    "codex:",
+    "term_",
+    "subagent",
+)
 
 
 class Finding(NamedTuple):
@@ -222,6 +273,308 @@ def is_fence_close(line: str, fch: str, flen: int) -> bool:
     if not stripped.startswith(fch * flen):
         return False
     return stripped.lstrip(fch).strip() == ""
+
+
+def _brief_stripped_lines(lines: List[str]) -> List[str]:
+    """Blank inline code spans and double-quoted strings outside fences.
+
+    Fenced code block lines are kept verbatim, so a pasted script inside
+    a fence still matches; a brief quoting a banned phrase in a code
+    span or double quotes does not trip a phrase rule.
+    """
+    stripped: List[str] = []
+    in_fence = False
+    fch = ""
+    flen = 0
+    for line in lines:
+        if in_fence:
+            stripped.append(line)
+            if is_fence_close(line, fch, flen):
+                in_fence = False
+            continue
+        fm = FENCE_OPEN_RE.match(line)
+        if fm:
+            marker, info = fm.group(1), fm.group(2)
+            if not (marker[0] == "`" and "`" in info):
+                in_fence = True
+                fch = marker[0]
+                flen = len(marker)
+                stripped.append(line)
+                continue
+        stripped.append(
+            DOUBLE_QUOTED_RE.sub("", INLINE_CODE_RE.sub("", line))
+        )
+    return stripped
+
+
+def _preferred_staging_hit(line_lower: str) -> bool:
+    for phrase in BRIEF_PREFERRED_PHRASES:
+        start = 0
+        while True:
+            idx = line_lower.find(phrase, start)
+            if idx < 0:
+                break
+            before = line_lower[:idx].split()
+            if not any(w in ("no", "not", "never", "without") for w in before[-3:]):
+                return True
+            start = idx + len(phrase)
+    for m in BRIEF_CHILD_COUNT_PREFERRED_RE.finditer(line_lower):
+        seg = m.group(0)
+        pref_idx = seg.rfind("preferred")
+        before = seg[:pref_idx].split()
+        if any(w in ("no", "not", "never", "without") for w in before[-3:]):
+            continue
+        return True
+    return False
+
+
+def check_brief(path_arg: str, findings: List[Finding]) -> None:
+    path = Path(path_arg)
+    rel = path.as_posix()
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        findings.append(Finding("ERROR", rel, "brief-unreadable", str(exc)))
+        return
+    text = raw.decode("utf-8", errors="replace")
+    lines = text.splitlines()
+
+    for lineno, line in enumerate(lines, 1):
+        for offset, ch in enumerate(line):
+            if ch in BRIEF_NON_ASCII_EXCEPTIONS or ch == "\t":
+                continue
+            code = ord(ch)
+            if 0x20 <= code <= 0x7E:
+                continue
+            findings.append(
+                Finding(
+                    "ERROR",
+                    f"{rel}:{lineno}",
+                    "brief-non-ascii",
+                    f"non-ASCII character U+{code:04X} at column {offset + 1}",
+                )
+            )
+
+    stripped_lines = _brief_stripped_lines(lines)
+    stripped_text = "\n".join(stripped_lines)
+    stripped_lower = stripped_text.lower()
+
+    # Presence of the required contract tokens is checked on the raw
+    # text: briefs normally name the message file in a code span, and
+    # stripping would remove the very token being required. Stripping
+    # above guards the banned-phrase rules below.
+    raw_text = "\n".join(lines)
+    missing_contract: List[str] = []
+    if not re.search(r"-r\d+\.md", raw_text):
+        missing_contract.append("numbered -r1.md message reference")
+    if "[report " not in raw_text.lower():
+        missing_contract.append("[report message template")
+    if not re.search(r"\b(?:End your turn|Then stop)\b", raw_text, re.IGNORECASE):
+        missing_contract.append("stop instruction (End your turn / Then stop)")
+    if missing_contract:
+        findings.append(
+            Finding(
+                "ERROR",
+                rel,
+                "brief-missing-handoff-contract",
+                "missing " + ", ".join(missing_contract),
+            )
+        )
+
+    if not BRIEF_LEAD_STEM_RE.match(path.stem):
+        return
+
+    withheld = any(p in stripped_lower for p in BRIEF_WITHHELD_PHRASES)
+
+    if "start no other agent sessions" in stripped_lower and not withheld:
+        findings.append(
+            Finding(
+                "ERROR",
+                rel,
+                "lead-brief-solo-boilerplate",
+                '"Start no other agent sessions" without a whole-task '
+                "constraint withholding children (solo limit, "
+                "no delegable work, zero eligible child pools, ...)",
+            )
+        )
+
+    for idx, line in enumerate(stripped_lines):
+        if "orca terminal create" not in line.lower():
+            continue
+        window = "\n".join(lines[max(0, idx - 3) : idx + 4]).lower()
+        if any(
+            tok in window
+            for tok in ("freehand", "worker-start --terminal", "fallback")
+        ):
+            continue
+        findings.append(
+            Finding(
+                "ERROR",
+                f"{rel}:{idx + 1}",
+                "lead-brief-raw-terminal-children",
+                "raw 'orca terminal create' child launch without "
+                "freehand / worker-start --terminal / fallback context nearby",
+            )
+        )
+
+    if not withheld:
+        # (part, single-word tokens, phrases that name the part alone)
+        envelope: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [
+            ("concurrency cap", ("concurrent", "at once"), ()),
+            ("total cap", ("total",), ("before checking in",)),
+            ("approved pool", ("pool",), ("harness, model",)),
+            ("release duty", ("release", "close"), ("worker-release",)),
+        ]
+        # Raw text, so an envelope quoted in code spans still counts.
+        raw_lower = "\n".join(lines).lower()
+        paragraphs: List[str] = []
+        block: List[str] = []
+        for ln in lines + [""]:
+            if ln.strip() and not ln.lstrip().startswith("#"):
+                block.append(ln.lower())
+                continue
+            if block:
+                paragraphs.append("\n".join(block))
+                block = []
+        subject_paragraphs = [
+            para
+            for para in paragraphs
+            if any(s in para for s in BRIEF_ENVELOPE_SUBJECTS)
+        ]
+        missing_env = [
+            name
+            for name, words, phrases in envelope
+            if not any(ph in raw_lower for ph in phrases)
+            and not any(w in para for para in subject_paragraphs for w in words)
+        ]
+        if missing_env:
+            findings.append(
+                Finding(
+                    "ERROR",
+                    rel,
+                    "lead-brief-incomplete-envelope",
+                    "missing envelope part(s): " + ", ".join(missing_env),
+                )
+            )
+
+    for idx, line in enumerate(stripped_lines):
+        if _preferred_staging_hit(line.lower()):
+            findings.append(
+                Finding(
+                    "WARN",
+                    f"{rel}:{idx + 1}",
+                    "lead-brief-preferred-staging",
+                    "wording nudges a preferred child count or solo staging",
+                )
+            )
+
+
+def check_delegation_records(
+    rel: str,
+    lines: List[str],
+    fields: Dict[str, str],
+    is_archived: bool,
+    findings: List[Finding],
+) -> None:
+    opened = fields.get("opened", "")[:10]
+    if is_archived and opened < DELEGATION_RECORD_CUTOFF_DATE:
+        return
+    level = "ERROR" if opened >= DELEGATION_RECORD_CUTOFF_DATE else "WARN"
+
+    timeline: List[Tuple[int, str]] = []
+    decisions_lines: List[str] = []
+    outcome_lines: List[str] = []
+    section = ""
+    in_fence = False
+    fch = ""
+    flen = 0
+    for lineno, line in enumerate(lines, 1):
+        if in_fence:
+            if is_fence_close(line, fch, flen):
+                in_fence = False
+            continue
+        fm = FENCE_OPEN_RE.match(line)
+        if fm:
+            marker, info = fm.group(1), fm.group(2)
+            if not (marker[0] == "`" and "`" in info):
+                in_fence = True
+                fch = marker[0]
+                flen = len(marker)
+                continue
+        hm = re.match(r"^#{1,2}[ \t]+(.+?)[ \t]*#*[ \t]*$", line)
+        if hm:
+            section = hm.group(1).strip().lower()
+            continue
+        if section == "timeline":
+            timeline.append((lineno, line))
+        elif section == "decisions":
+            decisions_lines.append(line)
+        elif section == "outcome":
+            outcome_lines.append(line)
+
+    decisions_text = "\n".join(decisions_lines).lower()
+    outcome_text = "\n".join(outcome_lines).lower()
+    headroom_ok = bool(
+        re.search(LEAD_HEADROOM_RE, decisions_text)
+    )
+
+    for lineno, line in timeline:
+        low = line.lower()
+        if (
+            "launched" in low
+            and "term_" in low
+            and not any(
+                tok in low for tok in ("fallback", "--terminal", "freehand")
+            )
+        ):
+            findings.append(
+                Finding(
+                    level,
+                    f"{rel}:{lineno}",
+                    "record-terminal-fallback",
+                    "Timeline launch via raw terminal (term_) without "
+                    "fallback / --terminal / freehand reason",
+                )
+            )
+        if "lead launched" in low and not headroom_ok:
+            if not re.search(LEAD_HEADROOM_RE, low):
+                findings.append(
+                    Finding(
+                        level,
+                        f"{rel}:{lineno}",
+                        "record-lead-headroom",
+                        "lead launched without headroom rationale in the "
+                        "Timeline line or ## Decisions",
+                    )
+                )
+
+    if not fields.get("closed", ""):
+        return
+    if not any("lead launched" in line.lower() for _, line in timeline):
+        return
+    if not re.search(r"\bchild(?:ren)?\b", outcome_text):
+        return
+    if "0 children" in outcome_text or "subagent" in outcome_text:
+        return
+    # Only the Outcome and Timeline lines about children count: the Lead's
+    # own launch line or another worker's names a session, not a child.
+    child_evidence = outcome_text + "\n" + "\n".join(
+        line.lower()
+        for _, line in timeline
+        if re.search(r"\bchild", line.lower()) and "lead launched" not in line.lower()
+    )
+    if any(tok in child_evidence for tok in DELEGATION_IDENTIFIERS):
+        return
+    findings.append(
+        Finding(
+            level,
+            rel,
+            "record-lead-children-unproven",
+            "## Outcome claims children for a launched lead with no "
+            "dispatch/session identifier (ctx_, omp:, claude:, agy:, "
+            "codex:, term_, subagent) in ## Outcome or a Timeline child line",
+        )
+    )
 
 
 def check_record(
@@ -495,6 +848,8 @@ def check_record(
                 f'{unanswered_q} unanswered Q in "## Questions and answers" while needs_user is empty',
             )
         )
+
+    check_delegation_records(rel, lines, fields, is_archived, findings)
 
     if not is_archived and not sessions_non_empty and (
         has_non_pending_launch or (closed and has_any_launch)
@@ -977,6 +1332,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--record",
         help="Check a single task record file (skips log and index scan).",
     )
+    scope.add_argument(
+        "--brief",
+        action="append",
+        metavar="PATH",
+        help="Lint a brief file (repeatable; skips vault scan).",
+    )
     parser.add_argument(
         "--since", metavar="YYYY-MM-DD",
         help="With --reconcile, pair unarchived tasks and those opened, closed or referenced "
@@ -1026,11 +1387,18 @@ def main(argv: List[str]) -> int:
         return die_usage("--tasks-dir cannot be used with --record")
     if args.roles_dir is not None and args.record:
         return die_usage("--roles-dir cannot be used with --record")
+    if args.brief and args.tasks_dir is not None:
+        return die_usage("--tasks-dir cannot be used with --brief")
+    if args.brief and args.roles_dir is not None:
+        return die_usage("--roles-dir cannot be used with --brief")
 
     now = get_clock_now()
     findings: List[Finding] = []
 
-    if args.record:
+    if args.brief:
+        for brief_path in args.brief:
+            check_brief(brief_path, findings)
+    elif args.record:
         rec_path = Path(args.record)
         if not rec_path.is_file():
             return die_usage(f"record file not found: {rec_path}")
