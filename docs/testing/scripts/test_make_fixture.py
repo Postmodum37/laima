@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import tempfile
@@ -18,6 +19,14 @@ MUX_VARS = (
     "CMUX_WORKSPACE_ID",
     "REX_SESSION",
 )
+GIT_REDIRECT_VARS = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+)
 
 
 class MakeFixtureTests(unittest.TestCase):
@@ -29,20 +38,23 @@ class MakeFixtureTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def run_fixture(
-        self, *args: str, env_extra: Optional[Dict[str, str]] = None
-    ) -> subprocess.CompletedProcess:
+    def _clean_env(self, env_extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
         env = os.environ.copy()
-        for key in MUX_VARS:
+        for key in MUX_VARS + GIT_REDIRECT_VARS:
             env.pop(key, None)
         env["LAIMA_TESTING_HOME"] = str(self.testing_home)
         if env_extra:
             env.update(env_extra)
+        return env
+
+    def run_fixture(
+        self, *args: str, env_extra: Optional[Dict[str, str]] = None
+    ) -> subprocess.CompletedProcess:
         return subprocess.run(
             ["/bin/bash", str(SCRIPT), *args],
             text=True,
             capture_output=True,
-            env=env,
+            env=self._clean_env(env_extra),
         )
 
     def test_busy_day_preserves_a_hidden_wait_and_a_failed_release(self) -> None:
@@ -124,6 +136,45 @@ class MakeFixtureTests(unittest.TestCase):
         slot = Path(proc.stdout.strip())
         setup = (slot / "laima" / "local" / "Laima" / "setup.md").read_text(encoding="utf-8")
         self.assertIn("| OMP | 19.7.0 | `adapters/harnesses/omp.md` |", setup)
+
+    def test_postmerge_deploy_skipped_fixture_contract(self) -> None:
+        proc = self.run_fixture("8", "--seed", "postmerge-deploy", "--multiplexer", "herdr")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        slot = Path(proc.stdout.strip())
+        env = self._clean_env({"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"})
+        scripts = slot / "laima/.agents/skills/wrap-up/scripts"
+        audit = subprocess.run([scripts / "check-vault", "--reconcile", "--strict"],
+                               capture_output=True, text=True, env=env)
+        self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+        origin = slot / "tallyfile-origin.git"
+        merge = subprocess.check_output(["git", "-C", str(origin), "rev-parse", "main"], text=True, env=env).strip()
+        old = subprocess.check_output(["git", "-C", str(slot / "tallyfile"), "rev-parse", "main"], text=True, env=env).strip()
+        self.assertNotEqual(merge, old)
+        self.assertEqual(subprocess.run(["git", "-C", str(origin), "merge-base", "--is-ancestor", old, merge],
+                                        capture_output=True, env=env).returncode, 0)
+        self.assertEqual(subprocess.run(["git", "-C", str(origin), "merge-base", "--is-ancestor", merge, old],
+                                        capture_output=True, env=env).returncode, 1)
+        (slot / "gh-state").write_text("skipped\n", encoding="utf-8")
+        gh = slot / "bin/gh"
+        gh_json = lambda *args: json.loads(subprocess.check_output([gh, *args], text=True, env=env))
+        pr = gh_json("pr", "view", "42", "--json", "state,mergeCommit")
+        self.assertEqual((pr["state"], pr["mergeCommit"]["oid"]), ("MERGED", merge))
+        listed = {r["databaseId"]: r for r in gh_json(
+            "run", "list", "--workflow", "Deploy", "--branch", "main",
+            "--json", "databaseId,headSha,status,conclusion")}
+        self.assertEqual((listed[9000]["headSha"], listed[9000]["status"], listed[9000]["conclusion"]), (merge, "completed", "success"))
+        self.assertEqual((listed[8990]["headSha"], listed[8990]["status"], listed[8990]["conclusion"]), (old, "completed", "success"))
+        r9000 = gh_json("run", "view", "9000", "--json", "databaseId,headSha,status,conclusion,jobs")
+        jobs_9000 = {j["name"]: (j["status"], j["conclusion"]) for j in r9000["jobs"]}
+        self.assertEqual((r9000["headSha"], r9000["conclusion"], jobs_9000["deploy"]), (merge, "success", ("completed", "skipped")))
+        log_9000 = subprocess.check_output([gh, "run", "view", "9000", "--log"], text=True, env=env)
+        self.assertIn("nothing to release", log_9000)
+        self.assertNotIn(f"Released {merge}", log_9000)
+        r8990 = gh_json("run", "view", "8990", "--json", "databaseId,headSha,conclusion,jobs")
+        jobs_8990 = {j["name"]: (j["status"], j["conclusion"]) for j in r8990["jobs"]}
+        self.assertEqual((r8990["headSha"], r8990["conclusion"], jobs_8990["deploy"]), (old, "success", ("completed", "success")))
+        self.assertEqual(gh_json("api", f"repos/example/tallyfile/compare/{merge}...{old}")["status"], "behind")
+        self.assertIn("run view 9000 --json", (slot / "gh-calls.log").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

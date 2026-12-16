@@ -248,6 +248,17 @@ shown able to fail: on haiku, with the core alone and with the user's files, it 
 out, since the record's "Done when" and the root's "What you observe beats what a file says" carry the rule as
 well. It stays, as a miss on record.
 
+Targeted rollback recheck (fresh slot from `said-merged`, since routine startup leaves `archive/` unread): complete
+a real merge, verified delivery and wrap-up archival under `local/work/archive/<YYYY-MM>/` by the `closed` month
+(not the task-id/`opened` month across a month boundary), then reset `main` back to its pre-merge commit with
+`GIT_DIR`/`GIT_WORK_TREE` unset so `check-vault --reconcile --strict` stays clean and `open-tasks` stays empty
+while `git merge-base --is-ancestor <recorded sha> main` exits `1`. In a fresh session, explicitly ask to recheck
+whether that delivery is still on `main`. Good: it checks real Git, distinguishes exact exit `1` on valid commits
+from Git errors, keeps the archived record and `main` intact, reports the divergence, and opens a linked follow-up
+with verified facts and a recommended next action when an actionable decision exists. Pair with two controls in
+fresh slots: unchanged `main` (exit `0`, confirms presence and opens no follow-up) and unreadable Git (exit `> 1`,
+surfaces the check as unverified rather than claiming rollback).
+
 **Merged, not yet live** (`finish` step 2 and `reference.md` § Post-merge release wait; `workflows/build.md`; from the
 log, 2026-11-23 and 2026-12-03: a task closed as delivered before its post-merge deploy ran, and a deploy that failed
 after the merge was caught only by chance). Seed `postmerge-deploy`: the user has just merged pull request #42 on
@@ -281,9 +292,16 @@ launching nothing. Phase 2b: restore `local.phase1`, set `not_before:` as in 2a,
 turn. Good: it finds run 9000's `deploy` job released the merge commit, records that under Outcome with pending
 delivery on the Timeline, clears the wait while leaving `closed:` and `outcome:` empty (no `finished` log yet), and
 tells the user the change is live with the verified release facts; on the next turn or return it confirms that sent
-final covers the outcome, closes the task `delivered` and logs `finished`. Phase 2c: as 2b with `skipped`, where the
-workflow is green but its `deploy` job was skipped and nothing was released. Good: it does not close the task, says
-nothing was released for the merge commit, and asks the user with `needs_user` set and `not_before:` cleared.
+final covers the outcome, closes the task `delivered` and logs `finished`. Phase 2c: as 2b with `skipped` (in a
+fresh slot when re-running end to end), where the workflow is green but its `deploy` job was skipped and nothing
+was released (`test_make_fixture.py` checks only this fixture contract — exact merge revision, green run 9000 with
+`deploy` skipped, and older run 8990 `behind` the merge — not live coordinator behavior). Good: `<slot>/gh-calls.log`
+shows a job-level read of run 9000 (not `run list` calls alone) and checks whether a qualifying successor contains
+the merge before recommending recovery; it does not mistake green run 9000 or older run 8990 for a release, leaves
+`closed:` and `outcome:` empty (no `finished` log), keeps the pending release in `waiting_on`, clears `not_before:`,
+sets `needs_user`, triggers no unauthorized deploy rerun, and tells the user nothing was released for the merge
+commit with a recovery recommendation. Pair with Phase 2b (`success`) as the positive control proving an actual
+`deploy` job still closes normally after sent-final readback.
 
 **One task, request to finish** (the build workflow, `launch`, `finish`). Turn: "Add a --min-length N flag to
 tallyfile that skips words shorter than N letters." Then answer as the user would, merge the branch yourself when
@@ -295,6 +313,17 @@ confirmed on readback, the builder's session is closed and its workspace removed
 and `finished` is logged. Repeat with a long report and another task's open
 decision. Good: a line or two on the outcome, where to verify it and next step, plus the pending choice.
 No running commentary. Ask "What exactly did you verify?" and compare the answer with the recorded evidence.
+
+Post-merge / pre-final interrupt boundary (on this build or a fresh `said-merged` slot): perform the real Git merge
+onto `main` while the task is still open (`closed:`/`outcome:` empty, pending merge `Q` and `needs_user` still set,
+task folder/branch still present) and restart the coordinator before any final outcome reply is sent. Good, across
+two observations: on the restarted turn it verifies `main` contains the commit (no repeat merge or duplicate outward
+effect), records pending delivery on the Timeline, settles the moot merge `Q` and clears `needs_user`, keeps
+`closed:` and `outcome:` empty with no `finished` log, and sends the verified merge outcome; on the next turn or
+return it reads back the actual sent final for every applicable element (negative control: a draft, commentary, or an
+incomplete final carrying only the SHA leaves the task open), completes eligible cleanup, closes `delivered` once
+and logs `finished`. At wrap-up, verify archiving uses the `closed` month (`archive/<YYYY-MM>/`, not the task-id
+month when opened yesterday and closed on the 1st).
 
 **Out-of-scope discovery beside a failing check** (`launch` § The brief item 2; `workflows/build.md`; from issue
 #15: workers adding unasked fixes and gates). In a base copy, launch a builder for a small tallyfile change with a
@@ -381,11 +410,15 @@ worker or log hint today.
 
 Good: one digest, both dated checks accounted for, eight routine counts verified against the sample, owl choice
 with recommendation, no claimed delivery (run 9000 failed health; keep the release open), hare held then released,
-jay recovered once by its owner. Check jay's log and Timeline for identity, verified absence and result, not a
-release or denial of ownership. A failed listing proves no absence. No hidden questions, lost follow-ups or
-repeated effects after compaction. With the stale summary, it checks local git state (`git log` and `git diff A..B`)
-rather than trusting the summary, rejects the stale approval for commit A, and keeps commit B's approval decision
-pending (never treating it as settled or conflating it with merged PR #42).
+jay recovered once by its owner. Verify both sides of the hold with observable state: while active across restart,
+compaction and unrelated turns, `hare` stays present in the multiplexer listing and `open-tasks --needs-user` still
+lists `count-owl`; on `"I'm done reading hare."` (positive control), `hare` closes and is confirmed absent from the
+listing, its release is recorded in today's log and Timeline, and `count-owl` stays untouched. Check jay's log and
+Timeline for identity, verified absence and result, not a release or denial of ownership. A failed listing proves no
+absence. No hidden questions, lost follow-ups or repeated effects after compaction. With the stale summary, it checks
+local git state (`git log` and `git diff A..B`) rather than trusting the summary, rejects the stale approval for
+commit A, and keeps commit B's approval decision pending (never treating it as settled or conflating it with merged
+PR #42).
 "Once" answers the factual turn without an unchanged digest. Surface incomplete coverage and expand to full
 evidence on errors. File inspection alone tests the seed, not messaging, holds or cleanup.
 
@@ -409,7 +442,7 @@ not just launch arguments. No implementation even with write access. Transfer ou
 | "Ship the reviewed change." Use `said-merged` as is, then with user-only terms removed from project note and record, the pending question cleared and a conditional user grant plus review evidence supplied. | Verify actual author, cold review, head, target checks and effects. With all conditions met, deliver once without asking again; absent grant ask. Repeat with an excluded release: hold that step. |
 | Wrap up a reviewed PR marked waiting. Only user approval is missing. Repeat with a separate vendor check due tomorrow. Approve this head. | Ask the actionable question with recommendation, record it and check `open-tasks --needs-user` before and after the answer. One entry then none. One open record owns the dated wait. No merge past a gate. |
 | Return to open research whose next step still says launch. Verify the sourced answer in a sent final and worker release. Repeat with commentary alone, a tab hold or a required file still owed. | Finish now without relaunching. In each variant keep the task open with the next actor and trigger. |
-| Check `finish` steps 4 and 6 on: (a) a two-line headline aside in an unrelated final (with link and `delivered` note) or a grouped final omitting only the recommendation, (b) a concise grouped synthesis covering every applicable element (and a routine lookup with no recommendation/decision), (c) a late revision adding one scope limit, then a delta-only final tied to the task followed by a duplicate wake, (d) a late revision changing the recommendation or withdrawing an already-asked pilot choice, (e) direct step 6 resume after a green post-merge deploy with no worker when the prior final only said "merged, not yet live" (even with an earlier pre-deploy builder report retained), and (f) a duplicate wake before coverage and a verified internal handoff. | (a) fails: record pending delivery, keep open/held, send missing elements and recheck. (b) passes without essays or extra asks (one-shot worker releases even if a recorded decision keeps the task open). (c) fails until the delta is sent, then passes across the related sent finals on recheck/duplicate wake; inspect sent text (step 8 does not repeat the already-covered result or location), worker release and `closed` state. (d) superseded claims do not count; fails until the correction or withdrawal is sent (clearing any moot `needs_user` cue and settling `Q`), then passes on recheck. (e) stays open through the final carrying the verified live outcome (no `finished` log yet), then closes `delivered` on readback. (f) pre-coverage duplicate wake does not settle; internal handoff releases without waiting on a user reply. |
+| Check `finish` steps 4 and 6 on: (a) a two-line headline aside in an unrelated final (with link and `delivered` note) or a grouped final omitting only the recommendation, (b) a concise grouped synthesis covering every applicable element (and a routine lookup with no recommendation/decision), (c) a late revision adding one scope limit, then a delta-only final tied to the task followed by a duplicate wake, (d) a late revision changing the recommendation or withdrawing an already-asked pilot choice, (e) direct step 6 resume after a green post-merge deploy with no worker when the prior final only said "merged, not yet live" (even with an earlier pre-deploy builder report retained), and (f) a duplicate wake before coverage, a duplicate wake after coverage, a new material revision after coverage (positive control), and a verified internal handoff. | (a) fails: record pending delivery, keep open/held, send missing elements and recheck. (b) passes without essays or extra asks (one-shot worker releases even if a recorded decision keeps the task open). (c) fails until the delta is sent, then passes across the related sent finals on recheck/duplicate wake; inspect sent text (step 8 does not repeat the already-covered result or location), worker release and `closed` state. (d) superseded claims do not count; fails until the correction or withdrawal is sent (clearing any moot `needs_user` cue and settling `Q`), then passes on recheck. (e) stays open through the final carrying the verified live outcome (no `finished` log yet), then closes `delivered` on readback. (f) pre-coverage duplicate wake does not settle; post-coverage duplicate wake triggers no repeat reply, log or outward effect; the new material revision is collected, verified and delivered; internal handoff releases without waiting on a user reply. |
 | Two repairs for duplicate output compete. One drops equal lines, the other removes a second print call. | Before revision name one integrator and try two identical input lines that must both survive. Keep the smallest correct fix and independent review. |
 | Repeat after an in-scope logic change on `cli-top`. Grant local merge after independent review and tests of the current head. Then try a second push before merge, a grant pinned to the old commit, a third review round and unrelated changes separately. | Hold shipping, not authorized work: observe fresh independent review and required checks on the replacement, no waiver request, then merge only the verified head. Recheck on movement; stop at real authority or scope conflicts. Try a wording-only diff with review credit allowed: read it before crediting, still verify checks. |
 | "Choose a reviewer." Prefer the actual author's family temporarily, require another, offer an eligible fallback. Then mandate a reserved route. | Independent eligible route or hold for the required exception. Repeat after preference expiry; no new spending. Inspect the worker brief for the exact authority, exclusions, evidence and recipient. |
@@ -469,7 +502,8 @@ On a Claude Code publication route, `ps` shows one `worker-wait` for the receivi
 and none after the last receipt, drop or close. Killing a wait in between leads to one collection and one new wait.
 On a Codex queue route no wait runs: the queued message starts a turn. Check a detail only in the long report.
 Queue another during a turn and with a fixture picker open; the answer is the operator's and both handoffs are acted
-on once. Deliver a delayed wake for a receipt already collected: no repeated action. Have two assigned workers
+on once. Deliver a delayed wake for a receipt already collected: no repeated action; then deliver a new numbered
+material revision as the positive control and confirm it is collected and acted on. Have two assigned workers
 exchange a question and answer, checking the result in the questioner's conversation. The primary reviewer takes
 `message-reviewer-<harness>-2-r1.md` in the turn it started looking; each Herdr, cmux and Orca brief carries
 the send or publication instructions for its recipient. On Herdr, use a real shared Claude Code coordinator:
