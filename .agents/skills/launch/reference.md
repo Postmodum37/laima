@@ -131,11 +131,9 @@ and, for alternate-environment tests, subshell/single-command HOME, state and ro
 verification in the original environment.
 
 State the envelope and its pools and leave staging, from `0 children spawned` up to the cap, to the Lead: no preferred
-child count, no `0 children ... preferred` nudge, no pre-decided waves. A narrower envelope than the standing grant
-names its constraint. Point child launches to the multiplexer adapter's section for Lead children (Orca:
-`orca/reference.md` § Lead-launched children) instead of pasting launch scripts; a child that needs a terminal tab is
-that adapter's fallback, with its reason. `check-vault --brief` flags the solo ban, pasted terminal child launches, a
-missing envelope part and preferred-staging wording.
+child count and no pre-decided waves. A narrower envelope than the standing grant names its constraint. Point child
+launches to the multiplexer adapter's section for Lead children (Orca: `orca/reference.md` § Lead-launched children)
+instead of pasting launch scripts; a child that needs a terminal tab is that adapter's fallback, with its reason.
 
 Pre-check § Which harness, model and effort on `lead` and every quoted child pool, because the Lead does not read
 `local/` by default; quote only eligible pools and never substitute an ineligible one. A missing `lead` row leaves no
@@ -277,11 +275,13 @@ exit status and raw runner summary with its counts. Otherwise use the role's own
    current, both rename ends and dirty changes), not cumulative stats. If paths overlap, both sets are empty or
    the same non-code item remains open, look for a newly passing test under the same selection or a newly
    verified work item. With neither, pause and escalate with both results instead of restarting.
-3. **Start fresh** to avoid paying for the old transcript again. Recheck authority and budget, confirm the
-   old worker stopped writing and launch a fresh numbered brief (steps 1–6) with verified evidence and remaining
-   work. Record the replacement's ownership including repairs, workspace, pin and next action before releasing
-   the old worker under `finish` step 4. Before releasing a Lead, transfer each unreleased child and its report
-   route to the replacement. Keep the old Lead while any live child still reports to it. Preserve outstanding holds.
+3. **Start fresh** to avoid paying for the old transcript again. Recheck authority and budget, confirm the old worker
+   stopped writing and launch a fresh numbered brief (steps 1–6) that stands alone (§ The brief item 3): the work you
+   verified, what earlier reports only claimed or inferred (*lead*), the remaining outcome, current authority restated
+   and the earlier briefs it supersedes. Record the replacement's ownership including repairs, workspace, pin and next
+   action before releasing the old worker under `finish` step 4. Before releasing a Lead, transfer each unreleased child
+   and its report route to the replacement. Keep the old Lead while any live child still reports to it. Preserve
+   outstanding holds.
 
 ## Resume a closed session
 

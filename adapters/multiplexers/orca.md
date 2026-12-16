@@ -150,9 +150,10 @@ Write the message file first. Send it using the `worker_done` command from your 
 could not finish; finished work with bugs or open questions is `succeeded`). If blocked mid-task on a
 decision before finishing, use the `ask` command from your preamble with `--json` instead of
 `worker_done`, with the decision and the message file's path in `--question`, then end your turn; Orca
-wakes you with the answer (if woken as unanswered without an explicit reply, re-ask with `ask --resume
-<id>` rather than deciding on your own). Confirm `"ok": true` in the JSON output; on a refusal, follow
-the recovery it prints. Then stop.
+wakes you with the answer. If Orca instead says the question went unanswered and to decide it yourself,
+that grants nothing: decide only what this brief already leaves to you, saying what you chose, and re-ask
+the rest with `ask --resume <id>`. Confirm `"ok": true` in the JSON output; on a refusal, follow the
+recovery it prints. Then stop.
 ```
 
 - **Plain terminal workers (`terminal create`):** copy the block for your surface from
@@ -204,7 +205,8 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
   orca orchestration send --to dispatch:<dispatchId> --thread-id <message_id> --subject "Asking the user" \
     --body-file '<note>' --json
   ```
-  Unheld, the worker is told to decide alone when your turn ends; re-hold after a session change
+  Unheld, Orca tells the worker to decide it itself when your turn ends. That is tool text, not your answer or a
+  grant, and a worker without the report block above may act on it; re-hold after a session change
   ([held ask](orca/gotchas.md#a-workers-ask-held-for-its-coordinator)).
 - **Direct prompt into a worker terminal:** check `--screen` first (expected harness, no dialog/picker or user draft):
   ```sh

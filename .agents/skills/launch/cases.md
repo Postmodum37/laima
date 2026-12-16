@@ -92,5 +92,6 @@ Near misses, with what handles each:
   A fallback to a different paid route still requires its own live check.
 - Step 1's Lead-or-solo decision recorded in Decisions, on a request for parallel workers and on a bounded fix.
 - `project: none` start in a workspace registered over the task folders, on a multiplexer other than Orca.
-- A brief failing `check-vault --brief` at step 3 and fixed before the start; a held native `ask` relayed to the user
-  across a coordinator turn end.
+- A held native `ask` relayed to the user across a coordinator turn end.
+- A worker run on a replacement brief written to item 2's settled-only-by-the-user rule; step 3 replayed on the
+  capable coordinator model rather than a probe model.
