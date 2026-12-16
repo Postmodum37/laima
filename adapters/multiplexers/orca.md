@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.310
+Version checked: Orca 1.4.311
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -9,9 +9,9 @@ Tool guide: `orca --help`, `orca agent-context --json`, `orca skills get orca-cl
 Orca is an Electron agent workspace app backed by a local daemon and driven by `orca`. Laima runs in either surface:
 - **Orca terminal** (`$TERM_PROGRAM` is `Orca`): address `$ORCA_TERMINAL_HANDLE` (`term_…`), workspace
   `$ORCA_WORKTREE_ID`.
-- **Orca native chat** (`$ORCA_STRUCTURED_SESSION` is `1`): `$ORCA_TERMINAL_HANDLE`, `$ORCA_WORKTREE_ID` and
-  `$TERM_PROGRAM` are unset; address `orca_session_id:$ORCA_AGENT_SESSION_ID`, `worktreeId` from `orca agent list
-  --json` or `orca worktree ps --agent-wait --json`.
+- **Orca native chat** (`$ORCA_STRUCTURED_SESSION` is `1`): `$ORCA_WORKTREE_ID` and `$TERM_PROGRAM` are unset;
+  address `orca_session_id:$ORCA_AGENT_SESSION_ID`, `worktreeId` from `orca worktree ps --json`. In a supervised
+  worker chat `$ORCA_TERMINAL_HANDLE` is `structworker_…`: a `--from` sender, not a PTY for `orca terminal`.
 
 Start task workers as a **supervised worker** (`orca orchestration worker-start`) by default: Orca carries
 readiness, mail, transcripts, follow-ups and teardown. Use a **terminal tab** (`terminal create`) only as § Start a
@@ -30,31 +30,24 @@ guide/schema facts. Orca ships its own skills (`orca skills list`), so Laima shi
 orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <name> \
   [--base-branch <ref>] --agent <agent> --model <model> --effort <level> \
   --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
-# Registered checkout, worktree or folder project (orca worktree list --json)
-orca orchestration worker-start --environment local --worktree <id:<repoId>::<path>|folder:<id>> \
+# Registered checkout, worktree or folder workspace: its .address.worktree in orca worktree ps --json
+orca orchestration worker-start --environment local --worktree 'id:<repoId>::<path>' \
   --agent <agent> --model <model> --effort <level> \
   --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
 ```
 
-- `--agent` (e.g. `claude`, `codex`, `antigravity`, `omp`), `--model` and `--effort` (needs `--model`) replace harness
-  argv; `agent installed` also lists ids such as `gemini`, `copilot` and `claude-agent-teams` — installed is not
-  Laima-usable without a harness adapter. Surface and permission mode follow Orca's settings for new agent tabs (no
-  flag), and a cross-agent worker is capped by its own agent's permission setting *(read, not run)*; under full
-  access, Antigravity runs `agy acp --dangerously-skip-permissions`, Codex runs unrestricted, approval `never`, and
-  OMP runs `omp acp` (`adapters/harnesses/omp.md` § Launch with a brief). Concise `worker-show --json` reports
-  `.result.settings.configured.{model, effort}`, `.result.settings.runtime` (`source: "admitted"` for
-  provider-admitted model/effort when present; fall back to the live harness display where absent, such as terminal
-  workers or providers without admission evidence) and `activity`; `worker-show --full` instead prints the full
-  record (`.result.worker.startOptions.{mode, launch.effective}` for surface and launch-time agent, model and
-  effort).
-- Before a start, `orca agent installed --json` lists the valid `--agent` ids. When a setup row changes
-  the model, `orca agent models --agent <id> --json` lists the valid `--model` ids for that agent.
-- `worker-start` does not pre-check CLI installation: a missing CLI fails as an `agent_readiness` timeout,
-  not as a start error. Recover a failed start with
-  `worker-start --retry-of <dispatchId> --task <taskId>` (same workspace unless `--worktree`/`--terminal` is set;
-  agent/model/effort carry as a unit; repeat `--on` on a paired server) instead of a fresh start. Three failed
-  starts in one `--retry-of` chain trip `circuit_broken` (`worker_done --outcome failed` does not count); report
-  and stop rather than routing around it.
+- `--agent` (e.g. `claude`, `codex`, `antigravity`, `omp`; `orca agent installed --json` lists ids, usable only with a
+  harness adapter), `--model` (`orca agent models --agent <id> --json`) and `--effort` (needs `--model`; check that
+  model's `.efforts` there before an effort-driven terminal fallback) replace harness argv. Surface, permission mode
+  and settings readback: [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
+- A folder workspace starts the worker at its root (`folder:<repoId>` is refused `selector_not_found`), so the brief
+  names the task subfolder.
+- `worker-start` pre-checks neither CLI nor model: a missing CLI fails as an `agent_readiness` timeout, and a bad
+  model can return `state: "ready"`, then escalate a failed first turn. Recover with `worker-start --retry-of
+  <dispatchId> --task <taskId>` (same workspace unless `--worktree`/`--terminal` is set; agent/model/effort carry as
+  a unit; repeat `--on` on a paired server). Three failed starts in one `--retry-of` chain trip `circuit_broken`
+  (`worker_done --outcome failed` does not count); report and stop. Record every failed `dispatchId`: a failed
+  `--keep-open` start you abandon stays `terminalState: "retained"` until `worker-stop` and `worker-release`.
 - Creation flags (`--name`, `--repo`, `--base-branch`, `--display-name`, `--comment`, `--setup`) are refused on an
   existing selector. For an exact branch name, run `orca worktree create --repo id:<repoId> --name <name> --branch
   <branch> --base-branch <ref> --no-parent --json` first, check the branch its receipt names, and pass its selector.
@@ -68,7 +61,7 @@ orca orchestration worker-start --environment local --worktree <id:<repoId>::<pa
 ### Terminal tab (fallback)
 
 Fall back to `terminal create` only for:
-1. An unregistered folder, or a task folder where a registered workspace would load the wrong instructions.
+1. A folder no registered workspace covers (`orca worktree ps --json`), or whose workspace loads conflicting rules.
 2. Harness argv it lacks: a second folder, resume by session id, MCP disables, or another permission/sandbox mode.
 3. Custom environment variables on the launch.
 4. A split helper pane or a typed-only first command (`launch` step 4).
@@ -103,28 +96,22 @@ For `processId` argv checks, `worker-start --terminal` or shell wrappers, read
 ## See all sessions
 
 ```sh
-orca orchestration worker-list --environment local --terminal-state retained --json
-orca terminal list --include-visual-layouts --json | jq -r '
-  (.result.visualLayouts // [] | [.. | objects | select(.tabId? and .title? and (.panes? != null))
-    | {(.tabId): .title}] | add // {}) as $tabs
-  | .result.terminals[]
-  | ($tabs[.tabId] // "") as $tab
-  | select($tab | contains("[laima task="))
-  | [.handle, .worktreeId, $tab, (.agentIdentity // "-")] | @tsv'
-# one task's: select($tab | test("\\[laima task=<task-id>( |\\])"))
-orca worktree ps --agent-wait --json | jq -c '
-  .result.worktrees[].agents[] | {address, paneKey, agentType, state, programStatus, agentWait, conversationName}'
-# For session ids or last messages in one workspace:
-orca agent list --worktree <selector> --json
+# Each recorded dispatch, any Run (~150 B each):
+orca orchestration worker-show --dispatch <dispatchId> --json | jq -c '.result
+  | {dispatchId, state, liveness, terminalState, waitingOnHuman, activity}'
+# Every live tagged agent, chats and terminals, any Run (~150 B each):
+orca worktree ps --agent-wait --json | jq -c '.result.worktrees[].agents[]
+  | select((.conversationName // "") | contains("[laima task="))
+  | {a: .address, s: .state, w: (if has("agentWait") then .agentWait else "n/a(chat)" end), n: .conversationName}'
+# one task's: select(.conversationName | test("\\[laima task=<task-id>( |\\])"))
 ```
 
-`retained` skips released history but misses other states, including `active`. Cross-check records and live sessions.
-For a missing dispatch or release proof (`finish` step 4), run `orca orchestration worker-show --dispatch <id> --json`;
-if the id is unknown, omit `--terminal-state`. Follow `nextCursor` with `--cursor` when paging.
-
-`worktree ps --agent-wait` joins terminal handles and native chats (`orca_session_id:<id>`) to live hook status.
-`agent list` adds `orcaSessionId` and `lastAssistantMessage`; omit `--worktree` for all workspaces. If filtering by
-`--state` for human waits, check both `blocked` and `waiting`. Run `orca terminal list --json` for untagged terminals.
+`worker-list` without `--run` covers only the Run bound to you (`orca orchestration run-current --json`; a
+coordinator chat gets a new Run per session), so it misses workers of earlier sessions: query their recorded
+dispatches as above, or `worker-list --run <recorded runId> --terminal-state retained --json` for unrecorded ones.
+Run `orca terminal list --include-visual-layouts --json` only for tab titles or untagged tabs (the user's). For
+history or session ids, `orca agent list --worktree <selector> --json` adds `orcaSessionId` and
+`lastAssistantMessage`. Follow `nextCursor` with `--cursor` when paging.
 
 | Listing shows | Means |
 |-|-|
@@ -140,11 +127,11 @@ For zero-token live usage before a launch, read [`orca/reference.md`](orca/refer
 
 ## Waiting on the user
 
-On a trust, permission or question prompt, `orca worktree ps --agent-wait --json` reports `state: waiting`
-(`programStatus.state: blocked`, with `kind` and `message`), and `terminal show` populates `agentWait`.
-For supervised workers, `worker-show` `observation.agentWait` names a proven human wait (with its evidence; a waiting
-worker is healthy, not failed); `null` means Orca looked and found none, while an absent field means it did not look
-— check screen/transcript before declaring a hang.
+On a trust, permission or question prompt, `orca worktree ps --agent-wait --json` reports `state: waiting` or
+`blocked` (check both). Terminal rows add `programStatus` and `agentWait` (`kind`, `message`), and a terminal
+worker's `worker-show --full` `observation.agentWait` names a proven wait (`null`: looked, found none). Chat rows and
+concise `worker-show` carry neither: read row `state`, concise `waitingOnHuman` and `worker-read`. An absent field
+means Orca did not look; a waiting worker is healthy, not failed.
 `terminal send --text … --enter` refuses with `agent_prompt_blocked`, and `orchestration send` queues and holds its
 wake note. Apply root `AGENTS.md` § Authority; to answer a dialog in your authority with raw escape bytes or free
 text, read [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
@@ -163,8 +150,9 @@ Write the message file first. Send it using the `worker_done` command from your 
 could not finish; finished work with bugs or open questions is `succeeded`). If blocked mid-task on a
 decision before finishing, use the `ask` command from your preamble with `--json` instead of
 `worker_done`, with the decision and the message file's path in `--question`, then end your turn; Orca
-wakes you with the answer. Confirm `"ok": true` in the JSON output; on a refusal, follow the recovery
-it prints. Then stop.
+wakes you with the answer (if woken as unanswered without an explicit reply, re-ask with `ask --resume
+<id>` rather than deciding on your own). Confirm `"ok": true` in the JSON output; on a refusal, follow
+the recovery it prints. Then stop.
 ```
 
 - **Plain terminal workers (`terminal create`):** copy the block for your surface from
@@ -187,10 +175,9 @@ present).
 ## What you are not told
 
 For plain terminal workers, everything except mail: dialogs (user may be notified, not you), exits/crashes to shell,
-silent stops, `working` hangs or failed starts. Supervised workers escalate unexpected exits to the Run inbox, and a
-supervised chat worker staying silent mid-turn escalates to you after 10 minutes and once more after two hours
-without waking the worker *(read, not run)*; dialogs and stalls still need inspection. Check `worker-list`, tagged
-terminals and `worktree ps --agent-wait` each turn. Untagged tabs are the user's.
+silent stops, `working` hangs or failed starts. Supervised workers escalate exits, failed turns and turns ended without
+a report to you; a chat worker silent mid-turn escalates after 10 minutes and two hours *(read, not run)*. Dialogs
+and stalls still need § See all sessions each turn. Untagged tabs are the user's.
 
 ## Read a session
 
@@ -211,7 +198,14 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
   ```
   On a settled worker, this starts a `follow_up` and returns a new `result.dispatchId`; record it because custody moves
   to it ([supervised release](orca/gotchas.md#native-chat-tabs-have-no-cli-close-command)). Answer a worker's `ask`
-  with `orca orchestration reply --id <message_id> --body-file '<file>' --json` *(read, not run)*.
+  with `orca orchestration reply --id <message_id> --body-file '<file>' --json` (an ended worker's refuses
+  `dispatch_inactive` with a `followUp` *(read, not run)*). Before ending a turn to ask the user, hold it:
+  ```sh
+  orca orchestration send --to dispatch:<dispatchId> --thread-id <message_id> --subject "Asking the user" \
+    --body-file '<note>' --json
+  ```
+  Unheld, the worker is told to decide alone when your turn ends; re-hold after a session change
+  ([held ask](orca/gotchas.md#a-workers-ask-held-for-its-coordinator)).
 - **Direct prompt into a worker terminal:** check `--screen` first (expected harness, no dialog/picker or user draft):
   ```sh
   orca terminal send --terminal <handle> --text '<text>' --enter --wait-submit 10 --json
@@ -225,11 +219,8 @@ For history paging (`--limit`/`--cursor`) or cross-harness `orca search`, read
   ```
   Never mail a terminal whose agent has exited
   ([held mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
-- Queued delivery is the default. `--delivery immediate` refuses busy, held or settled local workers instead of
-  queueing, `--interrupt` stops a busy worker's turn so the message is its next input, and `--to @<group>`
-  reaches live dispatches in your own Run. `orchestration deny` (listed) refuses a permission prompt once;
-  `orchestration approve` (hidden from the command list, Settings-gated) stays unused unless the user changes
-  root `AGENTS.md` § Authority.
+- Never send to a group (`--to @all`, `@idle`, `@<agent>`, `@worktree:<id>`): your Run and workspace span every task.
+  Delivery modes, `deny` and `approve`: [`orca/reference.md`](orca/reference.md#delivery-modes-and-dialog-commands).
 - **Orca bot (a helper the user runs):** read its chats, automation runs and items first (no tokens, wakes nothing);
   mail it (`--type question` or `--type handoff`) only when that leaves the need open.
   Commands: [`orca/reference.md`](orca/reference.md#helper-bots).
@@ -249,10 +240,8 @@ Closes launched chats/terminals and archives the transcript (`worker-read` still
 with `worker-stop --dispatch <dispatchId> --json` first; it stays `terminalState: "retained"` until released.
 For explicit intentional abandonment only (never silently in place of a confirmed stop),
 `worker-abandon --dispatch <dispatchId> --json` fences the dispatch without claiming the process stopped (it retains
-possibly-live resources and takes no process or filesystem action). Orca's `workspace cleanup` evaluates
-Settings-defined pruning rules (`preview`/`report` in
-[`orca/reference.md`](orca/reference.md#delivery-files-browser-ladder-visuals-and-workspace-utilities)); never
-duplicate its pruning or run `cleanup run` unsupervised. An external `--terminal` stays open after release; close
+possibly-live resources and takes no process or filesystem action). Never duplicate Orca's Settings-defined
+`workspace cleanup` or run `cleanup run` unsupervised. An external `--terminal` stays open after release; close
 it below. In `finish` step 5, remove an Orca-created task worktree per
 [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-finish).
 

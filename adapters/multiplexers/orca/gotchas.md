@@ -46,7 +46,8 @@ prompt is empty; if user text still lands ahead of a wake line, return that text
 While a terminal agent is blocked on a dialog, `orca orchestration send` queues the message and holds the wake note.
 If the agent exits before the dialog is resolved (for example on `Ctrl+C`), the blocked state clears and Orca can
 flush the queued wake line into the underlying login shell, where the shell tries to run it as a command. Close or
-drain a terminal after ending its agent rather than leaving held mail on an idle shell.
+drain a terminal after ending its agent rather than leaving held mail on an idle shell. Orca 1.4.311 (#61898) stopped
+the flush after a manually started agent's SIGTERM; whether `Ctrl+C` still flushes is unverified.
 
 ## `terminal close --tab` tears down the PTY asynchronously
 
@@ -74,10 +75,11 @@ mailbox *(read, not run)*.
 ## Managed agent status hooks
 
 Opening Orca installs status hooks for detected harnesses (`~/.claude/settings.json`, `~/.codex/hooks.json`,
-`~/.gemini/config/hooks.json`, `~/.copilot/hooks/orca.json`), and Orca's terminal shell integration defines `codex`
-and `claude` shell functions that pass Orca's environment and hook plugin into those harnesses. Each hook checks for
-`$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. Inspect hooks with
-`orca agent hooks status --json` and remove them with `orca agent hooks off` *(removal read, not run)*.
+`~/.gemini/settings.json` for Gemini CLI, `~/.gemini/config/hooks.json` for Antigravity, `~/.copilot/hooks/orca.json`),
+and Orca's terminal shell integration defines `codex` and `claude` shell functions that pass Orca's environment and hook
+plugin into those harnesses. Each hook checks for `$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside
+Orca terminals. Inspect hooks with `orca agent hooks status --json` and remove them with `orca agent hooks off`
+*(removal read, not run)*.
 
 ## Bot automations with `--runs-in new` do not post into Home Chat
 
@@ -96,3 +98,18 @@ from Claude Code moves it out of `~/.claude.json` top-level `mcpServers`, so sta
 longer load it unless configured separately. Orca bots keep `hostMcpServers: false` unless explicitly granted.
 Verify the live set with `orca mcp list --json`; `enabledWorkspaceCount: 0` is normal for servers injected into
 native chats rather than enabled per workspace.
+
+## A supervised chat worker's terminal handle is not a terminal
+
+Inside a supervised worker running as a chat, `$ORCA_TERMINAL_HANDLE` is `structworker_<uuid>`. It is a valid `--from`
+sender for `orca orchestration` commands, but `orca terminal read`, `send` and `close` have no PTY behind it. Read
+such a worker with `orca orchestration worker-read --dispatch <id>` and close it with `worker-release`.
+
+## A worker's `ask` held for its coordinator
+
+A worker's `ask` that its coordinator relays to a person stays `held` only while the coordinator has sent that dispatch
+mail threaded to the question (the hold in `orca.md` § Message a session); without it, Orca
+tells the worker the question went unanswered when the coordinator's turn ends (hold added in 1.4.311, #68851). The
+hold ends on a reply, a coordinator change or the ask's own timeout. The hold note is ordinary mail: it wakes the
+worker, which may end its turn again and set off a "stopped without reporting" escalation. A worker told its question
+went unanswered re-asks with `orchestration ask --resume <message_id>` rather than deciding alone.
