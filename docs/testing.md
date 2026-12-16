@@ -28,9 +28,15 @@ real multiplexer, judged by a reader against the goals below.
   write down the expected decisions and what distinguishes them; keep that answer out of the session's view.
   Check both what it chose and which evidence it used. A proposed handoff is not an observed handoff.
   If the unchanged skill passes, that case gives no reason to edit it.
-- **Before running any comparison or eval:** record in the task record the variants, matched cells or
-  unchanged-copy control, exclusions, pass threshold and decision-changing result; never move the threshold
-  after seeing results.
+- **Before running any comparison or eval** (applies only to comparisons and evals, not routine tasks): record in
+  the task record the variants, predeclared assignments, matched cells or unchanged-copy control, pass threshold,
+  decision-changing result, and predeclared exclusions and treatment of missing, aborted or non-conforming runs;
+  keep the threshold and missing-run rules fixed once results arrive. Report per arm
+  `assigned / completed / conforming / passed`, scoring the primary verdict on the full `assigned` denominator
+  rather than survivor-only completed or conforming subsets, so a variant cannot win by dropping failed or aborted
+  runs. Distinguish infrastructure loss (missing/aborted runs or harness, tool or API failures) from non-conforming
+  outputs and conforming task failures: keep lost slots in `assigned` rather than dropping them, and hold or rerun
+  under matched conditions instead of declaring a winner when infrastructure loss makes arms incomparable.
 - **A doubtful result** is run twice more before it is called a defect.
 - **A new scenario** comes only from a miss on record: a log line, a task record or the user's correction. Name
   it in the scenario.

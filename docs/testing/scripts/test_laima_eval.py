@@ -1452,6 +1452,270 @@ class TriggerEvalTests(unittest.TestCase):
         self.assertLess(trig["accuracy"], 1.0)
         self.assertTrue(trig["regressions"])
 
+    def test_duplicate_normalized_case_ids_rejected_before_scoring(self) -> None:
+        cases_path = self.fake.repo / ".agents" / "skills" / "alpha" / "cases.md"
+        cases_path.write_text(
+            cases_path.read_text().replace('"alpha task two."', '"alpha   task  one."', 1),
+            encoding="utf-8",
+        )
+        proc, data = self.run_triggers("--allow-dirty", "--triggers-concurrency", "1")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        trig = data["gates"]["triggers"]
+        self.assertFalse(trig["ok"])
+        self.assertFalse(trig["lint_ok"])
+        self.assertFalse(trig["eval_run"])
+        self.assertNotIn("arms", trig)
+        self.assertTrue(any("duplicate positive case" in v for v in trig["violations"]), trig)
+        self.assertEqual(self.server.seen, [])
+
+    def test_missing_api_envelope_vs_malformed_model_text_on_both_paths(self) -> None:
+        scenarios = [
+            ("chat-missing-message", False, (200, {"choices": [{}]}), "infra"),
+            ("chat-empty-dict-content", False, (200, {"choices": [{"message": {"content": {}}}]}), "infra"),
+            (
+                "chat-bad-json-text",
+                False,
+                (200, {"choices": [{"message": {"content": "not json"}}]}),
+                "non_conforming",
+            ),
+            ("responses-empty-object", True, (200, {}), "infra"),
+            (
+                "responses-bad-json-text",
+                True,
+                (
+                    200,
+                    {
+                        "status": "completed",
+                        "output": [
+                            {"content": [{"type": "output_text", "text": "not json"}]}
+                        ],
+                    },
+                ),
+                "non_conforming",
+            ),
+        ]
+        for label, use_responses, bad_resp, expected_kind in scenarios:
+            with self.subTest(label=label):
+                def custom(path, body, resp_mode=use_responses, bad=bad_resp):
+                    if resp_mode and path.endswith("/chat/completions"):
+                        return 404, {"error": "no chat"}
+                    prompt = body.get("input", "") if resp_mode else body["messages"][-1]["content"]
+                    if prompt == "alpha task one.":
+                        return bad
+                    pred = default_predict(prompt, "")
+                    if resp_mode:
+                        return 200, {
+                            "status": "completed",
+                            "output": [
+                                {
+                                    "content": [
+                                        {
+                                            "type": "output_text",
+                                            "text": json.dumps({"skill": pred}),
+                                        }
+                                    ]
+                                }
+                            ],
+                        }
+                    return 200, {
+                        "choices": [{"message": {"content": json.dumps({"skill": pred})}}]
+                    }
+
+                self.server.custom = custom
+                proc, data = self.run_triggers()
+                self.assertEqual(proc.returncode, 1, proc.stdout)
+                trig = data["gates"]["triggers"]
+                arm = trig["arms"]["candidate"]
+                self.assertEqual(arm["assigned"], 30)
+                self.assertEqual(arm["passed"], 29)
+                self.assertEqual(arm["failed"], 0)
+                if expected_kind == "infra":
+                    self.assertEqual(arm["completed"], 29)
+                    self.assertEqual(arm["conforming"], 29)
+                    self.assertEqual(arm["infra_loss"], 1)
+                    self.assertEqual(arm["non_conforming"], 0)
+                else:
+                    self.assertEqual(arm["completed"], 30)
+                    self.assertEqual(arm["conforming"], 29)
+                    self.assertEqual(arm["infra_loss"], 0)
+                    self.assertEqual(arm["non_conforming"], 1)
+                self.assertEqual(trig["misses"][0]["loss_kind"], expected_kind)
+
+        # Narrow dictionary text adapter shape remains accepted without relaxing empty dicts.
+        def dict_text_ok(path, body):
+            prompt = body["messages"][-1]["content"]
+            pred = default_predict(prompt, "")
+            content = {"text": json.dumps({"skill": pred})} if prompt == "alpha task one." else json.dumps({"skill": pred})
+            return 200, {"choices": [{"message": {"content": content}}]}
+
+        self.server.custom = dict_text_ok
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        trig = data["gates"]["triggers"]
+        self.assertEqual(trig["arms"]["candidate"]["passed"], 30)
+        self.assertEqual(trig["arms"]["candidate"]["infra_loss"], 0)
+        self.assertEqual(trig["invalid_attempts"], 0)
+
+    def test_tied_survivor_only_rejected_and_base_infra_loss_held(self) -> None:
+        skill_md = self.fake.repo / ".agents" / "skills" / "alpha" / "SKILL.md"
+        skill_md.write_text(
+            skill_md.read_text().replace("alpha tasks.", "alpha tasks. CURRENTMARKER"),
+            encoding="utf-8",
+        )
+
+        # Tied 29/30: candidate has 29/29 = 100% survivor-only pass rate, ITT >= 0.95,
+        # and zero regressions against base (29/30), yet 1 infra loss still fails closed.
+        def tied_drop(path, body):
+            system = body["messages"][0]["content"]
+            prompt = body["messages"][-1]["content"]
+            if "CURRENTMARKER" in system:
+                if prompt == "alpha task one.":
+                    return 503, {"error": "outage"}
+                pred = default_predict(prompt, system)
+            else:
+                pred = "none" if prompt == "alpha task one." else default_predict(prompt, system)
+            return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
+
+        self.server.custom = tied_drop
+        proc, data = self.run_triggers("--allow-dirty", "--triggers-base-compare")
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        trig = data["gates"]["triggers"]
+        self.assertEqual(trig["missing_treatment"], "all_assigned_fail_closed")
+        cand = trig["arms"]["candidate"]
+        base = trig["arms"]["base"]
+        self.assertEqual(cand["passed"], 29)
+        self.assertEqual(cand["completed"], 29)
+        self.assertEqual(cand["infra_loss"], 1)
+        self.assertGreater(cand["passed"] / cand["completed"], base["accuracy"])
+        self.assertEqual(cand["accuracy"], base["accuracy"])
+        self.assertEqual(trig["regressions"], [])
+
+        # Unbalanced infra loss in base prevents candidate from claiming a clean 30/30 win.
+        def base_drop(path, body):
+            system = body["messages"][0]["content"]
+            prompt = body["messages"][-1]["content"]
+            if "CURRENTMARKER" not in system and prompt == "alpha task one.":
+                return 503, {"error": "base outage"}
+            pred = default_predict(prompt, system)
+            return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
+
+        self.server.custom = base_drop
+        proc2, data2 = self.run_triggers("--allow-dirty", "--triggers-base-compare")
+        self.assertEqual(proc2.returncode, 1, proc2.stdout)
+        trig2 = data2["gates"]["triggers"]
+        self.assertEqual(trig2["arms"]["candidate"]["passed"], 30)
+        self.assertEqual(trig2["arms"]["base"]["infra_loss"], 1)
+        self.assertEqual(trig2["base_protocol_errors"], 1)
+
+    def test_mixed_outcomes_and_mixed_vote_sequences(self) -> None:
+        lock = threading.Lock()
+        counts: Dict[str, int] = {}
+
+        def custom(path, body):
+            prompt = body["messages"][-1]["content"]
+            with lock:
+                n = counts.get(prompt, 0) + 1
+                counts[prompt] = n
+            if prompt == "alpha task one.":
+                return 503, {"error": "outage"}
+            if prompt == "alpha task two.":
+                return 200, {"choices": [{"message": {"content": '{"skill":"not-in-catalog"}'}}]}
+            if prompt == "alpha task three.":
+                return 200, {"choices": [{"message": {"content": '{"skill":"none"}'}}]}
+            # Mixed-vote 1: 503 then two passes -> settled pass (not a lost case).
+            if prompt == "beta task one.":
+                if n == 1:
+                    return 503, {"error": "transient"}
+                return 200, {"choices": [{"message": {"content": '{"skill":"beta"}'}}]}
+            # Mixed-vote 2: 503 then two malformed outputs -> non_conforming with matching error.
+            if prompt == "beta task two.":
+                if n == 1:
+                    return 503, {"error": "transient"}
+                return 200, {"choices": [{"message": {"content": "not json"}}]}
+            # Mixed-vote 3: 503, valid pass, valid fail -> infra loss with outage error.
+            if prompt == "beta task three.":
+                if n == 1:
+                    return 503, {"error": "split-outage"}
+                pred = "beta" if n == 2 else "none"
+                return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
+            pred = default_predict(prompt, "")
+            return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
+
+        self.server.custom = custom
+        proc, data = self.run_triggers()
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        trig = data["gates"]["triggers"]
+        arm = trig["arms"]["candidate"]
+        self.assertEqual(
+            arm,
+            {
+                "assigned": 30,
+                "completed": 28,
+                "conforming": 26,
+                "passed": 25,
+                "failed": 1,
+                "non_conforming": 2,
+                "infra_loss": 2,
+                "accuracy": 25 / 30,
+            },
+        )
+        self.assertEqual(trig["protocol_errors"], 4)
+        self.assertEqual(trig["invalid_attempts"], 11)
+        misses_by_prompt = {m["prompt"]: m for m in trig["misses"]}
+        self.assertNotIn("beta task one.", misses_by_prompt)
+        self.assertEqual(misses_by_prompt["beta task two."]["loss_kind"], "non_conforming")
+        self.assertEqual(misses_by_prompt["beta task two."]["error"], "unparseable model output")
+        self.assertEqual(misses_by_prompt["beta task three."]["loss_kind"], "infra")
+        self.assertEqual(misses_by_prompt["beta task three."]["error"], "chat http 503")
+        self.assertIsNone(misses_by_prompt["alpha task three."]["loss_kind"])
+
+        # Text-mode summary reports missing treatment and per-arm ITT counts.
+        counts.clear()
+        text_proc = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                str(self.fake.repo),
+                "--home",
+                str(self.fake.home),
+                "--base-ref",
+                "main",
+                "--triggers",
+                "--triggers-api-base",
+                self.base_url,
+                "--triggers-model",
+                "test-model",
+                "--triggers-concurrency",
+                "1",
+            ],
+            text=True,
+            capture_output=True,
+            env={
+                **{k: v for k, v in os.environ.items() if not k.startswith("LAIMA_EVAL_")},
+                "LAIMA_EVAL_API_KEY_ENV": "LAIMA_EVAL_TEST_KEY",
+                "LAIMA_EVAL_TEST_KEY": "test-key",
+            },
+        )
+        self.assertEqual(text_proc.returncode, 1, text_proc.stdout)
+        self.assertIn("missing_treatment=all_assigned_fail_closed", text_proc.stdout)
+        self.assertIn(
+            "arm candidate: assigned=30 completed=28 conforming=26 passed=25 "
+            "failed=1 non_conforming=2 infra_loss=2",
+            text_proc.stdout,
+        )
+
+        # Missing record unit check + routine non-trigger eval omits arm overhead.
+        mod = load_module()
+        missing_arm = mod.summarize_arm(
+            [{"skill": "alpha", "kind": "positive", "prompt": "alpha task one."}], {}
+        )
+        self.assertEqual(missing_arm["infra_loss"], 1)
+        self.assertEqual(missing_arm["completed"], 0)
+        routine_proc, routine_data = self.fake.payload()
+        self.assertEqual(routine_proc.returncode, 0, routine_proc.stdout)
+        self.assertNotIn("arms", routine_data["gates"]["triggers"])
+
 
 if __name__ == "__main__":
     unittest.main()

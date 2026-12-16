@@ -63,6 +63,7 @@ SKILL_DESC_CEILING = 2048
 ADAPTER_WARN_BYTES = 20000
 ADAPTER_FAIL_BYTES = 24000
 TRIGGER_THRESHOLD = 0.95
+TRIGGER_MISSING_TREATMENT = "all_assigned_fail_closed"
 
 CHECK_CORE_REL = ".agents/skills/authoring/scripts/check-core"
 MEASURE_REL = ".agents/skills/hygiene/scripts/measure-context"
@@ -921,6 +922,15 @@ def parse_cases_text(text: str, skill: str) -> Tuple[List[Dict], List[Dict], Lis
         neg.append(case)
         if "→" not in b or not case["handler"]:
             violations.append(f"{skill}: near miss without handler after →: {b[:80]}")
+    seen_ids: set = set()
+    for case in (*pos, *neg):
+        cid = case_id(case)
+        if cid in seen_ids:
+            violations.append(
+                f"{skill}: duplicate {case['kind']} case: {case['prompt']!r}"
+            )
+        else:
+            seen_ids.add(cid)
     if len(pos) < 3:
         violations.append(f"{skill}: only {len(pos)} positive case(s), need >= 3")
     if len(neg) < 3:
@@ -1070,22 +1080,46 @@ def _post_json(url: str, payload: Dict, api_key: Optional[str]) -> Dict:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
-def _content_to_text(content) -> str:
+def _parse_content(content) -> Tuple[str, str]:
+    """Classify content into ('text'|'empty'|'refusal'|'absent'|'invalid', text)."""
+    if content is None:
+        return "absent", ""
     if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for item in content:
-            if isinstance(item, dict):
-                if isinstance(item.get("text"), str):
-                    parts.append(item["text"])
-                elif isinstance(item.get("content"), str):
-                    parts.append(item["content"])
-        return "\n".join(parts)
+        return ("text", content) if content.strip() else ("empty", "")
     if isinstance(content, dict):
         if isinstance(content.get("text"), str):
-            return content["text"]
-    return ""
+            return ("text", content["text"]) if content["text"].strip() else ("empty", "")
+        if content.get("type") == "refusal" or (
+            isinstance(content.get("refusal"), str) and bool(content["refusal"].strip())
+        ):
+            return "refusal", ""
+        return "invalid", ""
+    if isinstance(content, list):
+        parts = []
+        saw_text = False
+        saw_refusal = False
+        for part in content:
+            if not isinstance(part, dict):
+                return "invalid", ""
+            if part.get("type") == "refusal" or (
+                isinstance(part.get("refusal"), str) and bool(part["refusal"].strip())
+            ):
+                saw_refusal = True
+            if isinstance(part.get("text"), str):
+                saw_text = True
+                parts.append(part["text"])
+            elif isinstance(part.get("content"), str):
+                saw_text = True
+                parts.append(part["content"])
+        text = "\n".join(p for p in parts if p)
+        if text.strip():
+            return "text", text
+        if saw_refusal:
+            return "refusal", ""
+        if saw_text:
+            return "empty", ""
+        return "absent", ""
+    return "invalid", ""
 
 
 def _classify_responses(
@@ -1126,18 +1160,21 @@ def _classify_responses(
             return None, "non-object responses response"
         if data.get("status") not in (None, "completed"):
             return None, f"responses status={data.get('status')}"
-        text = ""
         output_text = data.get("output_text")
         if output_text is not None and not isinstance(output_text, str):
             return None, "invalid output_text envelope in responses response"
+        output = data.get("output")
+        if output is not None and not isinstance(output, list):
+            return None, "invalid output envelope in responses response"
+        if output_text is None and output is None:
+            return None, "missing output envelope in responses response"
         if isinstance(output_text, str) and output_text.strip():
             text = output_text
-        else:
-            output = data.get("output")
-            if output is not None and not isinstance(output, list):
-                return None, "invalid output envelope in responses response"
+        elif isinstance(output, list):
             parts = []
-            for item in output or []:
+            saw_empty = False
+            saw_refusal = False
+            for item in output:
                 if not isinstance(item, dict):
                     return None, "invalid output item in responses response"
                 content = item.get("content")
@@ -1145,9 +1182,23 @@ def _classify_responses(
                     continue
                 if not isinstance(content, list):
                     return None, "invalid content envelope in responses response"
-                parts.append(_content_to_text(content))
-            text = "\n".join(p for p in parts if p)
-        if not text.strip():
+                state, part_text = _parse_content(content)
+                if state == "invalid":
+                    return None, "invalid content item in responses response"
+                if state == "text":
+                    parts.append(part_text)
+                elif state == "empty":
+                    saw_empty = True
+                elif state == "refusal":
+                    saw_refusal = True
+            text = "\n".join(parts)
+            if not text.strip():
+                if saw_refusal:
+                    return None, "responses model refusal"
+                if saw_empty or isinstance(output_text, str):
+                    return None, "empty responses output"
+                return None, "missing output envelope in responses response"
+        else:
             return None, "empty responses output"
         return validate_label(extract_predicted_raw(text), valid)
     return None, "responses http 400 (reasoning rejected)"
@@ -1202,16 +1253,28 @@ def classify_once(
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
             return None, "invalid choices envelope in chat response"
         choice = choices[0]
-        msg = choice.get("message") or {}
-        text = _content_to_text(msg.get("content")) if isinstance(msg, dict) else ""
-        if not text.strip():
-            if choice.get("finish_reason") == "length":
+        msg = choice.get("message")
+        if not isinstance(msg, dict):
+            return None, "invalid message envelope in chat response"
+        finish_reason = choice.get("finish_reason")
+        state, text = _parse_content(msg.get("content"))
+        if state == "invalid":
+            return None, "invalid content envelope in chat response"
+        if state != "text":
+            if finish_reason == "length":
                 return _classify_responses(
                     prompt, system, base, model, api_key, valid, reasoning_effort
                 )
+            refusal = msg.get("refusal")
+            if state == "refusal" or (isinstance(refusal, str) and bool(refusal.strip())):
+                return None, "chat model refusal"
+            if finish_reason not in (None, "stop"):
+                return None, f"chat finish_reason={finish_reason}"
+            if state == "absent":
+                return None, "missing message content in chat response"
             return None, "empty chat completion content"
-        if choice.get("finish_reason") not in (None, "stop"):
-            return None, f"chat finish_reason={choice.get('finish_reason')}"
+        if finish_reason not in (None, "stop"):
+            return None, f"chat finish_reason={finish_reason}"
         return validate_label(extract_predicted_raw(text), valid)
     return None, "chat http 400 (reasoning rejected)"
 
@@ -1223,13 +1286,87 @@ def case_passes(case: Dict, predicted: str) -> bool:
 
 
 def case_id(case: Dict) -> str:
-    return f"{case['skill']}|{case['kind']}|{case['prompt']}"
+    prompt = re.sub(r"\s+", " ", case["prompt"]).strip()
+    return f"{case['skill']}|{case['kind']}|{prompt}"
 
 
 def attempt_ok(case: Dict, predicted: Optional[str], error: Optional[str]) -> bool:
     if error is not None or predicted is None:
         return False
     return case_passes(case, predicted)
+
+
+def classify_error_kind(error: Optional[str]) -> Optional[str]:
+    """Distinguish non-conforming model output from infrastructure or missing-run loss."""
+    if not error:
+        return None
+    if (
+        error == "unparseable model output"
+        or error.startswith("out-of-catalog label:")
+        or error
+        in (
+            "empty chat completion content",
+            "empty responses output",
+            "chat model refusal",
+            "responses model refusal",
+        )
+        or error.startswith("chat finish_reason=")
+        or error == "responses status=incomplete"
+    ):
+        return "non_conforming"
+    return "infra"
+
+
+def settle_unsettled_loss(
+    attempts: Sequence[Dict], fallback_error: Optional[str] = None
+) -> Tuple[str, str]:
+    """Classify an unsettled case and pick a headline error matching its loss kind.
+
+    Mixed-vote policy (first-pass shortcut, else 3 attempts with 2-of-3 to settle):
+    - A transient error recovered by 2 valid passes or 2 valid fails settles normally
+      (counted only in invalid_attempts, never as a lost case).
+    - An unsettled case with >= 2 non-conforming attempts settles as non_conforming
+      with the first non-conforming error as its headline error.
+    - An unsettled case with >= 1 infra error and < 2 non-conforming attempts (such as
+      repeated outages or a 1-pass / 1-fail / 1-outage split) settles as infra with the
+      first infra error as its headline error.
+    - Missing or zero-attempt records settle as infra.
+    """
+    if not attempts:
+        return "infra", fallback_error or "missing record"
+    infra_errs = []
+    non_conf_errs = []
+    for a in attempts:
+        err = a.get("error")
+        if err is None:
+            continue
+        if classify_error_kind(err) == "non_conforming":
+            non_conf_errs.append(err)
+        else:
+            infra_errs.append(err)
+    if infra_errs and len(non_conf_errs) < 2:
+        return "infra", infra_errs[0]
+    if non_conf_errs:
+        return "non_conforming", non_conf_errs[0]
+    kind = classify_error_kind(fallback_error) or "infra"
+    return kind, fallback_error or "unsettled vote"
+
+
+def case_outcome(record: Optional[Dict]) -> Tuple[str, Optional[str], Optional[str]]:
+    """Single per-case outcome: (bucket, loss_kind, error)."""
+    if not record:
+        return "infra", "infra", "missing record"
+    if not record.get("protocol_error"):
+        if record.get("attempts") == []:
+            return "infra", "infra", record.get("error") or "missing record"
+        return ("passed", None, None) if record.get("passed") else ("failed", None, None)
+    loss_kind = record.get("loss_kind")
+    if loss_kind in ("infra", "non_conforming"):
+        return loss_kind, loss_kind, record.get("error") or "unsettled vote"
+    loss_kind, err = settle_unsettled_loss(
+        record.get("attempts") or [], record.get("error")
+    )
+    return loss_kind, loss_kind, err
 
 
 def score_cases(
@@ -1274,15 +1411,14 @@ def score_cases(
             passed = bool(valid_pass)
             protocol_error = False
             settled_error: Optional[str] = None
+            loss_kind: Optional[str] = None
         elif len(valid_pass) >= 2:
-            passed, protocol_error, settled_error = True, False, None
+            passed, protocol_error, settled_error, loss_kind = True, False, None, None
         elif len(valid_fail) >= 2:
-            passed, protocol_error, settled_error = False, False, None
+            passed, protocol_error, settled_error, loss_kind = False, False, None, None
         else:
             passed, protocol_error = False, True
-            settled_error = (
-                error_attempts[0]["error"] if error_attempts else "unsettled vote"
-            )
+            loss_kind, settled_error = settle_unsettled_loss(attempts)
         winning = valid_pass if passed else valid_fail
         if winning:
             predicted_label = winning[0]["predicted"]
@@ -1297,6 +1433,7 @@ def score_cases(
             "passed": passed,
             "error": settled_error,
             "protocol_error": protocol_error,
+            "loss_kind": loss_kind,
             "invalid_attempts": len(error_attempts),
         }
     return records
@@ -1316,56 +1453,80 @@ def extract_redirect_target(handler: str, skill_names: Sequence[str]) -> Optiona
     return best
 
 
-def evaluate_predictions(
+def evaluate_arm(
     cases: Sequence[Dict],
     records: Dict[str, Dict],
     skill_names: Optional[Sequence[str]] = None,
-) -> Tuple[float, List[Dict], List[Dict]]:
+) -> Tuple[Dict, List[Dict], List[Dict]]:
+    """Single-pass intention-to-treat arm summary, misses, and redirect mismatches."""
+    counts = {"passed": 0, "failed": 0, "non_conforming": 0, "infra": 0}
     misses: List[Dict] = []
     redirect_mismatches: List[Dict] = []
-    passed = 0
     for case in cases:
-        record = records.get(case_id(case)) or {
-            "predicted": None,
-            "attempts": [],
-            "passed": False,
-            "error": "missing record",
-            "protocol_error": True,
-            "invalid_attempts": 0,
-        }
-        if record["passed"]:
-            passed += 1
-        else:
+        raw_record = records.get(case_id(case))
+        bucket, loss_kind, outcome_err = case_outcome(raw_record)
+        counts[bucket] += 1
+        record = raw_record or {"predicted": None, "attempts": []}
+        if bucket != "passed":
             expected = case["skill"] if case["kind"] == "positive" else "not-" + case["skill"]
             miss = {
                 "skill": case["skill"],
                 "kind": case["kind"],
                 "expected": expected,
-                "predicted": record["predicted"],
+                "predicted": record.get("predicted"),
                 "prompt": case["prompt"],
                 "attempts": [
-                    {"predicted": a["predicted"], "error": a["error"]}
-                    for a in record["attempts"]
+                    {"predicted": a.get("predicted"), "error": a.get("error")}
+                    for a in (record.get("attempts") or [])
                 ],
-                "error": record["error"],
+                "error": outcome_err,
+                "loss_kind": loss_kind,
             }
             if case.get("handler"):
                 miss["handler"] = case["handler"]
             misses.append(miss)
-        if case["kind"] == "near-miss" and record["passed"] and skill_names:
+        elif case["kind"] == "near-miss" and skill_names:
             documented = extract_redirect_target(case.get("handler", ""), skill_names)
-            if documented and record["predicted"] != documented:
+            if documented and record.get("predicted") != documented:
                 redirect_mismatches.append(
                     {
                         "skill": case["skill"],
                         "kind": case["kind"],
                         "prompt": case["prompt"],
                         "expected_redirect": documented,
-                        "predicted": record["predicted"],
+                        "predicted": record.get("predicted"),
                     }
                 )
-    accuracy = (passed / len(cases)) if cases else 0.0
-    return accuracy, misses, redirect_mismatches
+    assigned = len(cases)
+    infra_loss = counts["infra"]
+    non_conforming = counts["non_conforming"]
+    completed = assigned - infra_loss
+    conforming = completed - non_conforming
+    passed = counts["passed"]
+    arm = {
+        "assigned": assigned,
+        "completed": completed,
+        "conforming": conforming,
+        "passed": passed,
+        "failed": counts["failed"],
+        "non_conforming": non_conforming,
+        "infra_loss": infra_loss,
+        "accuracy": (passed / assigned) if assigned else 0.0,
+    }
+    return arm, misses, redirect_mismatches
+
+
+def summarize_arm(cases: Sequence[Dict], records: Dict[str, Dict]) -> Dict:
+    return evaluate_arm(cases, records)[0]
+
+
+def evaluate_predictions(
+    cases: Sequence[Dict],
+    records: Dict[str, Dict],
+    skill_names: Optional[Sequence[str]] = None,
+) -> Tuple[float, List[Dict], List[Dict]]:
+    arm, misses, redirect_mismatches = evaluate_arm(cases, records, skill_names)
+    return arm["accuracy"], misses, redirect_mismatches
 
 
 def gate_triggers(
@@ -1391,9 +1552,10 @@ def gate_triggers(
         "redirect_mismatches": [],
         "retried_cases": [],
     }
-    if not opts.get("triggers"):
+    if not opts.get("triggers") or not result["lint_ok"]:
         return result
     result["eval_run"] = True
+    result["missing_treatment"] = TRIGGER_MISSING_TREATMENT
     valid_labels = {"none"} | set(names)
     effort = opts.get("reasoning_effort", "minimal")
     agents_path = repo / "AGENTS.md"
@@ -1405,28 +1567,32 @@ def gate_triggers(
         cases, system, opts["api_base"], opts["model"], opts.get("api_key"),
         opts["concurrency"], valid_labels, effort,
     )
-    accuracy, misses, redirects = evaluate_predictions(cases, records, names)
-    protocol_errors = sum(1 for r in records.values() if r["protocol_error"])
-    invalid_attempts = sum(r.get("invalid_attempts", 0) for r in records.values())
+    cand_arm, misses, redirects = evaluate_arm(cases, records, names)
+    accuracy = cand_arm["accuracy"]
+    protocol_errors = cand_arm["infra_loss"] + cand_arm["non_conforming"]
+    invalid_attempts = sum(
+        (records.get(case_id(c)) or {}).get("invalid_attempts", 0) for c in cases
+    )
     result["accuracy"] = accuracy
     result["misses"] = misses
     result["redirect_mismatches"] = redirects
     result["protocol_errors"] = protocol_errors
     result["invalid_attempts"] = invalid_attempts
+    result["arms"] = {"candidate": cand_arm}
     result["retried_cases"] = [
         {
             "skill": c["skill"],
             "kind": c["kind"],
             "prompt": c["prompt"],
-            "predicted": records[case_id(c)]["predicted"],
-            "passed": records[case_id(c)]["passed"],
+            "predicted": (records.get(case_id(c)) or {}).get("predicted"),
+            "passed": case_outcome(records.get(case_id(c)))[0] == "passed",
             "attempts": [
-                {"predicted": a["predicted"], "error": a["error"]}
-                for a in records[case_id(c)]["attempts"]
+                {"predicted": a.get("predicted"), "error": a.get("error")}
+                for a in ((records.get(case_id(c)) or {}).get("attempts") or [])
             ],
         }
         for c in cases
-        if len(records[case_id(c)]["attempts"]) > 1
+        if len((records.get(case_id(c)) or {}).get("attempts") or []) > 1
     ]
     ok = result["lint_ok"] and accuracy >= TRIGGER_THRESHOLD and protocol_errors == 0
     if opts.get("base_compare"):
@@ -1436,16 +1602,20 @@ def gate_triggers(
             cases, base_system, opts["api_base"], opts["model"], opts.get("api_key"),
             opts["concurrency"], valid_labels, effort,
         )
-        base_accuracy, _, _ = evaluate_predictions(cases, base_records, names)
-        base_protocol = sum(1 for r in base_records.values() if r["protocol_error"])
+        base_arm = summarize_arm(cases, base_records)
+        base_accuracy = base_arm["accuracy"]
+        base_protocol = base_arm["infra_loss"] + base_arm["non_conforming"]
+        result["arms"]["base"] = base_arm
         result["base_invalid_attempts"] = sum(
-            r.get("invalid_attempts", 0) for r in base_records.values()
+            (base_records.get(case_id(c)) or {}).get("invalid_attempts", 0)
+            for c in cases
         )
-        regressions = []
-        for case in cases:
-            cid = case_id(case)
-            if base_records[cid]["passed"] and not records[cid]["passed"]:
-                regressions.append(cid)
+        regressions = [
+            case_id(c)
+            for c in cases
+            if case_outcome(base_records.get(case_id(c)))[0] == "passed"
+            and case_outcome(records.get(case_id(c)))[0] != "passed"
+        ]
         result["base_accuracy"] = base_accuracy
         result["base_protocol_errors"] = base_protocol
         result["regressions"] = regressions
@@ -1489,6 +1659,16 @@ def print_text(payload: Dict) -> None:
                 f"neg={gate.get('cases_neg')} eval_run={gate.get('eval_run')} "
                 f"accuracy={gate.get('accuracy')}"
             )
+            if gate.get("eval_run") and gate.get("arms"):
+                print(f"  missing_treatment={gate.get('missing_treatment')}")
+                for arm_name, arm in gate["arms"].items():
+                    print(
+                        f"  arm {arm_name}: assigned={arm['assigned']} "
+                        f"completed={arm['completed']} conforming={arm['conforming']} "
+                        f"passed={arm['passed']} failed={arm['failed']} "
+                        f"non_conforming={arm['non_conforming']} "
+                        f"infra_loss={arm['infra_loss']} accuracy={arm['accuracy']:.4f}"
+                    )
             for miss in gate.get("misses", []):
                 print(
                     f"  miss {miss['skill']} ({miss['kind']}): "
