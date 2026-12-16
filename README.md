@@ -223,7 +223,8 @@ own project rules. See the [review workflow](workflows/review.md).
   detail; multiplexers also have a `gotchas.md`, and Herdr/cmux a companion skill beside it.
 - `.codex/config.toml`: Codex defaults for Laima's own session, loaded once the clone is trusted.
 - `templates/`: starters `set-up` copies into your vault. `docs/`: the
-  [authoring guide](docs/authoring.md) and [testing guide](docs/testing.md) for changing the core.
+  [authoring guide](docs/authoring.md), [testing guide](docs/testing.md) and
+  [model routing reference](docs/model-routing.md).
 - `CONTRIBUTING.md`: what a contribution needs before its pull request.
 - `local/`: your private vault — you, your projects, task records, the log, your notes. Its own git
   repo, never pushed, committed by her at each wrap-up so a bad write can be undone. `local/work/`
@@ -232,8 +233,9 @@ own project rules. See the [review workflow](workflows/review.md).
 ## Making her yours
 
 - Who she is to you: your persona file in the vault. Your rules: your user file. The harness and model
-  for each role: your setup file. Rules for one project: a note in your projects folder. All live
-  under `local/Laima/`; the persona, user and setup files are seeded by `set-up` from `templates/`.
+  for each role: your setup file (see the [model routing reference](docs/model-routing.md) when choosing
+  models and efforts across available providers). Rules for one project: a note in your projects folder.
+  All live under `local/Laima/`; the persona, user and setup files are seeded by `set-up` from `templates/`.
 - A workflow, role or skill of your own lives in the vault too (`local/Laima/workflows/`,
   `local/Laima/roles/`, `local/Laima/skills/`), so it survives core updates; where each goes is in
   [Core or local](docs/authoring.md#core-or-local). A fresh clone ships the six workflows above; set up

@@ -79,6 +79,8 @@ delegated steps and recipient (root session entry); leave record and log updates
    a harness alone takes its one eligible route for the tier. If several fit, ask for the full choice. For a short pool
    use [fallback](reference.md#fallback-when-a-pool-runs-short).
 4. **Visibility:** give row and reason at plan approval and in `launched`; recommend better value when warranted.
+   When comparing providers, translating effort levels across harnesses, or checking whether a better-value route or
+   fallback fits a role, read `docs/model-routing.md`.
 
 ## The brief
 

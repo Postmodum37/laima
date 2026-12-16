@@ -71,7 +71,9 @@ nothing else. A project's files, the harnesses' global settings and the core are
 11. **Write a project note** where there were answers, with pointers to the existing memory.
 12. **Write `local/Laima/setup.md`:** the multiplexer and harnesses found; the Roles section, offered as one
     proposal built from the user's existing choices and, where there are none, from each role file's § Suited to
-    matched to the harnesses and models installed: a usual row per role, any step rows and raised cells, what to do
+    matched to the harnesses and models installed (read `docs/model-routing.md` when choosing models, efforts,
+    escalation criteria or fallbacks across available providers; `local/Laima/setup.md` still owns availability,
+    spend and assignments): a usual row per role, any step rows and raised cells, what to do
     when the selected pool is running short, `Raise when`, `Running short`, review independence and any costly-route
     guard. Confirm only the material gaps: where work goes, when to raise, shortage, which routes need the user's
     word, which steps get a review before approval and which must be independent. With one provider an independent

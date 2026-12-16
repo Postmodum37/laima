@@ -74,3 +74,5 @@ Near misses, with what handles each:
   sign-in.
 - Live bounded restart with a held repair owner; a worker without counters on non-code work; two flat
   checkpoints escalating instead of a third attempt, versus a newly passing test or verified work item.
+- § Which harness, model and effort item 4 consulting `docs/model-routing.md` when comparing providers, translating
+  effort levels across harnesses or checking a better-value route or fallback.

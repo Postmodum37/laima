@@ -37,3 +37,5 @@ Near misses, with what handles each:
 - Step 9 by the memory folders the harness adapters now name.
 - § After a core update: reconciling an existing vault after `git pull` (both with a valid `core_rev` and on an older
   vault without `core_rev`).
+- Step 12 consulting `docs/model-routing.md` when proposing `setup.md` § Roles from available providers while keeping
+  availability, spend and assignments local.
