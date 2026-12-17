@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, datetime
+import importlib.machinery
+import importlib.util
 import os
 import re
 import stat
@@ -84,10 +86,8 @@ PENDING_ID_RE = re.compile(
     re.IGNORECASE,
 )
 
-# A published head in a task folder (launch § The report block), and a file name as a record writes it.
+# A published head in a task folder (launch § The report block).
 HEAD_NAME_RE = re.compile(r"^message-([a-z0-9][a-z0-9-]*)-r[1-9][0-9]*\.md$")
-NAME_START = r"(?<![A-Za-z0-9_.-])"
-NAME_END = r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"
 
 # log-event replaces a record through ".<name>.<random>"; a hard kill can leave one.
 UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
@@ -349,24 +349,55 @@ def is_fence_close(line: str, fch: str, flen: int) -> bool:
     return stripped.lstrip(fch).strip() == ""
 
 
+def receipt_reader():
+    """primary-address beside this script's skill, whose heads() reads launch lines and receipts for pending: one
+    reading for both. A copy of check-vault without it says so where it would need it."""
+    global _RECEIPTS
+    if _RECEIPTS is None:
+        here = Path(__file__).resolve()
+        script = here.parents[2] / "launch" / "scripts" / "primary-address" if len(here.parents) > 2 else here
+        loader = importlib.machinery.SourceFileLoader("laima_primary_address", str(script))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # write nothing into the core
+        try:
+            loader.exec_module(module)
+            _RECEIPTS = module.heads
+        except Exception as exc:  # any failure to load it is a scan that could not run, never a pass
+            raise OSError(f"cannot read handoffs without {script}: {exc}") from exc
+        finally:
+            sys.dont_write_bytecode = keep
+    return _RECEIPTS
+
+
+_RECEIPTS = None
+
+
 def unread_heads(path: Path, rel: str, raw: str, findings: List[Finding]) -> None:
-    """Error on a closed task folder's published head that the record never names, when the record mentions its
-    stem (a Lead's children it never mentions stay the Lead's): it arrived late and nobody has read it."""
+    """For a closed task folder, read its heads as primary-address pending does: a late head of a stem a launch line
+    declares is an error (nobody has read it); an uncertain one, of a stem the record only mentions, is a warning
+    (an older assignment's or a Lead's child's). Unpublished heads are unfinished-write's."""
     try:
-        names = sorted(os.listdir(path.parent))
+        if not any(HEAD_NAME_RE.match(name) for name in os.listdir(path.parent)):
+            return
+        errors: List[str] = []
+        found = receipt_reader()(path.stem, raw, True, [path.parent], path.parent, errors)
     except OSError as exc:
         findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
         return
-    for name in names:
-        m = HEAD_NAME_RE.match(name)
-        if not m or re.search(rf"{NAME_START}{re.escape(name)}{NAME_END}", raw):
-            continue
-        s = re.escape(m.group(1))
-        if re.search(rf"{NAME_START}(?:brief-{s}|report-{s}|message-{s}-r(?:<n>|N|\*|[0-9]+))\.md{NAME_END}", raw):
+    for line in errors:
+        findings.append(Finding("ERROR", rel, "incomplete-scan", line.removeprefix(f"error {path.stem} ")))
+    for _, kind, slug, _, head in found:
+        if kind == "late":
             findings.append(Finding(
                 "ERROR", rel, "unread-handoff",
-                f"{name} arrived after close and the record does not name it: settle it as primary-address "
+                f"{head.name} arrived after close and the record does not name it: settle it as primary-address "
                 "pending's late line says before archiving",
+            ))
+        elif kind == "uncertain" and HEAD_NAME_RE.match(head.name):
+            findings.append(Finding(
+                "WARN", rel, "uncertain-handoff",
+                f"{head.name} is unnamed in the record and no launch line declares {slug}: settle it from its brief "
+                "and the Lead's report before archiving (a Lead's child's stays the Lead's)",
             ))
 
 

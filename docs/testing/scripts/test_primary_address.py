@@ -21,6 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / ".agents" / "skills" / "launch" / "scripts" / "primary-address"
 SET_UP = REPO_ROOT / ".agents" / "skills" / "set-up" / "SKILL.md"
 WORKER_WAIT = REPO_ROOT / "adapters" / "multiplexers" / "rex" / "scripts" / "worker-wait"
+CHECK_VAULT = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "scripts" / "check-vault"
 OPEN_TASKS = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "scripts" / "open-tasks"
 SEEDS = REPO_ROOT / "docs" / "testing" / "fixture" / "seeds"
 TASK = "2026-12-03-rollover"
@@ -865,6 +866,199 @@ class LateHandoffTest(Base):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertNotIn(TASK, done.stdout)
         self.assertFalse(r2.exists())
+
+
+class ReceiptTableTest(Base):
+    """One table of realistic records read by both pending and check-vault: the same launch lines and receipts give
+    each head one reading, so nothing is lost, handled twice or kept from the archive by another stem's file."""
+
+    LEAD = "- 10:05 lead launched (codex:s1; brief brief-lead.md, report report-lead.md, messages message-lead-r<n>.md)"
+    WRAPPED = ("- 10:05 lead launched (codex:s1; Codex, gpt-6.2-sol, high, bypass; folder the task folder;\n"
+               "  recipient primary-address; brief brief-lead.md, report report-lead.md,\n"
+               "  messages message-lead-r<n>.md)")
+    WRAPPED_R1 = ("- 10:05 lead launched (codex:s1; Codex, gpt-6.2-sol, high, bypass; brief brief-lead.md;\n"
+                  "  first message message-lead-r1.md)")
+    CHILD = ("- 10:30 message-lead-r1.md received: the Lead launched brief-review.md; its review is in\n"
+             "  [report](report-review.md)")
+    # name: (closed, timeline, files, other sections, staging files, pending lines, check-vault findings)
+    # Lines use {f} for the task folder, {s} for the staging folder; findings are "<rule> <file>".
+    ROWS = {
+        "open, one line": (False, [LEAD], ["message-lead-r1.md"], {}, [],
+                           ["new lead r1 {f}/message-lead-r1.md", "next lead {f}/message-lead-r2.md"], []),
+        "open, wrapped template": (False, [WRAPPED], ["message-lead-r1.md"], {}, [],
+                                   ["new lead r1 {f}/message-lead-r1.md", "next lead {f}/message-lead-r2.md"], []),
+        "open, wrapped literal r1": (False, [WRAPPED_R1], ["message-lead-r1.md"], {}, [],
+                                     ["new lead r1 {f}/message-lead-r1.md", "next lead {f}/message-lead-r2.md"], []),
+        "open, receipt in a nested item stays a receipt": (
+            False, [WRAPPED, "  - 10:40 message-lead-r1.md received"], ["message-lead-r1.md"], {}, [],
+            ["next lead {f}/message-lead-r2.md"], []),
+        "closed, wrapped literal r1, late r1": (
+            True, [WRAPPED_R1, "- 11:00 finished"], ["message-lead-r1.md"], {}, [],
+            ["late lead r1 {f}/message-lead-r1.md"], ["unread-handoff message-lead-r1.md"]),
+        "closed, literal r1, late r1": (
+            True, ["- 10:05 lead launched (codex:s1; first message message-lead-r1.md)", "- 11:00 dropped"],
+            ["message-lead-r1.md"], {}, [],
+            ["late lead r1 {f}/message-lead-r1.md"], ["unread-handoff message-lead-r1.md"]),
+        "closed, literal r1 then its receipt": (
+            True, ["- 10:05 lead launched (codex:s1; first message message-lead-r1.md)",
+                   "- 10:40 message-lead-r1.md received", "- 11:00 finished"], ["message-lead-r1.md"], {}, [], [], []),
+        "closed Lead task linking its child's report": (
+            True, [LEAD, CHILD, "- 11:00 finished"],
+            ["message-lead-r1.md", "brief-review.md", "report-review.md", "message-review-r1.md"],
+            {"Outcome": "Delivered ([report](report-review.md), [Lead](report-lead.md))."}, [],
+            ["uncertain review {f}/message-review-r1.md"], ["uncertain-handoff message-review-r1.md"]),
+        "closed, a child the record never mentions": (
+            True, [LEAD, "- 10:40 message-lead-r1.md received", "- 11:00 finished"],
+            ["message-lead-r1.md", "brief-child.md", "message-child-r1.md"], {}, [], [], []),
+        "open, review launch naming the child's report": (
+            False, [LEAD, "- 11:00 review launched (codex:s3; brief brief-review.md, checking report-child.md,\n"
+                          "  messages message-review-r<n>.md)"],
+            ["brief-review.md", "brief-child.md", "message-child-r1.md"], {}, [],
+            ["uncertain child {f}/message-child-r1.md", "next lead {f}/message-lead-r1.md",
+             "next review {f}/message-review-r1.md"], []),
+        "open, replacement naming the old brief and receipt": (
+            False, [LEAD, "- 10:50 lead-2 launched (codex:s2; brief brief-lead-2.md, supersedes brief-lead.md after "
+                          "message-lead-r1.md, messages message-lead-2-r<n>.md)"],
+            ["message-lead-r1.md", "brief-lead-2.md"], {}, [],
+            ["next lead {f}/message-lead-r2.md", "next lead-2 {f}/message-lead-2-r1.md"], []),
+        "closed, replacement, late head of each": (
+            True, [LEAD, "- 10:50 lead-2 launched (codex:s2; brief brief-lead-2.md, supersedes brief-lead.md after "
+                         "message-lead-r1.md, messages message-lead-2-r<n>.md)", "- 11:00 finished"],
+            ["message-lead-r1.md", "message-lead-r2.md", "brief-lead-2.md", "message-lead-2-r1.md"], {}, [],
+            ["late lead r2 {f}/message-lead-r2.md", "late lead-2 r1 {f}/message-lead-2-r1.md"],
+            ["unread-handoff message-lead-2-r1.md", "unread-handoff message-lead-r2.md"]),
+        "open, inline triple backticks above the Timeline": (
+            False, [LEAD], ["message-lead-r1.md"], {"Asked": "```inline``` code at a line start"}, [],
+            ["new lead r1 {f}/message-lead-r1.md", "next lead {f}/message-lead-r2.md"], []),
+        "closed, launch only inside a code fence": (
+            True, ["```", LEAD, "```", "- 11:00 finished"], ["message-lead-r1.md"], {}, [],
+            ["uncertain lead {f}/message-lead-r1.md"], ["uncertain-handoff message-lead-r1.md"]),
+        "closed, receipt inside a code fence": (
+            True, [LEAD, "```", "message-lead-r1.md received", "```", "- 11:00 finished"],
+            ["message-lead-r1.md"], {}, [], [], []),
+        "closed, older generic word, late head": (
+            True, ["- 14:12 worker launched (codex:w2; brief [brief-worker](brief-work-api.md))", "- 15:00 finished"],
+            ["brief-work-api.md", "message-work-api-r1.md"], {}, [],
+            ["late work-api r1 {f}/message-work-api-r1.md"], ["unread-handoff message-work-api-r1.md"]),
+        "closed, older generic word naming two stems": (
+            True, ["- 14:12 worker launched (codex:w2; brief brief-api.md, report report-plan.md)",
+                   "- 15:00 finished"], ["message-api-r1.md"], {}, [],
+            ["uncertain api {f}/message-api-r1.md"], ["uncertain-handoff message-api-r1.md"]),
+        "closed, launch not in the launch form": (
+            True, ["- 10:06 worker without sandbox launched (brief brief-lead.md)", "- 11:00 finished"],
+            ["message-lead-r1.md"], {}, [],
+            ["uncertain lead {f}/message-lead-r1.md"], ["uncertain-handoff message-lead-r1.md"]),
+        "closed, a staged copy of the late head": (
+            True, [LEAD, "- 11:00 finished"], ["message-lead-r1.md"], {}, ["message-lead-r1.md"],
+            ["late lead r1 {f}/message-lead-r1.md"], ["unread-handoff message-lead-r1.md"]),
+        "open, staged worker": (
+            False, ["- 10:05 staged launched (codex:x; brief brief-staged.md)"], [], {},
+            ["brief-staged.md", "message-staged-r1.md"],
+            ["new staged r1 {s}/message-staged-r1.md", "next staged {s}/message-staged-r2.md"], []),
+        "closed, interrupted publish": (
+            True, [LEAD, "- 10:40 message-lead-r1.md received", "- 11:00 finished"],
+            ["message-lead-r1.md", "message-lead-r2.md.tmp"], {}, [],
+            ["unpublished {f}/message-lead-r2.md.tmp"], ["unfinished-write message-lead-r2.md.tmp"]),
+        "closed, resumed on wrapped lines": (
+            True, [LEAD, "- 10:40 message-lead-r1.md received", "- 10:45 lead resumed (codex:s1; same session;\n"
+                   "  messages message-lead-r<n>.md)", "- 11:00 finished"],
+            ["message-lead-r1.md", "message-lead-r2.md"], {}, [],
+            ["late lead r2 {f}/message-lead-r2.md"], ["unread-handoff message-lead-r2.md"]),
+    }
+
+    # Only an uncertain head warns: finish's close (check-vault --record reports no error) stays open for it.
+    RULES = {"unread-handoff": "ERROR", "uncertain-handoff": "WARN", "unfinished-write": "ERROR",
+             "incomplete-scan": "ERROR"}
+
+    def write(self, closed: bool, timeline: List[str], sections: dict) -> Path:
+        state = "closed: 2026-12-03 11:00\noutcome: delivered" if closed else "closed:\noutcome:"
+        body = "".join(f"## {name}\n{text}\n" for name, text in sections.items() if name != "Asked")
+        path = self.folder / f"{TASK}.md"
+        path.write_text(f"---\nid: {TASK}\nproject: none\nworkflow: build\nopened: 2026-12-03 10:00\n{state}\n"
+                        f"sessions: [\"codex:s1\"]\nsource: the user\n---\n## Asked\n"
+                        f"{sections.get('Asked', 'Synthetic.')}\n## Timeline\n- 10:00 opened\n"
+                        + "".join(f"{line}\n" for line in timeline) + body + "## Decisions\n", encoding="utf-8")
+        return path
+
+    def place(self, folder: Path, names: List[str]) -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            m = re.fullmatch(r"message-(.+)-r[0-9]+\.md", name)
+            text = f"[report {TASK} {m[1]}] done\nSynthetic.\n" if m else "half\n" if name.endswith(".tmp") else "x\n"
+            (folder / name).write_text(text, encoding="utf-8")
+
+    def read_both(self, record: Path, staging: Path) -> tuple:
+        done = self.run_pa("pending", "--vault", str(self.vault), "--staging", str(staging))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        lines = [line.replace(f" {TASK} ", " ", 1) for line in done.stdout.splitlines() if f" {TASK} " in line]
+        lines = [line.replace(str(self.folder), "{f}").replace(str(staging / TASK), "{s}") for line in lines]
+        vault = _run_vault(self.vault, "--record", str(record))
+        self.assertNotIn("Traceback", vault.stderr)
+        found = sorted(f"{m[2]} {m[3]}" for m in re.finditer(
+            rf"^(ERROR|WARN ) [^\n]*: ({'|'.join(self.RULES)}) — (\S+)", vault.stdout, re.M)
+            if self.RULES[m[2]] == m[1].strip())
+        # Exit 1 only for an error: a closed record with nothing but warnings can close and archive.
+        errors = re.search(r"^(?:OK|FAIL) \(([0-9]+) errors", vault.stdout, re.M)
+        self.assertEqual(vault.returncode, 1 if int(errors[1]) else 0, vault.stdout)
+        self.assertEqual(int(errors[1]), sum(self.RULES[f.split()[0]] == "ERROR" for f in found), vault.stdout)
+        return lines, found, vault.stdout
+
+    def test_each_row_reads_the_same_through_both_commands(self) -> None:
+        brief = self.folder / "brief-lead.md"
+        for name, (closed, timeline, files, sections, staged, want, findings) in self.ROWS.items():
+            with self.subTest(name):
+                for path in self.folder.iterdir():
+                    if path.name != f"{TASK}.md":
+                        path.unlink()
+                brief.write_text("brief\n", encoding="utf-8")
+                staging = self.tmp / "staging"
+                shutil.rmtree(staging, ignore_errors=True)
+                self.place(self.folder, files)
+                self.place(staging / TASK, staged)
+                record = self.write(closed, timeline, sections)
+                lines, found, out = self.read_both(record, staging)
+                self.assertEqual(lines, want)
+                self.assertEqual(found, findings, out)
+                # A second scan reads the same: nothing listed twice and nothing dropped.
+                self.assertEqual(self.read_both(record, staging)[:2], (lines, found))
+                # Recording each listed head by name settles it in both commands, once.
+                heads = [line.split()[-1].rsplit("/", 1)[-1] for line in lines
+                         if line.split()[0] in ("new", "late", "uncertain") and line.endswith(".md")]
+                if heads:
+                    record = self.write(closed, timeline + [f"- 12:00 {h} received" for h in heads], sections)
+                    lines, found, out = self.read_both(record, staging)
+                    self.assertFalse([line for line in lines if line.split()[0] in ("new", "late", "uncertain")],
+                                     lines)
+                    self.assertFalse([f for f in found if f.split()[0] in ("unread-handoff", "uncertain-handoff")],
+                                     out)
+
+    def test_a_flat_record_in_the_mixed_layout_keeps_its_staging_head_visible(self) -> None:
+        shutil.rmtree(self.folder)
+        flat = self.vault / "work" / f"{TASK}.md"
+        flat.write_text(RECORD.replace("closed:\noutcome:", "closed: 2026-12-03 11:00\noutcome: dropped", 1),
+                        encoding="utf-8")
+        staging = self.tmp / "staging"
+        self.place(staging / TASK, ["brief-lead.md", "message-lead-r2.md"])
+        done = self.run_pa("pending", "--vault", str(self.vault), "--staging", str(staging))
+        self.assertIn(f"late {TASK} lead r2 {staging / TASK / 'message-lead-r2.md'}", done.stdout)
+        vault = _run_vault(self.vault, "--tasks-dir", str(staging))
+        self.assertIn("stale-task-dir", vault.stdout)
+        self.assertNotIn("unread-handoff", vault.stdout)
+
+    def test_a_check_vault_copy_without_primary_address_says_so_where_it_needs_it(self) -> None:
+        copy = self.tmp / "copy" / "check-vault"
+        copy.parent.mkdir()
+        copy.write_bytes(CHECK_VAULT.read_bytes())
+        run = lambda: subprocess.run([sys.executable, str(copy), "--vault", str(self.vault)], text=True,
+                                     capture_output=True)
+        self.assertNotIn("incomplete-scan", run().stdout)  # no closed task folder: nothing to read
+        self.write(True, [self.LEAD, "- 11:00 finished"], {})
+        self.place(self.folder, ["message-lead-r1.md"])
+        done = run()
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("incomplete-scan — cannot read handoffs without", done.stdout)
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertFalse(list(SCRIPT.parent.glob("__pycache__/*laima*")), "check-vault writes no bytecode")
 
 
 class NativeCodexTerminalTest(Base):

@@ -36,11 +36,15 @@ pending  For each record in work/ (as open-tasks reads closed:), in the task fol
            uncertain <id> <slug> <path>   a head of a stem no launch line declares but the record mentions:
                                           an older assignment or a Lead's child; settle it from brief and report
          A launch line is a Timeline bullet "- <time> <one word> launched|resumed|adopted" ending there or going on
-         with "(", ",", ";", ":", "." or a dash. It declares each stem whose brief-<slug>.md, report-<slug>.md or
-         message-<slug>-r<n>.md (also rN, r*) it names; a line naming only numbered heads declares theirs. A head
-         counts as received by its exact file name anywhere in the record (never inside message-...md.tmp), except
-         a declared stem's own name on its launch line. Stems the record never mentions, such as a Lead's children,
-         are left out. A listed message is a lead to verify, not a receipt.
+         with "(", ",", ";", ":", "." or a dash, with the lines that wrap it (up to a blank line, a heading, a
+         fence or the next list item). It declares its word as the stem when it names that stem's brief-<slug>.md,
+         report-<slug>.md or message-<slug>-r<n>.md (also rN, r*); other names on it are inputs, receipts or a
+         Lead's children. An older line whose word is no stem declares the one stem it names (numbered heads
+         count only when nothing else is named); naming several, it declares none. A head counts as received by
+         its exact file name anywhere in the record (never inside message-...md.tmp), except a declared stem's own
+         name on its launch line, which assigns it. Stems the record never mentions, such as a Lead's children,
+         are left out. A listed message is a lead to verify, not a receipt. check-vault reads closed task folders
+         through heads() below, so a late line blocks archiving and an uncertain one warns.
 
 Exit codes:
   0  done
@@ -92,14 +96,18 @@ NAME_END = r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"
 NUMBER = r"(?:<n>|N|\*|[0-9]+)"
 # A Timeline line that starts a session (launch step 5, a resume, an adoption): the session's one-word name, then
 # the verb, then the details. A receipt that mentions a launch, or a launch named mid-sentence, is not one.
-LAUNCH_RE = re.compile(r"- (?:[0-9]{4}-[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2} [`*]*[A-Za-z0-9][A-Za-z0-9._-]*[`*]* "
+LAUNCH_RE = re.compile(r"- (?:[0-9]{4}-[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2} "
+                       r"[`*]*(?P<word>[A-Za-z0-9][A-Za-z0-9._-]*)[`*]* "
                        r"(?:launched|resumed|adopted)(?:$|[ \t]*[(,;:.]|[ \t]+(?:--|-|\u2014|\u2013)[ \t])")
 # Any brief, report or message name in a record; the slug is greedy, so message-review-r1-r2.md is review-r1's.
 ANY_NAME_RE = re.compile(r"(?<![A-Za-z0-9_.-])(?:(?:brief|report)-(?P<s>[a-z0-9][a-z0-9-]*)"
                          r"|message-(?P<m>[a-z0-9][a-z0-9-]*)-r(?P<n>(?:<n>|N|\*|[0-9]+)))\.md"
                          r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])")
 SECTION_RE = re.compile(r"##?[ \t]+(?P<title>.*?)[ \t#]*")
-CODE_FENCE_RE = re.compile(r" {0,3}(```|~~~)")
+# A bullet's wrapped lines end at a blank line, a heading, a fence or another list item (nested ones included).
+ITEM_END_RE = re.compile(r"[ \t]*$| {0,3}#{1,6}(?:[ \t]|$)|[ \t]*(?:[-*+]|[0-9]+[.)])(?:[ \t]|$)")
+# A code fence as check-vault reads one: a backtick fence's info string holds no backtick (```code``` is a span).
+CODE_FENCE_RE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 FENCE_RE = re.compile(r"---[ \t]*")
 QUOTED_PREFIX_RE = re.compile(r"""("([^"\\]|\\.)*"|'([^']|'')*')""")
 ROUTE_FILE = "primary-address"
@@ -408,30 +416,100 @@ def names_file(text: str, name: str) -> bool:
     return re.search(rf"{NAME_START}{re.escape(name)}{NAME_END}", text) is not None
 
 
+def fence_opens(line: str) -> Optional[str]:
+    f = CODE_FENCE_RE.fullmatch(line)
+    return None if not f or (f[1][0] == "`" and "`" in f[2]) else f[1]
+
+
+def fence_closes(line: str, fence: str) -> bool:
+    stripped = line.lstrip(" ")
+    return len(line) - len(stripped) <= 3 and stripped.startswith(fence) and not stripped.lstrip(fence[0]).strip()
+
+
 def read_launches(record: str) -> Tuple[set, str]:
-    """The stems the Timeline's launch lines declare, and the record as receipts read it: each launch line keeps
-    every name but its declared stems' own message names (an assignment, not a receipt)."""
+    """The stems the Timeline's launch lines declare, and the record as receipts read it: each launch line, wrapped
+    lines included, keeps every name but its declared stem's own message names (an assignment, not a receipt)."""
     declared: set = set()
-    out: List[str] = []
-    section, fence = "", None
-    for line in record.splitlines():
-        f = CODE_FENCE_RE.match(line)
+    lines = record.splitlines()
+    section, fence, i = "", None, 0
+    while i < len(lines):
+        line = lines[i]
         if fence:
-            fence = None if f and f.group(1) == fence else fence
-        elif f:
-            fence = f.group(1)
+            fence = None if fence_closes(line, fence) else fence
+        elif (opened := fence_opens(line)):
+            fence = opened
         elif SECTION_RE.fullmatch(line):
             section = SECTION_RE.fullmatch(line)["title"]
         elif section == "Timeline" and LAUNCH_RE.match(line):
-            names = list(ANY_NAME_RE.finditer(line))
-            mine = {n["s"] or n["m"] for n in names if n["s"] or not n["n"].isdigit()}
-            mine = mine or {n["m"] for n in names}
+            end = i + 1
+            while end < len(lines) and not ITEM_END_RE.match(lines[end]) and not fence_opens(lines[end]):
+                end += 1
+            names = [(j, n) for j in range(i, end) for n in ANY_NAME_RE.finditer(lines[j])]
+            stems = {n["s"] or n["m"] for _, n in names}
+            word = LAUNCH_RE.match(line)["word"].lower()
+            older = {n["s"] or n["m"] for _, n in names if n["s"] or not n["n"].isdigit()} or stems
+            mine = {word} if word in stems else older if len(older) == 1 else set()
             declared |= mine
-            for n in reversed(names):
+            for j, n in reversed(names):
                 if n["m"] in mine:
-                    line = line[:n.start()] + " " * (n.end() - n.start()) + line[n.end():]
-        out.append(line)
-    return declared, "\n".join(out)
+                    lines[j] = lines[j][:n.start()] + " " * (n.end() - n.start()) + lines[j][n.end():]
+            i = end
+            continue
+        i += 1
+    return declared, "\n".join(lines)
+
+
+def heads(task: str, record: str, closed: bool, folders: List[Path], task_folder: Optional[Path],
+          errors: List[str]) -> List[Tuple[tuple, str, str, Optional[int], Path]]:
+    """pending's reading of one record and its scanned folders: (sort key, kind, slug, number, path) for each line.
+    check-vault calls this for a closed task folder, so both read launch lines and receipts the same way."""
+    declared, rest = read_launches(record)
+    # Per stem: each number's first path (task folder before staging copies), its unpublished files, and the
+    # brief's folder, a staging folder winning (a task-folder sender never has its brief there).
+    found: Dict[str, Dict[int, Path]] = {}
+    unpublished: Dict[str, List[Path]] = {}
+    home: Dict[str, Path] = {}
+    for folder in folders:
+        try:
+            entries = sorted(os.scandir(folder), key=lambda e: e.name)
+        except OSError as e:
+            errors.append(f"error {task} cannot list {folder}: {e.strerror}")
+            continue
+        for e in entries:
+            name = e.name
+            b, m, u = BRIEF_RE.fullmatch(name), MESSAGE_RE.fullmatch(name), UNPUBLISHED_RE.fullmatch(name)
+            if not (b or m or u):
+                continue
+            if e.is_symlink() or not e.is_file(follow_symlinks=False):
+                errors.append(f"error {task} {folder / name} is not a regular file (a symlink counts as unsafe)")
+            elif b:
+                if b["slug"] not in home or home[b["slug"]] == task_folder:
+                    home[b["slug"]] = folder
+                found.setdefault(b["slug"], {})
+            elif m:
+                found.setdefault(m["slug"], {}).setdefault(int(m["n"]), folder / name)
+            else:
+                unpublished.setdefault(u["slug"], []).append(folder / name)
+                found.setdefault(u["slug"], {})
+    out: List[Tuple[tuple, str, str, Optional[int], Path]] = []
+    for slug, numbers in found.items():
+        if slug in declared:
+            for path in unpublished.get(slug, []):
+                out.append(((task, slug, 0, 0), "unpublished", slug, None, path))
+            for n, path in sorted(numbers.items()):
+                if not names_file(rest, path.name):
+                    out.append(((task, slug, n, 1), "late" if closed else "new", slug, n, path))
+            if closed:  # a closed task waits for nothing more
+                continue
+            recorded = re.findall(rf"{NAME_START}message-{re.escape(slug)}-r([0-9]+)\.md{NAME_END}", rest)
+            nxt = max(list(numbers) + [int(x) for x in recorded] + [0]) + 1
+            folder = home.get(slug) or [*numbers.values(), *unpublished.get(slug, [])][0].parent
+            out.append(((task, slug, nxt, 2), "next", slug, nxt, folder / f"message-{slug}-r{nxt}.md"))
+        elif stem_names(slug).search(rest):
+            waiting = [p for _, p in sorted(numbers.items()) if not names_file(rest, p.name)]
+            for path in waiting + unpublished.get(slug, []):
+                out.append(((task, slug, 0, 3), "uncertain", slug, None, path))
+    return out
 
 
 def cmd_pending(args) -> int:
@@ -439,7 +517,6 @@ def cmd_pending(args) -> int:
     errors: List[str] = []
     lines: List[Tuple[tuple, str]] = []
     for task, record_path, in_folder, record, closed in work_records(work, errors):
-        declared, rest = read_launches(record)
         task_folder = record_path.parent if in_folder else None
         folders = [task_folder] if task_folder else []
         seen = {task_folder.resolve()} if task_folder else set()
@@ -457,51 +534,10 @@ def cmd_pending(args) -> int:
             elif stat.S_ISDIR(st.st_mode) and staged.resolve() not in seen:  # a folder scanned twice is one
                 seen.add(staged.resolve())
                 folders.append(staged)
-        # Per stem: each number's first path (task folder before staging copies), its unpublished files, and the
-        # brief's folder, a staging folder winning (a task-folder sender never has its brief there).
-        found: Dict[str, Dict[int, Path]] = {}
-        unpublished: Dict[str, List[Path]] = {}
-        home: Dict[str, Path] = {}
-        for folder in folders:
-            try:
-                entries = sorted(os.scandir(folder), key=lambda e: e.name)
-            except OSError as e:
-                errors.append(f"error {task} cannot list {folder}: {e.strerror}")
-                continue
-            for e in entries:
-                name = e.name
-                b, m, u = BRIEF_RE.fullmatch(name), MESSAGE_RE.fullmatch(name), UNPUBLISHED_RE.fullmatch(name)
-                if not (b or m or u):
-                    continue
-                if e.is_symlink() or not e.is_file(follow_symlinks=False):
-                    errors.append(f"error {task} {folder / name} is not a regular file (a symlink counts as unsafe)")
-                elif b:
-                    if b["slug"] not in home or home[b["slug"]] == task_folder:
-                        home[b["slug"]] = folder
-                    found.setdefault(b["slug"], {})
-                elif m:
-                    found.setdefault(m["slug"], {}).setdefault(int(m["n"]), folder / name)
-                else:
-                    unpublished.setdefault(u["slug"], []).append(folder / name)
-                    found.setdefault(u["slug"], {})
-        for slug, numbers in found.items():
-            if slug in declared:
-                for path in unpublished.get(slug, []):
-                    lines.append(((task, slug, 0, 0), f"unpublished {task} {path}"))
-                for n, path in sorted(numbers.items()):
-                    if not names_file(rest, path.name):
-                        kind = "late" if closed else "new"
-                        lines.append(((task, slug, n, 1), f"{kind} {task} {slug} r{n} {path}"))
-                if closed:  # a closed task waits for nothing more
-                    continue
-                recorded = re.findall(rf"{NAME_START}message-{re.escape(slug)}-r([0-9]+)\.md{NAME_END}", rest)
-                nxt = max(list(numbers) + [int(x) for x in recorded] + [0]) + 1
-                folder = home.get(slug) or [*numbers.values(), *unpublished.get(slug, [])][0].parent
-                lines.append(((task, slug, nxt, 2), f"next {task} {slug} {folder / f'message-{slug}-r{nxt}.md'}"))
-            elif stem_names(slug).search(rest):
-                waiting = [p for _, p in sorted(numbers.items()) if not names_file(rest, p.name)]
-                for path in waiting + unpublished.get(slug, []):
-                    lines.append(((task, slug, 0, 3), f"uncertain {task} {slug} {path}"))
+        for key, kind, slug, n, path in heads(task, record, closed, folders, task_folder, errors):
+            words = {"unpublished": [path], "next": [slug, path], "uncertain": [slug, path]}
+            words = words.get(kind, [slug, f"r{n}", path])
+            lines.append((key, " ".join(str(w) for w in [kind, task, *words])))
     for _, line in sorted(lines):
         print(line)
     for line in errors:

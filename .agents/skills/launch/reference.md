@@ -205,8 +205,8 @@ Only the sole coordinator (root § At the start of a session) writes the route; 
    outcome missed goes to the user as a follow-up. `wrap-up` archives no folder holding one (`check-vault`
    `unread-handoff`). `unpublished` lines are unfinished writes (`local/work/AGENTS.md`). An `uncertain` line is a
    head of a stem the record mentions but no launch line declares: an older assignment's or a Lead's child's.
-   Settle it from the briefs and the Lead's report before acting; a child's stays the Lead's. Exit 4 lists errors
-   to settle first.
+   Settle it from the briefs and the Lead's report before acting; a child's stays the Lead's. In a closed folder
+   `check-vault` reads heads the same way and warns `uncertain-handoff` for it. Exit 4 lists errors to settle first.
    On Orca also read `orca orchestration worker-show --dispatch <id> --json` for each recorded dispatch, since a
    new Run's `worker-list` misses the old Run's workers; a sender that mailed you after the change has not settled
    its dispatch, so release it by `finish` step 4.
