@@ -5,7 +5,8 @@ Usage:
   primary-address show    --vault <local>
   primary-address check   --vault <local> <route>
   primary-address set     --vault <local> <route> --expect <route|none>
-  primary-address wake    --vault <local> <message file> [--native <route>] [--screen-checked <handle>]
+  primary-address wake    --vault <local> <message file> [--native <route> [--native-term <handle|none>]]
+                          [--screen-checked <handle>]
   primary-address pending --vault <local> [--staging <staging folders>]...
 
 A route is one line, <scheme>:<target>:
@@ -24,17 +25,22 @@ set      Replace the route atomically, only while the file still holds --expect 
          both succeed. The route file is never written in place.
 wake     For a published message-<slug>-r<n>.md in a task folder under this vault, read the route only now and
          send the message by its scheme. Prints what it did and the transport's output. An orca:term route, --native
-         included, needs --screen-checked naming the handle it holds now.
-pending  For each open record (as open-tasks reads closed:), in the task folder and in <staging folders>/<id>/:
-           new <id> <slug> r<n> <path>    a published head the record does not name exactly
-           next <id> <slug> <path>        the stem's next number, for a wait
+         included, needs --screen-checked naming the handle it holds now. A codex: --native needs --native-term: the
+         Orca terminal its worker_done and ask wake (that handle's screen check comes first), or none in a native
+         chat.
+pending  For each record in work/ (as open-tasks reads closed:), in the task folder and in <staging folders>/<id>/:
+           new <id> <slug> r<n> <path>    an open record's published head the record does not name exactly
+           late <id> <slug> r<n> <path>   the same for a closed record not yet archived: settle it, reopening nothing
+           next <id> <slug> <path>        an open record's next number for the stem, for a wait
            unpublished <id> <path>        a *.tmp head not yet published
-           uncertain <id> <slug> <path>   the same for a stem no launch line declares but the record mentions:
+           uncertain <id> <slug> <path>   a head of a stem no launch line declares but the record mentions:
                                           an older assignment or a Lead's child; settle it from brief and report
-         A stem is declared when a Timeline line saying launched, resumed or adopted names its brief-<slug>.md,
-         report-<slug>.md or message-<slug>-r<n>.md (also rN, r*, or a number). A head counts as named only by its
-         exact file name on another line (never inside message-...md.tmp). Stems the record never mentions, such
-         as a Lead's children, are left out. A listed message is a lead to verify, not a receipt.
+         A launch line is a Timeline bullet "- <time> <one word> launched|resumed|adopted" ending there or going on
+         with "(", ",", ";", ":", "." or a dash. It declares each stem whose brief-<slug>.md, report-<slug>.md or
+         message-<slug>-r<n>.md (also rN, r*) it names; a line naming only numbered heads declares theirs. A head
+         counts as received by its exact file name anywhere in the record (never inside message-...md.tmp), except
+         a declared stem's own name on its launch line. Stems the record never mentions, such as a Lead's children,
+         are left out. A listed message is a lead to verify, not a receipt.
 
 Exit codes:
   0  done
@@ -43,8 +49,9 @@ Exit codes:
   3  no route file
   4  route file malformed or unreadable, or an unsafe or unreadable vault path (pending: errors listed)
   5  the route differs (check: not yours; set: it changed since you read it)
-  6  not a published, matching message in a task folder under this vault
-  7  orca:term route: run the sender's screen check of the printed handle, then rerun with --screen-checked <it>
+  6  not a published, matching UTF-8 message without NUL bytes in a task folder under this vault
+  7  a terminal route or --native-term: run only the screen check of the printed handle, then rerun with
+     --screen-checked <it>
   8  the route is --native: send by your Orca preamble's worker_done or ask instead
 """
 
@@ -83,10 +90,16 @@ NAME_START = r"(?<![A-Za-z0-9_.-])"
 NAME_END = r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"
 # Message numbers as briefs and records have written them: r<n>, rN, r* or a number.
 NUMBER = r"(?:<n>|N|\*|[0-9]+)"
-# A Timeline line that starts a session (launch step 5, a resume, an adoption), as check-vault reads launches.
-DECLARE_RE = re.compile(r"- (?:[0-9]{4}-[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2} .*\b(?:launched|resumed|adopted)\b")
-NOT_DECLARED_RE = re.compile(r"\b(?:no|not|never|nothing|none|without)\b[^.;,]*\b(?:launched|resumed|adopted)\b",
-                             re.IGNORECASE)
+# A Timeline line that starts a session (launch step 5, a resume, an adoption): the session's one-word name, then
+# the verb, then the details. A receipt that mentions a launch, or a launch named mid-sentence, is not one.
+LAUNCH_RE = re.compile(r"- (?:[0-9]{4}-[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2} [`*]*[A-Za-z0-9][A-Za-z0-9._-]*[`*]* "
+                       r"(?:launched|resumed|adopted)(?:$|[ \t]*[(,;:.]|[ \t]+(?:--|-|\u2014|\u2013)[ \t])")
+# Any brief, report or message name in a record; the slug is greedy, so message-review-r1-r2.md is review-r1's.
+ANY_NAME_RE = re.compile(r"(?<![A-Za-z0-9_.-])(?:(?:brief|report)-(?P<s>[a-z0-9][a-z0-9-]*)"
+                         r"|message-(?P<m>[a-z0-9][a-z0-9-]*)-r(?P<n>(?:<n>|N|\*|[0-9]+)))\.md"
+                         r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])")
+SECTION_RE = re.compile(r"##?[ \t]+(?P<title>.*?)[ \t#]*")
+CODE_FENCE_RE = re.compile(r" {0,3}(```|~~~)")
 FENCE_RE = re.compile(r"---[ \t]*")
 QUOTED_PREFIX_RE = re.compile(r"""("([^"\\]|\\.)*"|'([^']|'')*')""")
 ROUTE_FILE = "primary-address"
@@ -197,8 +210,9 @@ def cmd_set(args) -> int:
     return 0
 
 
-def published_message(vault: str, message: str) -> Tuple[Path, str, str, int]:
-    """Check the message is a published head in a task folder of this vault; return path, task, slug, number."""
+def published_message(vault: str, message: str) -> Tuple[Path, str, str, str, bool]:
+    """Check the message is a published head in a task folder of this vault; return path, task, slug, body and
+    whether its record is closed."""
     path = Path(message)
     match = MESSAGE_RE.fullmatch(path.name)
     if not match:
@@ -229,7 +243,17 @@ def published_message(vault: str, message: str) -> Tuple[Path, str, str, int]:
         raise Fail(6, f"cannot read {path}: {e}")
     if not head.startswith(f"[report {task} {match['slug']}] "):
         raise Fail(6, f"{path.name} does not start with [report {task} {match['slug']}]")
-    return path, task, match["slug"], int(match["n"])
+    try:
+        body = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise Fail(6, f"cannot read {path}: {e}")
+    if "\0" in body:
+        raise Fail(6, f"{path.name} holds a NUL byte, which no transport carries")
+    try:
+        closed = bool(frontmatter_closed(record.read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError):
+        closed = False
+    return path, task, match["slug"], body, closed
 
 
 def run(argv: List[str], stdin_path: Optional[Path] = None) -> subprocess.CompletedProcess:
@@ -249,7 +273,16 @@ def cmd_wake(args) -> int:
         parse_route(args.native)
     if args.screen_checked is not None and not re.fullmatch(ID, args.screen_checked):
         raise Fail(2, f"--screen-checked takes the terminal handle you checked, not {args.screen_checked!r}")
-    path, task, slug, _ = published_message(args.vault, args.message)
+    # A Codex Primary's worker_done and ask wake the Orca surface it dispatched from: name it, never guess it.
+    native_codex = args.native is not None and args.native.startswith("codex:")
+    if args.native_term is not None and not native_codex:
+        raise Fail(2, "--native-term goes only with a codex: --native")
+    if native_codex and args.native_term is None:
+        raise Fail(2, "a codex: --native needs --native-term: the Orca terminal it wakes, or none in a native chat")
+    if native_codex and args.native_term != "none" and not re.fullmatch(ID, args.native_term):
+        raise Fail(2, f"--native-term takes a terminal handle or none, not {args.native_term!r}")
+    native_term = args.native_term if native_codex and args.native_term != "none" else None
+    path, task, slug, body, closed = published_message(args.vault, args.message)
     # Read the route only after publication: a Primary that takes over later finds the file on disk.
     route = read_route(laima_dir(args.vault))
     if route is None:
@@ -260,14 +293,21 @@ def cmd_wake(args) -> int:
         print(f"guard {route}: check the screen of {m['term']} first, then rerun with --screen-checked {m['term']}")
         return 7
     if route == args.native:
+        if native_term and args.screen_checked != native_term:
+            print(f"guard {route}: its worker_done and ask wake terminal {native_term}: check its screen first, "
+                  f"then rerun with --screen-checked {native_term}")
+            return 7
         print(f"native {route}: send {path} by your preamble's worker_done or ask")
         return 8
     subject = f"[report {task} {slug}]"
     if m["wait"] or m["collect"]:
-        print(f"published {route}: the recipient collects {path.name}; send nothing else")
+        if closed:
+            print(f"published {route}: {task} is closed, so no wait is armed for it; she finds {path.name} at her "
+                  "next pending scan or wrap-up; send nothing else")
+        else:
+            print(f"published {route}: the recipient collects {path.name}; send nothing else")
         return 0
     if m["codex"]:
-        body = path.read_text(encoding="utf-8")
         done = run(["codex", "queue", "--thread", m["codex"], f"--message={body}"])
     elif m["cmux"]:
         done = run(["cmux", "agent", "message", m["cmux"], "-"], stdin_path=path)
@@ -315,8 +355,9 @@ def frontmatter_closed(text: str) -> Optional[str]:
     return None
 
 
-def open_records(work: Path, errors: List[str]) -> List[Tuple[str, Path, bool, str]]:
-    """(task id, record, in a task folder, text) for each open record; layout problems go to errors."""
+def work_records(work: Path, errors: List[str]) -> List[Tuple[str, Path, bool, str, bool]]:
+    """(task id, record, in a task folder, text, closed) for each record in work/ outside archive/; layout problems
+    go to errors."""
     found: Dict[str, List[Tuple[Path, bool]]] = {}
     try:
         if not stat.S_ISDIR(os.lstat(work).st_mode):
@@ -352,8 +393,8 @@ def open_records(work: Path, errors: List[str]) -> List[Tuple[str, Path, bool, s
         closed = frontmatter_closed(text)
         if closed is None:
             errors.append(f"error {task} record without frontmatter")
-        elif not closed:
-            records.append((task, record, in_folder, text))
+        else:
+            records.append((task, record, in_folder, text, bool(closed)))
     return records
 
 
@@ -367,17 +408,41 @@ def names_file(text: str, name: str) -> bool:
     return re.search(rf"{NAME_START}{re.escape(name)}{NAME_END}", text) is not None
 
 
+def read_launches(record: str) -> Tuple[set, str]:
+    """The stems the Timeline's launch lines declare, and the record as receipts read it: each launch line keeps
+    every name but its declared stems' own message names (an assignment, not a receipt)."""
+    declared: set = set()
+    out: List[str] = []
+    section, fence = "", None
+    for line in record.splitlines():
+        f = CODE_FENCE_RE.match(line)
+        if fence:
+            fence = None if f and f.group(1) == fence else fence
+        elif f:
+            fence = f.group(1)
+        elif SECTION_RE.fullmatch(line):
+            section = SECTION_RE.fullmatch(line)["title"]
+        elif section == "Timeline" and LAUNCH_RE.match(line):
+            names = list(ANY_NAME_RE.finditer(line))
+            mine = {n["s"] or n["m"] for n in names if n["s"] or not n["n"].isdigit()}
+            mine = mine or {n["m"] for n in names}
+            declared |= mine
+            for n in reversed(names):
+                if n["m"] in mine:
+                    line = line[:n.start()] + " " * (n.end() - n.start()) + line[n.end():]
+        out.append(line)
+    return declared, "\n".join(out)
+
+
 def cmd_pending(args) -> int:
     work = Path(args.vault) / "work"
     errors: List[str] = []
     lines: List[Tuple[tuple, str]] = []
-    for task, record_path, in_folder, record in open_records(work, errors):
-        # Launch lines declare a stem; on them a numbered name is the brief's first handoff, not a receipt.
-        declaring = [line for line in record.splitlines() if DECLARE_RE.match(line) and not NOT_DECLARED_RE.search(line)]
-        declared = "\n".join(declaring)
-        rest = "\n".join(line for line in record.splitlines() if line not in declaring)
+    for task, record_path, in_folder, record, closed in work_records(work, errors):
+        declared, rest = read_launches(record)
         task_folder = record_path.parent if in_folder else None
         folders = [task_folder] if task_folder else []
+        seen = {task_folder.resolve()} if task_folder else set()
         for s in args.staging:
             staged = Path(s) / task
             try:
@@ -389,7 +454,8 @@ def cmd_pending(args) -> int:
                 continue
             if stat.S_ISLNK(st.st_mode):
                 errors.append(f"error {task} symlinked staging folder {staged}")
-            elif stat.S_ISDIR(st.st_mode):
+            elif stat.S_ISDIR(st.st_mode) and staged.resolve() not in seen:  # a folder scanned twice is one
+                seen.add(staged.resolve())
                 folders.append(staged)
         # Per stem: each number's first path (task folder before staging copies), its unpublished files, and the
         # brief's folder, a staging folder winning (a task-folder sender never has its brief there).
@@ -419,18 +485,20 @@ def cmd_pending(args) -> int:
                     unpublished.setdefault(u["slug"], []).append(folder / name)
                     found.setdefault(u["slug"], {})
         for slug, numbers in found.items():
-            names = stem_names(slug)
-            if names.search(declared):
+            if slug in declared:
                 for path in unpublished.get(slug, []):
                     lines.append(((task, slug, 0, 0), f"unpublished {task} {path}"))
                 for n, path in sorted(numbers.items()):
                     if not names_file(rest, path.name):
-                        lines.append(((task, slug, n, 1), f"new {task} {slug} r{n} {path}"))
+                        kind = "late" if closed else "new"
+                        lines.append(((task, slug, n, 1), f"{kind} {task} {slug} r{n} {path}"))
+                if closed:  # a closed task waits for nothing more
+                    continue
                 recorded = re.findall(rf"{NAME_START}message-{re.escape(slug)}-r([0-9]+)\.md{NAME_END}", rest)
                 nxt = max(list(numbers) + [int(x) for x in recorded] + [0]) + 1
                 folder = home.get(slug) or [*numbers.values(), *unpublished.get(slug, [])][0].parent
                 lines.append(((task, slug, nxt, 2), f"next {task} {slug} {folder / f'message-{slug}-r{nxt}.md'}"))
-            elif names.search(rest):
+            elif stem_names(slug).search(rest):
                 waiting = [p for _, p in sorted(numbers.items()) if not names_file(rest, p.name)]
                 for path in waiting + unpublished.get(slug, []):
                     lines.append(((task, slug, 0, 3), f"uncertain {task} {slug} {path}"))
@@ -456,6 +524,7 @@ def main(argv: List[str]) -> int:
         if name == "wake":
             p.add_argument("message")
             p.add_argument("--native")
+            p.add_argument("--native-term", metavar="<handle|none>")
             p.add_argument("--screen-checked", metavar="<handle>")
         if name == "pending":
             p.add_argument("--staging", action="append", default=[])

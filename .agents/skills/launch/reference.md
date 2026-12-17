@@ -164,16 +164,21 @@ after publication instead of pinning your address in the brief, so whichever Pri
 it. Before writing such a block, hold the route yourself ([Primary rollover](#primary-rollover) step 1). A sender
 in a staging folder, a brief issued before this route, and every route to a Lead or peer stay literal; the script
 refuses a message outside a task folder. Give the publication instructions, then this delivery with absolute paths.
-For an Orca supervised sender add `--native '<your route>'`.
+For an Orca supervised sender add `--native '<your route>'`; in Codex also `--native-term '<your
+$ORCA_TERMINAL_HANDLE>'` in an Orca terminal, or `--native-term none` in a native chat, since `worker_done` and
+`ask` wake the surface you dispatched from. Below this delivery copy the adapter's supervised block for its exit 8,
+without the terminal check it prepends: exit 7 replaces that.
 
 ```
 After publication, run once per handoff:
     '<Laima folder>/.agents/skills/launch/scripts/primary-address' wake --vault '<Laima folder>/local' '<message file>'
 It reads Laima's route only now, then sends by it or leaves the file for her. Exit 0: done. Exit 7: check the
-screen of the handle it prints as '<Laima folder>/adapters/multiplexers/orca/reference.md' § Laima in an Orca
-terminal says, then rerun it with --screen-checked '<that handle>'; if it prints exit 7 for another handle, her
-terminal changed: check that one the same way. Exit 8: send this file by your preamble's worker_done (or ask).
-Any other exit: copy its output into your report, send nothing else and stop; she collects the published file.
+screen of the handle it prints by the screen-check loop of '<Laima folder>/adapters/multiplexers/orca/reference.md'
+§ Laima in an Orca terminal (the check only, never its send), then rerun it with --screen-checked '<that handle>';
+if it prints exit 7 for another handle, her terminal changed: check that one the same way. If her prompt stays
+occupied, stop and leave the file. Exit 8 (an Orca supervised sender): send this file by your preamble's
+worker_done (or ask) as the supervised block below says. Any other exit: copy its output into your report, send nothing else and stop; she
+collects the published file.
 ```
 
 ## Primary rollover
@@ -191,12 +196,15 @@ Only the sole coordinator (root § At the start of a session) writes the route; 
 2. **Stay the owner:** before acting on a report to you, `check '<route>'`. Exit 5 means another Primary holds the
    vault: leave reports, receipts and `local/` untouched and tell the user.
 3. **Reconcile the gap** after a replacement and at each startup: `pending`, with `--staging <folder>` for each
-   staging folder in `local/Laima/setup.md` § Workspaces. It takes a stem as yours from a Timeline line saying
-   launched, resumed or adopted that names its brief, report or messages. Settle each `new` line in order as an
-   arrival under § Collect published reports: a head is a lead to verify against the brief, full report and live
-   evidence, not a receipt or proof. Recording its exact file name on the Timeline makes the next scan and any late
-   duplicate wake skip it. `unpublished` lines are unfinished writes (`local/work/AGENTS.md`). An `uncertain` line
-   is a head of a stem the record mentions but no launch line declares: an older assignment's or a Lead's child's.
+   staging folder in `local/Laima/setup.md` § Workspaces. It takes a stem as yours from a Timeline launch line
+   (`- <time> <slug> launched|resumed|adopted (…)`, `SKILL.md` step 5) that names its brief, report or messages.
+   Settle each `new` line in order as an arrival under § Collect published reports: a head is a lead to verify
+   against the brief, full report and live evidence, not a receipt or proof. Recording its exact file name on the
+   Timeline makes the next scan and any late duplicate wake skip it. A `late` line is the same for a closed task
+   not yet archived: verify it and record its file name with what you did, reopening nothing; a finding the
+   outcome missed goes to the user as a follow-up. `wrap-up` archives no folder holding one (`check-vault`
+   `unread-handoff`). `unpublished` lines are unfinished writes (`local/work/AGENTS.md`). An `uncertain` line is a
+   head of a stem the record mentions but no launch line declares: an older assignment's or a Lead's child's.
    Settle it from the briefs and the Lead's report before acting; a child's stays the Lead's. Exit 4 lists errors
    to settle first.
    On Orca also read `orca orchestration worker-show --dispatch <id> --json` for each recorded dispatch, since a
@@ -303,7 +311,8 @@ exit status and raw runner summary with its counts. Otherwise use the role's own
 3. Refresh authority and evidence per `guides/briefing.md` in the next brief, including any hold, repair owner
    and current pin. Include its report block if the worker is to report again.
    Start in the recorded folder by `SKILL.md` step 4, using argv from harness adapter § Resume from a session id.
-4. As soon as start returns, record the new address and brief path on a Timeline line saying `"resumed"`. Include
+4. As soon as start returns, record the new address and brief path on a Timeline line
+   `- <time> <slug> resumed (<details>)`. Include
    the recipient and full report and message paths as in `SKILL.md` step 5. Add `"brief pending"` if deferred, and
    log `launched` with `"resumed"`. If the harness adapter had you recreate the folder, set the record's `worktree`
    field so that `finish` removes it again.
@@ -317,8 +326,8 @@ exit status and raw runner summary with its counts. Otherwise use the role's own
 1. Find the session in the full multiplexer listing (user sessions carry no tag of yours) and read its screen to learn
    what it is working on.
 2. Find or open its task record. Add its session id (harness adapter § Session id says how for a user-started session)
-   to `sessions` and add a Timeline line saying `"adopted"`; tag the session with the task id when the multiplexer
-   adapter allows it.
+   to `sessions` and add a Timeline line `- <time> <slug> adopted (<details>)`; tag the session with the task id
+   when the multiplexer adapter allows it.
 3. Log `launched` with `"adopted"` in the detail.
 
 An adopted session is the user's conversation: read it freely, and message or close it only when they ask.

@@ -84,6 +84,11 @@ PENDING_ID_RE = re.compile(
     re.IGNORECASE,
 )
 
+# A published head in a task folder (launch § The report block), and a file name as a record writes it.
+HEAD_NAME_RE = re.compile(r"^message-([a-z0-9][a-z0-9-]*)-r[1-9][0-9]*\.md$")
+NAME_START = r"(?<![A-Za-z0-9_.-])"
+NAME_END = r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"
+
 # log-event replaces a record through ".<name>.<random>"; a hard kill can leave one.
 UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
@@ -344,6 +349,27 @@ def is_fence_close(line: str, fch: str, flen: int) -> bool:
     return stripped.lstrip(fch).strip() == ""
 
 
+def unread_heads(path: Path, rel: str, raw: str, findings: List[Finding]) -> None:
+    """Error on a closed task folder's published head that the record never names, when the record mentions its
+    stem (a Lead's children it never mentions stay the Lead's): it arrived late and nobody has read it."""
+    try:
+        names = sorted(os.listdir(path.parent))
+    except OSError as exc:
+        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
+        return
+    for name in names:
+        m = HEAD_NAME_RE.match(name)
+        if not m or re.search(rf"{NAME_START}{re.escape(name)}{NAME_END}", raw):
+            continue
+        s = re.escape(m.group(1))
+        if re.search(rf"{NAME_START}(?:brief-{s}|report-{s}|message-{s}-r(?:<n>|N|\*|[0-9]+))\.md{NAME_END}", raw):
+            findings.append(Finding(
+                "ERROR", rel, "unread-handoff",
+                f"{name} arrived after close and the record does not name it: settle it as primary-address "
+                "pending's late line says before archiving",
+            ))
+
+
 def check_record(
     path: Path,
     rel: str,
@@ -483,6 +509,8 @@ def check_record(
         )
     if (closed or is_archived) and path.parent.name == stem:
         unfinished_writes(path, rel, findings)
+        if not is_archived:
+            unread_heads(path, rel, raw, findings)
 
     # Walk body sections while ignoring fenced code blocks and HTML comments.
     section = ""

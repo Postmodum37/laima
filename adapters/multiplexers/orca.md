@@ -142,7 +142,9 @@ From the worker's report via Orca mail. As Primary, your route (`launch/referenc
 `codex:$CODEX_THREAD_ID` in Codex, else `orca:term:$ORCA_TERMINAL_HANDLE` in a terminal or
 `orca:chat:$ORCA_AGENT_SESSION_ID` in a native chat. A supervised sender reporting to you gets the route lookup with
 `--native` set to that route: `worker_done` and `ask` stay its delivery until another Primary takes the route, whose
-new Run they would miss. In a terminal, the lookup asks for its screen check of your current handle before either.
+new Run they would miss. They wake the surface you dispatched from, so in Codex add `--native-term` with your
+`$ORCA_TERMINAL_HANDLE` in a terminal, or `none` in a native chat. In a terminal, the lookup asks for its screen
+check of that handle before either.
 
 - **Supervised workers (`worker-start`):** the preamble's `ask` and `worker_done` are already addressed to you. Copy
   this block; in an Orca terminal, prepend the check in

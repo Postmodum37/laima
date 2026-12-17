@@ -22,8 +22,9 @@ Near misses, with what handles each:
 ## Not yet run
 
 - Report to Primary across a rollover (`docs/testing.md` § Primary rollover): late lookup on each scheme, a claim
-  refused over a live Primary, `pending` collecting a gap head, rearmed waits, an Orca `--native` sender and an
-  Orca terminal Primary whose handle changes during the sender's screen check.
+  refused over a live Primary, `pending` collecting a gap head, rearmed waits, an Orca `--native` sender, an
+  Orca terminal Primary whose handle changes during the sender's screen check, a Codex Primary in an Orca terminal
+  (`--native-term`) and a `late` head published after its task closed, before wrap-up.
 
 - Step 2 naming a staging folder for a session not cleared for vault data and step 7 copying its report into the
   task folder, again after a later handoff extends it.

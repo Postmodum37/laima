@@ -662,5 +662,292 @@ class PendingTest(Base):
         self.assertIn(f"error {TASK} {self.folder / 'message-lead-r1.md'} is not a regular file", done.stdout)
 
 
+class LaunchLineTest(Base):
+    """Which Timeline lines assign a stem to Primary, and which mentions count as its receipts."""
+
+    def pending(self, *extra: str) -> subprocess.CompletedProcess:
+        return self.run_pa("pending", "--vault", str(self.vault), *extra)
+
+    def record(self, timeline: List[str], qa: List[str] = (), closed: str = "closed:") -> Path:
+        path = self.folder / f"{TASK}.md"
+        text = re.sub(r"## Timeline\n.*?## Decisions",
+                      "## Timeline\n" + "".join(f"- {line}\n" for line in timeline)
+                      + "## Questions and answers\n" + "".join(f"- {line}\n" for line in qa) + "## Decisions",
+                      RECORD, flags=re.S)
+        path.write_text(text.replace("closed:\n", closed + "\n", 1), encoding="utf-8")
+        return path
+
+    def ours(self) -> List[str]:
+        done = self.pending()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return [line for line in done.stdout.splitlines() if f" {TASK} " in line]
+
+    def test_ordinary_launch_resume_and_adopt_declare_their_stems(self) -> None:
+        for slug in ("lead-2", "work"):
+            (self.folder / f"brief-{slug}.md").write_text("brief\n", encoding="utf-8")
+        heads = {slug: self.publish(1, slug=slug) for slug in ("lead", "lead-2", "work")}
+        self.record(["10:05 lead launched (codex:x; report report-lead.md, messages message-lead-r<n>.md)",
+                     "11:00 lead-2 resumed (codex:x; brief brief-lead-2.md, messages message-lead-2-r<n>.md)",
+                     "2026-12-03 11:30 `work` adopted (claude:y), report report-work.md"])
+        self.assertEqual(self.ours(), [
+            f"new {TASK} lead r1 {heads['lead']}", f"next {TASK} lead {self.folder / 'message-lead-r2.md'}",
+            f"new {TASK} lead-2 r1 {heads['lead-2']}", f"next {TASK} lead-2 {self.folder / 'message-lead-2-r2.md'}",
+            f"new {TASK} work r1 {heads['work']}", f"next {TASK} work {self.folder / 'message-work-r2.md'}",
+        ])
+
+    def test_a_receipt_naming_a_launch_is_a_receipt_and_declares_nothing(self) -> None:
+        self.publish(1)
+        self.publish(2)
+        (self.folder / "brief-child.md").write_text("child brief by the Lead\n", encoding="utf-8")
+        self.publish(1, slug="child")
+        c2 = self.publish(2, slug="child")
+        (self.folder / "message-child-r3.md.tmp").write_text("half\n", encoding="utf-8")
+        launch = "10:05 lead launched (address t7), report report-lead.md, messages message-lead-r<n>.md"
+        self.record([launch, "10:40 message-lead-r1.md received: worker resumed after dialog",
+                     "10:50 message-lead-r2.md received; Lead launched child brief-child.md (message-child-r1.md)"])
+        lines = self.ours()
+        # Both receipts hold on every later scan; the child stays visible but is never Primary's to wait on.
+        self.assertEqual(lines, [f"uncertain {TASK} child {c2}",
+                                 f"uncertain {TASK} child {self.folder / 'message-child-r3.md.tmp'}",
+                                 f"next {TASK} lead {self.folder / 'message-lead-r3.md'}"])
+        self.assertEqual(self.ours(), lines)
+
+    def test_a_question_mentioning_a_launch_declares_nothing(self) -> None:
+        (self.folder / "brief-child.md").write_text("child brief by the Lead\n", encoding="utf-8")
+        c1 = self.publish(1, slug="child")
+        self.record(["10:05 lead launched (address t7), messages message-lead-r<n>.md"],
+                    qa=['15:02 Q: Should we keep brief-child.md launched?  A (15:40): "Leave to Lead"'])
+        self.assertEqual(self.ours(), [f"uncertain {TASK} child {c1}",
+                                       f"next {TASK} lead {self.folder / 'message-lead-r1.md'}"])
+
+    def test_a_launch_and_a_receipt_on_one_line_keep_both(self) -> None:
+        self.publish(1)
+        r2 = self.publish(2)
+        (self.folder / "brief-review.md").write_text("brief\n", encoding="utf-8")
+        self.record(["10:05 lead launched (address t7), messages message-lead-r<n>.md",
+                     "10:40 message-lead-r1.md received",
+                     "10:50 review launched (codex:z; brief brief-review.md) on message-lead-r2.md received"])
+        self.assertEqual(self.ours(), [f"next {TASK} lead {self.folder / 'message-lead-r3.md'}",
+                                       f"next {TASK} review {self.folder / 'message-review-r1.md'}"])
+        # Control: without the receipt, r2 stays new.
+        self.record(["10:05 lead launched (address t7), messages message-lead-r<n>.md",
+                     "10:40 message-lead-r1.md received", "10:50 review launched (codex:z; brief brief-review.md)"])
+        self.assertIn(f"new {TASK} lead r2 {r2}", self.ours())
+
+    def test_negation_words_in_a_launch_line_do_not_hide_it(self) -> None:
+        for slug in ("no-auth", "none-left"):
+            (self.folder / f"brief-{slug}.md").write_text("brief\n", encoding="utf-8")
+        a1, b1 = self.publish(1, slug="no-auth"), self.publish(1, slug="none-left")
+        self.record(["10:05 no-auth launched (codex:x; brief brief-no-auth.md, not raised, no worktree)",
+                     "10:06 none-left launched: without sandbox; brief brief-none-left.md"])
+        self.assertEqual(self.ours(), [
+            f"new {TASK} no-auth r1 {a1}", f"next {TASK} no-auth {self.folder / 'message-no-auth-r2.md'}",
+            f"new {TASK} none-left r1 {b1}", f"next {TASK} none-left {self.folder / 'message-none-left-r2.md'}"])
+
+    def test_lines_outside_the_launch_form_leave_heads_uncertain_not_lost(self) -> None:
+        r1 = self.publish(1)
+        for line in ("10:05 lead not launched yet (brief brief-lead.md drafted)",
+                     "10:05 Lead launched child brief-lead.md",
+                     "10:05 worker without sandbox launched (brief brief-lead.md)"):
+            self.record([line])
+            self.assertEqual(self.ours(), [f"uncertain {TASK} lead {r1}"], line)
+        # Launch-shaped text in a fenced block or another section declares nothing either.
+        path = self.record([])
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "## Decisions", "```\n- 10:05 lead launched (brief brief-lead.md)\n```\n## Decisions\n"
+            "- 10:05 lead launched (brief brief-lead.md)\n"), encoding="utf-8")
+        self.assertEqual(self.ours(), [f"uncertain {TASK} lead {r1}"])
+
+    def test_a_duplicate_wake_is_listed_once_and_skipped_once_recorded(self) -> None:
+        self.route_file().write_text(NEW + "\n", encoding="ascii")
+        self.record(["10:05 lead launched (address t7), messages message-lead-r<n>.md"])
+        r1 = self.publish(1)
+        for _ in range(2):
+            done = self.run_pa("wake", "--vault", str(self.vault), str(r1))
+            self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.ours(), [f"new {TASK} lead r1 {r1}",
+                                       f"next {TASK} lead {self.folder / 'message-lead-r2.md'}"])
+        self.record(["10:05 lead launched (address t7), messages message-lead-r<n>.md",
+                     "10:40 message-lead-r1.md received"])
+        self.assertEqual(self.run_pa("wake", "--vault", str(self.vault), str(r1)).returncode, 0)
+        self.assertEqual(self.ours(), [f"next {TASK} lead {self.folder / 'message-lead-r2.md'}"])
+        self.assertEqual(self.transports(), "")
+
+    def test_a_staging_folder_aliasing_work_lists_each_head_once(self) -> None:
+        self.record(["10:05 lead launched (address t7), messages message-lead-r<n>.md"])
+        r1 = self.publish(1)
+        tmp = self.folder / "message-lead-r2.md.tmp"
+        tmp.write_text("half\n", encoding="utf-8")
+        want = [f"unpublished {TASK} {tmp}", f"new {TASK} lead r1 {r1}",
+                f"next {TASK} lead {self.folder / 'message-lead-r2.md'}"]
+        for staging in ([str(self.vault / "work")], [str(self.vault / "work"), str(self.vault / "work")]):
+            args = [a for s in staging for a in ("--staging", s)]
+            done = self.pending(*args)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertEqual([line for line in done.stdout.splitlines() if f" {TASK} " in line], want, staging)
+
+
+class LateHandoffTest(Base):
+    """A head published after its task closed surfaces before wrap-up archives the folder."""
+
+    CLOSED = "closed: 2026-12-03 11:00\noutcome: answered"
+
+    def close(self, *timeline: str) -> None:
+        path = self.folder / f"{TASK}.md"
+        text = re.sub(r"## Timeline\n.*?## Decisions",
+                      "## Timeline\n" + "".join(f"- {line}\n" for line in timeline) + "## Decisions", RECORD,
+                      flags=re.S)
+        path.write_text(text.replace("closed:\noutcome:", self.CLOSED, 1), encoding="utf-8")
+
+    def scan(self) -> List[str]:
+        done = self.run_pa("pending", "--vault", str(self.vault))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return [line for line in done.stdout.splitlines() if f" {TASK} " in line]
+
+    def unread(self) -> List[str]:
+        done = _run_vault(self.vault)
+        return [line for line in done.stdout.splitlines() if "unread-handoff" in line or "unfinished-write" in line]
+
+    LAUNCH = "10:05 lead launched (codex:x), report report-lead.md, messages message-lead-r<n>.md"
+
+    def test_a_late_head_on_a_publish_only_route_surfaces_without_a_wait(self) -> None:
+        self.publish(1)
+        self.close(self.LAUNCH, "10:40 message-lead-r1.md received", "11:00 finished")
+        self.assertEqual(self.scan(), [])
+        self.assertEqual(self.unread(), [])
+        r2 = self.publish(2)
+        for route in ("wait:herdr:t42", "collect:cmux:s-1"):
+            self.route_file().write_text(route + "\n", encoding="ascii")
+            done = self.run_pa("wake", "--vault", str(self.vault), str(r2))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("is closed, so no wait is armed", done.stdout)
+        # Listed as late, with no next number: nothing more is awaited and nothing reopens.
+        self.assertEqual(self.scan(), [f"late {TASK} lead r2 {r2}"])
+        found = self.unread()
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("message-lead-r2.md arrived after close", found[0])
+        # Recording it settles both.
+        self.close(self.LAUNCH, "10:40 message-lead-r1.md received", "11:00 finished",
+                   "11:30 message-lead-r2.md received late: nothing new, record unchanged")
+        self.assertEqual(self.scan(), [])
+        self.assertEqual(self.unread(), [])
+        self.assertEqual(self.transports(), "")
+
+    def test_a_push_route_still_delivers_a_late_head(self) -> None:
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+        self.close(self.LAUNCH, "11:00 finished")
+        r1 = self.publish(1)
+        done = self.run_pa("wake", "--vault", str(self.vault), str(r1))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("sent " + OLD, done.stdout)
+        self.assertEqual(self.scan(), [f"late {TASK} lead r1 {r1}"])
+
+    def test_an_interrupted_late_publish_is_an_unfinished_write(self) -> None:
+        self.close(self.LAUNCH, "11:00 finished")
+        tmp = self.folder / "message-lead-r1.md.tmp"
+        tmp.write_text("half\n", encoding="utf-8")
+        self.assertEqual(self.scan(), [f"unpublished {TASK} {tmp}"])
+        self.assertTrue(any("unfinished-write" in line for line in self.unread()))
+
+    def test_negative_controls_stay_silent(self) -> None:
+        # A Lead's child the record never mentions, a legacy receipt by name, an archived folder.
+        (self.folder / "brief-child.md").write_text("child brief by the Lead\n", encoding="utf-8")
+        self.publish(1, slug="child")
+        self.publish(1)
+        self.close(self.LAUNCH, "10:40 lead reported in [r1](message-lead-r1.md)", "11:00 finished")
+        self.assertEqual(self.scan(), [])
+        self.assertEqual(self.unread(), [])
+        r2 = self.publish(2)
+        archived = self.vault / "work" / "archive" / "2026-12" / TASK
+        archived.parent.mkdir(parents=True)
+        self.folder.rename(archived)
+        done = self.run_pa("pending", "--vault", str(self.vault))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertNotIn(TASK, done.stdout)
+        self.assertFalse(r2.exists())
+
+
+class NativeCodexTerminalTest(Base):
+    """A Codex Primary in an Orca terminal: worker_done and ask paste into that terminal."""
+
+    UUID = OLD[len("codex:"):]
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+        self.msg = self.publish(2)
+
+    def wake(self, *extra: str, env: Optional[dict] = None) -> subprocess.CompletedProcess:
+        return self.run_pa("wake", "--vault", str(self.vault), str(self.msg), *extra, env=env)
+
+    def test_the_terminal_worker_done_wakes_is_checked_first(self) -> None:
+        native = ["--native", OLD, "--native-term", "term_5"]
+        guarded = self.wake(*native)
+        self.assertEqual(guarded.returncode, 7, guarded.stdout + guarded.stderr)
+        self.assertIn("--screen-checked term_5", guarded.stdout)
+        self.assertEqual(self.wake(*native, "--screen-checked", "term_6").returncode, 7)
+        done = self.wake(*native, "--screen-checked", "term_5")
+        self.assertEqual(done.returncode, 8, done.stdout + done.stderr)
+        self.assertEqual(self.transports(), "", "no fallback send while worker_done is the route")
+
+    def test_a_native_chat_says_so_and_a_missing_surface_is_refused(self) -> None:
+        self.assertEqual(self.wake("--native", OLD, "--native-term", "none").returncode, 8)
+        for extra in (["--native", OLD], ["--native", OLD, "--native-term", "term;5"],
+                      ["--native", "orca:chat:sess_9", "--native-term", "term_5"], ["--native-term", "term_5"]):
+            self.assertEqual(self.wake(*extra).returncode, 2, extra)
+        self.assertEqual(self.transports(), "")
+
+    def test_after_rollover_the_codex_queue_needs_no_screen_check(self) -> None:
+        other = "codex:0b0b0b0b-1111-2222-3333-444444444444"
+        self.route_file().write_text(other + "\n", encoding="ascii")
+        done = self.wake("--native", OLD, "--native-term", "term_5")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("[--thread] [0b0b0b0b-1111-2222-3333-444444444444]", self.transports())
+        # A new Primary in an Orca terminal still gets its own guard.
+        self.route_file().write_text("orca:term:term_9\n", encoding="ascii")
+        self.assertEqual(self.wake("--native", OLD, "--native-term", "term_5",
+                                   "--screen-checked", "term_5").returncode, 7)
+
+
+class MessageBodyTest(Base):
+    def test_a_body_no_transport_carries_is_refused_before_the_route(self) -> None:
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+        for n, tail in ((2, b"Evidence: a\x00b\n"), (3, b"Evidence: \xff\n")):
+            path = self.folder / f"message-lead-r{n}.md"
+            path.write_bytes(f"[report {TASK} lead] done\n".encode() + tail)
+            done = self.run_pa("wake", "--vault", str(self.vault), str(path))
+            self.assertEqual(done.returncode, 6, done.stdout + done.stderr)
+            self.assertNotIn("Traceback", done.stderr)
+        self.assertEqual(self.transports(), "")
+
+
+class TransferRaceTest(Base):
+    def test_wakes_during_route_swaps_each_reach_one_whole_route(self) -> None:
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+        msg = self.publish(2)
+        stop = self.tmp / "stop"
+        swapper = subprocess.Popen(
+            [sys.executable, "-c", (
+                "import subprocess, sys, os\n"
+                "routes = [sys.argv[3], sys.argv[4]]\n"
+                "i = 0\n"
+                "while not os.path.exists(sys.argv[5]):\n"
+                "    subprocess.run([sys.executable, sys.argv[1], 'set', '--vault', sys.argv[2], routes[(i + 1) % 2],"
+                " '--expect', routes[i % 2]], capture_output=True)\n"
+                "    i += 1\n"),
+             str(SCRIPT), str(self.vault), OLD, NEW, str(stop)], env=self.env)
+        self.addCleanup(lambda: (stop.touch(), swapper.wait(timeout=30)))
+        codes = []
+        for _ in range(20):
+            done = self.run_pa("wake", "--vault", str(self.vault), str(msg))
+            codes.append(done.returncode)
+            self.assertRegex(done.stdout, f"^(sent {OLD}|published {NEW}): ", done.stdout + done.stderr)
+        stop.touch()
+        self.assertEqual(set(codes), {0}, codes)
+        sends = [line for line in self.transports().splitlines() if line.startswith("codex ")]
+        self.assertTrue(all(f"[{OLD[6:]}]" in line for line in sends), sends)
+        self.assertIn(self.route_file().read_text(encoding="ascii").strip(), (OLD, NEW))
+
+
 if __name__ == "__main__":
     unittest.main()

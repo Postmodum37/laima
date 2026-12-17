@@ -285,7 +285,7 @@ sequenceDiagram
     L-->>P1: wake by the route's scheme
     Note over P1,P2: P1 stops and the listing proves it
     P2->>A: set own route over P1's (a second claimant from the same reading is refused)
-    P2->>D: pending: heads the record does not name yet
+    P2->>D: pending: heads of its launch lines' stems the record does not name yet<br/>(late ones of closed, unarchived tasks too)
     P2->>P2: verify each as an arrival, record it by file name,<br/>re-arm waits, re-point literal senders
     L->>D: publish message-slug-r2.md
     L->>A: read the route
@@ -299,6 +299,9 @@ sequenceDiagram
 | A sender publishes first and reads the route after | A handoff published during a change is found by the new Primary's scan or woken by the new route; none is lost | [`launch/reference.md`](../../.agents/skills/launch/reference.md#report-to-primary) § Report to Primary |
 | Only the sole coordinator writes the route, and only over the route it read, under a lock | An observer never writes; two claimants from one reading cannot both win | [`launch/reference.md`](../../.agents/skills/launch/reference.md#primary-rollover) § Primary rollover |
 | The record names each received head by file name; a head is a lead, not proof | A late duplicate wake and the next scan skip it, so each handoff is acted on once | [`launch/reference.md`](../../.agents/skills/launch/reference.md#collect-published-reports) |
+| A stem is Primary's only by a Timeline launch line (`<slug> launched (…)`); a stem the record merely mentions is listed as uncertain | Prose about a launch or a Lead's child never makes Primary wait on or consume the child's work, and nothing mentioned is hidden | [`launch/reference.md`](../../.agents/skills/launch/reference.md#primary-rollover) § Primary rollover |
+| A head published after close is listed as late and blocks archiving until recorded | A wait route has no wait armed for a closed task; the next scan and wrap-up still surface it, with no wait for later numbers | [`primary-address`](../../.agents/skills/launch/scripts/primary-address), `check-vault` |
+| Every paste into an Orca terminal, `worker_done` from a Codex Primary's terminal included, follows a screen check of that exact handle | A draft at the prompt would be submitted; with no clear check the sender stops and leaves the file | [`orca.md`](../../adapters/multiplexers/orca.md#how-you-learn-a-session-finished) |
 | A missing or malformed route sends nothing; the sender stops and the file waits on disk | A guessed route could reach the wrong session | [`primary-address`](../../.agents/skills/launch/scripts/primary-address) |
 | Staging senders, older briefs and routes to a Lead keep literal routes | Wall 2 keeps vault paths from uncleared routes; Lead custody of children is unchanged | [`guides/context-handoffs.md`](../../guides/context-handoffs.md) |
 

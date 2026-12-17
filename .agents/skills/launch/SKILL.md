@@ -51,10 +51,11 @@ coordinator.
    Naming/collisions/grouping/tagging/folder: [`reference.md`](reference.md#starting-a-session-naming-and-grouping);
    trust-prompt/typed-only first command: [`reference.md`](reference.md#deferred-brief-and-typed-first-launches).
    Done when the session is started under its task name/tag where intended; step 6 verifies placement/flags.
-5. **Record it** on return: Timeline line with role, address, harness, model, effort, mode, flags, folder, report
-   recipient (Codex queue: its UUID; `primary-address` for [Report to Primary](reference.md#report-to-primary)),
-   report path, message paths as `<folder>/message-<slug>-r<n>.md`, a terminal-tab start's fallback reason and a
-   Lead's live headroom reading (or its exemption). Set `worktree` once a task-only place exists and `branch` when
+5. **Record it** on return: Timeline line `- <time> <slug> launched (<details>)` with role, address, harness,
+   model, effort, mode, flags, folder, report recipient (Codex queue: its UUID; `primary-address` for
+   [Report to Primary](reference.md#report-to-primary)), report path, message paths as
+   `<folder>/message-<slug>-r<n>.md`, a terminal-tab start's fallback reason and a Lead's live headroom reading (or
+   its exemption). Set `worktree` once a task-only place exists and `branch` when
    applicable; log `launched` with model, effort and why that row. Add session id (adapter § Session id) to
    `sessions` and Timeline once known (`id pending` until step 6 if minted at first turn), then run
    `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before advancing. Done when
