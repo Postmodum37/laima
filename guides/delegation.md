@@ -8,11 +8,11 @@ replacement.
 - **Solo worker:** single-track work one session carries to a verified result (a bounded fix, one investigation,
   a serialized single-operator release). Dispatch `worker`, or `fast-worker` for mechanical work with an obvious
   check. A later independent gate alone doesn't warrant a Lead; Primary arranges that gate.
-- **Lead:** integration of several pieces, fan-out (including whenever you are about to launch two or more
-  parallel workers yourself) or co-design across sessions. A mixed release's independent read-only checks count
-  as a piece; production actions and approvals stay with the sole authorized actor. Assign one `lead` through
-  delivery with the objective and limits, not a sequence of child launches. It reads relevant core and vault
-  guidance directly, works solo where its model and effort fit (especially coupled changes and state-sensitive
+- **Lead:** integration of several pieces, fan-out (including whenever you are about to launch two or more parallel
+  workers yourself) or co-design across sessions. A mixed release's independent read-only checks count as a piece;
+  production actions and approvals stay with the sole authorized actor. Assign one `lead` through delivery with the
+  objective and limits, not a sequence of child launches. It reads core and the vault pointers its brief names
+  (`roles/lead.md`), works solo where its model and effort fit (especially coupled changes and state-sensitive
   steps), delegates separable mechanical work to `fast-worker` and uses `worker` for judgment or depth beyond its
   own route.
 - **Review** always runs in a separate, fresh `reviewer` session independent of everyone who made or watched the

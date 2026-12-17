@@ -131,8 +131,8 @@ The message:
     Needs: <the decision or input you need, or "nothing">
 Send or publish one complete message per handoff and no progress updates. On uncertainty record the error in
 your full report; don't repeat the send unless confirmed not sent or the adapter provides an idempotent retry.
-End your turn. <Worker, fast-worker, reviewer, advisor: "Start no other agent sessions; the subagents of your own
-harness, such as a review skill's, are not sessions." Lead: the child limits of `roles/lead.md` § In the brief, or
+End your turn. <Worker, fast-worker, reviewer, advisor: "Start no other agent sessions; subagents of your own
+harness for non-review work are not sessions." Lead: the child limits of `roles/lead.md` § In the brief, or
 the named constraint withholding children.>
 ```
 
