@@ -23,7 +23,7 @@ page was last aligned, not a live check.
 | Five roles (`lead`, `worker`, `fast-worker`, `reviewer`, `advisor`) | Implemented | [`roles/`](../../roles/AGENTS.md) |
 | Judgment guides (briefing, delegation, verification, handoffs) | Implemented | [`guides/`](../../guides/AGENTS.md) |
 | Separate-session review, always | Implemented | [`guides/delegation.md`](../../guides/delegation.md) |
-| Numbered reports (`message-<slug>-rN.md`) and report sections | Implemented | [`launch`](../../.agents/skills/launch/SKILL.md) § The report block |
+| Numbered reports (`message-<slug>-r<n>.md`) and report sections | Implemented | [`launch`](../../.agents/skills/launch/SKILL.md) § The report block |
 | Checkpoint restart near 80 turns or 250k tokens | Implemented | [`guides/context-handoffs.md`](../../guides/context-handoffs.md) |
 | Seven workflows orchestrating actions and roles | Implemented | [`workflows/`](../../workflows/AGENTS.md) |
 | `workflow:` in task records; user workflows in setup | Implemented | [`local/work/AGENTS.md`](../../local/work/AGENTS.md), [`templates/setup.md`](../../templates/setup.md) § Own workflows |

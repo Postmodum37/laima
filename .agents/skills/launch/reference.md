@@ -191,10 +191,14 @@ Only the sole coordinator (root § At the start of a session) writes the route; 
 2. **Stay the owner:** before acting on a report to you, `check '<route>'`. Exit 5 means another Primary holds the
    vault: leave reports, receipts and `local/` untouched and tell the user.
 3. **Reconcile the gap** after a replacement and at each startup: `pending`, with `--staging <folder>` for each
-   staging folder in `local/Laima/setup.md` § Workspaces. Settle each `new` line in order as an arrival under
-   § Collect published reports: a head is a lead to verify against the brief, full report and live evidence, not a
-   receipt or proof. Recording its file name on the Timeline makes the next scan and any late duplicate wake skip
-   it. `unpublished` lines are unfinished writes (`local/work/AGENTS.md`); exit 4 lists errors to settle first.
+   staging folder in `local/Laima/setup.md` § Workspaces. It takes a stem as yours from a Timeline line saying
+   launched, resumed or adopted that names its brief, report or messages. Settle each `new` line in order as an
+   arrival under § Collect published reports: a head is a lead to verify against the brief, full report and live
+   evidence, not a receipt or proof. Recording its exact file name on the Timeline makes the next scan and any late
+   duplicate wake skip it. `unpublished` lines are unfinished writes (`local/work/AGENTS.md`). An `uncertain` line
+   is a head of a stem the record mentions but no launch line declares: an older assignment's or a Lead's child's.
+   Settle it from the briefs and the Lead's report before acting; a child's stays the Lead's. Exit 4 lists errors
+   to settle first.
    On Orca also read `orca orchestration worker-show --dispatch <id> --json` for each recorded dispatch, since a
    new Run's `worker-list` misses the old Run's workers; a sender that mailed you after the change has not settled
    its dispatch, so release it by `finish` step 4.

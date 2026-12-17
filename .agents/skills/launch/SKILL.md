@@ -41,7 +41,7 @@ coordinator.
    and any detached reviewer copy has its path and pin in the record.
 3. **Write the brief** by `guides/briefing.md` to `brief-<slug>.md` in the folder step 2 chose. The slug is unique
    within the task: the role's name word, plus a purpose or number for repeats, replacements and resumes (`work-api`,
-   `review-2`). It names the report (`report-<slug>.md`) and messages (`message-<slug>-rN.md`). End the brief with
+   `review-2`). It names the report (`report-<slug>.md`) and messages (`message-<slug>-r<n>.md`). End the brief with
    § The report block. Done when a cold reader could start from the brief alone and
    `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII (Rex `❯`/`›` expected).
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch

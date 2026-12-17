@@ -25,16 +25,23 @@ set      Replace the route atomically, only while the file still holds --expect 
 wake     For a published message-<slug>-r<n>.md in a task folder under this vault, read the route only now and
          send the message by its scheme. Prints what it did and the transport's output. An orca:term route, --native
          included, needs --screen-checked naming the handle it holds now.
-pending  For each open record, list published messages whose stem the record names but whose file name it does
-         not ("new"), unpublished message *.tmp files, and the next number of each named stem ("next"), in the
-         task folder and in <staging folders>/<id>/. A listed message is a lead to verify, not a receipt.
+pending  For each open record (as open-tasks reads closed:), in the task folder and in <staging folders>/<id>/:
+           new <id> <slug> r<n> <path>    a published head the record does not name exactly
+           next <id> <slug> <path>        the stem's next number, for a wait
+           unpublished <id> <path>        a *.tmp head not yet published
+           uncertain <id> <slug> <path>   the same for a stem no launch line declares but the record mentions:
+                                          an older assignment or a Lead's child; settle it from brief and report
+         A stem is declared when a Timeline line saying launched, resumed or adopted names its brief-<slug>.md,
+         report-<slug>.md or message-<slug>-r<n>.md (also rN, r*, or a number). A head counts as named only by its
+         exact file name on another line (never inside message-...md.tmp). Stems the record never mentions, such
+         as a Lead's children, are left out. A listed message is a lead to verify, not a receipt.
 
 Exit codes:
   0  done
   1  the send failed or its result is unknown: record it in your report and don't send again
   2  usage
   3  no route file
-  4  route file malformed or unreadable, or an unsafe or unreadable vault path
+  4  route file malformed or unreadable, or an unsafe or unreadable vault path (pending: errors listed)
   5  the route differs (check: not yours; set: it changed since you read it)
   6  not a published, matching message in a task folder under this vault
   7  orca:term route: run the sender's screen check of the printed handle, then rerun with --screen-checked <it>
@@ -68,9 +75,20 @@ ROUTE_RE = re.compile(
 TASK_ID_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+")
 # Greedy: the last "-r<n>" is the number, so message-review-r1-r2.md is slug review-r1, number 2.
 MESSAGE_RE = re.compile(r"message-(?P<slug>[a-z0-9][a-z0-9-]*)-r(?P<n>[1-9][0-9]*)\.md")
-UNPUBLISHED_RE = re.compile(r"message-[a-z0-9][a-z0-9-]*-r[1-9][0-9]*\.md\.tmp")
+UNPUBLISHED_RE = re.compile(r"message-(?P<slug>[a-z0-9][a-z0-9-]*)-r[1-9][0-9]*\.md\.tmp")
 BRIEF_RE = re.compile(r"brief-(?P<slug>[a-z0-9][a-z0-9-]*)\.md")
-CLOSED_RE = re.compile(r"closed:[ \t]*(.*?)[ \t]*")
+# A file name in a record: not inside a longer name (a path or link before it is fine), not followed by another
+# extension (message-lead-r2.md.tmp does not name message-lead-r2.md), a sentence's full stop allowed.
+NAME_START = r"(?<![A-Za-z0-9_.-])"
+NAME_END = r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"
+# Message numbers as briefs and records have written them: r<n>, rN, r* or a number.
+NUMBER = r"(?:<n>|N|\*|[0-9]+)"
+# A Timeline line that starts a session (launch step 5, a resume, an adoption), as check-vault reads launches.
+DECLARE_RE = re.compile(r"- (?:[0-9]{4}-[0-9]{2}-[0-9]{2} )?[0-9]{2}:[0-9]{2} .*\b(?:launched|resumed|adopted)\b")
+NOT_DECLARED_RE = re.compile(r"\b(?:no|not|never|nothing|none|without)\b[^.;,]*\b(?:launched|resumed|adopted)\b",
+                             re.IGNORECASE)
+FENCE_RE = re.compile(r"---[ \t]*")
+QUOTED_PREFIX_RE = re.compile(r"""("([^"\\]|\\.)*"|'([^']|'')*')""")
 ROUTE_FILE = "primary-address"
 MAX_ROUTE_BYTES = 512
 SEND_TIMEOUT = 120
@@ -272,22 +290,37 @@ def cmd_wake(args) -> int:
 
 
 def frontmatter_closed(text: str) -> Optional[str]:
+    """closed: as open-tasks and check-vault read it ("" when empty or absent); None without frontmatter."""
     lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
+    if not lines or not FENCE_RE.fullmatch(lines[0]):
         return None
+    closed = ""
     for line in lines[1:]:
-        if line.strip() == "---":
-            break
-        m = CLOSED_RE.fullmatch(line)
-        if m:
-            return m.group(1).strip("'\"")
+        if FENCE_RE.fullmatch(line):
+            return closed
+        if not line.startswith("closed:"):
+            continue
+        val = line[len("closed:"):].lstrip(" \t")
+        q = QUOTED_PREFIX_RE.match(val)
+        quoted = q.group(0) if q else ""
+        val = val[len(quoted):]
+        val = re.sub(r"[ \t]{2,}#.*$", "", val)
+        if not quoted:
+            val = re.sub(r"^#.*$", "", val)
+        val = re.sub(r"[ \t]#.*$", "", val)  # a date field: one space before # is enough
+        val = (quoted + val).rstrip(" \t")
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in "'\"":
+            val = val[1:-1]
+        closed = "" if val in ("null", "Null", "NULL", "~") else val
     return None
 
 
-def open_records(work: Path, errors: List[str]) -> List[Tuple[str, Path, bool]]:
-    """(task id, record, in a task folder) for each open record; layout problems go to errors."""
+def open_records(work: Path, errors: List[str]) -> List[Tuple[str, Path, bool, str]]:
+    """(task id, record, in a task folder, text) for each open record; layout problems go to errors."""
     found: Dict[str, List[Tuple[Path, bool]]] = {}
     try:
+        if not stat.S_ISDIR(os.lstat(work).st_mode):
+            raise Fail(4, f"{work} is not a folder (a symlink counts as unsafe)")
         entries = sorted(os.scandir(work), key=lambda e: e.name)
     except OSError as e:
         raise Fail(4, f"cannot list {work}: {e.strerror}")
@@ -318,53 +351,89 @@ def open_records(work: Path, errors: List[str]) -> List[Tuple[str, Path, bool]]:
             continue
         closed = frontmatter_closed(text)
         if closed is None:
-            errors.append(f"error {task} record without a closed: field")
+            errors.append(f"error {task} record without frontmatter")
         elif not closed:
-            records.append((task, record, in_folder))
+            records.append((task, record, in_folder, text))
     return records
 
 
-def names_stem(record: str, slug: str) -> bool:
-    return re.search(rf"(?<![a-z0-9-])message-{re.escape(slug)}-r(?:<n>|[0-9]+)\.md", record) is not None
+def stem_names(slug: str) -> re.Pattern:
+    """Any of the stem's file names: its brief, its report or its messages, in any numbering a record has used."""
+    s = re.escape(slug)
+    return re.compile(rf"{NAME_START}(?:brief-{s}|report-{s}|message-{s}-r{NUMBER})\.md{NAME_END}")
+
+
+def names_file(text: str, name: str) -> bool:
+    return re.search(rf"{NAME_START}{re.escape(name)}{NAME_END}", text) is not None
 
 
 def cmd_pending(args) -> int:
     work = Path(args.vault) / "work"
     errors: List[str] = []
     lines: List[Tuple[tuple, str]] = []
-    for task, record_path, in_folder in open_records(work, errors):
-        record = record_path.read_text(encoding="utf-8")
-        folders = [record_path.parent] if in_folder else []
-        folders += [Path(s) / task for s in args.staging if (Path(s) / task).is_dir()]
-        # Per stem: each number's first path (task folder before staging copies) and the brief's folder.
+    for task, record_path, in_folder, record in open_records(work, errors):
+        # Launch lines declare a stem; on them a numbered name is the brief's first handoff, not a receipt.
+        declaring = [line for line in record.splitlines() if DECLARE_RE.match(line) and not NOT_DECLARED_RE.search(line)]
+        declared = "\n".join(declaring)
+        rest = "\n".join(line for line in record.splitlines() if line not in declaring)
+        task_folder = record_path.parent if in_folder else None
+        folders = [task_folder] if task_folder else []
+        for s in args.staging:
+            staged = Path(s) / task
+            try:
+                st = os.lstat(staged)
+            except FileNotFoundError:
+                continue
+            except OSError as e:
+                errors.append(f"error {task} cannot inspect {staged}: {e.strerror}")
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                errors.append(f"error {task} symlinked staging folder {staged}")
+            elif stat.S_ISDIR(st.st_mode):
+                folders.append(staged)
+        # Per stem: each number's first path (task folder before staging copies), its unpublished files, and the
+        # brief's folder, a staging folder winning (a task-folder sender never has its brief there).
         found: Dict[str, Dict[int, Path]] = {}
+        unpublished: Dict[str, List[Path]] = {}
         home: Dict[str, Path] = {}
         for folder in folders:
             try:
-                names = sorted(e.name for e in os.scandir(folder) if e.is_file(follow_symlinks=False))
+                entries = sorted(os.scandir(folder), key=lambda e: e.name)
             except OSError as e:
                 errors.append(f"error {task} cannot list {folder}: {e.strerror}")
                 continue
-            for name in names:
-                b = BRIEF_RE.fullmatch(name)
-                if b:
-                    home.setdefault(b["slug"], folder)
+            for e in entries:
+                name = e.name
+                b, m, u = BRIEF_RE.fullmatch(name), MESSAGE_RE.fullmatch(name), UNPUBLISHED_RE.fullmatch(name)
+                if not (b or m or u):
+                    continue
+                if e.is_symlink() or not e.is_file(follow_symlinks=False):
+                    errors.append(f"error {task} {folder / name} is not a regular file (a symlink counts as unsafe)")
+                elif b:
+                    if b["slug"] not in home or home[b["slug"]] == task_folder:
+                        home[b["slug"]] = folder
                     found.setdefault(b["slug"], {})
-                m = MESSAGE_RE.fullmatch(name)
-                if m:
+                elif m:
                     found.setdefault(m["slug"], {}).setdefault(int(m["n"]), folder / name)
-                elif UNPUBLISHED_RE.fullmatch(name):
-                    lines.append(((task, name, 0, 0), f"unpublished {task} {folder / name}"))
+                else:
+                    unpublished.setdefault(u["slug"], []).append(folder / name)
+                    found.setdefault(u["slug"], {})
         for slug, numbers in found.items():
-            if not names_stem(record, slug):
-                continue
-            for n, path in sorted(numbers.items()):
-                if not re.search(rf"(?<![a-z0-9-]){re.escape(path.name)}", record):
-                    lines.append(((task, slug, n, 1), f"new {task} {slug} r{n} {path}"))
-            recorded = [int(x) for x in re.findall(rf"(?<![a-z0-9-])message-{re.escape(slug)}-r([0-9]+)\.md", record)]
-            nxt = max(list(numbers) + recorded + [0]) + 1
-            folder = home.get(slug) or next(iter(numbers.values())).parent
-            lines.append(((task, slug, nxt, 2), f"next {task} {slug} {folder / f'message-{slug}-r{nxt}.md'}"))
+            names = stem_names(slug)
+            if names.search(declared):
+                for path in unpublished.get(slug, []):
+                    lines.append(((task, slug, 0, 0), f"unpublished {task} {path}"))
+                for n, path in sorted(numbers.items()):
+                    if not names_file(rest, path.name):
+                        lines.append(((task, slug, n, 1), f"new {task} {slug} r{n} {path}"))
+                recorded = re.findall(rf"{NAME_START}message-{re.escape(slug)}-r([0-9]+)\.md{NAME_END}", rest)
+                nxt = max(list(numbers) + [int(x) for x in recorded] + [0]) + 1
+                folder = home.get(slug) or [*numbers.values(), *unpublished.get(slug, [])][0].parent
+                lines.append(((task, slug, nxt, 2), f"next {task} {slug} {folder / f'message-{slug}-r{nxt}.md'}"))
+            elif names.search(rest):
+                waiting = [p for _, p in sorted(numbers.items()) if not names_file(rest, p.name)]
+                for path in waiting + unpublished.get(slug, []):
+                    lines.append(((task, slug, 0, 3), f"uncertain {task} {slug} {path}"))
     for _, line in sorted(lines):
         print(line)
     for line in errors:

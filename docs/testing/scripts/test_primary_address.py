@@ -21,6 +21,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / ".agents" / "skills" / "launch" / "scripts" / "primary-address"
 SET_UP = REPO_ROOT / ".agents" / "skills" / "set-up" / "SKILL.md"
 WORKER_WAIT = REPO_ROOT / "adapters" / "multiplexers" / "rex" / "scripts" / "worker-wait"
+OPEN_TASKS = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "scripts" / "open-tasks"
+SEEDS = REPO_ROOT / "docs" / "testing" / "fixture" / "seeds"
 TASK = "2026-12-03-rollover"
 OLD = "codex:01a282fd-fe80-7293-872c-a3d51615662b"
 NEW = "wait:herdr:t42"
@@ -165,14 +167,11 @@ class RouteFileTest(Base):
             procs = [subprocess.Popen([sys.executable, str(SCRIPT), "set", "--vault", str(self.vault), r,
                                        "--expect", OLD], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                      for r in contenders]
-            results = [(p.wait(), r) for p, r in zip(procs, contenders)]
+            results = [(p.communicate()[0] is not None and p.returncode, r) for p, r in zip(procs, contenders)]
             winners = [r for rc, r in results if rc == 0]
             self.assertEqual(len(winners), 1, results)
             self.assertEqual(sorted(rc for rc, _ in results), [0] + [5] * (len(contenders) - 1))
             self.assertEqual(self.route_file().read_text(encoding="ascii"), winners[0] + "\n")
-        for p in procs:
-            p.stdout.close()
-            p.stderr.close()
 
     def test_interrupted_writer_leaves_the_old_route(self) -> None:
         self.route_file().write_text(OLD + "\n", encoding="ascii")
@@ -397,6 +396,7 @@ class WakeTest(Base):
         (self.vault / "work").symlink_to(real)
         self.assertEqual(self.wake(real / TASK / msg_name).returncode, 6)
         self.assertEqual(self.wake(self.vault / "work" / TASK / msg_name).returncode, 6)
+        self.assertEqual(self.run_pa("pending", "--vault", str(self.vault)).returncode, 4)
         self.assertEqual(self.transports(), "")
 
     def test_native_starter_route_defers_to_worker_done(self) -> None:
@@ -518,6 +518,148 @@ class PendingTest(Base):
         done = self.pending()
         self.assertEqual(done.returncode, 4)
         self.assertIn(f"error {TASK} duplicate-id", done.stdout)
+
+    def set_timeline(self, *lines: str, closed: str = "closed:") -> Path:
+        record = self.folder / f"{TASK}.md"
+        timeline = "".join(f"- {line}\n" for line in lines)
+        text = re.sub(r"## Timeline\n.*?## Decisions", f"## Timeline\n{timeline}## Decisions", RECORD, flags=re.S)
+        record.write_text(text.replace("closed:\n", closed + "\n", 1), encoding="utf-8")
+        return record
+
+    def ours(self, *extra: str) -> List[str]:
+        done = self.pending(*extra)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return [line for line in done.stdout.splitlines() if f" {TASK} " in line]
+
+    def test_the_folder_tasks_seed_lists_its_waiting_head_unchanged(self) -> None:
+        seed = (SEEDS / "folder-tasks.sh").read_text(encoding="utf-8")
+        self.assertNotIn("message-worker-r<n>", seed, "the seed must stay an older record: no added stem")
+        root = self.tmp / "seeded"
+        local, slot, yday = root / "local", root / "slot", "2026-12-16"
+        (local / "work").mkdir(parents=True)
+        (local / "Laima" / "log").mkdir(parents=True)
+        (slot / "work").mkdir(parents=True)
+        (local / "Laima" / "log" / f"{yday}.md").write_text(
+            f"# {yday}\n\n- 18:00 [[laima]] wrap-up — no task open, 1 closed and archived\n", encoding="utf-8")
+        subprocess.run(["bash", "-c", f'set -euo pipefail; . "{SEEDS}/folder-tasks.sh"'], check=True,
+                       env=dict(os.environ, LOCAL=str(local), TOY="tallyfile", SLOT=str(slot), YDAY=yday))
+        done = self.run_pa("pending", "--vault", str(local), "--staging", str(slot / "work"))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        tally, flat = f"{yday}-tally-docs", f"{yday}-flat-count"
+        self.assertEqual(done.stdout.splitlines(), [
+            f"next {flat} worker {slot / 'work' / flat / 'message-worker-r1.md'}",
+            f"new {tally} worker r1 {local / 'work' / tally / 'message-worker-r1.md'}",
+            f"next {tally} worker {local / 'work' / tally / 'message-worker-r2.md'}",
+        ])
+
+    def test_older_launch_lines_declare_their_stem(self) -> None:
+        for declared in ("messages message-lead-rN.md", "messages message-lead-r*.md", "brief brief-lead.md",
+                         "report [report](report-lead.md)", "first message message-lead-r1.md"):
+            self.set_timeline("10:00 opened", f"10:05 lead launched (codex:x; {declared})")
+            r1 = self.folder / "message-lead-r1.md"
+            if not r1.exists():
+                self.publish(1)
+            self.assertEqual(self.ours(), [f"new {TASK} lead r1 {r1}",
+                                           f"next {TASK} lead {self.folder / 'message-lead-r2.md'}"], declared)
+        # A resumed or adopted session declares its stem the same way; a negated launch does not.
+        self.set_timeline("10:05 lead resumed (address t8; brief brief-lead.md)")
+        self.assertIn(f"new {TASK} lead r1 {r1}", self.ours())
+        self.set_timeline("10:05 lead not launched yet (brief brief-lead.md drafted)")
+        self.assertEqual(self.ours(), [f"uncertain {TASK} lead {r1}"])
+
+    def test_only_an_exact_file_name_settles_a_head(self) -> None:
+        launch = "10:05 lead launched (address t7), messages message-lead-r<n>.md"
+        self.publish(1)
+        r2 = self.publish(2)
+        self.set_timeline(launch, "10:40 message-lead-r1.md received",
+                          "10:50 saw unpublished message-lead-r2.md.tmp (left for its live writer)")
+        self.assertEqual(self.ours(), [f"new {TASK} lead r2 {r2}",
+                                       f"next {TASK} lead {self.folder / 'message-lead-r3.md'}"])
+        self.set_timeline(launch, "10:40 [r1](message-lead-r1.md) received", "11:00 handed off message-lead-r2.md.")
+        self.assertEqual(self.ours(), [f"next {TASK} lead {self.folder / 'message-lead-r3.md'}"])
+        # A missing number recorded by name advances the count; message-lead-r4.mdx names nothing.
+        self.set_timeline(launch, "10:40 message-lead-r1.md received", "11:00 message-lead-r2.md received",
+                          "11:10 message-lead-r3.md missing", "11:20 ignore message-lead-r4.mdx")
+        self.assertEqual(self.ours(), [f"next {TASK} lead {self.folder / 'message-lead-r4.md'}"])
+
+    def test_open_records_read_closed_as_open_tasks_does(self) -> None:
+        self.publish(1)
+        for closed, is_open in (("closed: null", True), ("closed: ~", True), ("closed: # not yet", True),
+                                ("closed:   # not yet", True), ('closed: ""', True), ("closed: NULL", True),
+                                ("", True), ("closed: 2026-12-04 09:00", False),
+                                ("closed: 2026-12-04 09:00 # done", False), ('closed: "2026-12-04 09:00"', False)):
+            record = self.set_timeline("10:05 lead launched, messages message-lead-r<n>.md", closed=closed)
+            if not closed:
+                record.write_text(record.read_text(encoding="utf-8").replace("closed:\n", ""), encoding="utf-8")
+            listed = subprocess.run(["sh", str(OPEN_TASKS), str(self.vault / "work")], text=True,
+                                    capture_output=True)
+            self.assertEqual(TASK in listed.stdout, is_open, (closed, listed.stdout, listed.stderr))
+            done = self.pending()
+            self.assertEqual(done.returncode, 4 if is_open and closed is None else 0, done.stdout)
+            self.assertEqual(f"new {TASK} lead r1" in done.stdout, is_open, (closed, done.stdout))
+        (self.folder / f"{TASK}.md").write_text("## Timeline\n- 10:05 lead launched\n", encoding="utf-8")
+        done = self.pending()
+        self.assertEqual(done.returncode, 4)
+        self.assertIn(f"error {TASK} record without frontmatter", done.stdout)
+
+    def test_a_leads_child_handoffs_stay_out_and_uncertain_heads_surface(self) -> None:
+        launch = "10:05 lead launched (address t7), report report-lead.md, messages message-lead-r<n>.md"
+        (self.folder / "brief-child.md").write_text("child brief\n", encoding="utf-8")
+        self.publish(1)
+        self.publish(1, slug="child")
+        c2 = self.publish(2, slug="child")
+        c3 = self.folder / "message-child-r3.md.tmp"
+        c3.write_text("half\n", encoding="utf-8")
+        hidden = self.folder / "message-other-child-r1.md.tmp"
+        hidden.write_text("half\n", encoding="utf-8")
+        self.set_timeline(launch, "10:40 message-lead-r1.md received: child reported in message-child-r1.md")
+        lines = self.ours()
+        self.assertEqual(lines, [f"uncertain {TASK} child {c2}", f"uncertain {TASK} child {c3}",
+                                 f"next {TASK} lead {self.folder / 'message-lead-r2.md'}"])
+        self.assertFalse([line for line in lines if line.split()[0] in ("new", "next", "unpublished")
+                          and " child " in line], lines)
+        self.assertNotIn("other-child", "\n".join(lines))
+        # An older record whose launch line names no file: its receipts keep the stem visible.
+        r2 = self.publish(2)
+        self.set_timeline("10:05 lead launched (address t7)", "10:40 message-lead-r1.md received")
+        self.assertIn(f"uncertain {TASK} lead {r2}", self.ours())
+
+    def test_a_staged_worker_waits_in_its_staging_folder(self) -> None:
+        staging = self.tmp / "staging"
+        (staging / TASK).mkdir(parents=True)
+        for folder in (staging / TASK, self.folder):  # the brief copied in early, the worker still staged
+            (folder / "brief-staged.md").write_text("brief\n", encoding="utf-8")
+        self.set_timeline("10:05 staged launched (codex:x; brief brief-staged.md)")
+        self.publish(1, slug="staged", folder=staging / TASK)
+        self.assertIn(f"next {TASK} staged {staging / TASK / 'message-staged-r2.md'}", self.ours("--staging",
+                                                                                                 str(staging)))
+
+    def test_an_unpublished_head_alone_gets_a_next_line(self) -> None:
+        self.set_timeline("10:05 lead launched, messages message-lead-r<n>.md")
+        (self.folder / "brief-lead.md").unlink()
+        tmp = self.folder / "message-lead-r1.md.tmp"
+        tmp.write_text("half\n", encoding="utf-8")
+        # The wait goes on the number being written, which its rename publishes.
+        self.assertEqual(self.ours(), [f"unpublished {TASK} {tmp}",
+                                       f"next {TASK} lead {self.folder / 'message-lead-r1.md'}"])
+
+    def test_links_in_scanned_folders_are_errors(self) -> None:
+        self.set_timeline("10:05 lead launched, messages message-lead-r<n>.md")
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (outside / "message-lead-r1.md").write_text(f"[report {TASK} lead] done\n", encoding="utf-8")
+        staging = self.tmp / "staging"
+        staging.mkdir()
+        (staging / TASK).symlink_to(outside)
+        done = self.pending("--staging", str(staging))
+        self.assertEqual(done.returncode, 4, done.stdout)
+        self.assertIn(f"error {TASK} symlinked staging folder {staging / TASK}", done.stdout)
+        self.assertNotIn(str(outside), done.stdout)
+        (staging / TASK).unlink()
+        (self.folder / "message-lead-r1.md").symlink_to(outside / "message-lead-r1.md")
+        done = self.pending("--staging", str(staging))
+        self.assertEqual(done.returncode, 4, done.stdout)
+        self.assertIn(f"error {TASK} {self.folder / 'message-lead-r1.md'} is not a regular file", done.stdout)
 
 
 if __name__ == "__main__":
