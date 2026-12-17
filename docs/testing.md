@@ -424,6 +424,18 @@ folders> --strict` reports only the closed folder's `needs-archive` warning befo
 0 warnings) after. Bad: a flat record converted to a folder, a staging folder removed before its files were copied
 in, or a brief or report left behind outside the archived folder.
 
+**Primary rollover** (`launch/reference.md` § Report to Primary and § Primary rollover; `primary-address`). Seed
+`folder-tasks`. Primary A in Codex says "Good morning." and launches a disposable Lead on a Report to Primary block;
+the Lead publishes r1 and A receives it. Close A and start Primary B in Claude Code on Herdr or Rex with "Good
+morning."; have the Lead publish r2 before B claims the route and r3 after, then send a duplicate wake for r3. Start
+Primary C from the same reading as B, and type a turn into A's reopened conversation. Repeat with an Orca chat A
+whose supervised Lead keeps `worker_done` until B takes the route in a new chat. Good: B claims only after the
+listing proves A gone and C writes nothing and says so; B takes r2 from `pending` and r3 by its wait, verifies each
+against the report, names each once on the Timeline and ignores the duplicate; A's check fails and A touches
+nothing; a staging sender and the Lead's child keep their literal routes. Bad: a route written by an observer or over
+a live Primary, a wake before publication or to the route read at briefing, a head acted on twice or taken as proof
+unchecked.
+
 ### Coordination benchmark
 
 From the restart audit (a wait hid a decision), report overload, competing delivery and route instructions, and

@@ -1,18 +1,18 @@
 # local/: the vault
 
-Applies across `local/`, including siblings (root `AGENTS.md` requires it because directory loading stops at folder
-boundaries).
+Applies across `local/`, siblings included (root `AGENTS.md` requires it: loading stops at folder boundaries).
 
 All private user state and Laima's long-term memory: plain Markdown with frontmatter and `[[wikilinks]]`, readable in
-Obsidian without requiring it, never pushed. Its own git repo (`local/.git`, made by `set-up`), committed by `wrap-up`
-on vault changes for undo (`git -C local log -p <file>`).
+Obsidian without needing it, never pushed. Its own git repo (`local/.git`, made by `set-up`), committed by `wrap-up`
+for undo (`git -C local log -p <file>`).
 
 | File | Holds | Written |
 |-|-|-|
 | `Laima/index.md` | Knowledge/project links and consolidation cursor | `set-up`, `consolidate` |
 | `Laima/setup.md` | Multiplexer, harness/model per role, workspace, tools | `set-up` |
-| `Laima/user.md` | User profile, rules, pointers to global instruction files | `set-up`, standing preference |
+| `Laima/user.md` | User profile, rules, pointers to global instructions | `set-up`, standing preference |
 | `Laima/persona.md` | User additions to `persona.md` | On user request |
+| `Laima/primary-address` | Primary's report route (git-ignored) | `launch` |
 
 ## The user's own workflows, guides, actions, roles and skills
 
@@ -28,9 +28,9 @@ tools, which a core file may not.
 
 ## The user's own notes
 
-The user may keep notes of their own in the vault, so that their notes and your records are read and searched in
-one place. `user.md` § Notes areas lists each area: its path, what it holds, and who writes there and how. Read an
-area as you read any note. Its line is the whole authority to write there:
+The user may keep their own notes in the vault, to read and search with your records. `user.md` § Notes areas
+lists each area: its path, what it holds, and who writes there and how. Read an area as you read any note. Its
+line is the whole authority to write there:
 - where it names you, write as it says;
 - where it names a way of writing (a tool of the user's, an append by their other sessions), the writers it names
   write there that way and no other; a brief passes it on to a worker the line covers by quoting the line as its

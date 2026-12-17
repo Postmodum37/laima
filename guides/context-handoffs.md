@@ -7,7 +7,9 @@ brief itself. On replacement name superseded instructions, verified progress, ou
 and next action. For a checkpoint use `launch/reference.md` § Checkpoint restart under `.agents/skills/`.
 
 Reports go to the assigning session (child to Lead, Lead to Primary), except an explicitly assigned peer route. Use
-`launch` § The report block for the recipient's current transport. Give each assignment its own slug for brief,
+`launch` § The report block for the recipient's current transport. A report to Primary from the task folder reads
+Primary's route only after publishing, so a Primary that takes over gets each handoff once, by wake or from disk;
+routes to a Lead or peer stay literal. Give each assignment its own slug for brief,
 report and message files. Put the result or blocking question, evidence pointer and need in the message; keep detail
 in the report. On receipt verify sender, assignment and revision before acting. Record the reference once; `launch`
 step 7 handles missing, repeated and corrected messages. A queue receipt isn't an answer.

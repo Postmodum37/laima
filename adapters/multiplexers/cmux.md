@@ -108,7 +108,9 @@ question dialog moves from question to question is in its adapter § Gotchas.
 
 ## How you learn a session finished
 
-Choose by receiving harness. For local Codex use [its queue](../harnesses/codex.md#how-a-worker-reports-back)
+Choose by receiving harness. As Primary, your route (`launch/reference.md` § Primary rollover) is
+`codex:$CODEX_THREAD_ID` in Codex, `cmux:$CMUX_SURFACE_ID` where hooks wake you, else `collect:cmux:$CMUX_SURFACE_ID`.
+For local Codex use [its queue](../harnesses/codex.md#how-a-worker-reports-back)
 alone where reachable *(read, not run on cmux)*. Otherwise use § Message a session's guarded submit for Codex;
 an inbox entry alone will not wake it.
 

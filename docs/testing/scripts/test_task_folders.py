@@ -362,7 +362,7 @@ class UnfinishedWriteTests(unittest.TestCase):
         self.assertIn("*.tmp", patterns)
         self.assertIn(".*.md.*", patterns)
         # § After a core update brings an existing vault's .gitignore up to date.
-        self.assertIn("Add `*.tmp` and `.*.md.*` to `local/.gitignore` where missing", text)
+        self.assertIn("Add `*.tmp`, `.*.md.*` and `Laima/primary-address` to `local/.gitignore` where missing", text)
         with tempfile.TemporaryDirectory() as td:
             local = Path(td)
             subprocess.run(["git", "init", "-q", str(local)], check=True)

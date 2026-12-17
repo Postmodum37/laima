@@ -138,7 +138,8 @@ After publication, use only the assigned wake. If submission is uncertain, recor
 
 For a background wait, use the receiving session's own harness tool so its completion starts a turn there.
 
-Before the sender starts, arm the wait in the recipient for its next numbered file from each assigned sender.
+Before the sender starts, arm the wait in the recipient for its next numbered file from each assigned sender
+(as Primary, the `next` lines of `primary-address pending` list them).
 Give both sides the same absolute path; for peer traffic use a distinct stem per sender and recipient. Use the
 recipient's own label: Rex `$REX_BLOCK` (includes `block:`) or Herdr `herdr:$HC_TERMINAL_ID`. Sort paths for
 comparison. Reconcile after launch, intake, turn start and compaction.
@@ -156,6 +157,53 @@ OMP's `bash` tool (`cmd &` as a background `proc://` job, then end the turn; wak
 If the last target is dropped, settled or released, retire the wait. It checks at entry and every 15 seconds.
 A later numbered file also wakes it across a gap. On wake, collect in numeric order and rearm for remaining targets.
 
+## Report to Primary
+
+For a sender that reports to you as Primary from the task folder (step 2 cleared its route), look up Primary's route
+after publication instead of pinning your address in the brief, so whichever Primary holds the vault then receives
+it. Before writing such a block, hold the route yourself ([Primary rollover](#primary-rollover) step 1). A sender
+in a staging folder, a brief issued before this route, and every route to a Lead or peer stay literal; the script
+refuses a message outside a task folder. Give the publication instructions, then this delivery with absolute paths.
+For an Orca supervised sender add `--native '<your route>'`.
+
+```
+After publication, run once per handoff:
+    '<Laima folder>/.agents/skills/launch/scripts/primary-address' wake --vault '<Laima folder>/local' '<message file>'
+It reads Laima's route only now, then sends by it or leaves the file for her. Exit 0: done. Exit 7: check her
+screen as '<Laima folder>/adapters/multiplexers/orca/reference.md' § Laima in an Orca terminal says, for the handle
+it prints, then rerun it once with --screen-checked. Exit 8: send this file by your preamble's worker_done (or ask).
+Any other exit: copy its output into your report, send nothing else and stop; she collects the published file.
+```
+
+## Primary rollover
+
+Your route (`<route>` below) comes from your harness and multiplexer: `codex:$CODEX_THREAD_ID` for Codex
+anywhere; otherwise multiplexer adapter § How you learn a session finished names it (`wait:herdr:<terminal id>`,
+`wait:block:<id>`, `cmux:<surface>`, `collect:cmux:<surface>`, `orca:chat:<id>` or `orca:term:<handle>`). Run
+`.agents/skills/launch/scripts/primary-address <command> --vault local`; its header lists commands and exit codes.
+Only the sole coordinator (root § At the start of a session) writes the route; an observer reads it.
+
+1. **Hold the route** at startup, after compaction and before writing a [Report to Primary](#report-to-primary)
+   block: `show`. Yours: go on. None (exit 3): `set '<route>' --expect none`. Another: replace it only when the
+   multiplexer listing proves that session stopped, with `set '<route>' --expect '<the route shown>'`. A live or
+   unproven holder, a malformed file (exit 4) or a lost race (exit 5): write nothing, observe and tell the user.
+2. **Stay the owner:** before acting on a report to you, `check '<route>'`. Exit 5 means another Primary holds the
+   vault: leave reports, receipts and `local/` untouched and tell the user.
+3. **Reconcile the gap** after a replacement and at each startup: `pending`, with `--staging <folder>` for each
+   staging folder in `local/Laima/setup.md` § Workspaces. Settle each `new` line in order as an arrival under
+   § Collect published reports: a head is a lead to verify against the brief, full report and live evidence, not a
+   receipt or proof. Recording its file name on the Timeline makes the next scan and any late duplicate wake skip
+   it. `unpublished` lines are unfinished writes (`local/work/AGENTS.md`); exit 4 lists errors to settle first.
+   On Orca also read `orca orchestration worker-show --dispatch <id> --json` for each recorded dispatch, since a
+   new Run's `worker-list` misses the old Run's workers; a sender that mailed you after the change has not settled
+   its dispatch, so release it by `finish` step 4.
+4. **Rearm** a wait route's background wait (§ Wake on a published message) for the `next` line of each sender
+   still live. Retire the old Primary's waits once its session is gone.
+5. **Re-point literal senders.** A live sender with a literal route to the old Primary (an older brief, a staging
+   folder, a Codex queue pinned to its UUID) keeps sending there; step 3 still finds its file at each startup.
+   Where its route can take one, send it a corrected report block with your route (§ Collecting, recovering and
+   correcting reports) and verify receipt. Leave every route to a Lead unchanged.
+
 ## Collect published reports
 
 For `SKILL.md` step 7, check each open brief that **publishes to you**, including exited workers, at turn start,
@@ -163,11 +211,14 @@ on wake and after compaction. For an idle Lead,
 [check for missed child handoffs](#collecting-recovering-and-correcting-reports).
 A sender's body file on a native-mail route is not a published report.
 
-For a Codex queue assignment, take `recipient_uuid` from the latest recorded assignment. If an older record omits it,
+As Primary, before consuming, marking or acting on a report to you, run the route check of
+[Primary rollover](#primary-rollover) step 2. For a Codex queue assignment on a literal route (a Lead's children, an
+older brief), take `recipient_uuid` from the latest recorded assignment. If an older record omits it,
 use the UUID explicitly assigned in the brief or a confirmed transfer. Before consuming, marking or acting on either
 copy, check `[ -n "$recipient_uuid" ] && [ "${CODEX_THREAD_ID:-}" = "$recipient_uuid" ]`. On mismatch or unknown owner,
 leave the report and receipt untouched. Resuming the same UUID preserves ownership. On explicit user transfer,
 record the new UUID, deliver it to the worker as in step 7, and reconcile prior receipts and actions before advancing.
+A brief on [Report to Primary](#report-to-primary) pins no UUID: the route file decides.
 
 - A brief's stem follows `brief-` (for example `worker-2`). A replacement or resume gets a new brief number and
   report block for its own stem (step 3). The old stem expects no further handoffs.

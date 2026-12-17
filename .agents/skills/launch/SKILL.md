@@ -52,9 +52,10 @@ coordinator.
    trust-prompt/typed-only first command: [`reference.md`](reference.md#deferred-brief-and-typed-first-launches).
    Done when the session is started under its task name/tag where intended; step 6 verifies placement/flags.
 5. **Record it** on return: Timeline line with role, address, harness, model, effort, mode, flags, folder, report
-   recipient (Codex queue: its UUID), report/message paths, a terminal-tab start's fallback reason and a Lead's live
-   headroom reading (or its exemption). Set `worktree` once a task-only place exists and `branch`
-   when applicable; log `launched` with model, effort and why that row. Add session id (adapter § Session id) to
+   recipient (Codex queue: its UUID; `primary-address` for [Report to Primary](reference.md#report-to-primary)),
+   report path, message paths as `<folder>/message-<slug>-r<n>.md`, a terminal-tab start's fallback reason and a
+   Lead's live headroom reading (or its exemption). Set `worktree` once a task-only place exists and `branch` when
+   applicable; log `launched` with model, effort and why that row. Add session id (adapter § Session id) to
    `sessions` and Timeline once known (`id pending` until step 6 if minted at first turn), then run
    `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before advancing. Done when
    record, log and check pass.
@@ -65,10 +66,12 @@ coordinator.
    Record unverified checks; log a failed start as `failed` in log and record.
 7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished), sent to its
    recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a
-   background wait only where that adapter gives your harness one). Collect published messages at turn start, on
-   a wake and after compaction ([`reference.md`](reference.md#collect-published-reports)); missing/recovered/
-   corrected reports follow [`reference.md`](reference.md#collecting-recovering-and-correcting-reports).
-   At routine session checks, request a checkpoint if the worker has reached its bound. For a `blocked`
+   background wait only where that adapter gives your harness one). As Primary, hold your report route and reconcile
+   heads published while it changed ([Primary rollover](reference.md#primary-rollover)). Collect published messages
+   at turn start, on a wake and after compaction ([`reference.md`](reference.md#collect-published-reports));
+   missing/recovered/corrected reports follow
+   [`reference.md`](reference.md#collecting-recovering-and-correcting-reports). At routine session checks, request a
+   checkpoint if the worker has reached its bound. For a `blocked`
    report at that bound, follow [Checkpoint restart](reference.md#checkpoint-restart) instead of resume. Done when
    the report is verified against the record (`guides/verification.md`) and recorded, a staged report and message
    copied into the task folder (`local/work/AGENTS.md` § The task folder, staged copies), before advancing, or the
@@ -120,6 +123,8 @@ Pane checks only for a terminal-identified recipient. Choose only the applicable
   reply by native id. A body file is not a receipt.
 - **Publish** (only where the adapter calls for it): copy the
   [publication instructions](reference.md#publish-a-handoff); use the final path in any wake command.
+- **Report to Primary** (a sender reporting to you as Primary from the task folder): publish, then the route lookup
+  in [`reference.md`](reference.md#report-to-primary) in place of the adapter's delivery.
 
 ```
 When done, blocked, or needing a decision: first write your full report to <report file> (add to it when it
@@ -152,4 +157,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-17, OMP 19.7.0 (meta/muse-ember-1.1) on Orca 1.4.311: steps 1 and 3 replayed before/after on a bounded fix, a conflicting-evidence investigation and a checkpoint replacement; Claude Code 2.1.349 (folder-workspace start, held `ask`); Codex 0.178.0 on Herdr hc 0.1.23. Not yet run: action-first steps 1 and 3 and the report block's slug stems on a live launch; unrun cases in cases.md.
+Verified: 2026-12-17, OMP 19.7.0 (meta/muse-ember-1.1) on Orca 1.4.311: steps 1 and 3 replayed before/after on a bounded fix, a conflicting-evidence investigation and a checkpoint replacement; Claude Code 2.1.349 (folder-workspace start, held `ask`); Codex 0.178.0 on Herdr hc 0.1.23. Not yet run: action-first steps 1 and 3, the report block's slug stems and Report to Primary on a live launch; unrun cases in cases.md.

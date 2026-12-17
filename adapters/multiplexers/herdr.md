@@ -176,7 +176,8 @@ answer the dialog, so use them only within your authority.
 
 ## How you learn a session finished
 
-Choose `launch` § The report block's preparation and delivery for the receiving harness:
+Choose `launch` § The report block's preparation and delivery for the receiving harness. As Primary, your route
+(`launch/reference.md` § Primary rollover) is `codex:$CODEX_THREAD_ID` in Codex, else `wait:herdr:$HC_TERMINAL_ID`.
 
 - Local Codex: publish, then [queue the numbered message](../harnesses/codex.md#how-a-worker-reports-back); keep Herdr's
   per-terminal launch mode.

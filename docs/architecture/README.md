@@ -27,7 +27,7 @@ page was last aligned, not a live check.
 | Checkpoint restart near 80 turns or 250k tokens | Implemented | [`guides/context-handoffs.md`](../../guides/context-handoffs.md) |
 | Seven workflows orchestrating actions and roles | Implemented | [`workflows/`](../../workflows/AGENTS.md) |
 | `workflow:` in task records; user workflows in setup | Implemented | [`local/work/AGENTS.md`](../../local/work/AGENTS.md), [`templates/setup.md`](../../templates/setup.md) § Own workflows |
-| Primary rollover through a typed recipient route | Target | none yet; see [Reports and rollover](#reports-and-rollover) |
+| Primary rollover through a typed recipient route | Implemented | [`launch/reference.md`](../../.agents/skills/launch/reference.md#primary-rollover), [`primary-address`](../../.agents/skills/launch/scripts/primary-address) |
 | One task folder in the vault (`local/work/<id>/<id>.md` beside its plan, briefs, reports and messages), archived whole | Implemented | [`local/work/AGENTS.md`](../../local/work/AGENTS.md#the-task-folder), [`wrap-up`](../../.agents/skills/wrap-up/SKILL.md) step 4 |
 
 ## Three layers
@@ -268,29 +268,39 @@ Owners: [`launch`](../../.agents/skills/launch/SKILL.md) § The report block,
 restarts a fresh session only when the interval made progress. Owner:
 [`launch/reference.md`](../../.agents/skills/launch/reference.md#checkpoint-restart) § Checkpoint restart.
 
-**Primary rollover** (Target). When Primary itself is replaced, the agreed design keeps reports flowing to it without
-pinning one session in every brief:
+**Primary rollover** (Implemented). When Primary itself is replaced, reports keep reaching whichever Primary holds
+the vault, without pinning one session in every brief. The route is one typed line in the git-ignored
+`local/Laima/primary-address`:
 
 ```mermaid
 sequenceDiagram
+    participant L as Lead or worker (task folder)
+    participant D as Task folder
+    participant A as primary-address (local)
     participant P1 as Old Primary
-    participant A as Primary address file (local)
     participant P2 as New Primary
-    participant L as Lead
-    P1->>A: atomically write typed route (transport:address)
-    L->>A: read route at wake time
-    L-->>P1: wake
-    Note over P1,P2: rollover
-    P2->>A: atomically replace route
-    P2->>P2: re-arm waits, reconcile heads published in the gap,<br/>deduplicated by task, slug and revision
-    L->>A: next wake reads the new route
+    P1->>A: set own route, only over the route it read
+    L->>D: publish message-slug-r1.md
+    L->>A: read the route only now
+    L-->>P1: wake by the route's scheme
+    Note over P1,P2: P1 stops and the listing proves it
+    P2->>A: set own route over P1's (a second claimant from the same reading is refused)
+    P2->>D: pending: heads the record does not name yet
+    P2->>P2: verify each as an arrival, record it by file name,<br/>re-arm waits, re-point literal senders
+    L->>D: publish message-slug-r2.md
+    L->>A: read the route
     L-->>P2: wake
-    Note over L: Child-to-Lead routes are unchanged
+    Note over P1: a later turn's check shows another route: P1 touches nothing
+    Note over L: Routes to a Lead, staging senders and older briefs stay literal
 ```
 
-Until this lands, a recipient change follows the explicit transfer in
-[`launch/reference.md`](../../.agents/skills/launch/reference.md#collect-published-reports)
-§ Collect published reports.
+| Decision | Why | Owner |
+|-|-|-|
+| A sender publishes first and reads the route after | A handoff published during a change is found by the new Primary's scan or woken by the new route; none is lost | [`launch/reference.md`](../../.agents/skills/launch/reference.md#report-to-primary) § Report to Primary |
+| Only the sole coordinator writes the route, and only over the route it read, under a lock | An observer never writes; two claimants from one reading cannot both win | [`launch/reference.md`](../../.agents/skills/launch/reference.md#primary-rollover) § Primary rollover |
+| The record names each received head by file name; a head is a lead, not proof | A late duplicate wake and the next scan skip it, so each handoff is acted on once | [`launch/reference.md`](../../.agents/skills/launch/reference.md#collect-published-reports) |
+| A missing or malformed route sends nothing; the sender stops and the file waits on disk | A guessed route could reach the wrong session | [`primary-address`](../../.agents/skills/launch/scripts/primary-address) |
+| Staging senders, older briefs and routes to a Lead keep literal routes | Wall 2 keeps vault paths from uncleared routes; Lead custody of children is unchanged | [`guides/context-handoffs.md`](../../guides/context-handoffs.md) |
 
 ## Safety floor
 

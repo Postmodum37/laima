@@ -1,0 +1,457 @@
+"""Primary rollover: the typed route in local/Laima/primary-address, its sole writer and its late readers."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import List, Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_check_vault import _make_clean_vault, _run_vault  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = REPO_ROOT / ".agents" / "skills" / "launch" / "scripts" / "primary-address"
+SET_UP = REPO_ROOT / ".agents" / "skills" / "set-up" / "SKILL.md"
+WORKER_WAIT = REPO_ROOT / "adapters" / "multiplexers" / "rex" / "scripts" / "worker-wait"
+TASK = "2026-12-03-rollover"
+OLD = "codex:01a282fd-fe80-7293-872c-a3d51615662b"
+NEW = "wait:herdr:t42"
+RECORD = f"""---
+id: {TASK}
+project: none
+workflow: build
+opened: 2026-12-03 10:00
+closed:
+outcome:
+sessions: ["claude:lead-1"]
+source: the user
+---
+## Asked
+Synthetic.
+## Timeline
+- 10:05 lead launched (address t7), report report-lead.md, messages message-lead-r<n>.md
+- 10:40 message-lead-r1.md received: question answered
+## Decisions
+"""
+# A transport stub: logs its argv and stdin, answers as FAKE_<NAME>_OUT says, exits FAKE_<NAME>_RC.
+STUB = """#!/bin/sh
+name=$(basename "$0")
+{ printf '%s' "$name"; for a in "$@"; do printf ' [%s]' "$a"; done; printf '\\n'; } >> "$FAKE_LOG"
+case " $* " in *' - '*) cat >> "$FAKE_LOG" ;; esac
+upper=$(printf '%s' "$name" | tr a-z A-Z)
+eval "out=\\${FAKE_${upper}_OUT:-}"; eval "rc=\\${FAKE_${upper}_RC:-0}"
+printf '%s' "$out"
+exit "$rc"
+"""
+
+
+class Base(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.vault = self.tmp / "local"
+        _make_clean_vault(self.vault)
+        self.laima = self.vault / "Laima"
+        self.folder = self.vault / "work" / TASK
+        self.folder.mkdir()
+        (self.folder / f"{TASK}.md").write_text(RECORD, encoding="utf-8")
+        (self.folder / "brief-lead.md").write_text("brief\n", encoding="utf-8")
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        for name in ("codex", "cmux", "orca"):
+            (self.bin / name).write_text(STUB, encoding="utf-8")
+            (self.bin / name).chmod(0o755)
+        self.log = self.tmp / "transport.log"
+        self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", FAKE_LOG=str(self.log))
+
+    def run_pa(self, *args: str, env: Optional[dict] = None) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(SCRIPT), *args], text=True, capture_output=True,
+                              env=env or self.env)
+
+    def route_file(self) -> Path:
+        return self.laima / "primary-address"
+
+    def publish(self, n: int, slug: str = "lead", folder: Optional[Path] = None, status: str = "done") -> Path:
+        folder = folder or self.folder
+        task = folder.name
+        tmp = folder / f"message-{slug}-r{n}.md.tmp"
+        tmp.write_text(f"[report {task} {slug}] {status}\nSynthetic.\nEvidence: none\nNeeds: nothing\n",
+                       encoding="utf-8")
+        final = folder / f"message-{slug}-r{n}.md"
+        self.assertFalse(final.exists())
+        tmp.rename(final)
+        return final
+
+    def transports(self) -> str:
+        return self.log.read_text(encoding="utf-8") if self.log.exists() else ""
+
+
+class RouteFileTest(Base):
+    def test_set_then_show_check(self) -> None:
+        self.assertEqual(self.run_pa("show", "--vault", str(self.vault)).returncode, 3)
+        done = self.run_pa("set", "--vault", str(self.vault), OLD, "--expect", "none")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.route_file().read_text(encoding="ascii"), OLD + "\n")
+        self.assertEqual(stat.S_IMODE(self.route_file().stat().st_mode), 0o600)
+        self.assertEqual(list(self.laima.glob("*.tmp")) + list(self.laima.glob(".*.tmp")), [])
+        show = self.run_pa("show", "--vault", str(self.vault))
+        self.assertEqual((show.returncode, show.stdout), (0, OLD + "\n"))
+        self.assertEqual(self.run_pa("check", "--vault", str(self.vault), OLD).returncode, 0)
+        deposed = self.run_pa("check", "--vault", str(self.vault), NEW)
+        self.assertEqual(deposed.returncode, 5)
+        self.assertIn(OLD, deposed.stderr)
+
+    def test_every_scheme_parses(self) -> None:
+        for route in (OLD, "wait:herdr:t42", "wait:block:b-9f2", "cmux:3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+                      "orca:chat:sess_1a2b", "orca:term:term_abc.1", "collect:cmux:surface-7"):
+            self.route_file().write_text(route + "\n", encoding="ascii")
+            self.assertEqual(self.run_pa("check", "--vault", str(self.vault), route).returncode, 0, route)
+
+    def test_malformed_route_files_fail_safe(self) -> None:
+        bad = [OLD + " \n", OLD + "\n\n", OLD + "\n" + NEW + "\n", "01a282fd-fe80-7293-872c-a3d51615662b\n",
+               "codex:not-a-uuid\n", "slack:#general\n", "wait:herdr:\n", "orca:term:term;rm\n", "",
+               "wait:herdr:t\u00e9\n", "orca:chat:" + "a" * 600 + "\n"]
+        for text in bad:
+            self.route_file().write_bytes(text.encode("utf-8"))
+            show = self.run_pa("show", "--vault", str(self.vault))
+            self.assertEqual(show.returncode, 4, repr(text))
+            self.assertEqual(show.stdout, "")
+            refused = self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", "none")
+            self.assertEqual(refused.returncode, 4, repr(text))
+            self.assertEqual(self.route_file().read_bytes(), text.encode("utf-8"))
+
+    def test_symlinked_or_directory_route_is_refused(self) -> None:
+        target = self.tmp / "elsewhere"
+        target.write_text(OLD + "\n", encoding="ascii")
+        self.route_file().symlink_to(target)
+        self.assertEqual(self.run_pa("show", "--vault", str(self.vault)).returncode, 4)
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", OLD).returncode, 4)
+        self.assertEqual(target.read_text(encoding="ascii"), OLD + "\n")
+        self.route_file().unlink()
+        self.route_file().mkdir()
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", "none").returncode, 4)
+        self.assertEqual(list(self.laima.glob(".*.tmp")), [])
+
+    def test_symlinked_laima_folder_is_refused(self) -> None:
+        real = self.tmp / "real-laima"
+        self.laima.rename(real)
+        self.laima.symlink_to(real)
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), OLD, "--expect", "none").returncode, 4)
+        self.assertFalse((real / "primary-address").exists())
+
+    def test_set_needs_the_route_it_replaces(self) -> None:
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+        for expect in ("none", "wait:herdr:t1"):
+            done = self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", expect)
+            self.assertEqual(done.returncode, 5, expect)
+            self.assertIn(OLD, done.stderr)
+            self.assertEqual(self.route_file().read_text(encoding="ascii"), OLD + "\n")
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), "codex:bad", "--expect", OLD).returncode, 2)
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", OLD).returncode, 0)
+        self.assertEqual(self.route_file().read_text(encoding="ascii"), NEW + "\n")
+
+    def test_competing_takeovers_from_one_reading_admit_one(self) -> None:
+        contenders = [f"wait:herdr:t{i}" for i in range(6)]
+        for round_ in range(8):
+            self.route_file().write_text(OLD + "\n", encoding="ascii")
+            procs = [subprocess.Popen([sys.executable, str(SCRIPT), "set", "--vault", str(self.vault), r,
+                                       "--expect", OLD], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                     for r in contenders]
+            results = [(p.wait(), r) for p, r in zip(procs, contenders)]
+            winners = [r for rc, r in results if rc == 0]
+            self.assertEqual(len(winners), 1, results)
+            self.assertEqual(sorted(rc for rc, _ in results), [0] + [5] * (len(contenders) - 1))
+            self.assertEqual(self.route_file().read_text(encoding="ascii"), winners[0] + "\n")
+        for p in procs:
+            p.stdout.close()
+            p.stderr.close()
+
+    def test_interrupted_writer_leaves_the_old_route(self) -> None:
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+        leftover = self.laima / ".primary-address.abcd1234.tmp"
+        leftover.write_text(NEW, encoding="ascii")  # a writer killed before its rename
+        self.assertEqual(self.run_pa("show", "--vault", str(self.vault)).stdout, OLD + "\n")
+        self.laima.chmod(0o555)
+        try:
+            failed = self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", OLD)
+        finally:
+            self.laima.chmod(0o755)
+        self.assertEqual(failed.returncode, 4, failed.stderr)
+        self.assertEqual(self.route_file().read_text(encoding="ascii"), OLD + "\n")
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", OLD).returncode, 0)
+        self.assertEqual(self.route_file().read_text(encoding="ascii"), NEW + "\n")
+
+    def test_route_and_temp_files_stay_out_of_both_histories(self) -> None:
+        seed = SET_UP.read_text(encoding="utf-8")
+        found = re.search(r"seed it with (.*?) so editor noise", seed, re.S)
+        self.assertIsNotNone(found, "set-up step no longer seeds local/.gitignore")
+        patterns = re.findall(r"`([^`]+)`", found.group(1))
+        self.assertIn("Laima/primary-address", patterns)
+        # § After a core update adds it to an existing vault's .gitignore.
+        self.assertIn("`Laima/primary-address` to `local/.gitignore` where missing", seed)
+        repo = self.tmp / "vault-git"
+        (repo / "Laima").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (repo / ".gitignore").write_text("\n".join(patterns) + "\n", encoding="utf-8")
+        for rel in ("Laima/primary-address", "Laima/.primary-address.x1y2.tmp"):
+            ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", rel])
+            self.assertEqual(ignored.returncode, 0, rel)
+        kept = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "Laima/setup.md"])
+        self.assertEqual(kept.returncode, 1)
+        core = subprocess.run(["git", "-C", str(REPO_ROOT), "check-ignore", "-q", "local/Laima/primary-address"])
+        self.assertEqual(core.returncode, 0)
+
+    def test_check_vault_accepts_a_vault_holding_the_route(self) -> None:
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+        (self.laima / ".primary-address.abcd1234.tmp").write_text(NEW, encoding="ascii")
+        done = _run_vault(self.vault)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertNotIn("primary-address", done.stdout)
+
+
+class WakeTest(Base):
+    def setUp(self) -> None:
+        super().setUp()
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+
+    def wake(self, message: Path, *extra: str, env: Optional[dict] = None) -> subprocess.CompletedProcess:
+        return self.run_pa("wake", "--vault", str(self.vault), str(message), *extra, env=env)
+
+    def test_codex_route_queues_the_published_head(self) -> None:
+        msg = self.publish(2)
+        done = self.wake(msg)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        log = self.transports()
+        self.assertTrue(log.startswith(f"codex [queue] [--thread] [{OLD[6:]}] [--message=[report {TASK} lead] done"),
+                        log)
+        self.assertIn("sent " + OLD, done.stdout)
+
+    def test_route_is_read_after_publication_not_at_briefing(self) -> None:
+        tmp = self.folder / "message-lead-r2.md.tmp"
+        tmp.write_text(f"[report {TASK} lead] done\n", encoding="utf-8")
+        early = self.wake(self.folder / "message-lead-r2.md")
+        self.assertEqual(early.returncode, 6)
+        # Primary rolls over between the sender's briefing and its publication.
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", OLD).returncode, 0)
+        tmp.rename(self.folder / "message-lead-r2.md")
+        done = self.wake(self.folder / "message-lead-r2.md")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("published " + NEW, done.stdout)
+        self.assertEqual(self.transports(), "", "the stopped Primary's queue must not be used")
+
+    def test_publication_is_checked_before_the_route(self) -> None:
+        self.route_file().write_text("garbage\n", encoding="ascii")
+        missing = self.wake(self.folder / "message-lead-r2.md")
+        self.assertEqual(missing.returncode, 6, missing.stderr)
+        empty = self.folder / "message-lead-r3.md"
+        empty.write_text("", encoding="utf-8")
+        self.assertEqual(self.wake(empty).returncode, 6)
+        self.assertEqual(self.wake(self.publish(4)).returncode, 4)
+        self.assertEqual(self.transports(), "")
+
+    def test_no_route_or_bad_route_sends_nothing(self) -> None:
+        msg = self.publish(2)
+        self.route_file().unlink()
+        absent = self.wake(msg)
+        self.assertEqual(absent.returncode, 3)
+        self.assertIn("leave the published message for collection", absent.stderr)
+        self.route_file().write_text("codex:01a282fd\n", encoding="ascii")
+        self.assertEqual(self.wake(msg).returncode, 4)
+        self.assertEqual(self.transports(), "")
+        self.assertTrue(msg.is_file())
+
+    def test_staging_and_foreign_messages_keep_their_literal_route(self) -> None:
+        staging = self.tmp / "staging" / TASK
+        staging.mkdir(parents=True)
+        staged = self.publish(1, folder=staging)
+        done = self.wake(staged)
+        self.assertEqual(done.returncode, 6)
+        self.assertIn("staging folder keeps its brief's route", done.stderr)
+        wrong_head = self.folder / "message-lead-r2.md"
+        wrong_head.write_text(f"[report 2026-12-03-other lead] done\n", encoding="utf-8")
+        self.assertEqual(self.wake(wrong_head).returncode, 6)
+        other_vault = self.tmp / "other"
+        _make_clean_vault(other_vault)
+        self.assertEqual(self.run_pa("wake", "--vault", str(other_vault), str(self.publish(3))).returncode, 6)
+        self.assertEqual(self.transports(), "")
+
+    def test_symlinked_task_folder_is_refused(self) -> None:
+        real = self.tmp / "real-folder" / TASK
+        real.parent.mkdir()
+        self.folder.rename(real)
+        self.folder.symlink_to(real)
+        msg = self.publish(2)
+        self.assertEqual(self.wake(msg).returncode, 6)
+        self.assertEqual(self.transports(), "")
+
+    def test_wait_and_collect_routes_publish_only(self) -> None:
+        msg = self.publish(2)
+        for route in ("wait:herdr:t42", "wait:block:b-1", "collect:cmux:s-1"):
+            self.route_file().write_text(route + "\n", encoding="ascii")
+            done = self.wake(msg)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("send nothing else", done.stdout)
+        self.assertEqual(self.transports(), "")
+
+    def test_cmux_route_sends_the_file_on_stdin(self) -> None:
+        uuid = "3F2504E0-4F89-11D3-9A0C-0305E82C3301"
+        self.route_file().write_text(f"cmux:{uuid}\n", encoding="ascii")
+        done = self.wake(self.publish(2))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.transports(), f"cmux [agent] [message] [{uuid}] [-]\n[report {TASK} lead] done\n"
+                         "Synthetic.\nEvidence: none\nNeeds: nothing\n")
+
+    def test_orca_chat_needs_ok_true(self) -> None:
+        self.route_file().write_text("orca:chat:sess_9\n", encoding="ascii")
+        msg = self.publish(2)
+        env = dict(self.env, FAKE_ORCA_OUT='{"ok": true}')
+        done = self.wake(msg, env=env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.transports(), f"orca [orchestration] [send] [--to] [orca_session_id:sess_9] [--subject] "
+                         f"[[report {TASK} lead]] [--body-file] [{msg}] [--json]\n")
+        for out in ('{"ok": false}', "not json"):
+            failed = self.wake(msg, env=dict(self.env, FAKE_ORCA_OUT=out))
+            self.assertEqual(failed.returncode, 1, out)
+            self.assertIn("don't send again", failed.stderr)
+
+    def test_orca_terminal_waits_for_the_screen_check(self) -> None:
+        self.route_file().write_text("orca:term:term_7\n", encoding="ascii")
+        msg = self.publish(2)
+        guarded = self.wake(msg)
+        self.assertEqual(guarded.returncode, 7)
+        self.assertEqual(self.transports(), "")
+        done = self.wake(msg, "--screen-checked", env=dict(self.env, FAKE_ORCA_OUT='{"ok": true}'))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("[--to] [term_7]", self.transports())
+
+    def test_native_starter_route_defers_to_worker_done(self) -> None:
+        self.route_file().write_text("orca:chat:sess_9\n", encoding="ascii")
+        msg = self.publish(2)
+        self.assertEqual(self.wake(msg, "--native", "orca:chat:sess_9").returncode, 8)
+        self.assertEqual(self.transports(), "")
+        # After rollover to another chat, the Lead mails the new Primary instead of its old starter Run.
+        self.route_file().write_text("orca:chat:sess_10\n", encoding="ascii")
+        done = self.wake(msg, "--native", "orca:chat:sess_9", env=dict(self.env, FAKE_ORCA_OUT='{"ok": true}'))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("[orca_session_id:sess_10]", self.transports())
+
+    def test_failed_or_hung_transport_is_unknown(self) -> None:
+        msg = self.publish(2)
+        failed = self.wake(msg, env=dict(self.env, FAKE_CODEX_RC="1"))
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("don't send again", failed.stderr)
+        (self.bin / "codex").unlink()
+        env = dict(self.env, PATH=f"{self.bin}:/usr/bin:/bin")
+        self.assertEqual(self.wake(msg, env=env).returncode, 1)
+
+
+class PendingTest(Base):
+    def pending(self, *extra: str) -> subprocess.CompletedProcess:
+        return self.run_pa("pending", "--vault", str(self.vault), *extra)
+
+    def test_gap_heads_are_listed_once_until_recorded(self) -> None:
+        self.publish(1)
+        r2 = self.publish(2)
+        r3 = self.publish(3, status="question")
+        done = self.pending()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [
+            f"new {TASK} lead r2 {r2}",
+            f"new {TASK} lead r3 {r3}",
+            f"next {TASK} lead {self.folder / 'message-lead-r4.md'}",
+        ])
+        record = self.folder / f"{TASK}.md"
+        record.write_text(record.read_text(encoding="utf-8").replace(
+            "## Decisions", "- 11:02 message-lead-r2.md received\n- 11:03 message-lead-r3.md received\n## Decisions"),
+            encoding="utf-8")
+        again = self.pending()
+        self.assertEqual(again.stdout.splitlines(), [f"next {TASK} lead {self.folder / 'message-lead-r4.md'}"])
+
+    def test_child_to_lead_heads_are_not_primarys(self) -> None:
+        (self.folder / "brief-tests-fast.md").write_text("child brief\n", encoding="utf-8")
+        self.publish(1, slug="tests-fast")
+        self.publish(1, slug="lead-review")
+        lines = self.pending().stdout
+        self.assertNotIn("tests-fast", lines)
+        self.assertNotIn("lead-review", lines)
+
+    def test_similar_stems_stay_apart(self) -> None:
+        record = self.folder / f"{TASK}.md"
+        record.write_text(record.read_text(encoding="utf-8").replace(
+            "## Decisions", "- 12:00 review-r1 launched, messages message-review-r1-r<n>.md\n## Decisions"),
+            encoding="utf-8")
+        r1 = self.publish(1, slug="review-r1")
+        lines = self.pending().stdout.splitlines()
+        self.assertIn(f"new {TASK} review-r1 r1 {r1}", lines)
+        self.assertFalse(any(" review r" in line or line.startswith(f"next {TASK} review ") for line in lines), lines)
+
+    def test_unpublished_staged_and_closed(self) -> None:
+        (self.folder / "message-lead-r2.md.tmp").write_text("half\n", encoding="utf-8")
+        staging = self.tmp / "staging"
+        flat = "2026-12-02-older"
+        (self.vault / "work" / f"{flat}.md").write_text(
+            RECORD.replace(TASK, flat).replace("message-lead-r1.md received", "brief issued"), encoding="utf-8")
+        (staging / flat).mkdir(parents=True)
+        staged = self.publish(1, folder=staging / flat)
+        closed = "2026-12-01-closed"
+        (self.vault / "work" / closed).mkdir()
+        (self.vault / "work" / closed / f"{closed}.md").write_text(
+            RECORD.replace(TASK, closed).replace("closed:\n", "closed: 2026-12-02 09:00\n"), encoding="utf-8")
+        self.publish(1, folder=self.vault / "work" / closed)
+        lines = self.pending("--staging", str(staging)).stdout.splitlines()
+        self.assertIn(f"unpublished {TASK} {self.folder / 'message-lead-r2.md.tmp'}", lines)
+        self.assertIn(f"new {flat} lead r1 {staged}", lines)
+        self.assertNotIn(closed, "\n".join(lines))
+        self.assertNotIn(f"new {flat}", "\n".join(self.pending().stdout.splitlines()))
+
+    def test_a_staged_copy_is_one_handoff(self) -> None:
+        staging = self.tmp / "staging"
+        (staging / TASK).mkdir(parents=True)
+        (staging / TASK / "brief-worker.md").write_text("brief\n", encoding="utf-8")
+        record = self.folder / f"{TASK}.md"
+        record.write_text(record.read_text(encoding="utf-8").replace(
+            "## Decisions", "- 12:00 worker launched, staging, messages message-worker-r<n>.md\n## Decisions"),
+            encoding="utf-8")
+        staged = self.publish(1, slug="worker", folder=staging / TASK)
+        shutil.copy2(staged, self.folder / staged.name)
+        lines = [line for line in self.pending("--staging", str(staging)).stdout.splitlines() if " worker " in line]
+        self.assertEqual(lines, [f"new {TASK} worker r1 {self.folder / staged.name}",
+                                 f"next {TASK} worker {staging / TASK / 'message-worker-r2.md'}"])
+
+    def test_next_lines_rearm_a_wait_after_rollover(self) -> None:
+        self.route_file().write_text(OLD + "\n", encoding="ascii")
+        self.publish(1)
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), NEW, "--expect", OLD).returncode, 0)
+        targets = [f"receipt={line.split(' ', 3)[3]}" for line in self.pending().stdout.splitlines()
+                   if line.startswith("next ")]
+        self.assertEqual(targets, [f"receipt={self.folder / 'message-lead-r2.md'}"])
+        wait = subprocess.Popen(["bash", str(WORKER_WAIT), "herdr:t42", *targets], text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=dict(os.environ, WORKER_WAIT_INTERVAL="0.2"))
+        self.addCleanup(lambda: (wait.poll() is None and wait.kill(), wait.stdout.close(), wait.stderr.close()))
+        with self.assertRaises(subprocess.TimeoutExpired):
+            wait.wait(timeout=1)
+        r2 = self.publish(2)
+        done = self.run_pa("wake", "--vault", str(self.vault), str(r2))
+        self.assertIn("published " + NEW, done.stdout)
+        self.assertEqual(wait.wait(timeout=10), 0)
+        self.assertEqual(wait.stdout.read().splitlines(), ["worker-wait: herdr:t42", f"receipt {r2}"])
+        self.assertEqual(self.transports(), "")
+
+    def test_layout_errors_are_not_silence(self) -> None:
+        (self.vault / "work" / f"{TASK}.md").write_text(RECORD, encoding="utf-8")
+        done = self.pending()
+        self.assertEqual(done.returncode, 4)
+        self.assertIn(f"error {TASK} duplicate-id", done.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

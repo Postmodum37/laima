@@ -93,11 +93,13 @@ Under Orca supervised workers, the preamble's `worker_done`/`ask` route applies 
 learn a session finished). Alongside that route, the Codex queue below applies where that adapter calls for it.
 
 **When the multiplexer adapter calls for the Codex queue**, give the sender the full thread UUID and queue command.
-For a report to your own conversation, read your own `$CODEX_THREAD_ID` and assign it explicitly in the brief.
-For another conversation, use its confirmed assignment address. Before each enqueue, check that the handoff belongs
-to the current assignment and use its literal UUID on the assigned queue. The original owns the task until the user
-explicitly transfers it and the new address reaches the sender. Scrolling, switching conversations and forking leave
-that address intact. Hold on revocation or an unconfirmed replacement.
+For a report to your own conversation, read your own `$CODEX_THREAD_ID`. As Primary, your route is
+`codex:<that UUID>` and a task-folder sender looks it up after publishing (`launch` § The report block, Report to
+Primary); otherwise assign it explicitly in the brief. For another conversation, use its confirmed assignment
+address. Before each enqueue, check that the handoff belongs to the current assignment and use its literal UUID on
+the assigned queue. The original owns the task until the user explicitly transfers it and the new address reaches
+the sender, or, for that lookup, until a new Primary takes the route. Scrolling, switching conversations and
+forking leave that address intact. Hold on revocation or an unconfirmed replacement.
 
 **If the recipient is identified only by a terminal**, establish which conversation holds the assignment there.
 If the assignment requires delivery to the terminal's current conversation, repeat these checks before each enqueue:

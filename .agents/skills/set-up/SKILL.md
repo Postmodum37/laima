@@ -40,8 +40,8 @@ nothing else. A project's files, the harnesses' global settings and the core are
    Without `local/.git`, make `local/` a git repository of its own, never pushed, as the vault's undo:
    `git -C local init -q && git -C local config user.name Laima && git -C local config user.email laima@localhost`;
    if `local/.gitignore` does not exist yet, seed it with `.obsidian/workspace*.json`, `.obsidian/workspace`,
-   `.obsidian/cache`, `.DS_Store`, `.trash/`, `*.tmp` and `.*.md.*` so editor noise and unfinished writes stay out
-   of undo history (do not ignore
+   `.obsidian/cache`, `.DS_Store`, `.trash/`, `*.tmp`, `.*.md.*` and `Laima/primary-address` so editor noise,
+   unfinished writes and the live report route stay out of undo history (do not ignore
    `.obsidian/plugins/`, and leave any existing `local/.gitignore` untouched). The core's `git status`, `git pull`
    and tracked `local/` `AGENTS.md` files work as before. For each folder in `local/Laima/skills/` that lacks its two
    links, as on a machine `local/` was copied to, make them as shown in `docs/authoring.md` § Core or local. The first
@@ -145,7 +145,8 @@ as a reason to re-check the adapter (`docs/authoring.md` § Adapter document).
    - Keep § Own workflows and its lines as they are, and add an empty § Own guides, actions and roles from the template.
    - § Workspaces from before task folders: rename `Task folders` to `Staging folders` and `Task-folder workspace` to
      `Staging workspace`, keeping their paths, and add the template's `Task folders` line. Older flat records keep
-     using the staging folders until they finish. Add `*.tmp` and `.*.md.*` to `local/.gitignore` where missing.
+     using the staging folders until they finish.
+   - Add `*.tmp`, `.*.md.*` and `Laima/primary-address` to `local/.gitignore` where missing.
 
    Done when handled and `check-vault --strict` shows no `legacy-role-row`.
 4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict`

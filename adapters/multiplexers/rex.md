@@ -93,7 +93,8 @@ Check the typed answer on screen before confirming with `rex send-key -s <sessio
 
 ## How you learn a session finished
 
-Use `launch` § The report block's numbered publication. Fill its delivery line for the recipient:
+Use `launch` § The report block's numbered publication. Fill its delivery line for the recipient. As Primary, your
+route (`launch/reference.md` § Primary rollover) is `codex:$CODEX_THREAD_ID` in Codex, else `wait:$REX_BLOCK`.
 
 - Local Codex terminal: [queue the final file](../harnesses/codex.md#how-a-worker-reports-back).
 - Claude Code, agy or OMP:
