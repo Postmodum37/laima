@@ -24,6 +24,7 @@ step of a role is optional. A project note may pin a row for that project.
 | lead | | | |
 | worker | | | |
 | fast-worker | | | |
+| <optional: role (step, and when it applies), such as worker (investigate, bounded sweep) or worker (research, bounded gatherer)> | <e.g. small/low-tier, medium effort for bounded gatherers> | <e.g. single high-effort slice retry on coverage or citation miss> | |
 | advisor (on request) | <prefer a permitted provider different from the main session> | | |
 | reviewer | <chosen against the author of the plan or change: ...> | | |
 
@@ -41,7 +42,7 @@ step of a role is optional. A project note may pin a row for that project.
 ## Own workflows
 One line per file in `local/Laima/workflows/`: its name and when to use it.
 
-## Own actions
+## Own guides, actions and roles
 One line per file in `local/Laima/{guides,actions,roles}/`: its name and when to use it.
 
 ## Workspaces

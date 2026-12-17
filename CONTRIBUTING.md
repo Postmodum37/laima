@@ -16,10 +16,10 @@ what the session did instead, and the harness, model and multiplexer it ran on. 
 met is turned down, because every line is read in every session that loads it and a line that changes nothing
 thins the attention left for the rest (`docs/authoring.md` § Writing rules).
 
-Open an issue before you build a new part (a skill, guide, action, role, script or folder) or a change to what Laima is
-for (README § Why and § What Laima is not). The issue settles whether it fits before you spend sessions on it. A
-fix to existing lines, and an adapter for a harness or multiplexer the core does not support yet, can go straight
-to a pull request.
+Open an issue before you build a new part (a skill, workflow, guide, action, role, script or folder) or a change to
+what Laima is for (README § Why and § What Laima is not). The issue settles whether it fits before you spend sessions
+on it. A fix to existing lines, and an adapter for a harness or multiplexer the core does not support yet, can go
+straight to a pull request.
 
 ## Core or local
 
@@ -27,9 +27,9 @@ The core is the same for every user; everything about you, your projects and you
 which never leaves your machine. A change belongs in the core only when it passes all of these:
 
 - **A stranger would hit the same miss.** If a line in your `local/Laima/user.md`, a note in `local/Laima/projects/`,
-  or a guide, action, role or skill of your own would settle it, it is local, and `local/Laima/AGENTS.md` § The user's
-  own guides, actions, roles and skills says where it goes. A core change you need only for your own setup is a cost to
-  everyone else.
+  or a workflow, guide, action, role or skill of your own would settle it, it is local, and `local/Laima/AGENTS.md`
+  § The user's own workflows, guides, actions, roles and skills says where it goes. A core change you need only for
+  your own setup is a cost to everyone else.
 - **Every line is true for a stranger who cloned the repository.** It names no person, employer, project or path
   that exists on one machine. `docs/authoring.md` § Core or local has the check, with the command that finds such
   paths.
@@ -42,7 +42,7 @@ which never leaves your machine. A change belongs in the core only when it passe
 
 ## Fit with Laima's goals
 
-The goals are in the README (§ Why, the four goals and § What Laima is not) and in `AGENTS.md` § Lean and § The
+The goals are in the README (§ Why, the four goals and § What Laima is not) and in `AGENTS.md` § Intake and § The
 user's setup comes first. A pull request that fits can answer yes to each of these:
 
 - **Is it the smallest thing that settles the miss?** A change that adds a file, folder, script, skill or tool
@@ -66,8 +66,8 @@ use. Before you open the pull request, test the change yourself:
 
 - **Run what applies to your change.** `docs/testing.md` § When to test says which runs count; a run whose failure
   would change nothing is skipped.
-  - A general file (the root `AGENTS.md`, `persona.md`, a role, a guide, an action, a template): the check from
-    `docs/authoring.md` § Checks the harnesses ship that shows your harness loads it, and the scenarios in
+  - A general file (the root `AGENTS.md`, `persona.md`, a workflow, a role, a guide, an action, a template): the
+    check from `docs/authoring.md` § Checks the harnesses ship that shows your harness loads it, and the scenarios in
     `docs/testing.md` that use the file, in a throwaway copy on your real multiplexer.
   - A skill: the same, plus one start case and one near miss from its `cases.md`, and its `Verified:` line names
     the harness versions you ran it on (`authoring` step 6).

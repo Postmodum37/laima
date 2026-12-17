@@ -2,7 +2,7 @@
 
 An action is one kind of job: how it is done and the evidence it owes. The workflow (`workflows/`) orders actions
 and staffs them; any session the workflow assigns reads the action it carries. Apply project gates and relevant
-additions in setup § Own actions. Record changes of direction with reasons in Decisions.
+additions in setup § Own guides, actions and roles. Record changes of direction with reasons in Decisions.
 
 - Active harm: `triage.md` first. Unknown terrain: `explore.md`. Cause inside: `investigate.md`.
   Outside evidence: `research.md`.

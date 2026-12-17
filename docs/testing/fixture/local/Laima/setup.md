@@ -37,7 +37,7 @@ launch. Each cell is `harness, model, effort`. A project note may pin a row for 
 ## Own workflows
 One line per file in `local/Laima/workflows/`: its name and when to use it.
 
-## Own actions
+## Own guides, actions and roles
 One line per file in `local/Laima/{guides,actions,roles}/`: its name and when to use it.
 
 ## Workspaces

@@ -16,15 +16,17 @@ on vault changes for undo (`git -C local log -p <file>`).
 
 Vault folders with own `AGENTS.md`: `work/`, `Laima/log/`, `Laima/knowledge/`, `Laima/projects/`.
 
-## The user's own guides, actions, roles and skills
+## The user's own workflows, guides, actions, roles and skills
 
-`workflows/` here holds the user's workflows (setup § Own workflows); `guides/`, `actions/` and `roles/` hold other
-files (setup § Own actions). One named like a core file layers over it as `persona.md` does (read both; the user's
-wins); others add, all within root § Authority. Skills stay additive (`skills/my-*`, linked by `set-up`): harnesses do
-not layer same-name skills. To add or repair one, follow `docs/authoring.md` § Core or local.
+Each is found only through its `setup.md` line and grants no authority (root § Authority decides).
+- **Workflows** (`workflows/`, setup § Own workflows) add under new names and stay workflows. To change a core one,
+  write the rule in `user.md` or a project note.
+- **Guides, actions, roles** (setup § Own guides, actions and roles): one named like a core file layers over it as
+  `persona.md` does (the user's wins); others add. A new role also needs its § Roles row.
+- **Skills** only add (`skills/my-*`, linked by `set-up`).
 
-Make and change them with the `authoring` skill. They may name the user's projects and tools, which a core file
-may not.
+Make and repair them with `authoring` and `docs/authoring.md` § Core or local. They may name the user's projects and
+tools, which a core file may not.
 
 ## The user's own notes
 
