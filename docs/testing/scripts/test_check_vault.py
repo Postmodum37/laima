@@ -336,7 +336,9 @@ class CheckVaultTests(unittest.TestCase):
         self.assertIn("4. **Archive", skill)
         self.assertIn("5. **Consolidate", skill)
         archive = skill.split("4. **Archive", 1)[1].split("5. **Consolidate", 1)[0]
-        command = archive.split("sh -c '", 1)[1].split("'", 1)[0]
+        # The older flat record's command (the task-folder rename is tested in test_task_folders.py).
+        commands = [part.split("'", 1)[0] for part in archive.split("sh -c '")[1:]]
+        command = next(c for c in commands if "ln " in c)
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             src = root / "an active record.md"

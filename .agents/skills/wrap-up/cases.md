@@ -17,6 +17,7 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- Step 4 archiving a task folder whole beside an older flat record in a live wrap-up (the commands are unit-tested).
 - Local review is complete, no PR exists and required push approval was never requested. Ask now and keep
   pending delivery separate from questions already asked in **Waiting on you**.
 - Archive-to-report flow beyond the park and stall fixture.

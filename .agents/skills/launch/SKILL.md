@@ -18,26 +18,31 @@ coordinator.
    `local/Laima/roles/`. Check `local/Laima/projects/registry.md` and the note (`project: none`: step 2), project and
    ancestor instructions, globals (adapter § Instruction files it loads), `local/Laima/user.md` § Their rules,
    `local/Laima/setup.md` § Tools found and § Which harness, model and effort below. For a change, settle its separate
-   review route and delivery authority (including any merge grant) before launch. Done when the folder exists and you
-   know the route, reason, workspace, skills, commands and gates for edits, tests, review, commits, PRs and issues.
+   review route and delivery authority (including any merge grant) before launch. Done when the task folder exists and
+   you know the route, reason, workspace, skills, commands and gates for edits, tests, review, commits, PRs and issues.
 2. **Prepare the workspace.**
-   - **Task folder:** `<task folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces) holds briefs, reports/
-     messages and plans only. `project: none` starts on the adapter's supervised route in the workspace § Workspaces
-     registers over the task folders, its brief naming the task folder; with none registered, in the task folder.
+   - **Task folder:** `local/work/<task-id>/` holds the record, briefs, reports, messages and plans
+     (`local/work/AGENTS.md` § The task folder). Name its paths only to a session whose provider, model and account
+     you cleared for vault data (`AGENTS.md` § Authority, wall 2) and whose harness can write there.
+   - **Staging folder:** `<staging folders>/<task-id>/` (`local/Laima/setup.md` § Workspaces), outside Laima, is
+     where `project: none` starts, on the adapter's supervised route in the workspace § Workspaces registers over
+     the staging folders (with none registered, in the staging folder). It also takes the brief, report and messages
+     of a session not cleared for the task folder; copy each into the task folder when it arrives (step 7). An older
+     flat record keeps all its briefs and reports there.
    - **A change (worker or Lead):** follow project instructions, user rules and project note § Workspaces (in place,
      branch or worktree, concurrency). The worker sets it up and reports it unless the note puts that on you. One
      task changes a folder at a time; when no rule gives separate places or none is free, see
      [`reference.md`](reference.md#the-builders-place).
-   - **Read-only work:** use the project folder or review checkout; put notes, plans and reports in the task
-     folder. Work under review checked out nowhere gets a copy
+   - **Read-only work:** use the project folder or review checkout; put notes, plans and reports in the task or
+     staging folder. Work under review checked out nowhere gets a copy
      ([`reference.md`](reference.md#the-builders-place)).
 
-   Done when the task folder exists, the brief says where changes happen (or the worker sets it up), and any
-   detached reviewer copy has its path and pin in the record.
-3. **Write the brief** by `guides/briefing.md` to `<task folder>/brief-<slug>.md`. The slug is unique within the task:
-   the role's name word, plus a purpose or number for repeats, replacements and resumes (`work-api`, `review-2`). It
-   names the report (`report-<slug>.md`) and messages (`message-<slug>-rN.md`). End the brief with § The report
-   block. Done when a cold reader could start from the brief alone and
+   Done when the task and any staging folder exist, the brief says where changes happen (or the worker sets it up),
+   and any detached reviewer copy has its path and pin in the record.
+3. **Write the brief** by `guides/briefing.md` to `brief-<slug>.md` in the folder step 2 chose. The slug is unique
+   within the task: the role's name word, plus a purpose or number for repeats, replacements and resumes (`work-api`,
+   `review-2`). It names the report (`report-<slug>.md`) and messages (`message-<slug>-rN.md`). End the brief with
+   § The report block. Done when a cold reader could start from the brief alone and
    `LC_ALL=C grep -n '[^ -~]' <brief-file> | LC_ALL=C cat -v` shows no unintended non-ASCII (Rex `❯`/`›` expected).
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch
    with a brief plus step 1 launch flags for this harness (e.g. a second folder, on resume too), placed where
@@ -65,8 +70,8 @@ coordinator.
    corrected reports follow [`reference.md`](reference.md#collecting-recovering-and-correcting-reports).
    At routine session checks, request a checkpoint if the worker has reached its bound. For a `blocked`
    report at that bound, follow [Checkpoint restart](reference.md#checkpoint-restart) instead of resume. Done when
-   the report is verified against the record (`guides/verification.md`) and recorded before advancing, or the
-   correction's receipt is verified.
+   the report is verified against the record (`guides/verification.md`) and recorded, a staged report and message
+   copied into the task folder, before advancing, or the correction's receipt is verified.
 
 ## Which harness, model and effort
 
@@ -104,10 +109,10 @@ The recipient is you, or the one the role's "In the brief" names (a Lead's child
 question-dialog route, a stop waiting on the user more than a few minutes defaults to done-and-stop (report + end
 turn), not a parked dialog; an adapter `ask` for a mid-task decision stays as that adapter gives it. Give assigned
 correspondents their [addressed exchange](reference.md#addressed-exchanges), including the way back. Fill the block
-with task id, slug, absolute task folder, report path and message stem (`message-<slug>`). Fill delivery from the
-**recipient's** multiplexer adapter § How you learn a session finished (literal address, terminal guard; for a Codex
-queue its UUID/send command, [codex.md](../../../adapters/harnesses/codex.md#how-a-worker-reports-back)). Pane checks
-only for a terminal-identified recipient. Choose only the applicable preparation:
+with task id, slug, absolute task or staging folder, report path and message stem (`message-<slug>`). Fill delivery
+from the **recipient's** multiplexer adapter § How you learn a session finished (literal address, terminal guard;
+for a Codex queue its UUID/send command, [codex.md](../../../adapters/harnesses/codex.md#how-a-worker-reports-back)).
+Pane checks only for a terminal-identified recipient. Choose only the applicable preparation:
 
 - **Send** (e.g. Orca mail): write the short body directly to `<task folder>/<message stem>-r<n>.md` and use
   that file unchanged in the adapter's send. Native question: include the reference in the question text and

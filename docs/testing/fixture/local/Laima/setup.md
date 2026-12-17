@@ -41,8 +41,10 @@ One line per file in `local/Laima/workflows/`: its name and when to use it.
 One line per file in `local/Laima/{guides,actions,roles}/`: its name and when to use it.
 
 ## Workspaces
-- Task folders: `@SLOT@/work/<task-id>/`, one per task, for its briefs, reports and plans only. Where a task
-  makes its change is the project's to say: its own instructions, or its note's § Workspaces.
+- Task folders: `local/work/<task-id>/`, one per task, for its record, briefs, reports, messages and plans. Where a
+  task makes its change is the project's to say: its own instructions, or its note's § Workspaces.
+- Staging folders: `@SLOT@/work/<task-id>/`, outside Laima, where `project: none` sessions start, sessions without
+  vault paths write, and older flat records keep their briefs and reports.
 
 ## Tools found
 Search tools, issue trackers and command-line tools a brief can rely on.

@@ -1,6 +1,7 @@
 # Context and handoffs
 
-Keep briefs, plans, reports and numbered messages in the configured task folder, separate from the flat record.
+Keep briefs, plans, reports and numbered messages beside the record in its task folder (`local/work/AGENTS.md`
+§ The task folder), or in the staging folder `launch` step 2 gives a session without vault paths.
 Point to durable evidence by absolute path and section or commit. Carry decisions, holds and authority in the
 brief itself. On replacement name superseded instructions, verified progress, outstanding claims, repair owner
 and next action. For a checkpoint use `launch/reference.md` § Checkpoint restart under `.agents/skills/`.

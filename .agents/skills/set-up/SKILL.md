@@ -30,7 +30,7 @@ nothing else. A project's files, the harnesses' global settings and the core are
    `git -C <folder> rev-parse --path-format=absolute --git-common-dir 2>/dev/null`; when the output ends in
    `/.git`, its parent is the main checkout, which takes in a worktree or a subfolder; otherwise keep the folder
    as it is (it is no repository, or a bare one or a submodule). Add up the counts per harness. Drop the Laima
-   folder, the task folders, temporary folders (`/tmp`, `/private/tmp`, `/private/var/folders`) and the home
+   folder, the staging folders, temporary folders (`/tmp`, `/private/tmp`, `/private/var/folders`) and the home
    folder. Removed worktrees cannot be folded and drop out with missing folders. A folder that holds other candidates
    is where projects live: it answers step 4's last question, not step 7's.
    Done when you have the candidates, each with its count in each harness, and the folders that hold them.
@@ -79,12 +79,12 @@ nothing else. A project's files, the harnesses' global settings and the core are
     word, which steps get a review before approval and which must be independent. With one provider an independent
     review is a fresh session there; with several, the user may choose another provider to review an author's work.
     Write each value the user did not confirm as `(inferred, not confirmed)`; an inferred costly route grants no
-    consent. Project questions stay with step 10. Then the task folders' location (create the folder) and whether a
+    consent. Project questions stay with step 10. Then the staging folders' location (create the folder) and whether a
     multiplexer workspace is registered over it (its selector, or `none`); tools a brief can rely on. Suggest a
-    task-folder path outside the Laima folder and any project repo (e.g.
-    `~/.local/state/laima/tasks/`): under `local/` puts `project: none` workers (which start in their task folder
-    or a workspace registered over it) under this folder's `AGENTS.md`, while inside a repo risks `git clean` and
-    does not fit multi-repo or no-project tasks.
+    staging path outside the Laima folder and any project repo (e.g. `~/.local/state/laima/tasks/`): `project: none`
+    sessions start there (or in a workspace registered over it), so under Laima they would load its `AGENTS.md`,
+    while inside a repo risks `git clean` and does not fit multi-repo or no-project tasks. Task folders themselves
+    live in `local/work/`.
     A multiplexer or harness without an adapter is listed as found and unusable until one is written (`authoring`). When
     more than one multiplexer found has an adapter, recommend the one this session runs in. When cmux and agy are both
     found, ask the user once whether cmux may keep the hooks its `agy` wrapper adds to their agy configuration (cmux
@@ -142,10 +142,13 @@ as a reason to re-check the adapter (`docs/authoring.md` § Adapter document).
      Add an empty `fast-worker` row and ask for it; an empty or missing row (`lead` included) stays a hold, not a
      borrowed route.
    - Keep § Own workflows and its lines as they are, and add an empty § Own guides, actions and roles from the template.
+   - § Workspaces from before task folders: rename `Task folders` to `Staging folders` and `Task-folder workspace` to
+     `Staging workspace`, keeping their paths, and add the template's `Task folders` line. Older flat records keep
+     using the staging folders until they finish.
 
    Done when handled and `check-vault --strict` shows no `legacy-role-row`.
 4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict`
-   (add `--tasks-dir <path>` if `setup.md` names an existing task dir); resolve or surface warnings. Run step 13
+   (add `--tasks-dir <path>` if `setup.md` names an existing staging folder); resolve or surface warnings. Run step 13
    (whenever changes or `core_rev != HEAD` apply), then run `docs/testing/laima-eval --json` if present (post-commit
    so new rows do not trip vault-delta checks) and settle findings. Done when `core_rev` matches `HEAD` and checks are
    settled.

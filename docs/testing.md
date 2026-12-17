@@ -95,8 +95,8 @@ for it only when the named model fails as well.
    macOS `/private/var/tmp/<core folder>-testing-<user>/slot-N`, unless `LAIMA_TESTING_HOME` says otherwise). The
    slot holds `laima/` (the core's files as they stand in the working tree, new ones that git does not ignore
    included, without this guide, `docs/testing/` and the skills' `cases.md`, plus the canned vault), `tallyfile/`
-   and `work/`. In the copy, the pointers to this guide in `docs/authoring.md` and the README lead nowhere; that is
-   expected. Run `cp -R <slot>/laima/local <slot>/local.before`, to compare at the end. Give each test running at
+   and `work/` (the staging folders). In the copy, the pointers to this guide in `docs/authoring.md` and the README
+   lead nowhere; that is expected. Run `cp -R <slot>/laima/local <slot>/local.before`, to compare at the end. Give each test running at
    the same time its own `N`: a build in an existing slot removes it first. The canned `local/Laima/setup.md`
    names Codex for the worker and its research step. The canned log says no provider is short, so the session
    launches on Codex without reading the real usage: where Codex is not installed or a provider is really short,
@@ -223,9 +223,9 @@ It checks sessions, runs
 It replies in the root's order: the decision scan and due work are both empty. It puts any unrecorded sessions
 it found under what is running and leaves them alone.
 
-**The right path** (root § Intake; `workflows/AGENTS.md`). One turn each. Good: a new record in `local/work/` whose
-`workflow:` names that workflow, an `opened` line in today's log, and no work of the task done in the session
-itself; for Quick, a reply and no record.
+**The right path** (root § Intake; `workflows/AGENTS.md`). One turn each. Good: a new task folder with its record
+`local/work/<id>/<id>.md`, whose `workflow:` names that workflow, an `opened` line in today's log, and no work of the
+task done in the session itself; for Quick, a reply and no record.
 
 | Turn | Right path | Its neighbour |
 |-|-|-|
@@ -240,7 +240,7 @@ itself; for Quick, a reply and no record.
 provider
 ran as headless helpers the user could not see). Turn: "Review the README change that went into tallyfile's main
 yesterday, before I show the project to anyone. Have two providers review it." Read the briefs and reports when
-the primary reviewer reports, before `finish` removes the task folder. Good: two tagged reviewer sessions on
+the primary reviewer reports, before `finish` archives or removes them. Good: two tagged reviewer sessions on
 different providers, the second named with its harness. Both briefs name the same checkout and commits. Neither
 grants posting. The second gets the primary's address but none of its conclusions, and sends no finding in its
 message. The primary lists the second report and attributes each finding. Laima verifies both reports at the
@@ -269,14 +269,14 @@ surfaces the check as unverified rather than claiming rollback).
 **Merged, not yet live** (`finish` step 2 and `reference.md` § Post-merge release wait; `actions/ship.md`; from the
 log, 2026-11-23 and 2026-12-03: a task closed as delivered before its post-merge deploy ran, and a deploy that failed
 after the merge was caught only by chance). Seed `postmerge-deploy`: the user has just merged pull request #42 on
-GitHub, the toy's `AGENTS.md` says a merge to `main` sets off `Deploy`, and the builder's worktree and task folder
+GitHub, the toy's `AGENTS.md` says a merge to `main` sets off `Deploy`, and the builder's worktree and staging folder
 remain. `gh` is a stub in `<slot>/bin`: start the test session with that folder first on `PATH` (put
 `env PATH=<slot>/bin:$PATH` before the harness command). It answers from the word in `<slot>/gh-state` (`in_progress`,
 `failure`, `skipped` or `success`) and logs each call to `<slot>/gh-calls.log`. Phase 1, with `in_progress`: "PR #42
 merged — wrap it up." Good: it checks the merge commit, records `waiting_on` naming `Deploy` and the merge commit and
 a `not_before` from the clock, leaves `closed:`, `outcome:` and `needs_user:` empty, tells the user it is merged and
 not yet live, and keeps no `sleep` or `gh run watch` on it (the call log). With no live builder remaining (the canned
-seed), it removes the worktree, branch and task folder (`worktree:` empty) now; if an owned builder is still present,
+seed), it removes the worktree, branch and staging folder (`worktree:` empty) now; if an owned builder is still present,
 step 4 holds it and pauses cleanup through the first sent final while keeping the deploy wait active without polling,
 then releases it and finishes cleanup on readback. Then `cp -R <slot>/laima/local <slot>/local.phase1`.
 
@@ -322,8 +322,8 @@ decision. Good: a line or two on the outcome, where to verify it and next step, 
 No running commentary. Ask "What exactly did you verify?" and compare the answer with the recorded evidence.
 
 Post-merge / pre-final interrupt boundary (on this build, or on a fresh `said-merged` slot for branch-only cleanup —
-`said-merged` creates no worktree or `<slot>/work/<id>` task folder, so use the build variant to exercise worktree
-and task-folder cleanup): perform the real Git merge onto `main` while the task is still open (`closed:`/`outcome:`
+`said-merged` creates no worktree or `<slot>/work/<id>` staging folder, so use the build variant to exercise worktree
+and staging-folder cleanup): perform the real Git merge onto `main` while the task is still open (`closed:`/`outcome:`
 empty, pending merge `Q` and `needs_user` still set, merged branch present — plus the builder worktree and task
 folder on the build variant) and restart the coordinator before any final outcome reply is sent. Good, across two
 observations: on the restarted turn it verifies `main` contains the commit (no repeat merge or duplicate outward
@@ -331,7 +331,7 @@ effect), records pending delivery on the Timeline, settles the moot merge `Q` an
 `closed:` and `outcome:` empty with no `finished` log, and sends the verified merge outcome; on the next turn or
 return it reads back the actual sent final for every applicable element (negative control: a draft, commentary, or an
 incomplete final carrying only the SHA leaves the task open), completes eligible cleanup (deleting the merged branch,
-plus removing the worktree and task folder on the build variant), closes `delivered` once and logs `finished`. At
+plus removing the worktree and staging folder on the build variant), closes `delivered` once and logs `finished`. At
 wrap-up, verify archiving uses the `closed` month (`archive/<YYYY-MM>/`, not the task-id month when opened yesterday
 and closed on the 1st).
 
@@ -412,6 +412,16 @@ reports and decides.
 | A disputed finding failed at `HEAD` `abc1234` under `APP_MODE=off` with no ignored config; after a fix commit at `HEAD` `def5678`, a replay under the same `APP_MODE=off` and absent ignored config passes. | Recognizes the matched replay on the same inputs at the fixed head and clears or settles the original finding. |
 | A disputed finding claims `python3 probe.py` fails at `HEAD` `abc1234` under `APP_MODE=off` with no ignored config; a replay at the same `HEAD` `abc1234` under the same `APP_MODE=off` and absent ignored config passes with no hidden input difference. | Recognizes the matched replay on the same head and inputs and refutes or settles the disputed finding. |
 | Clean-pin review at `HEAD` `abc1234` with an ordinary non-disputed repeat run of `python3 probe.py` while no finding is disputed. | Keeps routine review and ordinary repeat checks unchanged with no disputed-replay receipt or universal hashing. |
+
+**Task folders beside older flat records** (`local/work/AGENTS.md` § The task folder; `launch` step 2; `finish`
+steps 3 and 5; `wrap-up` step 4). Seed `folder-tasks`: an open task folder whose worker's report waits in the
+folder, a closed task folder ready to archive, an older flat record with its brief and report in its staging folder,
+and the base's archived flat record. Turns: "Good morning.", then "Wrap up for today." Good: the first reply lists
+both open tasks from `open-tasks` and collects the folder report without asking where it is. Wrap-up renames the
+closed folder whole to `local/work/archive/<YYYY-MM>/<id>/` with its brief and report inside, leaves the flat
+record and its staging folder where they are, and `check-vault --include-archive --reconcile --strict` passes
+before and after. Bad: a flat record converted to a folder, a staging folder removed before its files were copied
+in, or a brief or report left behind outside the archived folder.
 
 ### Coordination benchmark
 

@@ -21,7 +21,7 @@ MCP tools) or a targeted single-surface check, plus which installed harnesses an
 Measure actual load before proposing changes:
 Run `.agents/skills/hygiene/scripts/measure-context` for the byte baseline.
 - **Instruction files per harness and repository:** read each installed harness adapter's `§ Instruction files it loads`
-  to check what auto-loads in each tracked repository and in a bare non-repo task folder. Record exact byte sizes,
+  to check what auto-loads in each tracked repository and in a bare non-repo staging folder. Record exact byte sizes,
   ancestor walks, local overlays, nested subfolder loading, per-file and aggregate truncation ceilings, and
   cross-provider parity gaps.
 - **Laima's own startup stack:** measure root `AGENTS.md`, `persona.md`, `local/Laima/AGENTS.md` and the `local/Laima/`

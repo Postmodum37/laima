@@ -9,7 +9,8 @@ Runs on explicit request and when `wrap-up` step 5 finds due work (unprocessed c
 cold self-audit check), never on a schedule. Read `local/Laima/knowledge/AGENTS.md` and
 `local/Laima/projects/AGENTS.md` before writing there.
 
-1. **Gather candidates** since `consolidated` in `local/Laima/index.md`:
+1. **Gather candidates** since `consolidated` in `local/Laima/index.md`. A record is `<id>/<id>.md` or an older flat
+   `<id>.md` (`local/work/AGENTS.md`); read a task folder's other files only to trace a lesson.
    - Valid `never` with zero closed records across `local/work/` and `local/work/archive/<YYYY-MM>/` is initialized
      and idle (leave `consolidated` untouched); valid `never` with closed records initializes from all closed records.
    - If `consolidated` is missing or malformed, use `never` as the recovery floor and scan all closed records in both

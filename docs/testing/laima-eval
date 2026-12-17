@@ -628,7 +628,7 @@ def gate_vault(repo: Path, ctx: VaultContext) -> Dict:
         ids = [ln.strip() for ln in proc2.stdout.splitlines() if ln.strip()]
         needs_count = len(ids)
         for task_id in ids:
-            if not (work / f"{task_id}.md").is_file():
+            if not ((work / task_id / f"{task_id}.md").is_file() or (work / f"{task_id}.md").is_file()):
                 open_ok = False
                 findings.append(f"needs-user id lacks record: {task_id}")
     result["open_tasks_ok"] = open_ok

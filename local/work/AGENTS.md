@@ -1,11 +1,27 @@
 # local/work/: task records
 
-One file per task, `<id>.md`, with id `YYYY-MM-DD-slug` (the day it was opened, and a slug of at most 18
-characters that names the subject in two or three words, different from every existing id). The slug becomes the
-task's session names (`launch` step 4), so it is never only a ticket number; the ticket goes in `source`. Create it
-when the task opens. First run `find local/work -name '<id>.md'` including all archive months. Require success
-and no match; on collision choose a distinct slug. Use exclusive creation so neither record can be truncated.
+One folder per task, `<id>/`, holding its record `<id>/<id>.md`, with id `YYYY-MM-DD-slug` (the day it was opened,
+and a slug of at most 18 characters that names the subject in two or three words, different from every existing id).
+The slug becomes the task's session names (`launch` step 4), so it is never only a ticket number; the ticket goes in
+`source`. Create both when the task opens. First run `find local/work \( -name '<id>' -o -name '<id>.md' \)`, which
+covers all archive months. Require success and no match; on collision choose a distinct slug. Then
+`mkdir local/work/<id>` and create the record exclusively, so nothing existing is truncated.
 Quick lookups stay outside the task records; one that leaves a decision or follow-up opens a record for it.
+
+## The task folder
+
+Beside the record, the folder keeps the task's working files under fixed names, one slug per assignment
+(`launch` step 3): `plan.md`, `brief-<slug>.md`, `report-<slug>.md` and `message-<slug>-r<n>.md`. Heavy or
+private evidence (screenshots, traces, dumps, project files) stays where it was made; the record points to it by
+path with what it proves.
+- **Links:** tasks by id (`[[2026-01-31-fix-login]]`, which resolves before and after archiving); the folder's
+  own files by a relative link (`[build report](report-build.md)`), since those names repeat across tasks.
+- **Writers:** you write the record. A session writes only the files its brief names here: its report and
+  messages, and a Lead its children's briefs.
+- **Older records:** a flat `local/work/<id>.md` opened before task folders keeps its briefs and reports in its
+  staging folder (`local/Laima/setup.md` § Workspaces) and finishes and archives as it is. Leave it unconverted.
+- **One id, one place:** a record in both layouts, a task folder without its record, or a symlinked folder is a
+  `check-vault` error. Stop and ask before merging or moving anything.
 
 ```markdown
 ---
@@ -75,10 +91,12 @@ What happened, with evidence: commands and their results, and where the change i
 - `outcome` is one of `delivered`, `answered`, `dropped`, `failed` (ended without its result), set with
   `closed` by the `finish` skill.
 - Session ids are kept because they resume a session and find its transcript. Paths are leads that break.
-- `wrap-up` moves a closed record to `archive/<YYYY-MM>/` by its `closed` month. Records are kept for good.
+- `wrap-up` moves a closed task folder (or older flat record) to `archive/<YYYY-MM>/` by its `closed` month,
+  whole and without replacing anything there. Records are kept for good.
 - **Reading `archive/`:** leave `archive/` unread at session start so startup stays fast. When opening or launching
   work that continues, repeats or investigates prior work for a project, follow `[[task-id]]` links from its project
   note or `source:` first; if more recent context is needed, treat an absent `local/work/archive/` as no archived
   records, otherwise list candidates newest archive months first with
-  `if [ -d local/work/archive ]; then grep -rlFx 'project: <name>' local/work/archive/ | sort -r; fi`, verify each
+  `if [ -d local/work/archive ]; then grep -rlFx --include='[0-9]*.md' 'project: <name>' local/work/archive/ | sort -r; fi`
+  (records in either layout), verify each
   chosen record's frontmatter `project:` line, and read only the 1–3 records whose slug or follow-ups match the ask.

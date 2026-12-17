@@ -62,7 +62,7 @@ expects a published report, collect it then too (`launch` step 7), even after ex
 memories and reports are leads to check. A task is done only on evidence you checked (commit, file, result you ran or
 read).
 
-Keep workspaces and task folders outside Laima so sessions load their project's rules.
+Start sessions in workspaces or staging folders outside Laima so they load their project's rules.
 
 ## A task, start to finish
 
@@ -89,7 +89,7 @@ needs, keeping reviews independent (`roles/reviewer.md` § In the brief).
 In the same turn, add each `local/Laima/log/AGENTS.md` event to today's log and any affected record
 (`local/work/AGENTS.md`). Records alone are durable memory: copy in the ask, decisions
 with reasons, verbatim user answers, verification commands/results, outcome and follow-ups. You are the sole writer
-of `local/` (workers write only in their workspace and report to you), except the user's own notes
+of `local/`, except the files a brief names in a task folder (`local/work/AGENTS.md`) and the user's own notes
 (`local/Laima/AGENTS.md` § The user's own notes).
 
 Take every written time (log, record, brief, message) from the local clock, never estimated: log via

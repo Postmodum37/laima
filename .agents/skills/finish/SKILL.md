@@ -49,13 +49,15 @@ others or a release; the task stays open until you return here.
    If the check fails or cannot run, report the gap and keep the task open with its next step and owner,
    unless the user takes it over.
 3. **Copy out** before removing anything. Copy into the record: outcome with evidence, decisions with reasons,
-   verification commands/results, each review finding in a line with its resolution, and follow-ups. Move any user
-   deliverable named in "Done when" out of the task folder (to the user's location, else `local/` or the record) and
-   record its final path. Read each brief against what its worker did: where the worker asked, misread, redid or went
-   beyond the ask over something the brief could have settled, add a `lesson:` with the brief's words, what happened
-   and the wording that would have settled it (the brief goes with the task folder in step 5). Done when the record
-   stands on its own without transcripts or workspace, each brief has been checked against its reports, and no
-   deliverable remains in the task folder.
+   verification commands/results, each review finding in a line with its resolution, and follow-ups. For a task folder
+   (`local/work/AGENTS.md` § The task folder), copy into it every brief, plan, report and message still in a staging
+   folder, never over a differing file. Move any user deliverable named in "Done when" to the user's location (else
+   `local/` or the record) and record its final path. Read each brief against what its worker did: where the worker
+   asked, misread, redid or went beyond the ask over something the brief could have settled, add a `lesson:` with the
+   brief's words, what happened and the wording that would have settled it (an older flat record's briefs go with its
+   staging folder in step 5). Done when the record stands on its own without transcripts or workspace, links its
+   folder's files relatively, each brief has been checked against its reports, and no deliverable (nor, for a task
+   folder, any unique file) remains only in a staging folder.
 4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts. Hand internal
    results to the verified next owner; once verified, preserved and handed on, an internal handoff does not wait on a
    user reply. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until recovered or
@@ -98,8 +100,8 @@ others or a release; the task stays open until you return here.
    and the record shows any incomplete delivery's readback or owner. Retire stale launch instructions in the
    record. After verified final delivery and release, resume at the first unfinished step and finish this pass.
    If blocked, keep open with the next actor and trigger. Step 5 waits for all holds.
-5. **Remove the workspace:** task-only artifacts (worktree, branch, reviewer copy) and task folder, after proving
-   nothing is lost:
+5. **Remove the workspace:** task-only artifacts (worktree, branch, reviewer copy) and staging folder, after proving
+   nothing is lost. The task folder stays for `wrap-up` to archive whole:
    - Task git worktree: `git status --short --untracked-files=all` is empty and `--ignored` holds nothing to keep.
      - For a standalone Review detached copy, check eligibility in
        [`.agents/skills/finish/reference.md`](reference.md#standalone-review-copy-cleanup).
@@ -108,16 +110,17 @@ others or a release; the task stays open until you return here.
        `gh pr view <pr> --json state,headRefOid` shows `MERGED` and `git rev-parse HEAD` — needed for squash/rebase
        merges).
    - Project-kept place (main checkout, kept worktree): in the state project rules require, nothing removed there.
-   - Non-git: every file the worker listed is in the project folder and none exists only in the task folder.
-   - Search other open tasks' briefs in the task folders from `local/Laima/setup.md` for paths into this workspace or
-     task folder; if any match, follow
+   - Non-git: every file the worker listed is in the project folder and none exists only in the staging folder.
+   - Search other open tasks' briefs (`local/work/*/brief-*.md` and the staging folders from `local/Laima/setup.md`)
+     for paths into this workspace or staging folder; if any match, follow
      [`.agents/skills/finish/reference.md`](reference.md#cross-task-workspace-references) before removing either.
    - Anything uncommitted, unpushed or unexplained stops step 5 and becomes a question to the user.
 
    Remove task-only artifacts (project's own command when available; `git worktree remove` without `--force` for a
    standalone Review copy), delete any merged local branch once no checkout is on it (`git branch -D` for
-   squash/rebase-merged branches), remove the task folder, and clear `worktree`. Done when nothing task-only remains,
-   the task folder is gone and `worktree` is empty; verify separately from step 4.
+   squash/rebase-merged branches), remove the staging folder, and clear `worktree`. Done when nothing task-only
+   remains, the staging folder is gone, the task folder is intact and `worktree` is empty; verify separately from
+   step 4.
 6. **Record follow-ups and close.** Before setting `closed` and `outcome`:
    - Apply step 4's sent-final coverage check to every result, decision or verified delivery/release outcome owed to
      the user — even with no worker, such as direct step 6 resume after a post-merge deploy (using step 2's latest

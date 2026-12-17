@@ -23,6 +23,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- Step 3 copying a staged brief and report into the task folder, and step 5 removing only the staging folder
+  while the task folder stays for archiving, on a live task.
 - A reviewed branch under an explicit local-only limit in a project that ships by PR. Report the local commit,
   ask whether to push and open the PR, and leave both actions pending until approval.
 - Remote-free cleanup of a standalone reviewer copy.
@@ -40,7 +42,8 @@ Near misses, with what handles each:
 - Live plan-author and change-author holds through approval and repairs, including a Lead and a later repair after
   release.
 - Receipt of a durable replacement path by an active referring worker.
-- Step 5 cross-task brief reference search catching paths into the task folder being removed (not only the workspace).
+- Step 5 cross-task brief reference search catching paths into the staging folder being removed (not only the
+  workspace).
 - An incomplete delivery given an owner before release (a merge queued or made after step 2's target-branch check and
   read back, an outside gate recorded with its owner), on a real task.
 - Hold-release worker disposition logging in today's log.

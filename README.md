@@ -201,7 +201,8 @@ Judgment that several steps share (briefing, delegation, verification, handoffs)
 | [Advisor](roles/advisor.md) | On request, follows a named session while its next decision can still change. |
 
 Workers load your project's instructions and your global ones, and nothing of Laima's; the brief carries
-the rest. A Lead also reads Laima's guides, actions and your vault guidance directly. Without asking she launches
+the rest. A Lead also reads Laima's workflows, guides, actions and roles directly, and the vault files its
+brief points to once its model is cleared for them. Without asking she launches
 sessions, creates workspaces and, where a project works that way,
 commits, pushes a branch and opens a pull request. Only on your word does she merge or deploy; your
 rules or a project note can widen or narrow that (`AGENTS.md` § Authority).
@@ -247,7 +248,8 @@ own project rules. See the [review action](actions/review.md).
 - `CONTRIBUTING.md`: what a contribution needs before its pull request.
 - `local/`: your private vault — you, your projects, task records, the log, your notes. Its own git
   repo, never pushed, committed by her when wrap-up or finish changes the vault so a bad write can be undone.
-  `local/work/` holds tasks; `local/Laima/` holds operating context, knowledge, project notes and the log.
+  `local/work/` holds one folder per task (its record with the briefs, reports and plans its sessions wrote,
+  archived whole); `local/Laima/` holds operating context, knowledge, project notes and the log.
 
 ## Making her yours
 
@@ -255,10 +257,10 @@ own project rules. See the [review action](actions/review.md).
   for each role: your setup file (see the [model routing reference](docs/model-routing.md) when choosing
   models and efforts across available providers). Rules for one project: a note in your projects folder.
   All live under `local/Laima/`; the persona, user and setup files are seeded by `set-up` from `templates/`.
-- A workflow, guide, action, role or skill of your own lives in the vault too (`local/Laima/workflows/`,
-  `local/Laima/{guides,actions,roles}/`,
-  `local/Laima/skills/`), so it survives core updates; one named like a core file layers over it. Where each
-  goes is in [Core or local](docs/authoring.md#core-or-local).
+- A workflow, guide, action, role or skill of your own lives in the vault too, so it survives core updates. A
+  guide, action or role named like a core file layers over it (`local/Laima/{guides,actions,roles}/`); workflows
+  (`local/Laima/workflows/`) and skills (`local/Laima/skills/my-*`) only add under new names. Where each goes is
+  in [Core or local](docs/authoring.md#core-or-local).
 - Notes of your own beside hers: keep the folder in `local/` as a plain folder, list it in your user
   file with who writes there and how, and she reads it and writes there only as that line says.
 - The core changes through her `authoring` skill, for a miss that happened or because you ask.

@@ -131,6 +131,56 @@ def default_roles_dir() -> Optional[Path]:
     return parents[4] / "roles"
 
 
+def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Path]:
+    """Records directly in folder: flat <id>.md files and <id>/<id>.md task folders.
+
+    A task folder is a real directory holding a regular <id>.md; its other files (plan, briefs,
+    reports, messages) are never records. One id in both layouts is a duplicate-id.
+    """
+    found: Dict[str, Path] = {}
+    try:
+        entries = sorted(folder.iterdir())
+    except OSError as exc:
+        findings.append(Finding("ERROR", folder.relative_to(vault).as_posix(), "incomplete-scan", str(exc)))
+        return []
+    for entry in entries:
+        if not entry.name[:1].isdigit():
+            continue
+        loc = entry.relative_to(vault).as_posix()
+        if entry.name.endswith(".md"):
+            if not entry.is_file():
+                if entry.exists():
+                    findings.append(Finding("ERROR", loc, "incomplete-scan", "expected a file"))
+                continue
+            path = entry
+        elif entry.is_symlink():
+            if entry.is_dir():
+                findings.append(Finding("ERROR", loc, "task-folder", "task folder is a symlink"))
+            continue
+        elif entry.is_dir():
+            path = entry / f"{entry.name}.md"
+            if path.is_symlink() or not path.is_file():
+                findings.append(Finding("ERROR", loc, "task-folder", f"no regular {path.name} record in task folder"))
+                continue
+        else:
+            continue
+        if path.stem in found:
+            other = found[path.stem].relative_to(vault).as_posix()
+            findings.append(
+                Finding("ERROR", path.relative_to(vault).as_posix(), "duplicate-id", f"{path.stem} also in {other}")
+            )
+            continue
+        found[path.stem] = path
+    return list(found.values())
+
+
+def archive_months(work_dir: Path) -> List[Path]:
+    archive_dir = work_dir / "archive"
+    if not archive_dir.is_dir():
+        return []
+    return [month for month in sorted(archive_dir.iterdir()) if month.is_dir()]
+
+
 def get_clock_now() -> str:
     override = os.environ.get("LAIMA_CLOCK_NOW")
     if override and CLOCK_ENV_RE.match(override):
@@ -678,18 +728,9 @@ def check_stale_task_dirs(
     """Warn on <task-id>/ folders in tasks_dir whose vault record is closed."""
     work_dir = vault / "work"
     closed_records: Dict[str, str] = {}
-    record_paths: List[Path] = []
-    for entry in sorted(work_dir.iterdir()):
-        if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
-            record_paths.append(entry)
-    archive_dir = work_dir / "archive"
-    if archive_dir.is_dir():
-        for month_dir in sorted(archive_dir.iterdir()):
-            if not month_dir.is_dir():
-                continue
-            for entry in sorted(month_dir.iterdir()):
-                if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
-                    record_paths.append(entry)
+    record_paths = task_records(vault, work_dir, findings)
+    for month_dir in archive_months(work_dir):
+        record_paths.extend(task_records(vault, month_dir, findings))
 
     for rec_path in record_paths:
         try:
@@ -717,7 +758,7 @@ def check_stale_task_dirs(
                     "WARN",
                     f"tasks/{entry.name}",
                     "stale-task-dir",
-                    f"task folder remains for closed record {closed_records[entry.name]}",
+                    f"staging folder remains for closed record {closed_records[entry.name]}",
                 )
             )
 
@@ -860,6 +901,8 @@ def detect_archive_info(
     parts = resolved.parts
     if len(parts) >= 4 and parts[-4] == "work" and parts[-3] == "archive":
         return True, parts[-2]
+    if len(parts) >= 5 and parts[-5] == "work" and parts[-4] == "archive" and parts[-2] == resolved.stem:
+        return True, parts[-3]
     return False, None
 
 
@@ -904,8 +947,7 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
                 findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
                 paths.append(month)
         for path in paths:
-            archived_record = folder == work and path.parent != work and path.suffix == ".md"
-            if not archived_record and not pattern.fullmatch(path.name):
+            if not pattern.fullmatch(path.name):
                 continue
             if not path.is_file():
                 findings.append(Finding("ERROR", location(path), "incomplete-scan", "expected a file"))
@@ -915,7 +957,26 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
             except (OSError, UnicodeError) as exc:
                 findings.append(Finding("ERROR", location(path), "incomplete-scan", str(exc)))
 
-    for path, lines in inventory(work, re.compile(r"[0-9].*\.md")):
+    def work_records():
+        if not work.is_dir():
+            entries(work)
+            return
+        paths = [(path, False) for path in task_records(vault, work, findings)]
+        for month in entries(work / "archive"):
+            if month.is_dir():
+                if not valid_day(month.name + "-01"):
+                    findings.append(Finding("ERROR", location(month), "archive-path", "expected YYYY-MM"))
+                paths.extend((path, True) for path in task_records(vault, month, findings))
+            elif month.suffix == ".md":
+                findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
+                paths.append((month, True))
+        for path, archived in paths:
+            try:
+                yield path, archived, path.read_text(encoding="utf-8").splitlines()
+            except (OSError, UnicodeError) as exc:
+                findings.append(Finding("ERROR", location(path), "incomplete-scan", str(exc)))
+
+    for path, archived, lines in work_records():
         loc = location(path)
         fields, _, _ = parse_frontmatter(lines)
         if not fields or not fields.get("id"):
@@ -925,7 +986,7 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
         opened, closed = fields.get("opened", "")[:10], fields.get("closed", "")[:10]
         if not valid_day(opened) or (closed and not valid_day(closed)):
             findings.append(Finding("ERROR", loc, "record-identity", "missing opened or invalid lifecycle date"))
-        if path.parent == work or not closed or max(opened, closed) >= since:
+        if not archived or not closed or max(opened, closed) >= since:
             touched.add(task)
         if task != path.stem:
             findings.append(Finding("ERROR", loc, "record-identity", f"unexpected id {task}"))
@@ -1036,11 +1097,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--include-archive",
         action="store_true",
-        help="Also validate archived records under work/archive/*/*.md.",
+        help="Also validate archived records under work/archive/<YYYY-MM>/ (<id>.md or <id>/<id>.md).",
     )
     parser.add_argument(
         "--tasks-dir",
-        help="Task folders directory; warn on <task-id>/ folders whose record is closed.",
+        help="Staging or legacy task-folder directory; warn on <task-id>/ folders whose record is closed.",
     )
     parser.add_argument(
         "--roles-dir",
@@ -1108,25 +1169,15 @@ def main(argv: List[str]) -> int:
         else:
             roles_dir = default_roles_dir()
 
-        for entry in sorted(work_dir.iterdir()):
-            if entry.is_file() and re.match(r"^[0-9].*\.md$", entry.name):
-                rel = entry.relative_to(vault).as_posix()
-                check_record(entry, rel, now, False, None, findings)
+        for entry in task_records(vault, work_dir, findings):
+            rel = entry.relative_to(vault).as_posix()
+            check_record(entry, rel, now, False, None, findings)
 
         if args.include_archive:
-            archive_dir = work_dir / "archive"
-            if archive_dir.is_dir():
-                for month_dir in sorted(archive_dir.iterdir()):
-                    if not month_dir.is_dir():
-                        continue
-                    for entry in sorted(month_dir.iterdir()):
-                        if entry.is_file() and re.match(
-                            r"^[0-9].*\.md$", entry.name
-                        ):
-                            rel = entry.relative_to(vault).as_posix()
-                            check_record(
-                                entry, rel, now, True, month_dir.name, findings
-                            )
+            for month_dir in archive_months(work_dir):
+                for entry in task_records(vault, month_dir, findings):
+                    rel = entry.relative_to(vault).as_posix()
+                    check_record(entry, rel, now, True, month_dir.name, findings)
 
         index_md = laima_dir / "index.md"
         if index_md.is_file():
@@ -1168,6 +1219,8 @@ def main(argv: List[str]) -> int:
         if tasks_dir is not None:
             check_stale_task_dirs(vault, tasks_dir, findings)
 
+    # The active-folder scan runs again under --reconcile; report each finding once.
+    findings = list(dict.fromkeys(findings))
     for f in findings:
         tag = "ERROR" if f.level == "ERROR" else "WARN "
         print(f"{tag} {f.loc}: {f.rule} — {f.detail}")

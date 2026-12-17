@@ -10,7 +10,8 @@ Usage:
 Writes "- HH:MM [[<task-id>]] <event> — <detail>[ (<session>)][ → <evidence>][; <disposition>... | ; unowned]"
 to <vault>/Laima/log/YYYY-MM-DD.md (a brand-new log starts with "# YYYY-MM-DD" and a blank line), and
 with --timeline also adds "- HH:MM <text>" (dated when the record was opened on an earlier day) at the
-end of "## Timeline" in <vault>/work/<task-id>.md.
+end of "## Timeline" in the task record: <vault>/work/<task-id>/<task-id>.md, or a legacy flat
+<vault>/work/<task-id>.md (both existing is a duplicate id and writes nothing).
 Date and time come from one clock read; there is deliberately no flag to set them. Prints the daily log
 line it wrote. Nothing is written when any pre-write check fails. With --timeline, record replacement
 precedes log append; an append failure attempts rollback, which is best-effort (interruption or failed
@@ -19,7 +20,7 @@ missing side rather than re-running both writes).
 
 Exit codes:
   0  written
-  1  task record or its "## Timeline" missing, symlink in vault path, or a read/write failure
+  1  task record or its "## Timeline" missing, duplicate task id, symlink in vault path, or a read/write failure
   2  invalid arguments (task id, event, text, session, disposition, vault)
 """
 
@@ -241,6 +242,18 @@ def check_vault_path(vault: Path, *parts: str) -> Path:
     return cur
 
 
+def task_record(vault: Path, task_id: str) -> Path:
+    """The open record: <id>/<id>.md in a task folder, else the legacy flat <id>.md."""
+    folder = check_vault_path(vault, "work", task_id)
+    flat = check_vault_path(vault, "work", f"{task_id}.md")
+    if not os.path.lexists(folder):
+        return flat
+    record = check_vault_path(vault, "work", task_id, f"{task_id}.md")
+    if os.path.lexists(flat):
+        raise TargetError(f"duplicate task id: both {record} and {flat} exist")
+    return record
+
+
 def replace_file(path: Path, content: str) -> None:
     if path.is_symlink():
         raise OSError(f"refusing to replace symlink: {path}")
@@ -455,7 +468,7 @@ def run(argv: List[str]) -> int:
     record: Optional[Path] = None
     planned: Optional[Tuple[str, str, str]] = None
     if timeline is not None:
-        record = check_vault_path(vault, "work", f"{task_id}.md")
+        record = task_record(vault, task_id)
         planned = plan_timeline(record, timeline, now)
 
     previous = last_log_time(log_path)

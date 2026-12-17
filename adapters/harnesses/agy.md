@@ -18,7 +18,7 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
 
 - `-i` starts interactively with that first turn (`-p` exits after one answer).
 - In a folder missing from `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json` (§ Gotchas): when
-  `AGENTS.md` § Authority authorizes trusting that folder (a task folder you created, a registered project folder or
+  `AGENTS.md` § Authority authorizes trusting that folder (a staging folder you created, a registered project folder or
   its worktree), pass `--settings '{"trustedWorkspaces":["<exact-folder>"]}'` (using the resolved real path, e.g.
   `pwd -P`) so `agy` trusts it for that session only, starts `-i` immediately with zero trust prompt, and never
   pollutes `~/.gemini/antigravity-cli/settings.json`. Otherwise omit `-i` and its prompt: a first turn with `-i` runs

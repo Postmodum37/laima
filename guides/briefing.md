@@ -35,8 +35,8 @@ Write for a cold start, not as a transcript or a checklist. Include what changes
   on.
 - **Return.** The bound and handoff rules in `context-handoffs.md`, and the `launch` § The report block.
 
-Pointers beat copies: a Lead reads core (`workflows/`, `guides/`, `actions/`, `roles/`) and the task folder
-itself, so name the files it needs; `local/` pointers follow `roles/lead.md` § In the brief. A worker without vault
+Pointers beat copies: a Lead reads core (`workflows/`, `guides/`, `actions/`, `roles/`) itself, so name the files
+it needs; the task folder and other `local/` pointers follow `roles/lead.md` § In the brief. A worker without vault
 access gets the content its step needs, inline. Last check: could the recipient
 begin, decide what counts, and stop at the right boundary without guessing or reading an earlier conversation?
 Fix only those gaps.

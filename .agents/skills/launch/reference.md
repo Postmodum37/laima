@@ -183,7 +183,8 @@ record the new UUID, deliver it to the worker as in step 7, and reconcile prior 
   happened, record it without repeating it.
 - Record an unverifiable receipt as `rejected` with the reason after checking the full report and screen (or noting
   the screen is unavailable). Missing and rejected numbers both advance the receipt count.
-- Check that a worker in a sandbox or on another host can write the task folder before using this route.
+- Check that a worker in a sandbox or on another host can write its folder before using this route; where it cannot
+  write the task folder, give it a staging folder (`SKILL.md` step 2).
 
 ## The builder's place
 

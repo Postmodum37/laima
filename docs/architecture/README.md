@@ -28,7 +28,7 @@ page was last aligned, not a live check.
 | Seven workflows orchestrating actions and roles | Implemented | [`workflows/`](../../workflows/AGENTS.md) |
 | `workflow:` in task records; user workflows in setup | Implemented | [`local/work/AGENTS.md`](../../local/work/AGENTS.md), [`templates/setup.md`](../../templates/setup.md) § Own workflows |
 | Primary rollover through a typed recipient route | Target | none yet; see [Reports and rollover](#reports-and-rollover) |
-| One task folder in the vault (`local/work/<id>/<id>.md` beside its briefs and reports) | Target | none yet; task folders sit outside the vault ([`templates/setup.md`](../../templates/setup.md) § Workspaces) |
+| One task folder in the vault (`local/work/<id>/<id>.md` beside its plan, briefs, reports and messages), archived whole | Implemented | [`local/work/AGENTS.md`](../../local/work/AGENTS.md#the-task-folder), [`wrap-up`](../../.agents/skills/wrap-up/SKILL.md) step 4 |
 
 ## Three layers
 
@@ -218,6 +218,29 @@ flowchart LR
 | Proof is observed output, not confidence or votes; skips are not passes | A report is a lead until checked | [`guides/verification.md`](../../guides/verification.md) |
 | For a change, compare pinned base and head and inspect dirty state separately | A dirty run cannot prove a clean pin | [`actions/verify.md`](../../actions/verify.md) |
 
+## Task folders
+
+A task's record and working files live together in the vault, so a link to the task finds everything it
+produced. Older flat records finish where they are; nothing is converted.
+
+```mermaid
+flowchart LR
+    O["open: mkdir local/work/id/<br/>record id/id.md"] --> B["brief-slug.md<br/>per assignment"]
+    B -->|session cleared for the vault| T["report-slug.md and<br/>message-slug-rN.md<br/>in the task folder"]
+    B -->|session without vault paths| S["staging folder<br/>outside Laima"]
+    S -->|copied in on arrival or at finish| T
+    T --> F["finish: staging removed,<br/>task folder kept"]
+    F --> A["wrap-up: rename whole to<br/>archive/YYYY-MM/id/, never over a target"]
+    LF["older flat id.md<br/>briefs in staging"] --> F2["finish and archive<br/>as a flat file"]
+```
+
+| Decision | Why | Owner |
+|-|-|-|
+| The record is `<id>/<id>.md`; the folder's own files link relatively | `[[id]]` links resolve before and after archiving; `plan.md` and `report-build.md` repeat across tasks | [`local/work/AGENTS.md`](../../local/work/AGENTS.md#the-task-folder) |
+| A session gets task-folder paths only when its route is cleared for vault data; otherwise it writes to staging | Hard wall 2 stays with the route, not the folder | [`launch`](../../.agents/skills/launch/SKILL.md) step 2 |
+| A session writes only the files its brief names; Primary writes the record | Assignment slugs keep parallel sessions apart without locks | [`local/work/AGENTS.md`](../../local/work/AGENTS.md#the-task-folder) |
+| One id in both layouts, a folder without its record or a symlinked folder is an error, not a guess | Archive and cleanup must never pick the wrong copy | [`check-vault`](../../.agents/skills/wrap-up/scripts/check-vault), [`open-tasks`](../../.agents/skills/wrap-up/scripts/open-tasks), [`log-event`](../../.agents/skills/wrap-up/scripts/log-event) |
+
 ## Reports and rollover
 
 Every handoff writes the full report to disk and sends a short numbered head that points at it. The recipient
@@ -226,7 +249,7 @@ verifies sender, assignment and revision before acting, and opens the body only 
 ```mermaid
 sequenceDiagram
     participant W as Worker or Lead
-    participant D as Task folder
+    participant D as Task folder (or staging folder)
     participant R as Recipient (Lead or Primary)
     W->>D: write report-slug.md, section "message-slug-r1.md"
     W->>D: publish message-slug-r1.md (status, five lines, evidence, needs)

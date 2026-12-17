@@ -50,8 +50,8 @@ listed authorized conversations.
    actionable. If several rolled records need the same review, check the evidence together and group the
    choices with each record's own next actor and trigger. Done when each record has a current disposition.
 3. **Check the writes:** run `.agents/skills/wrap-up/scripts/check-vault --reconcile` (plus
-   `--tasks-dir <task folders>`) on every wrap-up, even when `git -C local status --short` is empty (commits absorb
-   unlogged writes, task dirs sit outside `local/`, core updates drift `setup.md` roles, and clock waits fire on
+   `--tasks-dir <staging folders>`) on every wrap-up, even when `git -C local status --short` is empty (commits absorb
+   unlogged writes, staging dirs sit outside `local/`, core updates drift `setup.md` roles, and clock waits fire on
    unchanged files). Pass `--since YYYY-MM-DD` (last verified wrap-up's day, inclusive) only when that prior wrap-up is
    clean through that day and no older log/archive changed. Omit `--since` for full audits, uncertain boundaries,
    unresolved findings on the latest `wrap-up` line, or older log/archive edits (`--since` skips older archives). Check
@@ -65,10 +65,18 @@ listed authorized conversations.
    closed/archived records changed in pending `local/.git` edits or commits since the last verified wrap-up (recheck
    conservatively if the boundary is uncertain) are listed for step 5, and new vs persistent findings are noted for
    steps 8 and 10. Leave `needs-archive` and same-inode `duplicate-id` to step 4.
-4. **Archive** each direct closed record in `local/work/` without an ID conflict (a `duplicate-id` where two distinct
-   regular-file paths share an inode resumes here); skip with zero writes when none exist. Collect ID, outcome and
-   archived path for steps 5 and 10. Make `local/work/archive/<closed YYYY-MM>/`. Link before unlinking: a different
-   existing file fails instead of replacing history; an interrupted retry resumes only for the same non-symlink file:
+4. **Archive** each closed record in `local/work/` outside `archive/` without an ID conflict (a `duplicate-id` where two
+   distinct regular-file paths share an inode resumes here); skip with zero writes when none exist. Collect ID, outcome
+   and archived path for steps 5 and 10. Make `local/work/archive/<closed YYYY-MM>/`.
+   - A task folder moves whole, `src=local/work/<id>` to `dst=local/work/archive/<YYYY-MM>/<id>` (no trailing slash).
+     The rename refuses a symlink, a folder without its record and any existing target:
+
+   ```sh
+   sh -c 'test -d "$1" && test ! -L "$1" && test -f "$1/${1##*/}.md" && test ! -L "$1/${1##*/}.md" && test "${1##*/}" = "${2##*/}" && test ! -e "$2" && test ! -L "$2" && mv -- "$1" "$2" && test ! -e "$1" && test -d "$2" && test ! -L "$2" && test ! -e "$2/${1##*/}"' archive "$src" "$dst"
+   ```
+
+   - An older flat record links before unlinking: a different existing file fails instead of replacing history; an
+     interrupted retry resumes only for the same non-symlink file:
 
    ```sh
    sh -c 'test -f "$1" && test ! -L "$1" && test ! -d "$2" && ! { test "$(dirname -- "$1")" -ef "$(dirname -- "$2")" && test "$(basename -- "$1")" = "$(basename -- "$2")"; } && { { test -f "$2" && test ! -L "$2" && test "$1" -ef "$2"; } || ln "$1" "$2"; } && test "$1" -ef "$2" && unlink "$1" && test ! -e "$1" && test -f "$2"' archive "$src" "$dst"

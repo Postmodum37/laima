@@ -1,5 +1,7 @@
 #!/bin/sh
-# Lists the open task records in local/work/ from their frontmatter, most pressing first.
+# Lists the open task records in local/work/ from their frontmatter, most pressing first. A record is
+# a flat <id>.md or the <id>.md inside a real task folder <id>/; the folder's other files are not records.
+# A task folder that is a symlink or lacks its record, and an id found in both layouts, are errors.
 # Usage: open-tasks [--needs-user] [DIR]. The flag lists active pending decisions (skipping
 # future `not_before` and `parked:` records under `## Follow-ups`), due first then oldest asked.
 # Both modes identify records by filename, without .md.
@@ -30,12 +32,23 @@ case $dir in
   *) scan_dir=./$dir ;;
 esac
 
-# List task names relative to the scan directory. Prefix non-files with ! to keep awk from opening them.
+# List record paths relative to the scan directory. Prefix non-files with ! to keep awk from opening them.
 status=0
 paths=$(
   CDPATH= cd "$scan_dir" 2>/dev/null || { find -H "$scan_dir/." -prune >/dev/null; exit 1; }
   find . ! -name . -prune -name '[0-9]*.md' \
-    \( -type f -o -type l -exec test -f {} \; -o -exec printf '!' \; \) -print
+    \( -type f -o -type l -exec test -f {} \; -o -exec printf '!' \; \) -print || rc=1
+  dirs=$(find . ! -name . -prune -name '[0-9]*' ! -name '*.md' \( -type d -o -type l \) -print) || rc=1
+  printf '%s\n' "$dirs" | while IFS= read -r d; do
+    if [ -z "$d" ] || { [ -L "$d" ] && [ ! -d "$d" ]; }; then
+      :
+    elif [ ! -L "$d" ] && [ -f "$d/${d#./}.md" ] && [ ! -L "$d/${d#./}.md" ]; then
+      printf '%s/%s.md\n' "$d" "${d#./}"
+    else
+      printf '!%s/%s.md\n' "$d" "${d#./}"
+    fi
+  done
+  exit "${rc:-0}"
 ) || status=$?
 now=$(date '+%Y-%m-%d %H:%M') || exit 1
 records=$(printf '%s\n' "$paths" | OPEN_TASKS_DIR="$dir" \
@@ -115,13 +128,19 @@ function read_error(file) {
   failed = 1
 }
 
-function read_record(path, name, file, line, result, seen, key, val, quoted, f, parked, in_followups, in_fence, in_comment, fch, flen, n, list_key, item) {
+function read_record(path, name, file, rel, line, result, seen, key, val, quoted, f, parked, in_followups, in_fence, in_comment, fch, flen, n, list_key, item) {
   name = path; sub(/^.*\//, "", name)
-  file = ENVIRON["OPEN_TASKS_DIR"] "/" name
+  rel = path; sub(/^!?\.\//, "", rel)
+  file = ENVIRON["OPEN_TASKS_DIR"] "/" rel
   if (path ~ /^!/) {
     read_error(file)
     return
   }
+  if (name in seen_file) {
+    print "open-tasks: duplicate task id in " seen_file[name] " and " file > "/dev/stderr"
+    failed = 1
+  }
+  seen_file[name] = file
   parked = 0
   while ((result = (getline line < file)) > 0) {
     sub(/\r$/, "", line)

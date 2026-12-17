@@ -21,6 +21,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- Step 2 naming a staging folder for a session not cleared for vault data and step 7 copying its report into the
+  task folder.
 - Ordered multi-pool fallback keeping raised effort, and a fallback entry with its own effort.
 - A step row chosen over the role's plain row, and the plain row when the step row's condition fails.
 - A harness named alone with one eligible route, and with several (asks for the whole choice).
