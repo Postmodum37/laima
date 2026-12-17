@@ -145,7 +145,6 @@ all of `local/`, including `work/` and `local/Laima/user.md` § Notes areas; oth
 | `guides/` ★ | Judgment for briefs, delegation, proof and handoffs |
 | `actions/` ★ | Composable work and Done when |
 | `roles/` ★ | Session postures: purpose, authority, handback |
-| `workflows/` ★ | Legacy recipes kept; `actions/` wins |
 | `.agents/skills/` | Core skills (symlinked into `.claude/skills/`) |
 | `adapters/harnesses/` | Session actions; optional `<harness>/reference.md` |
 | `adapters/multiplexers/` | Session actions; `<name>/gotchas.md`, optional `reference.md`, companion skills |
