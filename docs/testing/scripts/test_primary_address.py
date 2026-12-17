@@ -316,7 +316,7 @@ class WakeTest(Base):
         done = self.wake(msg, env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.transports(), f"orca [orchestration] [send] [--to] [orca_session_id:sess_9] [--subject] "
-                         f"[[report {TASK} lead]] [--body-file] [{msg}] [--json]\n")
+                         f"[[report {TASK} lead]] [--body-file] [{msg.resolve()}] [--json]\n")
         for out in ('{"ok": false}', "not json"):
             failed = self.wake(msg, env=dict(self.env, FAKE_ORCA_OUT=out))
             self.assertEqual(failed.returncode, 1, out)
@@ -327,10 +327,77 @@ class WakeTest(Base):
         msg = self.publish(2)
         guarded = self.wake(msg)
         self.assertEqual(guarded.returncode, 7)
+        self.assertIn("--screen-checked term_7", guarded.stdout)
+        # A bare flag (an older delivery block) or a malformed handle is a usage error, never a send.
+        for extra in (["--screen-checked"], ["--screen-checked", "term;7"], ["--screen-checked", ""]):
+            self.assertEqual(self.wake(msg, *extra).returncode, 2, extra)
         self.assertEqual(self.transports(), "")
-        done = self.wake(msg, "--screen-checked", env=dict(self.env, FAKE_ORCA_OUT='{"ok": true}'))
+        done = self.wake(msg, "--screen-checked", "term_7", env=dict(self.env, FAKE_ORCA_OUT='{"ok": true}'))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("[--to] [term_7]", self.transports())
+
+    def test_a_terminal_swap_after_the_screen_check_sends_nothing(self) -> None:
+        self.route_file().write_text("orca:term:term_1\n", encoding="ascii")
+        msg = self.publish(2)
+        self.assertEqual(self.wake(msg).returncode, 7)
+        # The sender checks term_1's screen; meanwhile a new Primary takes the route in term_2.
+        self.assertEqual(self.run_pa("set", "--vault", str(self.vault), "orca:term:term_2", "--expect",
+                                     "orca:term:term_1").returncode, 0)
+        env = dict(self.env, FAKE_ORCA_OUT='{"ok": true}')
+        stale = self.wake(msg, "--screen-checked", "term_1", env=env)
+        self.assertEqual(stale.returncode, 7, stale.stdout + stale.stderr)
+        self.assertIn("--screen-checked term_2", stale.stdout)
+        self.assertEqual(self.transports(), "", "an unchecked terminal must not be mailed")
+        done = self.wake(msg, "--screen-checked", "term_2", env=env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("[--to] [term_2]", self.transports())
+        self.assertNotIn("term_1", self.transports())
+
+    def test_a_native_terminal_route_needs_its_screen_check_before_worker_done(self) -> None:
+        native = "orca:term:term_123"
+        self.route_file().write_text(native + "\n", encoding="ascii")
+        msg = self.publish(2)
+        first = self.wake(msg, "--native", native)
+        self.assertEqual(first.returncode, 7, first.stdout + first.stderr)
+        self.assertIn("--screen-checked term_123", first.stdout)
+        checked = self.wake(msg, "--native", native, "--screen-checked", "term_123")
+        self.assertEqual(checked.returncode, 8, checked.stdout + checked.stderr)
+        # The route swaps after the check: neither worker_done (exit 8) nor mail to the new terminal.
+        self.route_file().write_text("orca:term:term_456\n", encoding="ascii")
+        swapped = self.wake(msg, "--native", native, "--screen-checked", "term_123",
+                            env=dict(self.env, FAKE_ORCA_OUT='{"ok": true}'))
+        self.assertEqual(swapped.returncode, 7, swapped.stdout + swapped.stderr)
+        self.assertIn("--screen-checked term_456", swapped.stdout)
+        self.assertEqual(self.transports(), "")
+
+    def test_a_task_folder_reached_through_a_link_is_refused(self) -> None:
+        msg = self.publish(2)
+        work = self.vault / "work"
+        # An alias of the task folder, with sub/.. hiding the link from a parent check.
+        alias = work / "2026-12-03-alias"
+        alias.symlink_to(self.folder)
+        (self.folder / "sub").mkdir()
+        dodged = self.wake(Path(f"{alias}/sub/../{msg.name}"))
+        self.assertEqual(dodged.returncode, 6, dodged.stdout + dodged.stderr)
+        # sub/.. through a link inside the task folder leads elsewhere.
+        outside = self.tmp / "outside" / "deep"
+        outside.mkdir(parents=True)
+        shutil.copy2(msg, outside.parent / msg.name)
+        (self.folder / "hop").symlink_to(outside)
+        self.assertEqual(self.wake(Path(f"{self.folder}/hop/../{msg.name}")).returncode, 6)
+        self.assertEqual(self.transports(), "")
+        # Control: sub/.. over a real folder is the task folder itself.
+        self.assertEqual(self.wake(Path(f"{self.folder}/sub/../{msg.name}")).returncode, 0)
+        self.assertIn("codex [queue]", self.transports())
+
+    def test_a_linked_work_folder_is_refused(self) -> None:
+        msg_name = self.publish(2).name
+        real = self.tmp / "real-work"
+        (self.vault / "work").rename(real)
+        (self.vault / "work").symlink_to(real)
+        self.assertEqual(self.wake(real / TASK / msg_name).returncode, 6)
+        self.assertEqual(self.wake(self.vault / "work" / TASK / msg_name).returncode, 6)
+        self.assertEqual(self.transports(), "")
 
     def test_native_starter_route_defers_to_worker_done(self) -> None:
         self.route_file().write_text("orca:chat:sess_9\n", encoding="ascii")

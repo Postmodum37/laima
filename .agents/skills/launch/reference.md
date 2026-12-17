@@ -169,9 +169,10 @@ For an Orca supervised sender add `--native '<your route>'`.
 ```
 After publication, run once per handoff:
     '<Laima folder>/.agents/skills/launch/scripts/primary-address' wake --vault '<Laima folder>/local' '<message file>'
-It reads Laima's route only now, then sends by it or leaves the file for her. Exit 0: done. Exit 7: check her
-screen as '<Laima folder>/adapters/multiplexers/orca/reference.md' § Laima in an Orca terminal says, for the handle
-it prints, then rerun it once with --screen-checked. Exit 8: send this file by your preamble's worker_done (or ask).
+It reads Laima's route only now, then sends by it or leaves the file for her. Exit 0: done. Exit 7: check the
+screen of the handle it prints as '<Laima folder>/adapters/multiplexers/orca/reference.md' § Laima in an Orca
+terminal says, then rerun it with --screen-checked '<that handle>'; if it prints exit 7 for another handle, her
+terminal changed: check that one the same way. Exit 8: send this file by your preamble's worker_done (or ask).
 Any other exit: copy its output into your report, send nothing else and stop; she collects the published file.
 ```
 

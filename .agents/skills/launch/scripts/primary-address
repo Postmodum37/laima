@@ -5,7 +5,7 @@ Usage:
   primary-address show    --vault <local>
   primary-address check   --vault <local> <route>
   primary-address set     --vault <local> <route> --expect <route|none>
-  primary-address wake    --vault <local> <message file> [--native <route>] [--screen-checked]
+  primary-address wake    --vault <local> <message file> [--native <route>] [--screen-checked <handle>]
   primary-address pending --vault <local> [--staging <staging folders>]...
 
 A route is one line, <scheme>:<target>:
@@ -14,7 +14,7 @@ A route is one line, <scheme>:<target>:
   wait:block:<block id>     the same on Rex (label $REX_BLOCK)
   cmux:<surface uuid>       cmux agent message to that surface (a recipient whose hooks wake it)
   orca:chat:<session id>    Orca mail to orca_session_id:<session id>
-  orca:term:<handle>        Orca mail to that terminal, after the sender's screen check
+  orca:term:<handle>        Orca mail to that terminal, after the sender's screen check of that handle
   collect:<mux>:<id>        publish only; the recipient collects at its next turn
 
 show     Print the route.
@@ -23,7 +23,8 @@ set      Replace the route atomically, only while the file still holds --expect 
          local/Laima makes the read and the replace one step, so two writers starting from the same reading cannot
          both succeed. The route file is never written in place.
 wake     For a published message-<slug>-r<n>.md in a task folder under this vault, read the route only now and
-         send the message by its scheme. Prints what it did and the transport's output.
+         send the message by its scheme. Prints what it did and the transport's output. An orca:term route, --native
+         included, needs --screen-checked naming the handle it holds now.
 pending  For each open record, list published messages whose stem the record names but whose file name it does
          not ("new"), unpublished message *.tmp files, and the next number of each named stem ("next"), in the
          task folder and in <staging folders>/<id>/. A listed message is a lead to verify, not a receipt.
@@ -36,7 +37,7 @@ Exit codes:
   4  route file malformed or unreadable, or an unsafe or unreadable vault path
   5  the route differs (check: not yours; set: it changed since you read it)
   6  not a published, matching message in a task folder under this vault
-  7  orca:term route: run the sender's screen check, then rerun with --screen-checked
+  7  orca:term route: run the sender's screen check of the printed handle, then rerun with --screen-checked <it>
   8  the route is --native: send by your Orca preamble's worker_done or ask instead
 """
 
@@ -184,19 +185,24 @@ def published_message(vault: str, message: str) -> Tuple[Path, str, str, int]:
     match = MESSAGE_RE.fullmatch(path.name)
     if not match:
         raise Fail(6, f"{path.name} is not named message-<slug>-r<n>.md")
+    # The folder as written (sub/.. taken off) must be the folder it resolves to, and neither it nor work a link.
+    written = Path(os.path.abspath(path)).parent
     try:
-        st = os.lstat(path)
-        parent_is_link = os.path.islink(path.parent)
-        work = (Path(vault) / "work").resolve(strict=True)
+        work_link = Path(vault) / "work"
+        work_is_dir = stat.S_ISDIR(os.lstat(work_link).st_mode)
+        work = work_link.resolve(strict=True)
         folder = path.parent.resolve(strict=True)
+        same = written.resolve(strict=True) == folder and not os.path.islink(written)
+        path = folder / path.name
+        st = os.lstat(path)
     except OSError as e:
         raise Fail(6, f"{path} is not published: {e.strerror}")
     if not stat.S_ISREG(st.st_mode) or st.st_size == 0:
         raise Fail(6, f"{path} is not a published, non-empty regular file")
     task = folder.name
     record = folder / f"{task}.md"
-    in_task_folder = folder.parent == work and TASK_ID_RE.fullmatch(task) and record.is_file()
-    if parent_is_link or not in_task_folder or record.is_symlink():
+    in_task_folder = work_is_dir and folder.parent == work and TASK_ID_RE.fullmatch(task) and record.is_file()
+    if not same or not in_task_folder or record.is_symlink():
         raise Fail(6, f"{path} is not in a task folder under {work}: a staging folder keeps its brief's route")
     try:
         with open(path, encoding="utf-8") as f:
@@ -223,22 +229,25 @@ def run(argv: List[str], stdin_path: Optional[Path] = None) -> subprocess.Comple
 def cmd_wake(args) -> int:
     if args.native is not None:
         parse_route(args.native)
+    if args.screen_checked is not None and not re.fullmatch(ID, args.screen_checked):
+        raise Fail(2, f"--screen-checked takes the terminal handle you checked, not {args.screen_checked!r}")
     path, task, slug, _ = published_message(args.vault, args.message)
     # Read the route only after publication: a Primary that takes over later finds the file on disk.
     route = read_route(laima_dir(args.vault))
     if route is None:
         raise Fail(3, "no route file: leave the published message for collection")
+    m = ROUTE_RE.fullmatch(route)
+    # Mail, worker_done and ask all paste into an Orca terminal: its screen check comes first, for this handle only.
+    if m["term"] and args.screen_checked != m["term"]:
+        print(f"guard {route}: check the screen of {m['term']} first, then rerun with --screen-checked {m['term']}")
+        return 7
     if route == args.native:
         print(f"native {route}: send {path} by your preamble's worker_done or ask")
         return 8
-    m = ROUTE_RE.fullmatch(route)
     subject = f"[report {task} {slug}]"
     if m["wait"] or m["collect"]:
         print(f"published {route}: the recipient collects {path.name}; send nothing else")
         return 0
-    if m["term"] and not args.screen_checked:
-        print(f"guard {route}: check the screen of {m['term']} first, then rerun with --screen-checked")
-        return 7
     if m["codex"]:
         body = path.read_text(encoding="utf-8")
         done = run(["codex", "queue", "--thread", m["codex"], f"--message={body}"])
@@ -378,7 +387,7 @@ def main(argv: List[str]) -> int:
         if name == "wake":
             p.add_argument("message")
             p.add_argument("--native")
-            p.add_argument("--screen-checked", action="store_true")
+            p.add_argument("--screen-checked", metavar="<handle>")
         if name == "pending":
             p.add_argument("--staging", action="append", default=[])
     args = parser.parse_args(argv)
