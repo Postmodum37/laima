@@ -18,6 +18,7 @@ import argparse
 from datetime import date, datetime
 import os
 import re
+import stat
 import sys
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Set, Tuple
@@ -83,6 +84,8 @@ PENDING_ID_RE = re.compile(
     re.IGNORECASE,
 )
 
+# log-event replaces a record through ".<name>.<random>"; a hard kill can leave one.
+UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
 WORKER_SESSION_RE = re.compile(r"\([a-z-]+ [a-z0-9-]+:[^)\s]+\)")
@@ -131,11 +134,20 @@ def default_roles_dir() -> Optional[Path]:
     return parents[4] / "roles"
 
 
+def lstat_or_none(path: Path, follow: bool = False) -> Optional[os.stat_result]:
+    """stat without following (unless follow); None when the path is absent. Other OSErrors propagate."""
+    try:
+        return os.stat(path, follow_symlinks=follow)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+
+
 def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Path]:
     """Records directly in folder: flat <id>.md files and <id>/<id>.md task folders.
 
     A task folder is a real directory holding a regular <id>.md; its other files (plan, briefs,
-    reports, messages) are never records. One id in both layouts is a duplicate-id.
+    reports, messages) are never records. One id in both layouts is a duplicate-id. An entry that
+    cannot be inspected, a symlinked or dangling folder link, and a .md that is not a file are errors.
     """
     found: Dict[str, Path] = {}
     try:
@@ -147,22 +159,33 @@ def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Pat
         if not entry.name[:1].isdigit():
             continue
         loc = entry.relative_to(vault).as_posix()
-        if entry.name.endswith(".md"):
-            if not entry.is_file():
-                if entry.exists():
+        try:
+            own = lstat_or_none(entry)
+            if own is None:
+                continue
+            if entry.name.endswith(".md"):
+                target = lstat_or_none(entry, follow=True)
+                if target is None or not stat.S_ISREG(target.st_mode):
                     findings.append(Finding("ERROR", loc, "incomplete-scan", "expected a file"))
+                    continue
+                path = entry
+            elif stat.S_ISLNK(own.st_mode):
+                target = lstat_or_none(entry, follow=True)
+                if target is None or stat.S_ISDIR(target.st_mode):
+                    findings.append(Finding("ERROR", loc, "task-folder", "task folder is a symlink"))
                 continue
-            path = entry
-        elif entry.is_symlink():
-            if entry.is_dir():
-                findings.append(Finding("ERROR", loc, "task-folder", "task folder is a symlink"))
-            continue
-        elif entry.is_dir():
-            path = entry / f"{entry.name}.md"
-            if path.is_symlink() or not path.is_file():
-                findings.append(Finding("ERROR", loc, "task-folder", f"no regular {path.name} record in task folder"))
+            elif stat.S_ISDIR(own.st_mode):
+                path = entry / f"{entry.name}.md"
+                record = lstat_or_none(path)
+                if record is None or not stat.S_ISREG(record.st_mode):
+                    findings.append(
+                        Finding("ERROR", loc, "task-folder", f"no regular {path.name} record in task folder")
+                    )
+                    continue
+            else:
                 continue
-        else:
+        except OSError as exc:
+            findings.append(Finding("ERROR", loc, "incomplete-scan", str(exc)))
             continue
         if path.stem in found:
             other = found[path.stem].relative_to(vault).as_posix()
@@ -174,11 +197,37 @@ def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Pat
     return list(found.values())
 
 
-def archive_months(work_dir: Path) -> List[Path]:
+def archive_months(vault: Path, work_dir: Path, findings: List[Finding]) -> List[Path]:
+    """Month folders under work/archive/; a symlinked archive or month is an error, never followed."""
     archive_dir = work_dir / "archive"
+    if archive_dir.is_symlink():
+        findings.append(Finding("ERROR", "work/archive", "archive-path", "archive folder is a symlink"))
+        return []
     if not archive_dir.is_dir():
         return []
-    return [month for month in sorted(archive_dir.iterdir()) if month.is_dir()]
+    months = []
+    for month in sorted(archive_dir.iterdir()):
+        if month.is_symlink():
+            findings.append(
+                Finding("ERROR", month.relative_to(vault).as_posix(), "archive-path", "month folder is a symlink")
+            )
+        elif month.is_dir():
+            months.append(month)
+    return months
+
+
+def unfinished_writes(path: Path, rel: str, findings: List[Finding]) -> None:
+    """Error on files a write left unfinished (a message's .tmp, a log-event temp) in a task folder."""
+    def scan_error(exc: OSError) -> None:
+        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
+
+    for root, _, files in os.walk(path.parent, onerror=scan_error):
+        for name in sorted(files):
+            if name.endswith(".tmp") or UNFINISHED_TEMP_RE.match(name):
+                where = (Path(root) / name).relative_to(path.parent).as_posix()
+                findings.append(
+                    Finding("ERROR", rel, "unfinished-write", f"{where} in a closed task folder: settle it first")
+                )
 
 
 def get_clock_now() -> str:
@@ -432,6 +481,8 @@ def check_record(
                 "closed record is still in local/work/ instead of archive/<YYYY-MM>/",
             )
         )
+    if (closed or is_archived) and path.parent.name == stem:
+        unfinished_writes(path, rel, findings)
 
     # Walk body sections while ignoring fenced code blocks and HTML comments.
     section = ""
@@ -722,6 +773,21 @@ def check_missing_role_rows(
             )
 
 
+def overlaps(path: Path, other: Path) -> bool:
+    """True when path is other or lies inside it, compared by inode so aliases count."""
+    try:
+        target = other.stat()
+    except OSError:
+        return False
+    for candidate in (path, *path.parents):
+        try:
+            if os.path.samestat(candidate.stat(), target):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def check_stale_task_dirs(
     vault: Path, tasks_dir: Path, findings: List[Finding]
 ) -> None:
@@ -729,7 +795,7 @@ def check_stale_task_dirs(
     work_dir = vault / "work"
     closed_records: Dict[str, str] = {}
     record_paths = task_records(vault, work_dir, findings)
-    for month_dir in archive_months(work_dir):
+    for month_dir in archive_months(vault, work_dir, findings):
         record_paths.extend(task_records(vault, month_dir, findings))
 
     for rec_path in record_paths:
@@ -752,7 +818,11 @@ def check_stale_task_dirs(
         return
 
     for entry in task_entries:
-        if entry.is_dir() and entry.name in closed_records:
+        if entry.is_dir() and overlaps(entry.resolve(), vault):
+            findings.append(
+                Finding("ERROR", f"tasks/{entry.name}", "staging-alias", "leads into the vault; never remove it as staging")
+            )
+        elif entry.is_dir() and entry.name in closed_records:
             findings.append(
                 Finding(
                     "WARN",
@@ -961,12 +1031,21 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
         if not work.is_dir():
             entries(work)
             return
+        if (work / "archive").is_symlink():
+            findings.append(Finding("ERROR", location(work / "archive"), "archive-path", "archive folder is a symlink"))
         paths = [(path, False) for path in task_records(vault, work, findings)]
-        for month in entries(work / "archive"):
-            if month.is_dir():
+        archive = work / "archive"
+        for month in [] if archive.is_symlink() else entries(archive):
+            if month.is_symlink():
+                findings.append(Finding("ERROR", location(month), "archive-path", "month folder is a symlink"))
+            elif month.is_dir():
                 if not valid_day(month.name + "-01"):
                     findings.append(Finding("ERROR", location(month), "archive-path", "expected YYYY-MM"))
                 paths.extend((path, True) for path in task_records(vault, month, findings))
+                # Any other .md in a month claims to be an archived record; its identity is checked below.
+                paths.extend(
+                    (path, True) for path in entries(month) if path.suffix == ".md" and not path.name[:1].isdigit()
+                )
             elif month.suffix == ".md":
                 findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
                 paths.append((month, True))
@@ -1101,7 +1180,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--tasks-dir",
-        help="Staging or legacy task-folder directory; warn on <task-id>/ folders whose record is closed.",
+        help="Staging folders directory, outside the vault; warn on <task-id>/ folders whose record is closed.",
     )
     parser.add_argument(
         "--roles-dir",
@@ -1161,6 +1240,8 @@ def main(argv: List[str]) -> int:
             tasks_dir = Path(args.tasks_dir).expanduser().resolve()
             if not tasks_dir.is_dir():
                 return die_usage(f"tasks directory not found: {tasks_dir}")
+            if overlaps(tasks_dir, vault) or overlaps(vault, tasks_dir):
+                return die_usage(f"--tasks-dir takes staging folders outside the vault, not {tasks_dir}")
         roles_dir: Optional[Path]
         if args.roles_dir is not None:
             roles_dir = Path(args.roles_dir).expanduser().resolve()
@@ -1174,7 +1255,7 @@ def main(argv: List[str]) -> int:
             check_record(entry, rel, now, False, None, findings)
 
         if args.include_archive:
-            for month_dir in archive_months(work_dir):
+            for month_dir in archive_months(vault, work_dir, findings):
                 for entry in task_records(vault, month_dir, findings):
                     rel = entry.relative_to(vault).as_posix()
                     check_record(entry, rel, now, True, month_dir.name, findings)

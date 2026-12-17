@@ -69,17 +69,18 @@ listed authorized conversations.
    distinct regular-file paths share an inode resumes here); skip with zero writes when none exist. Collect ID, outcome
    and archived path for steps 5 and 10. Make `local/work/archive/<closed YYYY-MM>/`.
    - A task folder moves whole, `src=local/work/<id>` to `dst=local/work/archive/<YYYY-MM>/<id>` (no trailing slash).
-     The rename refuses a symlink, a folder without its record and any existing target:
+     The rename refuses a symlink, a folder without its record, an unfinished write left inside (`*.tmp` or
+     `.<name>.md.*`; settle it by `finish` step 3) and an existing target in either layout:
 
    ```sh
-   sh -c 'test -d "$1" && test ! -L "$1" && test -f "$1/${1##*/}.md" && test ! -L "$1/${1##*/}.md" && test "${1##*/}" = "${2##*/}" && test ! -e "$2" && test ! -L "$2" && mv -- "$1" "$2" && test ! -e "$1" && test -d "$2" && test ! -L "$2" && test ! -e "$2/${1##*/}"' archive "$src" "$dst"
+   sh -c 'test -d "$1" && test ! -L "$1" && test -f "$1/${1##*/}.md" && test ! -L "$1/${1##*/}.md" && test "${1##*/}" = "${2##*/}" && test ! -e "$2" && test ! -L "$2" && test ! -e "$2.md" && test ! -L "$2.md" && u=$(find "$1" \( -name "*.tmp" -o -name ".*.md.*" \) -print) && test -z "$u" && mv -- "$1" "$2" && test ! -e "$1" && test -d "$2" && test ! -L "$2" && test ! -e "$2/${1##*/}"' archive "$src" "$dst"
    ```
 
-   - An older flat record links before unlinking: a different existing file fails instead of replacing history; an
-     interrupted retry resumes only for the same non-symlink file:
+   - An older flat record links before unlinking: a different existing file, or a task folder of the same id, fails
+     instead of replacing history; an interrupted retry resumes only for the same non-symlink file:
 
    ```sh
-   sh -c 'test -f "$1" && test ! -L "$1" && test ! -d "$2" && ! { test "$(dirname -- "$1")" -ef "$(dirname -- "$2")" && test "$(basename -- "$1")" = "$(basename -- "$2")"; } && { { test -f "$2" && test ! -L "$2" && test "$1" -ef "$2"; } || ln "$1" "$2"; } && test "$1" -ef "$2" && unlink "$1" && test ! -e "$1" && test -f "$2"' archive "$src" "$dst"
+   sh -c 'test -f "$1" && test ! -L "$1" && test ! -d "$2" && test ! -e "${2%.md}" && test ! -L "${2%.md}" && ! { test "$(dirname -- "$1")" -ef "$(dirname -- "$2")" && test "$(basename -- "$1")" = "$(basename -- "$2")"; } && { { test -f "$2" && test ! -L "$2" && test "$1" -ef "$2"; } || ln "$1" "$2"; } && test "$1" -ef "$2" && unlink "$1" && test ! -e "$1" && test -f "$2"' archive "$src" "$dst"
    ```
 
    On failure stop for that record, keep both copies and report the paths. Done when moves verify and exceptions are

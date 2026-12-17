@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lists the open task records in local/work/ from their frontmatter, most pressing first. A record is
 # a flat <id>.md or the <id>.md inside a real task folder <id>/; the folder's other files are not records.
-# A task folder that is a symlink or lacks its record, and an id found in both layouts, are errors.
+# A task folder that is a symlink (dangling too) or lacks its record, and an id found in both layouts, are errors.
 # Usage: open-tasks [--needs-user] [DIR]. The flag lists active pending decisions (skipping
 # future `not_before` and `parked:` records under `## Follow-ups`), due first then oldest asked.
 # Both modes identify records by filename, without .md.
@@ -40,7 +40,7 @@ paths=$(
     \( -type f -o -type l -exec test -f {} \; -o -exec printf '!' \; \) -print || rc=1
   dirs=$(find . ! -name . -prune -name '[0-9]*' ! -name '*.md' \( -type d -o -type l \) -print) || rc=1
   printf '%s\n' "$dirs" | while IFS= read -r d; do
-    if [ -z "$d" ] || { [ -L "$d" ] && [ ! -d "$d" ]; }; then
+    if [ -z "$d" ] || { [ -L "$d" ] && [ -f "$d" ]; }; then
       :
     elif [ ! -L "$d" ] && [ -f "$d/${d#./}.md" ] && [ ! -L "$d/${d#./}.md" ]; then
       printf '%s/%s.md\n' "$d" "${d#./}"

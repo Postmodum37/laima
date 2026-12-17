@@ -71,7 +71,8 @@ coordinator.
    At routine session checks, request a checkpoint if the worker has reached its bound. For a `blocked`
    report at that bound, follow [Checkpoint restart](reference.md#checkpoint-restart) instead of resume. Done when
    the report is verified against the record (`guides/verification.md`) and recorded, a staged report and message
-   copied into the task folder, before advancing, or the correction's receipt is verified.
+   copied into the task folder (`local/work/AGENTS.md` § The task folder, staged copies), before advancing, or the
+   correction's receipt is verified.
 
 ## Which harness, model and effort
 

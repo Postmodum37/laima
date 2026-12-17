@@ -51,13 +51,14 @@ others or a release; the task stays open until you return here.
 3. **Copy out** before removing anything. Copy into the record: outcome with evidence, decisions with reasons,
    verification commands/results, each review finding in a line with its resolution, and follow-ups. For a task folder
    (`local/work/AGENTS.md` § The task folder), copy into it every brief, plan, report and message still in a staging
-   folder, never over a differing file. Move any user deliverable named in "Done when" to the user's location (else
-   `local/` or the record) and record its final path. Read each brief against what its worker did: where the worker
+   folder by its staged-copies rule, and settle unfinished writes in both folders. Move any user deliverable named in
+   "Done when" to the user's location (else `local/` or the record) and record its final path. Read each brief against
+   what its worker did: where the worker
    asked, misread, redid or went beyond the ask over something the brief could have settled, add a `lesson:` with the
    brief's words, what happened and the wording that would have settled it (an older flat record's briefs go with its
    staging folder in step 5). Done when the record stands on its own without transcripts or workspace, links its
-   folder's files relatively, each brief has been checked against its reports, and no deliverable (nor, for a task
-   folder, any unique file) remains only in a staging folder.
+   folder's files relatively, each brief has been checked against its reports, no unfinished write remains, and no
+   deliverable (nor, for a task folder, any unique file) remains only in a staging folder.
 4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts. Hand internal
    results to the verified next owner; once verified, preserved and handed on, an internal handoff does not wait on a
    user reply. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until recovered or
@@ -118,7 +119,9 @@ others or a release; the task stays open until you return here.
 
    Remove task-only artifacts (project's own command when available; `git worktree remove` without `--force` for a
    standalone Review copy), delete any merged local branch once no checkout is on it (`git branch -D` for
-   squash/rebase-merged branches), remove the staging folder, and clear `worktree`. Done when nothing task-only
+   squash/rebase-merged branches), remove the staging folder, and clear `worktree`. Remove a staging folder only once
+   `.agents/skills/wrap-up/scripts/check-vault --tasks-dir <its parent>` exits without a usage error or a
+   `staging-alias` finding for it, so no path into the vault is removed as staging. Done when nothing task-only
    remains, the staging folder is gone, the task folder is intact and `worktree` is empty; verify separately from
    step 4.
 6. **Record follow-ups and close.** Before setting `closed` and `outcome`:

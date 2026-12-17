@@ -20,6 +20,17 @@ path with what it proves.
   messages, and a Lead its children's briefs.
 - **Older records:** a flat `local/work/<id>.md` opened before task folders keeps its briefs and reports in its
   staging folder (`local/Laima/setup.md` § Workspaces) and finishes and archives as it is. Leave it unconverted.
+- **Staged copies** (`launch` step 7, `finish` step 3): a staging folder's file comes in where its name is free or
+  the copy is identical. A report also comes in when it extends its task-folder copy unchanged, since a later
+  handoff appends to it. Any other difference: keep both and ask. This command checks, then copies:
+
+  ```sh
+  sh -c 'test -f "$1" && test ! -L "$1" && test ! -L "$2" && { test ! -e "$2" || cmp -s "$1" "$2" || { case "${2##*/}" in report-*.md) test -f "$2" && n=$(($(wc -c < "$2"))) && head -c "$n" "$1" | cmp -s - "$2" ;; *) false ;; esac; }; } && cp -- "$1" "$2" && cmp -s "$1" "$2"' copy "$staged" "$dst"
+  ```
+- **Unfinished writes:** a `*.tmp` (a message not yet published) or `.<name>.md.*` (an interrupted `log-event`)
+  stays out of the vault's history (`local/.gitignore`). Leave it while its session runs. Once the session has
+  ended, copy into the record what it holds that no published file does, marked unpublished, then delete it. A
+  closed task folder holding one fails `check-vault` and `wrap-up`'s archive.
 - **One id, one place:** a record in both layouts, a task folder without its record, or a symlinked folder is a
   `check-vault` error. Stop and ask before merging or moving anything.
 

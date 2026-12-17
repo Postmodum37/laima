@@ -18,6 +18,7 @@ Near misses, with what handles each:
 ## Not yet run
 
 - Step 4 archiving a task folder whole beside an older flat record in a live wrap-up (the commands are unit-tested).
+- Step 4 holding back a closed task folder with an unfinished write until it is settled, in a live wrap-up.
 - Local review is complete, no PR exists and required push approval was never requested. Ask now and keep
   pending delivery separate from questions already asked in **Waiting on you**.
 - Archive-to-report flow beyond the park and stall fixture.

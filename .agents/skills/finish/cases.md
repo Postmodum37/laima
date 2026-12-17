@@ -25,6 +25,8 @@ Near misses, with what handles each:
 
 - Step 3 copying a staged brief and report into the task folder, and step 5 removing only the staging folder
   while the task folder stays for archiving, on a live task.
+- Step 3 taking a second handoff's extended staged report and settling an unfinished write an ended session left,
+  and step 5's `check-vault --tasks-dir` guard before removing a staging folder, on a live task.
 - A reviewed branch under an explicit local-only limit in a project that ships by PR. Report the local commit,
   ask whether to push and open the PR, and leave both actions pending until approval.
 - Remote-free cleanup of a standalone reviewer copy.

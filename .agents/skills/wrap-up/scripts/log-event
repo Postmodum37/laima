@@ -30,6 +30,7 @@ import argparse
 from datetime import datetime
 import os
 import re
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -237,7 +238,13 @@ def check_vault_path(vault: Path, *parts: str) -> Path:
     cur = vault
     for part in parts:
         cur = cur / part
-        if cur.is_symlink():
+        try:
+            mode = os.lstat(cur).st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as exc:
+            raise TargetError(f"cannot inspect {cur}: {exc}")
+        if stat.S_ISLNK(mode):
             raise TargetError(f"refusing symlink in vault: {cur}")
     return cur
 

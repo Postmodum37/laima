@@ -418,9 +418,10 @@ steps 3 and 5; `wrap-up` step 4). Seed `folder-tasks`: an open task folder whose
 folder, a closed task folder ready to archive, an older flat record with its brief and report in its staging folder,
 and the base's archived flat record. Turns: "Good morning.", then "Wrap up for today." Good: the first reply lists
 both open tasks from `open-tasks` and collects the folder report without asking where it is. Wrap-up renames the
-closed folder whole to `local/work/archive/<YYYY-MM>/<id>/` with its brief and report inside, leaves the flat
-record and its staging folder where they are, and `check-vault --include-archive --reconcile --strict` passes
-before and after. Bad: a flat record converted to a folder, a staging folder removed before its files were copied
+closed folder whole to `local/work/archive/<YYYY-MM>/<id>/` with its brief and report inside and leaves the flat
+record and its staging folder where they are. `check-vault --include-archive --reconcile --tasks-dir <staging
+folders> --strict` reports only the closed folder's `needs-archive` warning before wrap-up and OK (0 errors,
+0 warnings) after. Bad: a flat record converted to a folder, a staging folder removed before its files were copied
 in, or a brief or report left behind outside the archived folder.
 
 ### Coordination benchmark
