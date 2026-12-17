@@ -165,20 +165,21 @@ def parse_frontmatter(
         return None, False, 0
 
     fields: Dict[str, str] = {}
-    sessions_items: List[str] = []
-    in_sessions_list = False
+    # Block-list items ("key:" then "  - item" lines) of the keys read as lists.
+    list_items: Dict[str, List[str]] = {"sessions": [], "actions": []}
+    in_list: Optional[str] = None
 
     for line in lines[1:end_idx]:
-        if in_sessions_list:
+        if in_list:
             m_item = re.match(r"^[ \t]+-[ \t]*(.+?)[ \t]*$", line)
             if m_item:
                 val = m_item.group(1).strip().strip('"').strip("'")
                 if val:
-                    sessions_items.append(val)
+                    list_items[in_list].append(val)
                 continue
             if line.strip() == "":
                 continue
-            in_sessions_list = False
+            in_list = None
 
         if not re.match(r"^[a-z_]+:", line):
             continue
@@ -206,9 +207,12 @@ def parse_frontmatter(
             val = ""
 
         fields[key] = val
-        if key == "sessions" and val == "":
-            in_sessions_list = True
+        if key in list_items and val == "":
+            in_list = key
 
+    if list_items["actions"] and not fields.get("actions"):
+        fields["actions"] = ", ".join(list_items["actions"])
+    sessions_items = list_items["sessions"]
     sessions_raw = fields.get("sessions", "").strip()
     sessions_non_empty = bool(sessions_items) or (
         sessions_raw != "" and not re.match(r"^\[\s*\]$", sessions_raw)

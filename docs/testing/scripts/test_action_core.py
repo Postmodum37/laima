@@ -83,6 +83,9 @@ class ActionsFrontmatterTests(unittest.TestCase):
             ("actions: [build]\nworkflow: investigate", False),
             ("workflow: investigate", True),
             ("workflow: planned-build", False),
+            # A block list reads like the inline form.
+            ("workflow: build\nactions:\n  - investigate\n  - plan", True),
+            ("workflow: investigate\nactions:\n  - build", False),
         )
         with tempfile.TemporaryDirectory() as td:
             for i, (steps, warns) in enumerate(cases):
@@ -96,12 +99,14 @@ class ActionsFrontmatterTests(unittest.TestCase):
                     write_record(answered, steps, "answered")
                     self.assertNotIn("workflow-outcome-mismatch", run_vault("--record", str(answered)).stdout)
 
-    def test_open_tasks_prints_actions_then_legacy_workflow(self) -> None:
+    def test_open_tasks_prints_workflow_then_differing_actions(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             work = Path(td)
             for tid, line in (
                 ("2026-12-01-new-style", "actions: [plan, build]"),
                 ("2026-12-01-old-style", "workflow: investigate"),
+                ("2026-12-01-both", "workflow: build\nactions: [investigate]"),
+                ("2026-12-01-block", "workflow: build\nactions:\n  - investigate\n  - plan"),
             ):
                 (work / f"{tid}.md").write_text(
                     f"---\nid: {tid}\nproject: demo\n{line}\nopened: 2026-12-01 10:00\n"
@@ -112,6 +117,9 @@ class ActionsFrontmatterTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("2026-12-01-new-style  demo, [plan, build]", proc.stdout)  # no workflow: line
             self.assertIn("2026-12-01-old-style  demo, investigate", proc.stdout)
+            # Neither field hides the other.
+            self.assertIn("2026-12-01-both  demo, build [investigate]", proc.stdout)
+            self.assertIn("2026-12-01-block  demo, build [investigate, plan]", proc.stdout)
 
 
 class LegacySetupUpgradeTests(unittest.TestCase):
@@ -159,6 +167,33 @@ class LegacySetupUpgradeTests(unittest.TestCase):
             vault = make_vault(Path(td), upgraded)
             res = run_vault("--vault", str(vault), "--roles-dir", str(ROLES_DIR), "--strict")
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+
+    def test_qualified_legacy_rows_flag_until_migrated_with_cells_kept(self) -> None:
+        legacy = LEGACY_ROLES + (
+            "| investigator (bounded sweep) | Codex, gpt-6.2-sol, medium | | |\n"
+            "| researcher (bounded gatherer) | Codex, gpt-6.2-mini, low | | Claude Code, sonnet, medium |\n"
+        )
+        migrated = fixture_roles_table() + (
+            "| worker (investigate, bounded sweep) | Codex, gpt-6.2-sol, medium | | |\n"
+            "| worker (research, bounded gatherer) | Codex, gpt-6.2-mini, low | | Claude Code, sonnet, medium |\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            only_qualified = "\n".join(
+                ln for ln in legacy.splitlines()
+                if not re.match(r"\| (planner|builder|investigator|researcher) \|", ln)
+            ) + "\n"
+            res = run_vault("--vault", str(make_vault(Path(td) / "a", only_qualified)),
+                            "--roles-dir", str(ROLES_DIR), "--strict")
+            self.assertEqual(res.returncode, 1, res.stdout)
+            self.assertIn('retired role "investigator"', res.stdout)
+            self.assertIn('retired role "researcher"', res.stdout)
+            res = run_vault("--vault", str(make_vault(Path(td) / "b", migrated)),
+                            "--roles-dir", str(ROLES_DIR), "--strict")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        # set-up names the qualified form, so following it reaches the passing table.
+        setup_skill = (REPO_ROOT / ".agents" / "skills" / "set-up" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("`investigator (bounded sweep)` becomes `worker (investigate, bounded sweep)`", setup_skill)
 
 
 class CoreReferenceTests(unittest.TestCase):

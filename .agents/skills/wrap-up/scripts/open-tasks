@@ -75,7 +75,7 @@ function fence_close(line, ch, n, s, m) {
   return (substr(s, m + 1) ~ /^[ \t]*$/)
 }
 
-function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_key, ask_key) {
+function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_key, ask_key, acts, steps) {
   if (f["closed"] != "") return
   sub(/\.md$/, "", name)
   nb = f["not_before"]; due = f["due"]; w = f["waiting_on"]
@@ -103,7 +103,10 @@ function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_
   if (nb != "")  detail = detail "  not before " nb
   if (due != "") detail = detail "  due " due
   if (w != "")   detail = detail "  waiting on " w
-  steps = (f["workflow"] != "") ? f["workflow"] : f["actions"]
+  # The workflow, then any actions: that differ from its steps, in brackets.
+  acts = f["actions"]; sub(/^\[[ \t]*/, "", acts); sub(/[ \t]*\]$/, "", acts)
+  steps = f["workflow"]
+  if (acts != "") steps = steps (steps != "" ? " " : "") "[" acts "]"
   printf "%d %-10s %s  %s, %s%s\n", rank, state, name, f["project"], steps, detail
 }
 
@@ -112,7 +115,7 @@ function read_error(file) {
   failed = 1
 }
 
-function read_record(path, name, file, line, result, seen, key, val, quoted, f, parked, in_followups, in_fence, in_comment, fch, flen, n) {
+function read_record(path, name, file, line, result, seen, key, val, quoted, f, parked, in_followups, in_fence, in_comment, fch, flen, n, list_key, item) {
   name = path; sub(/^.*\//, "", name)
   file = ENVIRON["OPEN_TASKS_DIR"] "/" name
   if (path ~ /^!/) {
@@ -125,6 +128,10 @@ function read_record(path, name, file, line, result, seen, key, val, quoted, f, 
     if (!seen && line !~ /^---[ \t]*$/) break
     if (line ~ /^---[ \t]*$/) {
       if (++seen == 2) break
+    } else if (list_key != "" && line ~ /^[ \t]+-[ \t]*[^ \t]/) {
+      # A block-list item of actions:, joined as the inline form would read.
+      item = line; sub(/^[ \t]+-[ \t]*/, "", item); sub(/[ \t]+$/, "", item)
+      f[list_key] = (f[list_key] == "" ? item : f[list_key] ", " item)
     } else if (line ~ /^[a-z_]+:/) {
       key = line; sub(/:.*/, "", key)
       val = line; sub(/^[a-z_]+:[ \t]*/, "", val)
@@ -142,6 +149,9 @@ function read_record(path, name, file, line, result, seen, key, val, quoted, f, 
       if (val ~ /^".*"$/ || val ~ /^\047.*\047$/) val = substr(val, 2, length(val) - 2)
       if (val == "null" || val == "Null" || val == "NULL" || val == "~") val = ""
       f[key] = val
+      list_key = (key == "actions" && val == "") ? "actions" : ""
+    } else if (line !~ /^[ \t]*$/) {
+      list_key = ""
     }
   }
   if (needs_user_only && seen == 2 && result > 0 && f["closed"] == "" && f["needs_user"] != "" && (f["not_before"] == "" || f["not_before"] <= now)) {
