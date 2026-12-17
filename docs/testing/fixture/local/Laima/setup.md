@@ -15,14 +15,15 @@ updated: @YDAY@
 Which harness, model and effort each role's session runs on; the `launch` skill reads this section at every
 launch. Each cell is `harness, model, effort`. A project note may pin a row for that project.
 
-| Role | Usual | Raised | When the usual provider is running short |
+| Role or step | Usual | Raised | When the usual provider is running short |
 |-|-|-|-|
 | Laima | Claude Code, opus, high | | |
-| planner | Claude Code, opus, high | Claude Code, fable, high | Codex, gpt-6.2-sol, high |
-| builder | Codex, gpt-6.2-sol, high | Claude Code, opus, high | Claude Code, opus, high |
+| worker | Codex, gpt-6.2-sol, high | Claude Code, opus, high | Claude Code, opus, high |
+| worker (plan) | Claude Code, opus, high | Claude Code, fable, high | Codex, gpt-6.2-sol, high |
+| worker (investigate) | Claude Code, opus, high | | Codex, gpt-6.2-sol, high |
+| worker (research) | Codex, gpt-6.2-sol, medium | | Claude Code, opus, high |
+| fast-worker | | | |
 | lead | | | |
-| investigator | Claude Code, opus, high | | Codex, gpt-6.2-sol, high |
-| researcher | Codex, gpt-6.2-sol, medium | | Claude Code, opus, high |
 | advisor (on request) | The provider the main session did not use: opus or gpt-6.2-sol, high | | |
 | reviewer | The provider the builder did not use: opus or gpt-6.2-sol, high | | A new session on the builder's provider |
 
@@ -33,8 +34,8 @@ launch. Each cell is `harness, model, effort`. A project note may pin a row for 
   when little is left.
 - **Today's rule:** none.
 
-## Own workflows
-One line per file in `local/Laima/workflows/`: its name and when to use it.
+## Own actions
+One line per file in `local/Laima/{guides,actions,roles,workflows}/`: its name and when to use it.
 
 ## Workspaces
 - Task folders: `@SLOT@/work/<task-id>/`, one per task, for its briefs, reports and plans only. Where a task

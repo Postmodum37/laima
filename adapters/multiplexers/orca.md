@@ -66,7 +66,7 @@ Fall back to `terminal create` only for:
 3. Custom environment variables on the launch.
 4. A split helper pane or a typed-only first command (`launch` step 4).
 5. A detached worktree made outside Orca and absent from `orca worktree list --json`.
-6. A worker whose report goes to a session other than yours (`launch` § The brief item 8): `worker_done` and
+6. A worker whose report goes to a session other than yours (`launch` § The report block): `worker_done` and
    `ask` reach only the starter. *(read, not run)*
 7. A harness `orca agent installed --json` does not list.
 

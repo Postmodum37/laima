@@ -103,7 +103,8 @@ function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_
   if (nb != "")  detail = detail "  not before " nb
   if (due != "") detail = detail "  due " due
   if (w != "")   detail = detail "  waiting on " w
-  printf "%d %-10s %s  %s, %s%s\n", rank, state, name, f["project"], f["workflow"], detail
+  steps = (f["actions"] != "") ? f["actions"] : f["workflow"]
+  printf "%d %-10s %s  %s, %s%s\n", rank, state, name, f["project"], steps, detail
 }
 
 function read_error(file) {

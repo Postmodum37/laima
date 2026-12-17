@@ -16,13 +16,13 @@ on vault changes for undo (`git -C local log -p <file>`).
 
 Vault folders with own `AGENTS.md`: `work/`, `Laima/log/`, `Laima/knowledge/`, `Laima/projects/`.
 
-## The user's own workflows, roles and skills
+## The user's own guides, actions, roles and skills
 
-The core's workflows, roles and skills are the same for every user. One that only this user needs lives here, so
-that an update of the core never touches it. These add to the core. To change how a core workflow runs, write
-the rule in `user.md` or in a project note: a local copy of a core file would miss every later fix to it.
-
-To add or repair a local workflow, role or skill, follow `docs/authoring.md` § Core or local.
+`guides/`, `actions/`, `roles/` and `workflows/` here hold the user's files, registered in setup § Own actions.
+One named like a core file layers over it as `persona.md` does (read both; the user's wins); others add, all
+within root § Authority. Skills stay additive (`skills/my-*`, linked by `set-up`): harnesses do not layer same-name
+skills.
+To add or repair one, follow `docs/authoring.md` § Core or local.
 
 Make and change them with the `authoring` skill. They may name the user's projects and tools, which a core file
 may not.

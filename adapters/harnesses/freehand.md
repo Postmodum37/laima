@@ -8,9 +8,8 @@ Tool guide: `freehand --help` and `freehand <command> --help`, `freehand doctor`
 
 How a session runs on FreeHand (`freehand`), a minimal harness: one `bash` tool, a short `prompt.md` system prompt
 (plus an interactive note), no plan, todo or subagent tools, no built-in review command, and context the model edits
-itself. Its docs advise a frontier model. Exclude FreeHand from standalone `roles/builder.md` builds unless the
-coordinator assigns an independent `roles/reviewer.md` step before advancing past step 2 (`workflows/build.md`);
-keep it eligible for independent reader, research, reviewer and lead roles. The multiplexer adapter covers the
+itself. Its docs advise a frontier model. For builds use the separate `roles/reviewer.md` session required by
+`actions/build.md`. Keep it eligible for read-only work, review and leadership. The multiplexer adapter covers the
 terminal. Interactive launch and exact-id resume on the stock ChatGPT route, an already-trusted folder, file-backed
 reporting, a FreeHand-led supervised child, and an idle-screen quit to the shell are observed in an Orca terminal.
 Facts marked *(read, not run)* are not live-verified.

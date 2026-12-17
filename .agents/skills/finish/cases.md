@@ -6,11 +6,11 @@ Should start the skill:
 - "That one's merged, close it out."
 - "Drop the caching task, we won't do it."
 - Wrap-up finds a task whose pull request merged days ago.
-- "I've finished reading the investigator's tab. Close that worker and keep the follow-up open." → step 4 only.
+- "I've finished reading the investigation worker's tab. Close that worker and keep the follow-up open." → step 4 only.
 
 Near misses, with what handles each:
 
-- A builder reports done and the workflow has a step left before delivery (its reviewer session, for a risky or
+- A worker reports done and an action is left before delivery (its reviewer session, for a risky or
   planned change) → that step, through `launch`.
 - "Close that tab." about a user's unrelated tab → multiplexer adapter § Close a session.
 - "Are we done for today?" → `wrap-up`.
@@ -37,7 +37,8 @@ Near misses, with what handles each:
 - A task whose only open item is a message drafted for the user, delivered by step 2.
 - A reviewer kept open for posting, closed by step 4 only after its outcome.
 - A held descendant.
-- Live planner and builder holds through approval and repairs, including a Lead and a later repair after release.
+- Live plan-author and change-author holds through approval and repairs, including a Lead and a later repair after
+  release.
 - Receipt of a durable replacement path by an active referring worker.
 - Step 5 cross-task brief reference search catching paths into the task folder being removed (not only the workspace).
 - An incomplete delivery given an owner before release (a merge queued or made after step 2's target-branch check and
@@ -47,7 +48,7 @@ Near misses, with what handles each:
 - Step 7 writing the record's outcome as a colon label before the session and evidence.
 - Brief delivery with a long verification record and an unrelated pending decision.
 - A merge that sets off a release (seed `postmerge-deploy` in `docs/testing.md`): steps 3 to 5 run at the merge (or
-  pause on a step 4 delivery hold if an owned builder is still present, finishing on readback without polling) and the
+  pause on a step 4 delivery hold if an owned worker is still present, finishing on readback without polling) and the
   task waits open without early polling across restart; on arrival a running, failed or green run is handled per
   `reference.md` § Post-merge release wait, keeping the record open through the final carrying the verified green
   release and closing on step 6 readback.

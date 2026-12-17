@@ -27,7 +27,7 @@ For `SKILL.md` step 4:
 - Keep one task's workers together across harnesses. Reuse its live task workspace for each new role or resume,
   in a separately addressable tab or pane. Where the multiplexer groups by project or worktree instead, keep
   that layout and use the task tag; do not move a worker out of its required checkout just to group it. Start
-  each role when its workflow step is ready, not to reserve a tab.
+  each role when its action is ready, not to reserve a tab.
 - Name it `<subject>-<name word>` (task id without date + role's name word; second session adds harness when
   different, e.g. `-review-codex`, else `-2`; live collisions add `-2` or next free number; drop trailing
   `<subject>` words to fit adapter limits/prefixes; no date, stays as set, since the tag carries the task id).
@@ -118,32 +118,10 @@ depending on it. Keep native inbox delivery and its surface-specific guards. A d
 substitute for an inbox; a screen check cannot make a paste atomic with human typing. Record failed wakes and their
 errors in the report. An adapter's user alert can call for attention; neither alert nor report wakes the agent.
 
-## Lead briefs and their children
-
-Apply `roles/lead.md` § In the brief for the default optional child envelope, solo election, and narrowing or
-withholding rules (replacing item 8's single-worker ban rather than adding a boilerplate solo ban). Alongside
-`roles/lead.md`, read the filled and permitted child roles and write their safeguards and proof into the brief
-(item 6), since role paths reach no worker: planner's Locked/Proposed split, builder's stop on contradicting tests and
-user-path run, investigator's alternative check, researcher's dated sources and untrusted-content rule, reviewer's
-exact pin, facts-only checks and test reading. Include [Checkpoint restart](#checkpoint-restart), Build step 2's
-inspection for changes, Build's review decision for the integrated head (not a second review just for filling builder)
-and, for alternate-environment tests, subshell/single-command HOME, state and routing overrides with recipient
-verification in the original environment.
-
-State the envelope and its pools and leave staging, from `0 children spawned` up to the cap, to the Lead: no preferred
-child count and no pre-decided waves. A narrower envelope than the standing grant names its constraint. Point child
-launches to the multiplexer adapter's section for Lead children (Orca: `orca/reference.md` § Lead-launched children)
-instead of pasting launch scripts; a child that needs a terminal tab is that adapter's fallback, with its reason.
-
-Pre-check § Which harness, model and effort on `lead` and every quoted child pool, because the Lead does not read
-`local/` by default; quote only eligible pools and never substitute an ineligible one. A missing `lead` row leaves no
-eligible candidate: hold and ask ([When a row does not hold](#when-a-row-does-not-hold)), do not substitute `builder`.
-Children report to the Lead by the Lead's surface route (item 8, Lead as recipient); the Lead collects numbered
-messages as step 7 does, verifies facts and records them in its report — the task record stays Laima's.
-
 ## Publish a handoff
 
-For a publication route in `launch` item 8, copy the following preparation with absolute paths and the sender's
+For a publication route in `launch` § The report block, copy the following preparation with absolute paths and the
+sender's
 brief stem. Quote a shell path's apostrophe as `'\''`.
 
 ```
@@ -191,7 +169,7 @@ copy, check `[ -n "$recipient_uuid" ] && [ "${CODEX_THREAD_ID:-}" = "$recipient_
 leave the report and receipt untouched. Resuming the same UUID preserves ownership. On explicit user transfer,
 record the new UUID, deliver it to the worker as in step 7, and reconcile prior receipts and actions before advancing.
 
-- A brief's stem follows `brief-` (for example `builder-2`). A replacement or resume gets a new brief number and
+- A brief's stem follows `brief-` (for example `worker-2`). A replacement or resume gets a new brief number and
   report block for its own stem (step 3). The old stem expects no further handoffs.
 - List final files with `ls '<task folder>'/message-<stem>-r*.md` (write a path's `'` as `'\''`). Take new numbers
   beyond the last Timeline receipt in order. Settle a gap from the full report and worker screen before taking a
@@ -208,6 +186,8 @@ record the new UUID, deliver it to the worker as in step 7, and reconcile prior 
 - Check that a worker in a sandbox or on another host can write the task folder before using this route.
 
 ## The builder's place
+
+The builder here is whichever worker or Lead makes the change.
 
 For `SKILL.md` step 2:
 
@@ -235,33 +215,6 @@ user once this session with the reading. Use the entry's own effort when it name
 model for routine/parallel work). Where the column says to hold or ask, do that; if no entry qualifies, ask the user
 or wait.
 
-## Brief-writing craft and verification details
-
-Extended rules and illustrations for `SKILL.md` § The brief:
-
-- **Requirement vs. suggestion (item 2):** keep settled requirements separate from a suggested implementation — a cache
-  mentioned in a draft is not a requirement to keep a cache. Keep each constraint scoped to the operation it governs:
-  a display rule need not change stored data, and a lookup budget is not a deadline for the whole request.
-- **Exact character-level verification (item 3):** `*checked*` means you ran or printed it while writing the brief and
-  copied from that output, because the worker builds on the brief as true. This covers mechanisms: a brief that
-  prescribes a cap, flag or file shape as settled without reading the file can send the worker after a false premise (a
-  cap the file already enforces another way); state the outcome and mark the mechanism *lead* until checked. Print exact
-  file contents with a tool that shows every character unambiguously, such as Python's `repr()` (`od -c` and rendered
-  Markdown make runs of spaces hard to count), and state what code returns from running it rather than reading it.
-- **Multi-step authority and standing grants (item 4):** when a task spans resumes or updated instructions, carry
-  each applicable grant's conditions, exceptions and report-back rules forward and check for newer decisions
-  before releasing a held step. Any outward proposal beyond a standing grant goes privately to the coordinator via
-  item 8's internal report route for a draft or decision; the worker holds that outward action and continues
-  independent work.
-- **Conversational briefs (item 2):** for a session briefed to talk the user through items in its tab, say what it
-  pauses for (their decisions and what they ask to discuss); have it give each item with nothing for them to decide
-  a line and carry on, and keep talking after a handoff mid-conversation rather than end its turn. Waiting on the
-  user to move it along spends their attention on items that need none.
-- **Rules the worker will not load (item 7):** for a harness that stops at the repo root or does not lazy-load
-  nested files (harness adapter § Instruction files it loads), explicitly name any parent-directory instruction
-  file above the repo, any local overlay (such as `CLAUDE.local.md`, especially in a worktree or detached copy
-  that omits gitignored files), and any affected subfolder's `AGENTS.md`. A rule it loads anyway needs no copy.
-
 ## Checkpoint restart
 
 Tell each worker what a checkpoint report needs: fresh tool output showing this interval's changes,
@@ -269,14 +222,14 @@ proof of which brief items closed and what remains. For Git changes give base an
 `git status --short -uall` and `git diff --stat <base> <head>` (say when empty). For tests give the exact command,
 exit status and raw runner summary with its counts. Otherwise use the role's own evidence.
 
-1. **Verify.** Read the actual output or rerun the check. For changes apply `workflows/build.md` step 2's
+1. **Verify.** Read the actual output or rerun the check. For changes apply `actions/verify.md`'s
    inspection. A failing run is evidence, not a pass. Resolve missing, stale or incomparable evidence first.
 2. **Compare** with the previous verified checkpoint when present. Use each interval's paths (previous head to
    current, both rename ends and dirty changes), not cumulative stats. If paths overlap, both sets are empty or
    the same non-code item remains open, look for a newly passing test under the same selection or a newly
    verified work item. With neither, pause and escalate with both results instead of restarting.
 3. **Start fresh** to avoid paying for the old transcript again. Recheck authority and budget, confirm the old worker
-   stopped writing and launch a fresh numbered brief (steps 1–6) that stands alone (§ The brief item 3): the work you
+   stopped writing and launch a fresh numbered brief (steps 1–6) using `guides/briefing.md`: the work you
    verified, what earlier reports only claimed or inferred (*lead*), the remaining outcome, current authority restated
    and the earlier briefs it supersedes. Record the replacement's ownership including repairs, workspace, pin and next
    action before releasing the old worker under `finish` step 4. Before releasing a Lead, transfer each unreleased child
@@ -285,11 +238,11 @@ exit status and raw runner summary with its counts. Otherwise use the role's own
 
 ## Resume a closed session
 
-1. Repeat `SKILL.md` step 1 in the recorded starting folder: check the active workflow step against Done when,
+1. Repeat `SKILL.md` step 1 in the recorded starting folder: check the active action against Done when,
    Decisions and the current grant, not the old brief. Add current flags to the recorded ones; current rules win.
 2. Recheck the route under `SKILL.md` § Which harness, model and effort, including current budget and
    independence. Verify effective settings as at startup.
-3. Refresh Authority and Evidence (items 4–6) in the next brief, including any remaining hold, repair owner
+3. Refresh authority and evidence per `guides/briefing.md` in the next brief, including any hold, repair owner
    and current pin. Include its report block if the worker is to report again.
    Start in the recorded folder by `SKILL.md` step 4, using argv from harness adapter § Resume from a session id.
 4. As soon as start returns, record the new address and brief path on a Timeline line saying `"resumed"`. Include

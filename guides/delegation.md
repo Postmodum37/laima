@@ -1,0 +1,27 @@
+# Delegation
+
+Read when choosing who carries a task or an action. Choose by responsibility, not number of commands. Check
+`launch` § Which harness, model and effort against setup for every route, children and fallbacks included. Use the
+lightest eligible fit within the user's choices; missing required coverage goes to Primary, not a guessed
+replacement.
+
+- **Solo worker:** single-track work one session carries to a verified result (a bounded fix, one investigation,
+  a serialized single-operator release). Dispatch `worker`, or `fast-worker` for mechanical work with an obvious
+  check. A later independent gate alone doesn't warrant a Lead; Primary arranges that gate.
+- **Lead:** integration of several pieces, fan-out (including whenever you are about to launch two or more
+  parallel workers yourself) or co-design across sessions. A mixed release's independent read-only checks count
+  as a piece; production actions and approvals stay with the sole authorized actor. Assign one `lead` through
+  delivery with the objective and limits, not a sequence of child launches. It reads relevant core and vault
+  guidance directly, works solo where its model and effort fit (especially coupled changes and state-sensitive
+  steps), delegates separable mechanical work to `fast-worker` and uses `worker` for judgment or depth beyond its
+  own route.
+- **Review** always runs in a separate, fresh `reviewer` session independent of everyone who made or watched the
+  work. Neither an in-harness pass nor advice substitutes. Setup's reviewer rows tune cost and latency (a fast
+  default, raised effort or a second provider for risky or multi-file changes). If the Lead lacks an eligible
+  route, it returns the pin to Primary and delivery holds for review.
+
+For a Lead's children, agree eligible purposes and pools, concurrency, dispatch check-in and fix limits under the
+grant, and quote only pools that pass eligibility; allow fewer or none. Name a constraint that narrows the grant.
+At the limit the Lead collects running work and asks Primary before more starts. Keep credentials, production
+actions and approvals with the authorized actor. One writer per folder; separate parallel changes at the assigned
+base. Integrate and verify the whole before delivery.

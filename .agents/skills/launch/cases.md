@@ -2,10 +2,10 @@
 
 Should start the skill:
 
-- "Fix the flaky login test in the web app." (Build step 1 needs a builder)
+- "Fix the flaky login test in the web app." (a change needs a worker)
 - "Find out why the nightly job got slower."
 - "Keep an eye on the session I started in the other tab."
-- "The reviewer wants changes; get the builder back on it." (resume from its session id)
+- "The reviewer wants changes; get the worker back on it." (resume from its session id)
 - "Start a FreeHand terminal investigator, freehand, gpt-6.2-sol, high, on the auth bug." (explicit terminal route)
 - "Resume freehand:20261210-120000-abc123 with the corrected brief." (resume from its session id)
 - "Have the FreeHand lead start one supervised Muse child, collect its report and release it." (child start)
@@ -14,9 +14,9 @@ Should start the skill:
 
 Near misses, with what handles each:
 
-- "What is the builder doing?" → look at the sessions; multiplexer adapter § Read a session.
+- "What is the worker doing?" → look at the sessions; multiplexer adapter § Read a session.
 - "What does the registry say about the web app?" → Answer workflow.
-- "The builder says it's done." → check the report, then the workflow's next step or `finish`.
+- "The worker says it's done." → check the report, then the next action or `finish`.
 - "Is the ChatGPT window nearly out? Check FreeHand's remaining quota." → adapter § Remaining usage; no session starts.
 
 ## Not yet run
@@ -28,7 +28,7 @@ Near misses, with what handles each:
 - Launch under the setup's cost guard: inferred versus confirmed cell, out-of-scope use and costly fallback
   with headroom. The consent choice alone does not verify dispatch.
 - Mode changes and bounded observer launch: verify effective settings, recipient and release owner.
-- Cross-family reviewer after builder fallback.
+- Cross-family reviewer after worker fallback.
 - `Today's rule` overriding a project pin.
 - Resume usage refresh.
 - Budget gate before an `xhigh`/`max` or paid-pool launch on a stale reading; ground check (host timezone, live
@@ -93,5 +93,6 @@ Near misses, with what handles each:
 - Step 1's Lead-or-solo decision recorded in Decisions, on a request for parallel workers and on a bounded fix.
 - `project: none` start in a workspace registered over the task folders, on a multiplexer other than Orca.
 - A held native `ask` relayed to the user across a coordinator turn end.
-- A worker run on a replacement brief written to item 2's settled-only-by-the-user rule; step 3 replayed on the
+- A worker run on a replacement brief written to `guides/briefing.md`'s settled-only-by-the-user rule; step 3 replayed
+  on the
   capable coordinator model rather than a probe model.

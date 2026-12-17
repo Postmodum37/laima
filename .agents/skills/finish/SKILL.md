@@ -13,14 +13,13 @@ others or a release; the task stays open until you return here.
    verdict to the delivery revision. For a Lead merge under grant, verify the grant, pre-merge evidence,
    reviewed head and actual merge commit, then check its effects in step 2 rather than repeating review or
    seeking approval again. If the head changed before shipping, hold shipping and read the diff. Credit an earlier
-   review only if no blocking logic changed and both workflow and grant allow it. Otherwise, for a clear in-scope
-   change, start the fresh independent review the workflow requires on the new head when authorized, without
+   review only if no blocking logic changed and both the action and grant allow it. Otherwise, for a clear in-scope
+   change, start the fresh independent review `actions/review.md` requires on the new head when authorized, without
    asking for a waiver. Verify required checks on that head either way. Respect review round limits and
    recheck authority for each step: a grant pinned to the old head does not transfer. Done when each condition
-   has recorded evidence; otherwise take the next workflow step, asking only for unresolved choices or missing
+   has recorded evidence; otherwise take the next action, asking only for unresolved choices or missing
    authority. A dropped task skips to step 3 with the reason.
-2. **Deliver** per workflow, `AGENTS.md` § Authority and the project note (workflows add only what is specific to
-   them):
+2. **Deliver** per `actions/ship.md`, `AGENTS.md` § Authority and the project note:
    - Answers or findings go to the user (steps 4 and 6 check sent coverage before release or closure).
    - Drafted messages for others are delivered once saved in the record and the user is told where; sending is theirs.
      For text still in a live input, use step 4's hold.
@@ -81,8 +80,8 @@ others or a release; the task stays open until you return here.
      already cover. Once verified in sent final text, an eligible one-shot worker whose role lifetime has ended
      releases even while a recorded decision or follow-up keeps the task open. Before linking a report, save it where
      task cleanup and record rotation won't break the link.
-   - Check the active step and role lifetime first. Keep the planner through plan approval and the builder
-     through review and repairs, including a Lead filling either role. Record the hold. Before releasing a
+   - Check the active step and role lifetime first. Keep a plan's author through plan approval and a change's author
+     through review and repairs, including a Lead in either position. Record the hold. Before releasing a
      repair owner, save its session id, workspace, pin and next action for `launch` § Resume a closed session
      or a replacement brief if the work returns.
    - When delivery is still incomplete (pending approval, auto-merge queue or outside gate), follow
@@ -98,8 +97,8 @@ others or a release; the task stays open until you return here.
      observation's time and location at each handoff/recheck, and once the window ends, its final observation or
      uncovered interval before calling the window covered or releasing the worker.
      Close each eligible idle/ended owned session when handoff is complete, nothing is unreported, neither it nor a
-     descendant is held, and workflow permits release (multiplexer adapter § Close a session), then verify the listing.
-     A reviewer kept open per `workflows/review.md` stays open until its settled outcome is reported, verified and
+     descendant is held, and the action permits release (multiplexer adapter § Close a session), then verify the listing.
+     A reviewer kept open per `actions/review.md` stays open until its settled outcome is reported, verified and
      recorded. On every handoff and hold-release event (`answered`, `handed-off`, `finished`, `dropped`, `wrap-up`),
      record each affected owned worker on that line in today's log (`local/Laima/log/AGENTS.md` § Worker dispositions,
      including the already absent case).
@@ -121,7 +120,7 @@ others or a release; the task stays open until you return here.
        `gh pr view <pr> --json state,headRefOid` shows `MERGED` and `git rev-parse HEAD` — needed for squash/rebase
        merges).
    - Project-kept place (main checkout, kept worktree): in the state project rules require, nothing removed there.
-   - Non-git: every builder-listed file is in the project folder and none exists only in the task folder.
+   - Non-git: every file the worker listed is in the project folder and none exists only in the task folder.
    - Search other open tasks' briefs in the task folders from `local/Laima/setup.md` for paths into this workspace or
      task folder; if any match, follow
      [`.agents/skills/finish/reference.md`](reference.md#cross-task-workspace-references) before removing either.

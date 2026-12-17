@@ -125,13 +125,24 @@ as a reason to re-check the adapter (`docs/authoring.md` § Adapter document).
 
 1. **Scope changes:** read `core_rev` from `local/Laima/setup.md`. If valid
    (`git rev-parse --verify --quiet "<core_rev>^{commit}"`), run
-   `git log --oneline <core_rev>..HEAD -- templates/ roles/ workflows/ adapters/ .agents/skills/`; else baseline diff
-   in step 2. Done when scope is noted.
+   `git log --oneline <core_rev>..HEAD -- templates/ roles/ guides/ actions/ adapters/ .agents/skills/`; else
+   baseline diff in step 2. Done when scope is noted.
 2. **Diff vault and tools:** compare `local/Laima/{setup,user,index,persona}.md` headings and `setup.md` § Roles rows
    against `templates/` and `roles/*.md` (not `AGENTS.md`). Run step 1 against each adapter's `Version checked:`,
    flagging newer versions and new core adapters. Done when gaps are listed.
 3. **Ask and apply:** ask only for missing or newly needed choices (e.g. a new role row or adapter); never overwrite
-   user-edited lines. Apply confirmed additions (or defer per § When the user cannot answer now). Done when handled.
+   user-edited lines. Apply confirmed additions (or defer per § When the user cannot answer now). A vault from
+   before actions carries over without losing a choice:
+   - § Roles: rename the `builder` row to `worker` and turn each `planner`, `investigator` and `researcher` row into
+     a step row with its cells unchanged (`worker (plan)`, `worker (investigate)`, `worker (research)`), dropping
+     one only where it equals the `worker` row. Keep `Laima`, `lead`, `reviewer`, `advisor` and the bullets as they
+     are; a cell naming a retired role (e.g. "the provider the builder did not use") now means the change's worker.
+     Add an empty `fast-worker` row and ask for it; an empty or missing row (`lead` included) stays a hold, not a
+     borrowed route.
+   - Rename § Own workflows to § Own actions, keeping each line; the user's workflow files stay where they are.
+   - Open records keep `workflow:`; new records use `actions:`.
+
+   Done when handled and `check-vault --strict` shows no `legacy-role-row`.
 4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict`
    (add `--tasks-dir <path>` if `setup.md` names an existing task dir); resolve or surface warnings. Run step 13
    (whenever changes or `core_rev != HEAD` apply), then run `docs/testing/laima-eval --json` if present (post-commit

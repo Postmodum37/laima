@@ -5,13 +5,13 @@ characters that names the subject in two or three words, different from every ex
 task's session names (`launch` step 4), so it is never only a ticket number; the ticket goes in `source`. Create it
 when the task opens. First run `find local/work -name '<id>.md'` including all archive months. Require success
 and no match; on collision choose a distinct slug. Use exclusive creation so neither record can be truncated.
-The Answer workflow gets a record only for a decision or follow-up.
+Quick lookups stay outside the task records; one that leaves a decision or follow-up opens a record for it.
 
 ```markdown
 ---
 id: 2026-01-31-fix-login
 project: <name from the registry, or none for a task of no project>
-workflow: build
+actions: [build, review, verify, ship]  # actions/ files in use; older records carry workflow: instead
 opened: 2026-01-31 14:05
 not_before:         # act, or look again at what it waits on, from then: 2026-02-07 or 2026-02-07 09:30
 due:                # a deadline someone set; most tasks have none
@@ -28,11 +28,11 @@ source: <where the ask came from: the user, an issue link, a follow-up of [[othe
 ## Asked
 The request, in the user's words where short.
 ## Done when
-What must be true and how it will be shown: the workflow's "Done when", made specific to this task; for a
+What must be true and how it will be shown: the actions' "Done when", made specific to this task; for a
 change, the project's definition of done. The user's own words win.
 ## Timeline
 - 14:05 opened
-- 14:12 builder launched (claude:<id>, address t7)
+- 14:12 worker launched (claude:<id>, address t7)
 ## Questions and answers
 - 15:02 Q: <what you asked>  A (15:40): "<the user's words>"
 ## Decisions

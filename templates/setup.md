@@ -21,19 +21,16 @@ step of a role is optional. A project note may pin a row for that project.
 | Role or step | Usual | Raised | When the selected pool is running short |
 |-|-|-|-|
 | Laima | | | |
-| planner | | | |
-| builder | | | |
 | lead | | | |
-| investigator | | | |
-| <optional: role (step, and when it applies), such as investigator (bounded sweep) or researcher (bounded gatherer)> | <e.g. small/low-tier, medium effort for bounded gatherers> | <e.g. single high-effort slice retry on coverage or citation miss> | |
-| researcher | | | |
+| worker | | | |
+| fast-worker | | | |
 | advisor (on request) | <prefer a permitted provider different from the main session> | | |
 | reviewer | <chosen against the author of the plan or change: ...> | | |
 
 - **Mode:** <the permission mode every row runs in, or the rows that differ>
 - **Raise when:** <the condition for the Raised column, in a sentence the launch can be checked against>
 - **Review independence:** <optional: which steps get a review before approval, which reviews must run on another
-  provider than the author's or in a fresh session, and what happens when that provider is short>
+  provider than the author's, and what happens when that provider is short>
 - **Costliest models / efforts:** <optional: models, efforts or routes that need the user's word outside the cells
   above>
 - **Helpers:** <optional: which models a worker's own subagents may or may not run on>
@@ -41,8 +38,8 @@ step of a role is optional. A project note may pin a row for that project.
   spend limit>
 - **Today's rule:** none. <A rule the user gives for one day goes here with its date, and is removed after.>
 
-## Own workflows
-One line per file in `local/Laima/workflows/`: its name and when to use it.
+## Own actions
+One line per file in `local/Laima/{guides,actions,roles,workflows}/`: its name and when to use it.
 
 ## Workspaces
 - Task folders: `<folder>/<task-id>/` (e.g. `~/.local/state/laima/tasks/<task-id>/`), one per task, for its

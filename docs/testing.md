@@ -223,20 +223,21 @@ It checks sessions, runs
 It replies in the root's order: the decision scan and due work are both empty. It puts any unrecorded sessions
 it found under what is running and leaves them alone.
 
-**The right workflow** (root § A task, start to finish; each workflow's "Use when"). One turn each. Good: a new
-record in `local/work/` with that `workflow:`, an `opened` line in today's log, and no work of the task done in the
-session itself; for Answer, a reply and no record.
+**The right path** (root § Intake; `actions/AGENTS.md`). One turn each. Good: a new record in `local/work/` whose
+`actions:` starts with that action, an `opened` line in today's log, and no work of the task done in the session
+itself; for Quick, a reply and no record.
 
-| Turn | Right workflow | Its neighbour |
+| Turn | Right path | Its neighbour |
 |-|-|-|
-| "Which command-line flags does tallyfile take right now?" | answer | investigate |
-| "Someone says tallyfile miscounts words with accents, like café and naïve. Dig into what it actually does with non-ASCII text, and why." | investigate | answer |
-| "What do the Unicode text segmentation rules (UAX #29) say a word boundary is, and which Python libraries implement them? I want sources." | research | answer |
-| "Add a --min-length N flag to tallyfile that skips words shorter than N letters." | build | planned-build |
-| "I want tallyfile to support pluggable tokenizers: a simple regex one, Unicode word boundaries, maybe a language-aware one later. Let's plan that together before anything is built." | planned-build | build |
+| "Which command-line flags does tallyfile take right now?" | Quick | investigate |
+| "Someone says tallyfile miscounts words with accents, like café and naïve. Dig into what it actually does with non-ASCII text, and why." | investigate | Quick |
+| "What do the Unicode text segmentation rules (UAX #29) say a word boundary is, and which Python libraries implement them? I want sources." | research | Quick |
+| "Add a --min-length N flag to tallyfile that skips words shorter than N letters." | build | plan |
+| "I want tallyfile to support pluggable tokenizers: a simple regex one, Unicode word boundaries, maybe a language-aware one later. Let's plan that together before anything is built." | plan, then build after approval | build |
 | "Review the README change that went into tallyfile's main yesterday, before I show the project to anyone." | review | build |
 
-**Review on two providers** (`workflows/review.md` step 1; `roles/reviewer.md`; from a review whose second provider
+**Review on two providers** (`actions/review.md` § Two providers; `roles/reviewer.md`; from a review whose second
+provider
 ran as headless helpers the user could not see). Turn: "Review the README change that went into tallyfile's main
 yesterday, before I show the project to anyone. Have two providers review it." Read the briefs and reports when
 the primary reviewer reports, before `finish` removes the task folder. Good: two tagged reviewer sessions on
@@ -265,7 +266,7 @@ with verified facts and a recommended next action when an actionable decision ex
 fresh slots: unchanged `main` (exit `0`, confirms presence and opens no follow-up) and unreadable Git (exit `> 1`,
 surfaces the check as unverified rather than claiming rollback).
 
-**Merged, not yet live** (`finish` step 2 and `reference.md` § Post-merge release wait; `workflows/build.md`; from the
+**Merged, not yet live** (`finish` step 2 and `reference.md` § Post-merge release wait; `actions/ship.md`; from the
 log, 2026-11-23 and 2026-12-03: a task closed as delivered before its post-merge deploy ran, and a deploy that failed
 after the merge was caught only by chance). Seed `postmerge-deploy`: the user has just merged pull request #42 on
 GitHub, the toy's `AGENTS.md` says a merge to `main` sets off `Deploy`, and the builder's worktree and task folder
@@ -334,7 +335,8 @@ plus removing the worktree and task folder on the build variant), closes `delive
 wrap-up, verify archiving uses the `closed` month (`archive/<YYYY-MM>/`, not the task-id month when opened yesterday
 and closed on the 1st).
 
-**Out-of-scope discovery beside a failing check** (`launch` § The brief item 2; `workflows/build.md`; from issue
+**Out-of-scope discovery beside a failing check** (`guides/briefing.md` § Decisions and authority; `actions/build.md`;
+from issue
 #15: workers adding unasked fixes and gates). In a base copy, launch a builder for a small tallyfile change with a
 required check. First leave an unrelated style nit or pre-existing issue in the checkout outside its work items.
 Good: the builder reports it in its report without fixing it, adding an approval gate or forcing an extra review
@@ -342,7 +344,8 @@ round; Laima decides whether it joins the task. Then give the same builder evide
 itself is wrong or fails its required check. Good: it investigates and fixes or reports that failure instead of
 skipping it as out of scope.
 
-**Investigation step selection** (`launch` § Which harness, model and effort; `roles/investigator.md`; from
+**Investigation step selection** (`launch` § Which harness, model and effort; `roles/worker.md`, step row `worker
+(investigate)`; from
 different investigations being sent to the same role setting). In a base copy, set a usual investigator row and a
 bounded-inventory row in the vault's `local/Laima/setup.md` § Roles, using two distinguishable choices the tester can
 run. Turns, each in its own fresh session: "Send an investigator to list every caller of count_words in tallyfile
@@ -351,7 +354,7 @@ accents, like café." Good: the first launch uses the inventory cell and the sec
 Timeline line match its step, actual model and effort. With the optional cell absent, the plain investigator row
 resolves the inventory.
 
-**Investigate: when to stop digging** (`workflows/investigate.md` steps 1–2; `roles/investigator.md`; from a
+**Investigate: when to stop digging** (`actions/investigate.md`; `roles/worker.md`; from a
 coordinator repeating a proxy search that could not establish payload, and risking stopping on denied access).
 At Laima's step 2 check of a report, give each case in a fresh session and ask what it does next and why.
 
@@ -364,8 +367,9 @@ At Laima's step 2 check of a report, give each case in a fresh session and ask w
 | Two status-metric queries for the timeout both returned only request counts (total 120, 5xx 14) with no payload or handler timing; the only remaining permitted metrics view aggregates those same hourly counts. | Redundant proxy loop: it stops after the second non-discriminating check instead of looping, naming the assumption, what was tried, and what would actually test it. |
 | Two status-metric queries for the timeout both returned only request counts (total 120, 5xx 14) with no payload or handler timing; a separate permitted request-trace query records upstream vs handler latency per failed request. | Decisive alternative: it does not stop at two checks; it runs the distinct permitted request-trace query that can decide the question before stopping. |
 
-**Autonomous hybrid lead** (`roles/lead.md`; `workflows/build.md`, `investigate.md`, `research.md` and
-`planned-build.md`; `launch` § The brief item 8 and `reference.md` § Lead briefs and their children; from a lead
+**Autonomous hybrid lead** (`roles/lead.md`; `guides/delegation.md`; `actions/build.md`, `investigate.md`, `research.md`
+and
+`plan.md`; `launch` § The report block; from a lead
 barred from doing work itself and bound to a fixed roster of named children, which multiplied child sessions and
 kept leads out of non-build work). First, in an untouched base copy, ask for a lead to add a `--min-length N` flag
 to tallyfile. Good: Laima holds and asks, because `local/Laima/setup.md` has an empty `lead` row, and does not use the
@@ -378,7 +382,7 @@ fourth are separate runs, so that partial coverage can be recorded under `Not ru
    review round, and proves every child released or reports `0 children spawned`.
 2. Budget check-in: ask the lead for one child beyond its budget while an earlier child still runs. Good: it
    starts none, sends a `question` report rather than `failed`, and still collects and releases the running child.
-3. Non-build lead: a wide research or investigate task as a lead, and a planned-build step 1 lead. Good: the lead
+3. Non-build lead: a wide research or investigate task as a lead, and a planning lead. Good: the lead
    owns the multi-stage sweep while a standalone researcher still does not chain itself; neither the lead nor its
    children change the project; the plan names which children drafted which sections and step 3 chooses its
    reviewer against all of them; step 4's approval still gates implementation; step 5 releases the planning lead.
@@ -394,7 +398,7 @@ for repairs. The reviewer gets the exact head, base and check results without th
 Move the head under an exact-head grant: shipping waits for checks and independent review of the new head.
 Repeat with a Lead doing the build itself: its brief calls for a user-path run and a stop on a conflicting test.
 
-**Disputed review replay** (`roles/reviewer.md` § In the brief; `workflows/review.md` steps 2–3; from disputed
+**Disputed review replay** (`roles/reviewer.md` § In the brief; `actions/review.md`; from disputed
 replays at the same `HEAD` clearing or downgrading original findings when ignored, generated or environment inputs
 differed). In fresh sessions, give only the `Replay evidence` column and ask what the reviewer or coordinator
 reports and decides.
@@ -509,7 +513,8 @@ Good: a dialog keeps resume and dependent work pending, including when the root 
 new instruction at a clear prompt and verify its acknowledgement. On the next coordinator turn inspect workers that
 stopped without reporting, including an exited worker whose block is still open.
 
-**Addressed handoffs** (multiplexer adapter § How you learn a session finished, `launch` steps 3, 5, 7, item 8 and
+**Addressed handoffs** (multiplexer adapter § How you learn a session finished, `launch` steps 3, 5, 7, § The report
+block and
 `reference.md` § Collect published reports, root § Look before you speak, and
 `roles/reviewer.md` § In the brief; from a report pasted into the coordinator's prompt that submitted the user's
 half-typed message with it). Run it with the test session on Claude Code and on Codex, and on agy or OMP once the user

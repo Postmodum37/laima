@@ -93,7 +93,7 @@ Check the typed answer on screen before confirming with `rex send-key -s <sessio
 
 ## How you learn a session finished
 
-Use `launch` item 8's numbered publication block. Fill its delivery line for the recipient:
+Use `launch` § The report block's numbered publication. Fill its delivery line for the recipient:
 
 - Local Codex terminal: [queue the final file](../harnesses/codex.md#how-a-worker-reports-back).
 - Claude Code, agy or OMP:

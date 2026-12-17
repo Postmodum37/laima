@@ -25,7 +25,7 @@ user approval.
 3. **Compare conversations against actual outcomes:** for each authorized conversation, read the conversation evidence
    and verify the actual user-visible outcome (commits, pull requests, deployed state, delivered replies or verified
    task record outcomes; observed facts beat claims in prose). Identify concrete moments where a different brief,
-   workflow step, rule or habit would have improved the user-visible outcome, or where effort was wasted.
+   action, guide, rule or habit would have improved the user-visible outcome, or where effort was wasted.
 4. **Propose changes; edit nothing unasked:** present concise, evidence-backed proposals citing each authorized
    conversation and its observed outcome, and name the smallest home for each change (`local/Laima/user.md`, a project
    note, an open follow-up task, or a core change routed through `authoring` once approved). Make no file edits without

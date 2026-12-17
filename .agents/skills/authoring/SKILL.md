@@ -1,6 +1,6 @@
 ---
 name: authoring
-description: Use when creating or editing a skill, AGENTS.md, role, workflow, persona, template or adapter in this repository, or when asked to add or change a rule for how you work.
+description: Use when creating or editing a skill, AGENTS.md, guide, action, role, persona, template or adapter in this repository, or when asked to add or change a rule for how you work.
 ---
 
 # Authoring

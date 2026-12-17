@@ -14,7 +14,7 @@ Near misses, with what handles each:
 
 - "I installed a new harness yesterday and want to track the billing repo too." → `set-up`.
 - "Go over what this week's closed tasks taught and update my project notes." → `consolidate`.
-- "Add a rule to the builder role so it always checks the base branch before launching." → `authoring`.
+- "Add a rule to the worker role so it always checks the base branch before launching." → `authoring`.
 - "That's it for today, make sure nothing is left dangling." → `wrap-up`.
 - "Run a retrospective on these two specific conversations and compare them to what actually shipped." →
   `wrap-up` (opt-in retrospective).

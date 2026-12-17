@@ -13,7 +13,7 @@ when you close the tab.
 you -> Laima (coordinator)
          |  briefs workers, checks reports
          v
-  builder / reviewer / investigator / researcher
+  lead / worker / fast-worker / reviewer
          |
          v
   your projects  -- lessons -->  local/ (your private vault)
@@ -28,7 +28,7 @@ Illustrative — what using her feels like:
 > The export fix went in at 11:47, approved on the first pass — after yesterday's three rounds with
 > the reviewer I'll take that. The release is still to do; I'll follow it unless you'd rather.
 
-- **Plain files.** Roles, workflows, skills and adapters in Markdown — read and change all of it.
+- **Plain files.** Guides, actions, roles, skills and adapters in Markdown — read and change all of it.
 - **Bring your own harness.** Claude Code, Codex, Antigravity or OMP coordinates; workers may use any
   supported harness and provider, local models included. She brings no harness or tools of her own.
 - **Visible sessions.** Workers are ordinary multiplexer sessions in each project — watch, answer
@@ -156,36 +156,42 @@ prompt handling have narrower coverage.
 
 ## How she works
 
-A task is one thing you asked for. She picks its workflow, launches a worker for each step that needs
-one, checks each report against the facts, and closes the task only when they show it done: a commit,
+A task is one thing you asked for. She answers a quick lookup herself; otherwise she picks the actions it
+needs, hands the work to one worker or to a Lead who owns it end to end, checks each report against the facts, and
+closes the task only when they show it done: a commit,
 a pull request, a test result, the file as it stands. Everything is written down when it happens — a
 record per task beyond a quick answer, one log file per day in `local/`.
 
-### Workflows
+### Actions
 
-| Workflow | Use when |
+A task combines the steps it needs; each is a short file with its trigger and what done means. Judgment
+that several steps share (briefing, delegation, verification, handoffs) lives in `guides/`.
+
+| Action | Use when |
 |---|---|
-| [Answer](workflows/answer.md) | You can be answered from what she knows or can read in a few minutes. |
-| [Investigate](workflows/investigate.md) | You want to know what is happening in your code, systems or logs, and why. |
-| [Research](workflows/research.md) | You want to know what is known outside your projects: documentation, the web, other projects. |
-| [Build](workflows/build.md) | You want a change made, and the way to make it is clear enough to brief. |
-| [Planned build](workflows/planned-build.md) | A change needs its design agreed before it is made. |
-| [Review](workflows/review.md) | You want existing work judged: a pull request, your own change, a plan or a design. |
+| [Triage](actions/triage.md) | Delay causes harm: establish impact and relief before deep diagnosis. |
+| [Explore](actions/explore.md) | The next decision depends on what exists. |
+| [Investigate](actions/investigate.md) | You want to know what is happening in your code, systems or logs, and why. |
+| [Research](actions/research.md) | You want to know what is known outside your projects: documentation, the web, other projects. |
+| [Plan](actions/plan.md) | A change needs its design agreed before it is made. |
+| [Build](actions/build.md) | You want a change made. |
+| [Review](actions/review.md) | Work is judged in a separate session: a pull request, a change, a plan or a design. |
+| [Verify](actions/verify.md) | A result needs its evidence checked. |
+| [Ship](actions/ship.md) | A verified change is delivered within its grant. |
 
 ### Roles
 
 | Role | Purpose |
 |---|---|
-| [Planner](roles/planner.md) | A plan you can approve and a builder can carry out without its context. |
-| [Builder](roles/builder.md) | Delivers the change cleanly and proves it works. |
-| [Lead](roles/lead.md) | Owns a harder or multi-step task end to end: works itself or delegates to child sessions within its brief's bounds, verifies them and releases them. |
-| [Investigator](roles/investigator.md) | Inward, read-only: your code, systems and logs, and why. |
-| [Researcher](roles/researcher.md) | Outward, read-only: documentation, the web, other projects. |
+| [Lead](roles/lead.md) | Owns a multi-step task end to end: works itself or delegates to child sessions within its brief's bounds, verifies them and releases them. |
+| [Worker](roles/worker.md) | Owns one bounded result: an investigation, research note, plan or change. |
+| [Fast worker](roles/fast-worker.md) | Finishes a mechanical slice with an objective check. |
 | [Reviewer](roles/reviewer.md) | Judges work it did not make; finds what is wrong or risky, does not fix. |
 | [Advisor](roles/advisor.md) | On request, follows a named session while its next decision can still change. |
 
 Workers load your project's instructions and your global ones, and nothing of Laima's; the brief carries
-the rest. Without asking she launches sessions, creates workspaces and, where a project works that way,
+the rest. A Lead also reads Laima's guides, actions and your vault guidance directly. Without asking she launches
+sessions, creates workspaces and, where a project works that way,
 commits, pushes a branch and opens a pull request. Only on your word does she merge or deploy; your
 rules or a project note can widen or narrow that (`AGENTS.md` § Authority).
 
@@ -208,12 +214,12 @@ If you ask for two providers, a primary reviewer and a second reviewer on the ot
 same pin, and only the primary can post on a pull request. Right before any prompt to post, the posting is
 settled against the pull request's current head and your latest review — settled means no prompt,
 open means you are asked — and nothing is posted without your yes. Any code change or merge follows its
-own project rules. See the [review workflow](workflows/review.md).
+own project rules. See the [review action](actions/review.md).
 
 ## What is where
 
 - `AGENTS.md`: how Laima works, written for her — the entry point to understand or change her.
-- `persona.md`, `roles/`, `workflows/`, `adapters/`, `docs/`, `templates/`: the tracked core.
+- `persona.md`, `guides/`, `actions/`, `roles/`, `adapters/`, `docs/`, `templates/`: the tracked core.
 - `.agents/skills/`: the seven tracked skills — `authoring` (create or edit a core file), `consolidate`
   (file what closed tasks taught and fold old logs), `finish` (close a task when its last step reports), `hygiene`
   (audit context bloat, startup pruning and tool drift), `launch` (start a step's session), `set-up` (first run and
@@ -238,10 +244,9 @@ own project rules. See the [review workflow](workflows/review.md).
   for each role: your setup file (see the [model routing reference](docs/model-routing.md) when choosing
   models and efforts across available providers). Rules for one project: a note in your projects folder.
   All live under `local/Laima/`; the persona, user and setup files are seeded by `set-up` from `templates/`.
-- A workflow, role or skill of your own lives in the vault too (`local/Laima/workflows/`,
-  `local/Laima/roles/`, `local/Laima/skills/`), so it survives core updates; where each goes is in
-  [Core or local](docs/authoring.md#core-or-local). A fresh clone ships the six workflows above; set up
-  any such recipe locally.
+- A guide, action, role or skill of your own lives in the vault too (`local/Laima/{guides,actions,roles}/`,
+  `local/Laima/skills/`), so it survives core updates; one named like a core file layers over it. Where each
+  goes is in [Core or local](docs/authoring.md#core-or-local).
 - Notes of your own beside hers: keep the folder in `local/` as a plain folder, list it in your user
   file with who writes there and how, and she reads it and writes there only as that line says.
 - The core changes through her `authoring` skill, for a miss that happened or because you ask.

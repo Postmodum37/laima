@@ -52,8 +52,8 @@ Choose the permission mode the task authorizes. Use the harness's help and adapt
 Use `hc keys` for a slash command because `hc send` submits tagged text. For `/plan`, send
 `hc keys <t> / p l a n`, read the input, then send `hc keys <t> enter`.
 
-Start a Codex planner without the brief. Once the footer says `Ready`, enter Plan Mode with `/plan` or
-`shift+tab`, verify the footer, then send the brief. Read the screen after each planner turn for *Implement this
+Start a Codex planning worker without the brief. Once the footer says `Ready`, enter Plan Mode with `/plan` or
+`shift+tab`, verify the footer, then send the brief. Read the screen after each planning turn for *Implement this
 plan?*, which appears at `done`. Claude Code's approval dialog shows `blocked`. In either picker, move by the
 visible option labels and verify the selected one before Enter. See [evals L6 and L10](evals/cases.md) for the
 picker and Codex hook-trust procedures.
@@ -79,7 +79,7 @@ then read its reply with `hc read <t> --lines 40` if the visible screen is blank
 For current work or after answering a dialog, run `scripts/turn-wait <t>` without text.
 
 On `blocked`, read the dialog and tell the user. For agents you started, you can answer trust for a folder you
-created and approve a planner's plan within the user's request. Ask the user about other dialogs.
+created and approve a planning worker's plan within the user's request. Ask the user about other dialogs.
 
 ## Presets
 

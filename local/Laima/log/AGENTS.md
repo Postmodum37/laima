@@ -35,7 +35,7 @@ Write each line with `.agents/skills/wrap-up/scripts/log-event`, which stamps th
 changes a held worker's disposition (`answered`, `finished`, `dropped`, `wrap-up`), end the line with each
 affected owned worker's disposition: `released <address>` or `held <address> until <specific event>`.
 For an owned worker verified already absent, use prose instead: name role, id and address in the detail
-(e.g. `builder codex:7 at t4 already absent; verified diff`), cite the listing and result in `--evidence` and
+(e.g. `worker codex:7 at t4 already absent; verified diff`), cite the listing and result in `--evidence` and
 record both in the Timeline. Omit the parenthesized session and session/disposition flags for that worker:
 `--session` on a handoff requires a disposition that would misstate what happened.
 For a `handed-off` line naming a session you do not own (such as an adopted session), pass `--no-disposition` to
@@ -44,7 +44,7 @@ For a `handed-off` line naming a session you do not own (such as an adopted sess
 Examples:
 
 ```
-- 16:20 [[2026-01-31-fix-login]] handed-off — build verified (builder claude:3f2a) → 9c1e2d4; held t42 until review
+- 16:20 [[2026-01-31-fix-login]] handed-off — build verified (worker claude:3f2a) → 9c1e2d4; held t42 until review
 - 16:45 [[2026-01-31-fix-login]] answered — user approved merge → PR #12; released t42
 ```
 

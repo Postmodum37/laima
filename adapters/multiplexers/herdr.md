@@ -93,7 +93,7 @@ step 4) is unique among live sessions, 1–32 chars from `a-z 0-9 - _`, with no 
    ([gotcha](herdr/gotchas.md#a-space-closes-with-its-last-tab-and-one-without-a-name-renames-itself)). If launch
    failed, close that shell only if its screen shows a bare prompt with nothing typed; else leave it and tell the user
    (untagged shells look like the user's — keep its address in the record if it will not close).
-5. Place a new peer beside the current phase's primary (e.g. the planner during plan review) only when the
+5. Place a new peer beside the current phase's primary (e.g. the plan's author during plan review) only when the
    workflow and launch records identify exactly one. Verify both live sessions by address, harness and matching
    task label with `hc get <address> --json`. In one fresh `herdr-app ls`, require one tab per address in the
    chosen space and confirm the new tab ID from step 3. Skip if already adjacent, either tab is shared or
@@ -176,7 +176,7 @@ answer the dialog, so use them only within your authority.
 
 ## How you learn a session finished
 
-Choose `launch` item 8's preparation and delivery for the receiving harness:
+Choose `launch` § The report block's preparation and delivery for the receiving harness:
 
 - Local Codex: publish, then [queue the numbered message](../harnesses/codex.md#how-a-worker-reports-back); keep Herdr's
   per-terminal launch mode.

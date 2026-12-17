@@ -26,19 +26,19 @@ listed authorized conversations.
    and recover blocked, idle, failed or exited workers' missing reports (`launch` step 7). Check due releases and worker
    holds (`finish`, including step 4's idle, draft and window checks), decisions and accepted follow-ups.
    Verify and record arrivals even on a park; advance only what the date or trigger allows.
-   - An open record with a `parked:` line in Follow-ups: resume its workflow once evidence shows the named
+   - An open record with a `parked:` line in Follow-ups: resume its actions once evidence shows the named
      trigger fired, and clear the line when it resumes. Until then, leave it open and skip stalled classification.
    - A task whose work is done but which is not closed: run `finish`.
    - Keep asked, unanswered decisions for step 10's **Waiting on you**. Report pending delivery separately.
    - Check the delivery stage and next actor even before a PR exists. Name the next action and use
      `finish` step 2 to ask any outstanding question the user can decide now but hasn't yet been asked.
    - A wait on others: follow the schedule in root § At the start of a session. Merged: run `finish`.
-     Changes requested or checks failed: take the workflow's next step.
+     Changes requested or checks failed: take the next action.
    - A task listed as overdue, due today or arrived: take its next allowed step. Recheck a wait from `not_before`
      and set the next look if needed. For waiting or later work, settle arrived obligations first, then leave
      the rest until its date or trigger. Keep tomorrow's due work for the report in step 10.
    - A task with a session that is working: leave it; note it as running on.
-   - Any other task with no session and no open question: it stalled. Take its workflow's next step, or ask
+   - Any other task with no session and no open question: it stalled. Take its next action, or ask
      the user.
    - A closed or archived task with a session of yours still listed: apply `finish` step 4 to release it.
    - A session tagged as yours that no record names is unknown: tell the user it is there, and leave it.

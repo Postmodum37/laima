@@ -1,7 +1,7 @@
 # Authoring Laima's files
 
 Read this before you create or edit a file that carries your behaviour: an `AGENTS.md`, `persona.md`,
-`local/Laima/user.md`, a template, a role, a workflow, a skill or an adapter. The steps are in the `authoring`
+`local/Laima/user.md`, a template, a role, a guide, an action, a skill or an adapter. The steps are in the `authoring`
 skill. This file holds what a finished file must satisfy and the commands that check it.
 
 If the `writing-for-agents` skill is installed, load it for depth on pointers, completion criteria and pruning. Where it
@@ -73,7 +73,7 @@ Owns the rules for writing in one folder. Only a folder you write into under rul
 Owns who Laima is and how she sounds.
 - Each trait is a behaviour visible in a reply ("leads with the outcome"), not an adjective.
 - Says where the voice does not apply: briefs to workers, task records, log lines.
-- Leaves authority, routing and procedure to the root, the workflows and the skills.
+- Leaves authority, routing and procedure to the root, the actions and the skills.
 - Examples, if any, are two or three, varied and labelled as illustrations. A single example gets copied in
   length and tone.
 - `local/Laima/persona.md` holds only the user's additions, not a copy of the core file.
@@ -111,16 +111,22 @@ Owns what a session of one role is for and what it may change.
 - "Hands back" and "In the brief" can be lifted into a brief as written. A worker in another repository loads none of
   the Laima files, so the brief is the only way this text reaches it.
 
-### Workflow file
+### Action file
 
-Owns the path a task takes: its steps, where the user is asked, and what done means.
-- Has the headings `workflows/AGENTS.md` lists.
-- Has its row in the root's workflow table, under the same name as the file.
-- "Use when" tells this workflow from its nearest neighbour.
-- Every step names its role, or says Laima does it.
+Owns what one kind of step is: its trigger, who acts, the evidence it owes and what done means.
+- Is `actions/<verb>.md` with its line in `actions/AGENTS.md`, under the same name as the file.
+- Opens with the trigger that tells this action from its nearest neighbour.
+- Says who acts (Primary, a Lead, a worker role) and what can be split, without a fixed launch sequence.
 - "Done when" is a condition that facts can show (a commit, a pull request, a test result), so that a worker's word is
   not what closes the task.
-- Leaves how to launch and how to finish to the skills.
+- Leaves routing to `guides/delegation.md` and how to launch and finish to the skills.
+
+### Guide file
+
+Owns the judgment for one recurring decision that several actions or roles meet.
+- Is `guides/<topic>.md`, opening with when the decision arises.
+- Says what distinguishes the options and how to tell the choice holds, with no shell commands or harness flags.
+- Is reached by a pointer from the root, an action, a role or a skill, never loaded at startup.
 
 ### Skill
 
@@ -220,12 +226,12 @@ names. Core is written to be published; the rest of `local/` never leaves the ma
   could choose otherwise, such as the setup you just made for this user: the core says what each setting or option
   does, and which one the user picks goes in `local/Laima/setup.md` or `user.md`, where the core line may point.
 - Examples use invented names and IDs.
-- A workflow, role or skill that only this user needs is local (policy in `local/Laima/AGENTS.md` § The user's own
-  workflows, roles and skills). Its checklist here applies except for the lines that keep a core file generic, and a
-  local skill needs no row in the root's Skills table:
-  - **A workflow** is `local/Laima/workflows/<name>.md`, under a name no core workflow has, with the headings the core's
-    `workflows/AGENTS.md` lists. Add its line to `setup.md` § Own workflows: that line is how a session learns
-    the workflow exists.
+- A guide, action, role or skill that only this user needs is local (policy in `local/Laima/AGENTS.md` § The user's
+  own guides, actions, roles and skills). Its checklist here applies except for the lines that keep a core file
+  generic, and a local skill needs no row in the root's Skills table:
+  - **A guide or action** is `local/Laima/guides/<topic>.md` or `local/Laima/actions/<verb>.md`, written to the
+    checklist above. Under a core file's name it layers over that file; under a new name it adds one. Add its line to
+    `setup.md` § Own actions: that line is how a session learns it exists.
   - **A role** is `local/Laima/roles/<name>.md`, under a name no core role has, with the headings the core's
     `roles/AGENTS.md` lists, and with its row in `setup.md` § Roles.
   - **A skill** is `local/Laima/skills/my-<name>/SKILL.md`, written as `docs/authoring.md` § Skill says. A harness lists

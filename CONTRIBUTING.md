@@ -16,7 +16,7 @@ what the session did instead, and the harness, model and multiplexer it ran on. 
 met is turned down, because every line is read in every session that loads it and a line that changes nothing
 thins the attention left for the rest (`docs/authoring.md` § Writing rules).
 
-Open an issue before you build a new part (a skill, workflow, role, script or folder) or a change to what Laima is
+Open an issue before you build a new part (a skill, guide, action, role, script or folder) or a change to what Laima is
 for (README § Why and § What Laima is not). The issue settles whether it fits before you spend sessions on it. A
 fix to existing lines, and an adapter for a harness or multiplexer the core does not support yet, can go straight
 to a pull request.
@@ -27,8 +27,8 @@ The core is the same for every user; everything about you, your projects and you
 which never leaves your machine. A change belongs in the core only when it passes all of these:
 
 - **A stranger would hit the same miss.** If a line in your `local/Laima/user.md`, a note in `local/Laima/projects/`,
-  or a workflow, role or skill of your own would settle it, it is local, and `local/Laima/AGENTS.md` § The user's own
-  workflows, roles and skills says where it goes. A core change you need only for your own setup is a cost to
+  or a guide, action, role or skill of your own would settle it, it is local, and `local/Laima/AGENTS.md` § The user's
+  own guides, actions, roles and skills says where it goes. A core change you need only for your own setup is a cost to
   everyone else.
 - **Every line is true for a stranger who cloned the repository.** It names no person, employer, project or path
   that exists on one machine. `docs/authoring.md` § Core or local has the check, with the command that finds such
@@ -66,7 +66,7 @@ use. Before you open the pull request, test the change yourself:
 
 - **Run what applies to your change.** `docs/testing.md` § When to test says which runs count; a run whose failure
   would change nothing is skipped.
-  - A general file (the root `AGENTS.md`, `persona.md`, a role, a workflow, a template): the check from
+  - A general file (the root `AGENTS.md`, `persona.md`, a role, a guide, an action, a template): the check from
     `docs/authoring.md` § Checks the harnesses ship that shows your harness loads it, and the scenarios in
     `docs/testing.md` that use the file, in a throwaway copy on your real multiplexer.
   - A skill: the same, plus one start case and one near miss from its `cases.md`, and its `Verified:` line names

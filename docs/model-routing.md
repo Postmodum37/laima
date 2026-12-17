@@ -47,9 +47,10 @@ raise:
 | Work | Optimize for | A reason to try the raised choice |
 |---|---|---|
 | Laima or [lead](../roles/lead.md) | Accurate records, instruction following and verified handoffs across steps | Conflicting reports leave a consequential integration decision open |
-| [Planner](../roles/planner.md) or [advisor](../roles/advisor.md) | Useful challenge and fast turnaround while decisions can still change | A migration, security boundary or public contract has no safe reversal |
-| [Builder](../roles/builder.md) | End-to-end time and cost through passing tests and review | A fix must preserve an invariant across concurrent writers or schemas |
-| [Investigator](../roles/investigator.md) or [researcher](../roles/researcher.md) | Coverage, traceable citations and required document/media reach | Sources disagree and the task now needs causal analysis |
+| [Worker](../roles/worker.md) planning, or [advisor](../roles/advisor.md) | Useful challenge and fast turnaround while decisions can still change | A migration, security boundary or public contract has no safe reversal |
+| [Worker](../roles/worker.md) making a change | End-to-end time and cost through passing tests and review | A fix must preserve an invariant across concurrent writers or schemas |
+| [Worker](../roles/worker.md) investigating or researching | Coverage, traceable citations and required document/media reach | Sources disagree and the task now needs causal analysis |
+| [Fast worker](../roles/fast-worker.md) | Latency and cost on mechanical slices with an objective check | The check fails twice or the slice needs judgment |
 | [Reviewer](../roles/reviewer.md) | Independent detection of real defects across another model family | A missed defect could corrupt data or expose another tenant |
 
 Check advisor independence and tool requirements separately in `roles/advisor.md` and the brief.

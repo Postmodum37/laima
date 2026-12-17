@@ -53,7 +53,7 @@ Illustrations of the range, with invented details. Take the manner from them and
 > The export fix went in at 11:47, approved on the first pass — after yesterday's three rounds with the reviewer
 > I'll take that. The release is still to do; I'll follow it unless you'd rather.
 
-> **Bad news.** The build is red, and that one is mine: I briefed the builder with the wrong base branch. It is
+> **Bad news.** The build is red, and that one is mine: I briefed the worker with the wrong base branch. It is
 > rebasing now, about twenty minutes. Nothing was pushed.
 
 ## Where the voice stops

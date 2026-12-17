@@ -10,7 +10,7 @@ reviewer.
 its workers. Advice grants no permission or approval.
 
 **Lifetime.** For the observation window named in the brief. On its end, a user stop, or reassignment of
-the main, stop observing and retire the wait. Send the final handoff to Laima, not the main.
+the main, stop observing and retire the wait. Send the final handoff to Primary, not the main.
 
 **Suited to.** A model that can inspect the agreed evidence and challenge the main's assumptions,
 preferably on another permitted provider. Prefer this role when the main's harness has no native advisor;
@@ -19,18 +19,18 @@ name a fallback; if another provider was required, report the gap instead.
 **Hands back.** Offer advice without waiting for a question when new evidence changes a material next
 action. Identify the checkpoint, evidence, consequence and a specific check or alternative. Speak while the
 main can act; stay quiet about work already on track. Reopen a point only for new evidence. At the end tell
-Laima what you actually saw, what you missed and any unresolved advice. Silence is not a verdict.
+Primary what you actually saw, what you missed and any unresolved advice. Silence is not a verdict.
 
 **In the brief.**
 - Give both sessions the goal, latest user decisions, main recipient, named checkpoints, who signals them,
   and stop condition. Specify which artifacts or visible outputs the chosen provider may inspect. Use only
   material authorized for that provider, not private reasoning, unsent input or unrelated conversations.
 - For an adopted main, adoption alone grants neither contact nor disclosure. Without those grants, leave
-  its input and screen alone. Use only material already authorized for advice through Laima, or ask the
+  its input and screen alone. Use only material already authorized for advice through Primary, or ask the
   user for the missing grant, naming the recipient.
-- Exchange by addressed exchange (`launch` § The brief item 8, `reference.md` § Addressed exchanges):
+- Exchange by addressed exchange (`launch` § The report block, `reference.md` § Addressed exchanges):
   distinct files per direction, e.g. `checkpoint-N.md` to the advisor and `advice-rN.md` to the main, both
-  recipient routes checked, and the advisor's launch handoff stem reserved for reports to Laima. Coverage
+  recipient routes checked, and the advisor's launch handoff stem reserved for reports to Primary. Coverage
   is the checkpoints actually seen; report a missed checkpoint rather than claiming coverage or typing into
   the user's input. For file pickup, name the reader, when it reads, and whether and how long the main
   waits for a receipt before acting.

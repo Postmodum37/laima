@@ -24,6 +24,15 @@ from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 VALID_OUTCOMES = frozenset({"delivered", "answered", "dropped", "failed"})
 NON_DELIVERY_WORKFLOWS = frozenset({"investigate", "research", "review", "answer"})
+# actions/ files that change nothing: a record whose actions: lists only these delivers no change.
+READ_ONLY_ACTIONS = frozenset({"explore", "investigate", "research", "review", "plan", "verify"})
+# Roles retired when roles/ moved to five postures; set-up § After a core update maps their rows.
+RETIRED_ROLES = {
+    "builder": "worker",
+    "planner": "worker (plan)",
+    "investigator": "worker (investigate)",
+    "researcher": "worker (research)",
+}
 VALID_EVENTS = frozenset(
     {
         "opened",
@@ -127,6 +136,14 @@ def get_clock_now() -> str:
     if override and CLOCK_ENV_RE.match(override):
         return override
     return datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def parse_actions(raw: str) -> List[str]:
+    """Split an actions: value ("[plan, build]", "plan, build" or "build") into lowercase names."""
+    raw = raw.strip()
+    if raw.startswith("[") and raw.endswith("]"):
+        raw = raw[1:-1]
+    return [part.strip().strip("'\"").lower() for part in raw.split(",") if part.strip().strip("'\"")]
 
 
 def parse_frontmatter(
@@ -268,6 +285,13 @@ def check_record(
     closed = fields.get("closed", "")
     outcome = fields.get("outcome", "")
     workflow = fields.get("workflow", "").strip().lower()
+    actions = parse_actions(fields.get("actions", ""))
+    if actions:
+        non_delivery = all(a in READ_ONLY_ACTIONS for a in actions)
+        steps_label = f'actions "{", ".join(actions)}"'
+    else:
+        non_delivery = workflow in NON_DELIVERY_WORKFLOWS
+        steps_label = f'workflow "{workflow}"'
     worktree = fields.get("worktree", "")
     needs_user = fields.get("needs_user", "")
     not_before = fields.get("not_before", "")
@@ -293,7 +317,7 @@ def check_record(
             )
         elif (
             not is_archived
-            and workflow in NON_DELIVERY_WORKFLOWS
+            and non_delivery
             and outcome == "delivered"
         ):
             findings.append(
@@ -301,7 +325,7 @@ def check_record(
                     "WARN",
                     rel,
                     "workflow-outcome-mismatch",
-                    f'workflow "{workflow}" closed with outcome "delivered" (expected answered, dropped, or failed)',
+                    f'{steps_label} closed with outcome "delivered" (expected answered, dropped, or failed)',
                 )
             )
         if worktree:
@@ -619,6 +643,18 @@ def check_missing_role_rows(
         m = ROLE_CELL_RE.match(cells[0])
         if m:
             present_roles.add(m.group(1).lower())
+
+    for role in sorted(present_roles):
+        if role in RETIRED_ROLES and role not in core_roles:
+            findings.append(
+                Finding(
+                    "WARN",
+                    rel,
+                    "legacy-role-row",
+                    f'retired role "{role}" still has a row in "## Roles" (now "{RETIRED_ROLES[role]}"); '
+                    "run set-up § After a core update",
+                )
+            )
 
     for role in core_roles:
         if role not in present_roles:
