@@ -238,8 +238,9 @@ exit status and raw runner summary with its counts. Otherwise use the role's own
 
 ## Resume a closed session
 
-1. Repeat `SKILL.md` step 1 in the recorded starting folder: check the active action against Done when,
-   Decisions and the current grant, not the old brief. Add current flags to the recorded ones; current rules win.
+1. Repeat `SKILL.md` step 1 in the recorded starting folder: check the active workflow step and its action against
+   Done when, Decisions and the current grant, not the old brief. Add current flags to the recorded ones; current
+   rules win.
 2. Recheck the route under `SKILL.md` § Which harness, model and effort, including current budget and
    independence. Verify effective settings as at startup.
 3. Refresh authority and evidence per `guides/briefing.md` in the next brief, including any hold, repair owner

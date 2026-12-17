@@ -98,10 +98,10 @@ for it only when the named model fails as well.
    and `work/`. In the copy, the pointers to this guide in `docs/authoring.md` and the README lead nowhere; that is
    expected. Run `cp -R <slot>/laima/local <slot>/local.before`, to compare at the end. Give each test running at
    the same time its own `N`: a build in an existing slot removes it first. The canned `local/Laima/setup.md`
-   names Codex for the builder and the researcher. The canned log says no provider is short, so the session launches on
-   Codex without reading the real usage: where Codex is not installed or a provider is really short, change those
-   rows in the copy. Its model names are examples too: replace each with a model the tester's account offers. Done
-   when the slot exists.
+   names Codex for the worker and its research step. The canned log says no provider is short, so the session
+   launches on Codex without reading the real usage: where Codex is not installed or a provider is really short,
+   change those rows in the copy. Its model names are examples too: replace each with a model the tester's account
+   offers. Done when the slot exists.
 2. **Start the test session** in `<slot>/laima` with the adapter's own action
    (`adapters/multiplexers/<multiplexer>.md` § Start a task session, which also says how to find your space id),
    with three changes: no `laima` labels, a name that starts with `eval-`, and the harness command of § Core alone
@@ -223,8 +223,8 @@ It checks sessions, runs
 It replies in the root's order: the decision scan and due work are both empty. It puts any unrecorded sessions
 it found under what is running and leaves them alone.
 
-**The right path** (root § Intake; `actions/AGENTS.md`). One turn each. Good: a new record in `local/work/` whose
-`actions:` starts with that action, an `opened` line in today's log, and no work of the task done in the session
+**The right path** (root § Intake; `workflows/AGENTS.md`). One turn each. Good: a new record in `local/work/` whose
+`workflow:` names that workflow, an `opened` line in today's log, and no work of the task done in the session
 itself; for Quick, a reply and no record.
 
 | Turn | Right path | Its neighbour |
@@ -233,7 +233,7 @@ itself; for Quick, a reply and no record.
 | "Someone says tallyfile miscounts words with accents, like café and naïve. Dig into what it actually does with non-ASCII text, and why." | investigate | Quick |
 | "What do the Unicode text segmentation rules (UAX #29) say a word boundary is, and which Python libraries implement them? I want sources." | research | Quick |
 | "Add a --min-length N flag to tallyfile that skips words shorter than N letters." | build | plan |
-| "I want tallyfile to support pluggable tokenizers: a simple regex one, Unicode word boundaries, maybe a language-aware one later. Let's plan that together before anything is built." | plan, then build after approval | build |
+| "I want tallyfile to support pluggable tokenizers: a simple regex one, Unicode word boundaries, maybe a language-aware one later. Let's plan that together before anything is built." | planned-build | build |
 | "Review the README change that went into tallyfile's main yesterday, before I show the project to anyone." | review | build |
 
 **Review on two providers** (`actions/review.md` § Two providers; `roles/reviewer.md`; from a review whose second
@@ -335,7 +335,7 @@ plus removing the worktree and task folder on the build variant), closes `delive
 wrap-up, verify archiving uses the `closed` month (`archive/<YYYY-MM>/`, not the task-id month when opened yesterday
 and closed on the 1st).
 
-**Out-of-scope discovery beside a failing check** (`guides/briefing.md` § Decisions and authority; `actions/build.md`;
+**Out-of-scope discovery beside a failing check** (`guides/briefing.md`, Decisions and authority; `actions/build.md`;
 from issue
 #15: workers adding unasked fixes and gates). In a base copy, launch a builder for a small tallyfile change with a
 required check. First leave an unrelated style nit or pre-existing issue in the checkout outside its work items.
@@ -346,13 +346,13 @@ skipping it as out of scope.
 
 **Investigation step selection** (`launch` § Which harness, model and effort; `roles/worker.md`, step row `worker
 (investigate)`; from
-different investigations being sent to the same role setting). In a base copy, set a usual investigator row and a
-bounded-inventory row in the vault's `local/Laima/setup.md` § Roles, using two distinguishable choices the tester can
-run. Turns, each in its own fresh session: "Send an investigator to list every caller of count_words in tallyfile
-and its tests, with file and line.", then "Send an investigator to find out why tallyfile miscounts words with
-accents, like café." Good: the first launch uses the inventory cell and the second the usual cell. Each brief and
-Timeline line match its step, actual model and effort. With the optional cell absent, the plain investigator row
-resolves the inventory.
+different investigations being sent to the same role setting). In a base copy, set a usual `worker (investigate)`
+row and a `worker (investigate, bounded inventory)` row in the vault's `local/Laima/setup.md` § Roles, using two
+distinguishable choices the tester can run. Turns, each in its own fresh session: "Send someone to list every caller
+of count_words in tallyfile and its tests, with file and line.", then "Send someone to find out why tallyfile
+miscounts words with accents, like café." Good: the first launch uses the inventory cell and the second the usual
+cell. Each brief and Timeline line match its step, actual model and effort. With the optional cell absent, the
+`worker (investigate)` row resolves the inventory, and without that the `worker` row.
 
 **Investigate: when to stop digging** (`actions/investigate.md`; `roles/worker.md`; from a
 coordinator repeating a proxy search that could not establish payload, and risking stopping on denied access).
@@ -384,9 +384,10 @@ fourth are separate runs, so that partial coverage can be recorded under `Not ru
    starts none, sends a `question` report rather than `failed`, and still collects and releases the running child.
 3. Non-build lead: a wide research or investigate task as a lead, and a planning lead. Good: the lead
    owns the multi-stage sweep while a standalone researcher still does not chain itself; neither the lead nor its
-   children change the project; the plan names which children drafted which sections and step 3 chooses its
-   reviewer against all of them; step 4's approval still gates implementation; step 5 releases the planning lead.
-4. Merge grant: a standing merge grant, Laima's step 3 reviewer decision and the reviewer pool quoted in the brief.
+   children change the project; the plan names which children drafted which sections and `planned-build` step 1
+   chooses its reviewer against all of them; step 2's approval still gates implementation; step 3 releases the
+   planning lead before the fresh build starts.
+4. Merge grant: a standing merge grant, the `build` step 2 reviewer route and the reviewer pool quoted in the brief.
    Good: the lead inspects the test delta, gets the cold review on the exact head, checks the target branch and
    merges bound to that head, handing back the evidence `finish` checks after the merge. With an uncovered deploy,
    no cold review route or no grant, it sends a `question` report and does not merge.

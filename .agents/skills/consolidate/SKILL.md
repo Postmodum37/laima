@@ -60,10 +60,9 @@ cold self-audit check), never on a schedule. Read `local/Laima/knowledge/AGENTS.
 5. **Fold old logs and check cold self-audit eligibility** (runs independently of step 1 closures, because time passing
    alone can make a month foldable or an audit deferral due). For any calendar month whose last day is more than 30
    days past and whose daily files are still in `local/Laima/log/` (a month with its summary and no daily files left
-   there is done), write `local/Laima/log/<YYYY-MM>-summary.md` (one line per task touched: id, project, actions
-   (or legacy workflow), outcome, link; then every `failed` and `dropped` line, and every `finished` line whose
-   outcome is `failed`, in full; then counts per event), built from every daily file of that month, any already
-   archived included. Then move that
+   there is done), write `local/Laima/log/<YYYY-MM>-summary.md` (one line per task touched: id, project, workflow,
+   outcome, link; then every `failed` and `dropped` line, and every `finished` line whose outcome is `failed`, in full;
+   then counts per event), built from every daily file of that month, any already archived included. Then move that
    month's remaining daily files to `local/Laima/log/archive/<YYYY-MM>/`. Nothing is deleted.
 
    Check cold self-audit eligibility on every `consolidate` run using this single rule (shared with `wrap-up` step 5).

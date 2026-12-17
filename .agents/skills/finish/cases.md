@@ -10,8 +10,8 @@ Should start the skill:
 
 Near misses, with what handles each:
 
-- A worker reports done and an action is left before delivery (its reviewer session, for a risky or
-  planned change) → that step, through `launch`.
+- A worker reports done and an action is left before delivery (its separate reviewer
+  session) → that step, through `launch`.
 - "Close that tab." about a user's unrelated tab → multiplexer adapter § Close a session.
 - "Are we done for today?" → `wrap-up`.
 

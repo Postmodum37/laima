@@ -21,7 +21,7 @@ updated: YYYY-MM-DD
 ## Relates to          other projects or single-project knowledge notes, and when to read them
 ## Issues              where work comes from and how it is tracked
 ## Done means          the definition of done; who reviews; how a change ships (in place, a commit, a pull request)
-## Workflow and harness   which actions, harness or model its work needs, and why
+## Workflow and harness   which workflow, actions, harness or model its work needs, and why
 ## Workspaces          where and how a task makes its change (the folder itself, a branch, new or kept
                        worktrees and their place), how many tasks may at once, and what is heavy to run
 ## Authority           what this project grants or restricts beyond the default
