@@ -28,6 +28,7 @@ page was last aligned, not a live check.
 | Seven workflows orchestrating actions and roles | Implemented | [`workflows/`](../../workflows/AGENTS.md) |
 | `workflow:` in task records; user workflows in setup | Implemented | [`local/work/AGENTS.md`](../../local/work/AGENTS.md), [`templates/setup.md`](../../templates/setup.md) § Own workflows |
 | Primary rollover through a typed recipient route | Target | none yet; see [Reports and rollover](#reports-and-rollover) |
+| One task folder in the vault (`local/work/<id>/<id>.md` beside its briefs and reports) | Target | none yet; task folders sit outside the vault ([`templates/setup.md`](../../templates/setup.md) § Workspaces) |
 
 ## Three layers
 
@@ -43,7 +44,7 @@ flowchart LR
     G["guides/<br/>briefing, delegation,<br/>verification, handoffs"]
     S[".agents/skills/<br/>launch, finish, wrap-up ..."]
     AD["adapters/<br/>harness and multiplexer<br/>mechanics"]
-    L["local/Laima/<br/>user workflows, actions, roles<br/>and guides add or layer over core;<br/>my-* skills add"]
+    L["local/Laima/<br/>user workflows add under new names;<br/>guides, actions and roles add or layer;<br/>my-* skills add"]
     W -->|orders and staffs| A
     W -->|assigns| R
     A -. judgment .-> G
@@ -119,7 +120,7 @@ flowchart TD
     AP -->|approved: fresh session| B
     START([Clear change]) --> B["build: worker, or Lead for<br/>integration or parallel pieces"]
     B --> R["review: fresh separate reviewer<br/>on the pinned head"]
-    R -->|findings| FX[Same author repairs]
+    R -->|findings to the launching session,<br/>which verifies them| FX[Same author repairs]
     FX -->|blocking logic fix| R
     FX -->|other repairs| VF
     R -->|clean| VF["verify: Primary checks the change<br/>in place against Done when"]
