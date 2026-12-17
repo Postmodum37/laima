@@ -13,13 +13,13 @@ others or a release; the task stays open until you return here.
    verdict to the delivery revision. For a Lead merge under grant, verify the grant, pre-merge evidence,
    reviewed head and actual merge commit, then check its effects in step 2 rather than repeating review or
    seeking approval again. If the head changed before shipping, hold shipping and read the diff. Credit an earlier
-   review only if no blocking logic changed and both the action and grant allow it. Otherwise, for a clear in-scope
-   change, start the fresh independent review `actions/review.md` requires on the new head when authorized, without
+   review only if no blocking logic changed and both the workflow and grant allow it. Otherwise, for a clear in-scope
+   change, start the fresh independent review the workflow requires on the new head when authorized, without
    asking for a waiver. Verify required checks on that head either way. Respect review round limits and
    recheck authority for each step: a grant pinned to the old head does not transfer. Done when each condition
-   has recorded evidence; otherwise take the next action, asking only for unresolved choices or missing
+   has recorded evidence; otherwise take the next workflow step, asking only for unresolved choices or missing
    authority. A dropped task skips to step 3 with the reason.
-2. **Deliver** per `actions/ship.md`, `AGENTS.md` § Authority and the project note:
+2. **Deliver** per the workflow (`actions/ship.md` for a change), `AGENTS.md` § Authority and the project note:
    - Answers or findings go to the user (steps 4 and 6 check sent coverage before release or closure).
    - Drafted messages for others are delivered once saved in the record and the user is told where; sending is theirs.
      For text still in a live input, use step 4's hold.
@@ -60,26 +60,14 @@ others or a release; the task stays open until you return here.
    results to the verified next owner; once verified, preserved and handed on, an internal handoff does not wait on a
    user reply. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until recovered or
    replaced by a verified durable source.
-   - For each result, decision or verified delivery/release outcome owed to the user, match the latest verified report
-     revision (or step 2's latest verified facts where there is no worker report) against the actual final replies
-     already sent for that task (Codex: harness adapter § Gotchas, Result delivery) before releasing the worker or
-     closing the task. The check passes only when those clearly related sent finals together state each applicable
-     element the latest revision or outcome establishes or leaves open: material findings, implications and why
-     (decisive evidence, material scope or limits), the recommendation, and any outstanding user decision. Earlier
-     claims superseded, contradicted or withdrawn by a later revision or outcome do not count: deliver the correction
-     or withdrawal in a later sent final clearly tied to the task (without repeating unchanged elements already
-     covered), and clear any moot decision cue while settling its `Q` entry. A concise synthesis — standalone or
-     grouped — passes when it carries every applicable element (omit elements the source does not raise; no essays or
-     invented questions). A status or headline aside omitting any applicable element fails, even with a report link or
-     a `delivered` label or record note, because links and labels drop what the user needs to judge or decide. If any
-     applicable element is missing — or a later revision or outcome adds, changes or withdraws one not yet in sent
-     final text — record pending delivery, the revision or outcome reference and what is missing on the Timeline, keep
-     the task open and hold the worker if present, deliver the missing synthesis or delta in your next final reply
-     (recording `needs_user` per step 2 for any open decision), and recheck on the next turn or return. A duplicate
-     notification or wake neither settles an undelivered revision nor calls for re-sending one those sent finals
-     already cover. Once verified in sent final text, an eligible one-shot worker whose role lifetime has ended
-     releases even while a recorded decision or follow-up keeps the task open. Before linking a report, save it where
-     task cleanup and record rotation won't break the link.
+   - Before releasing the worker or closing the task, check that the final replies already sent for it carry each
+     result, decision or verified delivery/release outcome owed to the user, at its latest verified revision (or step
+     2's latest verified facts where there is no worker report), by
+     [`.agents/skills/finish/reference.md`](reference.md#sent-final-coverage). Short of it, record pending delivery,
+     keep the task open and hold the worker, and deliver the missing synthesis or delta in your next final reply.
+     Once verified in sent final text, an eligible one-shot worker whose role lifetime has ended releases even while
+     a recorded decision or follow-up keeps the task open. Before linking a report, save it where task cleanup and
+     record rotation won't break the link.
    - Check the active step and role lifetime first. Keep a plan's author through plan approval and a change's author
      through review and repairs, including a Lead in either position. Record the hold. Before releasing a
      repair owner, save its session id, workspace, pin and next action for `launch` § Resume a closed session
@@ -97,7 +85,7 @@ others or a release; the task stays open until you return here.
      observation's time and location at each handoff/recheck, and once the window ends, its final observation or
      uncovered interval before calling the window covered or releasing the worker.
      Close each eligible idle/ended owned session when handoff is complete, nothing is unreported, neither it nor a
-     descendant is held, and the action permits release (multiplexer adapter § Close a session), then verify the listing.
+     descendant is held, and the workflow permits release (multiplexer adapter § Close a session), then verify the listing.
      A reviewer kept open per `actions/review.md` stays open until its settled outcome is reported, verified and
      recorded. On every handoff and hold-release event (`answered`, `handed-off`, `finished`, `dropped`, `wrap-up`),
      record each affected owned worker on that line in today's log (`local/Laima/log/AGENTS.md` § Worker dispositions,

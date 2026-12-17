@@ -113,3 +113,23 @@ workspace or task folder being removed:
    and confirm receipt or acknowledgement before removing the source.
 4. If any reference remains unresolved or an artifact is missing, keep the source workspace or task folder and record
    the referring task or brief and the event that permits removal.
+
+## Sent-final coverage
+
+From `SKILL.md` step 4. For each result, decision or verified delivery/release outcome owed to the user, match the
+latest verified report revision (or step 2's latest verified facts where there is no worker report) against the
+actual final replies already sent for that task (Codex: harness adapter § Gotchas, Result delivery) before releasing
+the worker or closing the task. The check passes only when those clearly related sent finals together state each
+applicable element the latest revision or outcome establishes or leaves open: material findings, implications and
+why (decisive evidence, material scope or limits), the recommendation, and any outstanding user decision. Earlier
+claims superseded, contradicted or withdrawn by a later revision or outcome do not count: deliver the correction or
+withdrawal in a later sent final clearly tied to the task (without repeating unchanged elements already covered),
+and clear any moot decision cue while settling its `Q` entry. A concise synthesis — standalone or grouped — passes
+when it carries every applicable element (omit elements the source does not raise; no essays or invented questions).
+A status or headline aside omitting any applicable element fails, even with a report link or a `delivered` label or
+record note, because links and labels drop what the user needs to judge or decide. If any applicable element is
+missing — or a later revision or outcome adds, changes or withdraws one not yet in sent final text — record pending
+delivery, the revision or outcome reference and what is missing on the Timeline, keep the task open and hold the
+worker if present, deliver the missing synthesis or delta in your next final reply (recording `needs_user` per step
+2 for any open decision), and recheck on the next turn or return. A duplicate notification or wake neither settles
+an undelivered revision nor calls for re-sending one those sent finals already cover.
