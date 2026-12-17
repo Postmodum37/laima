@@ -8,5 +8,5 @@ permitted decisive alternative if a source fails. After two inconclusive checks 
 the proxy; pursue only distinct checks that can decide. Recount outward figures from rows. Carry population,
 mechanism, sample and limits with any measurement into the relay, log and later brief.
 
-**Done when** Primary checks decisive evidence and delivers findings, uncertainty and recommendation. Record
+**Done when** the decisive evidence is checked and findings, uncertainty and recommendation are delivered. Record
 follow-ups and `answered`; a fix outside the ask needs its own authority.

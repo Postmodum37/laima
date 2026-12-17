@@ -1,8 +1,8 @@
 # Review
 
-For existing work, risky plans and completed changes apply `guides/delegation.md` and `roles/reviewer.md`.
-Give the separate reviewer the exact base and head (or file identities), ask, criteria, plan and checks only.
-Check independence against all contributors. Primary verifies serious findings and labels unsupported ones.
+For existing work, risky plans and completed changes apply `guides/delegation.md` and `roles/reviewer.md`. Give the
+separate reviewer the exact base and head (or file identities), ask, criteria, plan and checks only. Check
+independence against all contributors. The receiving session verifies serious findings and labels unsupported ones.
 
 On disputed runs compare pin, redacted command, cwd and relevant input identities, including generated or ignored
 state. Keep the original result, severity and disposition intact unless matched inputs establish a fix or refutation;

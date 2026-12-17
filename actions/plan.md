@@ -10,6 +10,6 @@ and verbatim answers there for Primary. Name each open choice, decider and held 
 reviews check the pinned plan before approval, including platform guidance and shipped tests versus rollout-only
 proof. Use a fresh review for materially revised designs.
 
-**Done when** Primary checks the plan against answers and asks with summary, recommendation and path. Wait for
-the user's decision. Record approved decisions, reasons and proof before a fresh or explicitly widened assignment;
-planning alone grants no implementation.
+**Done when** the plan is checked against the user's answers and put to them with summary, recommendation and path.
+Wait for the user's decision. Record approved decisions, reasons and proof before a fresh or explicitly widened
+assignment; planning alone grants no implementation.

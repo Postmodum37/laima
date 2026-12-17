@@ -1,7 +1,7 @@
 # Verify
 
-The owner applies `guides/verification.md` to the actual result. Primary checks the decisive evidence on receipt.
-For changes inspect files in place. Under Git match HEAD and compare the pinned base and head:
+The owner applies `guides/verification.md` to the actual result. The receiving session checks the decisive evidence
+on receipt. For changes inspect files in place. Under Git match HEAD and compare the pinned base and head:
 
 ```
 git diff --name-status --no-renames <base> <head>
