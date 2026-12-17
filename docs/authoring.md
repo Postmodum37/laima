@@ -29,6 +29,9 @@ the user's own words in a skill description where the skill would merge them.
   ban only for a failure that has been observed, with its reason and what to do instead.
 - **Wrap prose at 120 characters.** A change then shows in a diff as the lines it touched. A table row, a command, a
   frontmatter field and a `Verified:`, `Version checked:`, `Release notes:` or `Tool guide:` line each stay on one line.
+- **Keep the architecture current.** A change to how sessions, workflows, actions, roles or handoffs behave updates
+  the affected diagrams, flows and decision rationale under `docs/architecture/` in the same commit, or says in the
+  commit message why none is affected.
 
 ## Checklists
 
@@ -111,15 +114,24 @@ Owns what a session of one role is for and what it may change.
 - "Hands back" and "In the brief" can be lifted into a brief as written. A worker in another repository loads none of
   the Laima files, so the brief is the only way this text reaches it.
 
+### Workflow file
+
+Owns how a task is orchestrated: the order of its actions, the role carrying each step, who receives each handoff,
+where the user approves or work stops, and what completes it.
+- Has the headings `workflows/AGENTS.md` lists, and its row in that file's table under the same name as the file.
+- "Use when" tells this workflow from its nearest neighbour.
+- Every step names its action and role, or says Primary does it; job instructions stay in the action.
+- Review is a separate `reviewer` step wherever a change or a plan is judged.
+- "Done when" is a condition that facts can show, so that a worker's word is not what closes the task.
+
 ### Action file
 
-Owns what one kind of step is: its trigger, who acts, the evidence it owes and what done means.
+Owns one kind of job: its trigger, how it is done, the evidence it owes and what done means.
 - Is `actions/<verb>.md` with its line in `actions/AGENTS.md`, under the same name as the file.
 - Opens with the trigger that tells this action from its nearest neighbour.
-- Says who acts (Primary, a Lead, a worker role) and what can be split, without a fixed launch sequence.
 - "Done when" is a condition that facts can show (a commit, a pull request, a test result), so that a worker's word is
   not what closes the task.
-- Leaves routing to `guides/delegation.md` and how to launch and finish to the skills.
+- Leaves sequence and staffing to workflows, routing to `guides/delegation.md` and launch and finish to the skills.
 
 ### Guide file
 
@@ -229,6 +241,9 @@ names. Core is written to be published; the rest of `local/` never leaves the ma
 - A guide, action, role or skill that only this user needs is local (policy in `local/Laima/AGENTS.md` § The user's
   own guides, actions, roles and skills). Its checklist here applies except for the lines that keep a core file
   generic, and a local skill needs no row in the root's Skills table:
+  - **A workflow** is `local/Laima/workflows/<name>.md`, under a name no core workflow has, with the headings the
+    core's `workflows/AGENTS.md` lists. Add its line to `setup.md` § Own workflows: that line is how a session learns
+    the workflow exists.
   - **A guide or action** is `local/Laima/guides/<topic>.md` or `local/Laima/actions/<verb>.md`, written to the
     checklist above. Under a core file's name it layers over that file; under a new name it adds one. Add its line to
     `setup.md` § Own actions: that line is how a session learns it exists.

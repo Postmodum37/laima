@@ -18,11 +18,10 @@ Vault folders with own `AGENTS.md`: `work/`, `Laima/log/`, `Laima/knowledge/`, `
 
 ## The user's own guides, actions, roles and skills
 
-`guides/`, `actions/`, `roles/` and `workflows/` here hold the user's files, registered in setup § Own actions.
-One named like a core file layers over it as `persona.md` does (read both; the user's wins); others add, all
-within root § Authority. Skills stay additive (`skills/my-*`, linked by `set-up`): harnesses do not layer same-name
-skills.
-To add or repair one, follow `docs/authoring.md` § Core or local.
+`workflows/` here holds the user's workflows (setup § Own workflows); `guides/`, `actions/` and `roles/` hold other
+files (setup § Own actions). One named like a core file layers over it as `persona.md` does (read both; the user's
+wins); others add, all within root § Authority. Skills stay additive (`skills/my-*`, linked by `set-up`): harnesses do
+not layer same-name skills. To add or repair one, follow `docs/authoring.md` § Core or local.
 
 Make and change them with the `authoring` skill. They may name the user's projects and tools, which a core file
 may not.

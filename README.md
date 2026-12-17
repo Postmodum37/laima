@@ -28,7 +28,8 @@ Illustrative — what using her feels like:
 > The export fix went in at 11:47, approved on the first pass — after yesterday's three rounds with
 > the reviewer I'll take that. The release is still to do; I'll follow it unless you'd rather.
 
-- **Plain files.** Guides, actions, roles, skills and adapters in Markdown — read and change all of it.
+- **Architecture.** Diagrams, flows and the reasons behind them: [docs/architecture/](docs/architecture/README.md).
+- **Plain files.** Workflows, actions, roles, guides, skills and adapters in Markdown — read and change all of it.
 - **Bring your own harness.** Claude Code, Codex, Antigravity or OMP coordinates; workers may use any
   supported harness and provider, local models included. She brings no harness or tools of her own.
 - **Visible sessions.** Workers are ordinary multiplexer sessions in each project — watch, answer
@@ -156,16 +157,26 @@ prompt handling have narrower coverage.
 
 ## How she works
 
-A task is one thing you asked for. She answers a quick lookup herself; otherwise she picks the actions it
+A task is one thing you asked for. She answers a quick lookup herself; otherwise she picks the workflow and actions it
 needs, hands the work to one worker or to a Lead who owns it end to end, checks each report against the facts, and
-closes the task only when they show it done: a commit,
-a pull request, a test result, the file as it stands. Everything is written down when it happens — a
-record per task beyond a quick answer, one log file per day in `local/`.
+closes the task only when they show it done: a commit, a pull request, a test result, the file as it stands. Everything
+is written down when it happens — a record per task beyond a quick answer, one log file per day in `local/`.
 
-### Actions
+### Workflows, actions and roles
 
-A task combines the steps it needs; each is a short file with its trigger and what done means. Judgment
-that several steps share (briefing, delegation, verification, handoffs) lives in `guides/`.
+A role is what kind of session it is, an action is what kind of job it does, and a workflow orchestrates
+sessions and actions into a sequence: who carries each step, who receives each handoff, where you approve.
+Judgment that several steps share (briefing, delegation, verification, handoffs) lives in `guides/`.
+
+| Workflow | Use when |
+|---|---|
+| [Answer](workflows/answer.md) | A short answer that leaves a decision or follow-up worth a record. |
+| [Incident](workflows/incident.md) | Delay causes harm: impact and relief before cause. |
+| [Investigate](workflows/investigate.md) | You want to know what is happening in your code, systems or logs, and why; it stops at a recommendation. |
+| [Research](workflows/research.md) | You want to know what is known outside your projects. |
+| [Build](workflows/build.md) | A change, clear enough to brief: build, separate review, verify, ship. |
+| [Planned build](workflows/planned-build.md) | Design first: plan, your approval, a fresh build session, separate review, ship. |
+| [Review](workflows/review.md) | You want existing work judged: a pull request, your own change, a plan or a design. |
 
 | Action | Use when |
 |---|---|
@@ -219,7 +230,7 @@ own project rules. See the [review action](actions/review.md).
 ## What is where
 
 - `AGENTS.md`: how Laima works, written for her — the entry point to understand or change her.
-- `persona.md`, `guides/`, `actions/`, `roles/`, `adapters/`, `docs/`, `templates/`: the tracked core.
+- `persona.md`, `workflows/`, `guides/`, `actions/`, `roles/`, `adapters/`, `docs/`, `templates/`: the tracked core.
 - `.agents/skills/`: the seven tracked skills — `authoring` (create or edit a core file), `consolidate`
   (file what closed tasks taught and fold old logs), `finish` (close a task when its last step reports), `hygiene`
   (audit context bloat, startup pruning and tool drift), `launch` (start a step's session), `set-up` (first run and
@@ -244,7 +255,8 @@ own project rules. See the [review action](actions/review.md).
   for each role: your setup file (see the [model routing reference](docs/model-routing.md) when choosing
   models and efforts across available providers). Rules for one project: a note in your projects folder.
   All live under `local/Laima/`; the persona, user and setup files are seeded by `set-up` from `templates/`.
-- A guide, action, role or skill of your own lives in the vault too (`local/Laima/{guides,actions,roles}/`,
+- A workflow, guide, action, role or skill of your own lives in the vault too (`local/Laima/workflows/`,
+  `local/Laima/{guides,actions,roles}/`,
   `local/Laima/skills/`), so it survives core updates; one named like a core file layers over it. Where each
   goes is in [Core or local](docs/authoring.md#core-or-local).
 - Notes of your own beside hers: keep the folder in `local/` as a plain folder, list it in your user

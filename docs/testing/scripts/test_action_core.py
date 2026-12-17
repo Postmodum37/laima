@@ -110,7 +110,7 @@ class ActionsFrontmatterTests(unittest.TestCase):
                 )
             proc = subprocess.run([str(OPEN_TASKS), str(work)], text=True, capture_output=True)
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertIn("2026-12-01-new-style  demo, [plan, build]", proc.stdout)
+            self.assertIn("2026-12-01-new-style  demo, [plan, build]", proc.stdout)  # no workflow: line
             self.assertIn("2026-12-01-old-style  demo, investigate", proc.stdout)
 
 
@@ -162,7 +162,7 @@ class LegacySetupUpgradeTests(unittest.TestCase):
 
 
 class CoreReferenceTests(unittest.TestCase):
-    STALE = re.compile(r"(?<!Laima/)workflows/|roles/(builder|planner|investigator|researcher)\.md")
+    STALE = re.compile(r"roles/(builder|planner|investigator|researcher)\.md|§ The brief item|`launch` item 8")
 
     def test_instruction_files_point_to_no_retired_paths(self) -> None:
         files = subprocess.run(
@@ -172,13 +172,51 @@ class CoreReferenceTests(unittest.TestCase):
         hits = []
         for rel in files:
             # local/Laima/ names the user's own workflows/ folder, which stays supported.
-            # workflows/ may be restored by reverting its removal; its folder-map row says actions win.
-            if rel.startswith(("docs/testing/", "local/Laima/", "workflows/")) or rel == "docs/model-routing-2026-12.md":
+            if rel.startswith("docs/testing/") or rel == "docs/model-routing-2026-12.md":
                 continue
             for n, line in enumerate((REPO_ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
-                if self.STALE.search(line) and "Legacy recipes kept;" not in line:
+                if self.STALE.search(line):
                     hits.append(f"{rel}:{n}: {line.strip()}")
         self.assertEqual(hits, [])
+
+    def test_workflows_orchestrate_actions_and_roles(self) -> None:
+        wf_dir = REPO_ROOT / "workflows"
+        index = (wf_dir / "AGENTS.md").read_text(encoding="utf-8")
+        actions = {p.stem for p in (REPO_ROOT / "actions").glob("*.md") if p.name != "AGENTS.md"}
+        roles = {p.stem for p in ROLES_DIR.glob("*.md") if p.name != "AGENTS.md"}
+        # Every legacy workflow: value stays a real workflow, so old records keep resolving.
+        for legacy in ("answer", "investigate", "research", "build", "planned-build", "review"):
+            self.assertTrue((wf_dir / f"{legacy}.md").is_file(), legacy)
+        for wf in sorted(wf_dir.glob("*.md")):
+            if wf.name == "AGENTS.md":
+                continue
+            text = wf.read_text(encoding="utf-8")
+            with self.subTest(workflow=wf.name):
+                self.assertIn(f"`{wf.name}`", index)
+                for head in ("**Use when**", "**Steps**", "**Done when**"):
+                    self.assertIn(head, text)
+                for named in re.findall(r"`([a-z-]+)`", text):
+                    if named in actions | roles | {"answered", "delivered", "finish"} or named.endswith(".md"):
+                        continue
+                    self.fail(f"{wf.name} names unknown action or role `{named}`")
+        self.assertIn("workflows/AGENTS.md", (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_planned_build_stops_for_approval_then_starts_fresh_with_separate_review(self) -> None:
+        text = (REPO_ROOT / "workflows" / "planned-build.md").read_text(encoding="utf-8")
+        plan, approval, build = text.index("`plan`"), text.index("Approval"), text.index("`build`: a fresh session")
+        self.assertLess(plan, approval)
+        self.assertLess(approval, build)
+        self.assertIn("until the user approves", text)
+        build_text = (REPO_ROOT / "workflows" / "build.md").read_text(encoding="utf-8")
+        self.assertIn("fresh, separate `reviewer`", build_text)
+        self.assertLess(build_text.index("`review`"), build_text.index("`ship`"))
+
+    def test_investigation_stops_at_recommendation(self) -> None:
+        text = (REPO_ROOT / "workflows" / "investigate.md").read_text(encoding="utf-8")
+        steps = text.split("**Steps**", 1)[1].split("**Done when**", 1)[0]
+        self.assertNotIn("`build`", steps)
+        self.assertIn("stops there", steps)
+        self.assertIn("outcome `answered`", text)
 
     def test_every_action_and_guide_is_reachable_from_root(self) -> None:
         root = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
@@ -186,7 +224,6 @@ class CoreReferenceTests(unittest.TestCase):
         for action in sorted((REPO_ROOT / "actions").glob("*.md")):
             if action.name != "AGENTS.md":
                 self.assertIn(f"`{action.name}`", index, action.name)
-        self.assertIn("actions/AGENTS.md", root)
         for guide in ("briefing", "delegation"):
             self.assertIn(f"guides/{guide}.md", root)
         linked = "".join(

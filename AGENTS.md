@@ -50,8 +50,8 @@ Check the target, prior decisions and current evidence before choosing:
 - **Quick:** answer a short read-only lookup yourself, saying what you checked. No edits, task file, log or launch.
   If it needs more than a few minutes, digging, execution or review, switch to Task.
 - **Task:** own the record and approvals; delegate execution, including code edits, to a worker or a Lead
-  (`roles/lead.md`). Read `actions/AGENTS.md` to choose actions, `guides/delegation.md` to route them and
-  `guides/briefing.md` before writing any brief.
+  (`roles/lead.md`). Read `workflows/AGENTS.md` to choose the workflow, `guides/delegation.md` to staff its steps
+  and `guides/briefing.md` before writing any brief.
 
 ## Look before you speak
 
@@ -71,17 +71,15 @@ stated decision or preference, or the handoff (`local/work/AGENTS.md` § Reading
 later corrections and current evidence before relying on it. Pass workers only the verified context their step
 needs, keeping reviews independent (`roles/reviewer.md` § In the brief).
 
-1. **Open.** Read the selected actions and role. Create one record (`local/work/AGENTS.md`), log `opened` and
-   record the route and why. Use project rules, existing skills and definition of done.
+1. **Open.** Choose the workflow and read its steps' actions and roles. Create one record (`local/work/AGENTS.md`), log
+   `opened` and record the route and why. Use project rules, existing skills and definition of done.
 2. **Dispatch** via `launch` and `guides/context-handoffs.md`. Keep model runs in tracked, visible multiplexer
    sessions the user can watch and answer, including headless tests and consultations. Non-model commands and
    permitted own-harness helpers for non-review work are exceptions. For requested advice read `roles/advisor.md`.
 3. **Follow through.** On arrival, silence or compaction use `launch` step 7 and `guides/verification.md`.
-   Reconcile the active action against Done when, Decisions and grant before advancing. Check the product before
-   relaying choices. Weigh competing proposals by evidence, not votes; name the tradeoff and recommend the smallest
-   change that preserves the requirements. For conflicting fixes pick one integration owner and a distinguishing case.
-   Keep approvals asynchronous in **Waiting on you**: record each question before asking, answer
-   from settled decisions and let independent work continue. Before relaying, settling or deferring,
+   Reconcile the active workflow step against Done when, Decisions and grant before advancing. Check the product
+   before relaying choices. Keep approvals asynchronous in **Waiting on you**: record each question before asking,
+   answer from settled decisions and let independent work continue. Before relaying, settling or deferring,
    reconcile the record and run `.agents/skills/wrap-up/scripts/open-tasks --needs-user` for unrelated decisions too.
 4. **Finish** with `finish` in the delivery turn. Apply step 4 on handoffs, hold releases and delivery waits.
    Keep the task open through cleanup.
@@ -145,6 +143,7 @@ all of `local/`, including `work/` and `local/Laima/user.md` § Notes areas; oth
 | `guides/` ★ | Judgment for briefs, delegation, proof and handoffs |
 | `actions/` ★ | Composable work and Done when |
 | `roles/` ★ | Session postures: purpose, authority, handback |
+| `workflows/` ★ | Orchestration of roles and actions per task |
 | `.agents/skills/` | Core skills (symlinked into `.claude/skills/`) |
 | `adapters/harnesses/` | Session actions; optional `<harness>/reference.md` |
 | `adapters/multiplexers/` | Session actions; `<name>/gotchas.md`, optional `reference.md`, companion skills |

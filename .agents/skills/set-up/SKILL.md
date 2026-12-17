@@ -139,8 +139,7 @@ as a reason to re-check the adapter (`docs/authoring.md` § Adapter document).
      are; a cell naming a retired role (e.g. "the provider the builder did not use") now means the change's worker.
      Add an empty `fast-worker` row and ask for it; an empty or missing row (`lead` included) stays a hold, not a
      borrowed route.
-   - Rename § Own workflows to § Own actions, keeping each line; the user's workflow files stay where they are.
-   - Open records keep `workflow:`; new records use `actions:`.
+   - Keep § Own workflows and its lines as they are, and add an empty § Own actions from the template.
 
    Done when handled and `check-vault --strict` shows no `legacy-role-row`.
 4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict`

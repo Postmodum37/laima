@@ -11,7 +11,8 @@ Quick lookups stay outside the task records; one that leaves a decision or follo
 ---
 id: 2026-01-31-fix-login
 project: <name from the registry, or none for a task of no project>
-actions: [build, review, verify, ship]  # actions/ files in use; older records carry workflow: instead
+workflow: build
+actions:            # optional: the actions in use, when they differ from the workflow's steps
 opened: 2026-01-31 14:05
 not_before:         # act, or look again at what it waits on, from then: 2026-02-07 or 2026-02-07 09:30
 due:                # a deadline someone set; most tasks have none
