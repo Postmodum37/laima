@@ -41,7 +41,10 @@ in its folder and in every folder above it up to the filesystem root, with the p
 `.claude/skills/`, its settings and its auto memory. That memory is kept in `~/.claude/projects/<folder>/memory/`,
 `<folder>` written as under § Transcripts from the repository's main checkout, which its worktrees and subfolders
 share *(read, not run)*, or from the folder itself outside git. It reads `AGENTS.md` in those folders too, by default
-only when none of them holds one of the three `CLAUDE.md` files. A subfolder's files load once it reads a file there.
+only when none of them holds one of the three `CLAUDE.md` files. A subfolder's `CLAUDE.md` loads once the session
+reads any file in that folder, by a shell command as well as by its Read tool, and the session follows it; a
+subfolder's `AGENTS.md` does not load unless a hook of the user's own injects it (both seen on 2.1.352). A subfolder
+reached through a symlink, and a subfolder's `.claude/skills/`, are untested.
 
 It loads nothing of yours while the workspace sits outside your folder, so the brief carries all the role and
 the task need. Keep the folder holding the workspaces free of instruction files: they would load into every worker.
