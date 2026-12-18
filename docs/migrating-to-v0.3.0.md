@@ -87,6 +87,7 @@ step 4. Then look for anything an update could stop on:
 git status --short                 # core changes; of local/, only the five guides the core tracks, if edited
 git log --oneline HEAD --not --remotes   # commits of your own, on a branch or detached
 for f in local/work/*.md; do [ -d "${f%.md}" ] && echo "folder named like a flat record: ${f%.md}"; done
+git rev-parse -q --verify 'v0.3.0^{commit}' >/dev/null || echo "STOP: fetch the tag first, as above"
 git diff --name-only --diff-filter=A HEAD v0.3.0 | while IFS= read -r f; do
   { [ -e "$f" ] || [ -L "$f" ]; } && echo "in the way: $f"; done
 ```
@@ -122,7 +123,8 @@ snap=$(mktemp -d "$(dirname "$(pwd -P)")/laima-pre-v0.3.0.XXXXXX") && chmod 700 
 ```
 
 `cp -pR` copies symbolic links as links, and the `rsync` dry run compares the two trees without following them; it
-prints nothing, and exits 0, when the copy is exact. Go on only after the `snapshot:` line.
+prints nothing, and exits 0, when they match (macOS's rsync does not compare where a link points). Go on only after
+the `snapshot:` line.
 
 Write down the printed path: the rollback needs it. Nothing is committed, tagged or staged in the vault, so your
 private untracked files stay untracked. The copy holds private data: keep it out of synced or shared folders.
@@ -153,7 +155,10 @@ afterwards.
   git switch --no-overwrite-ignore main && git merge --ff-only --no-overwrite-ignore v0.3.0 &&
     git merge --no-overwrite-ignore rework/full
   ```
-- **With uncommitted edits to tracked core files:** commit them on a branch of their own first, then treat them as
+- **With edits to the five vault guides** (`local/**/AGENTS.md` in `git status`): v0.3.0 changes three of them, so
+  the merge refuses. The snapshot holds your edited copies; after its `snapshot:` line, run `git restore -- <path>`
+  for each listed guide, update, then carry what you still need from `$snap/local` into your own notes.
+- **With uncommitted edits to other tracked core files:** commit them on a branch of their own first, then treat them as
   commits of your own. `git commit -a` takes changed tracked files only, never untracked ones, and the commit stays
   in your clone unless you push it. Run this once: on a rerun the branch exists and `git switch -c` stops the chain,
   so go on from `git switch --no-overwrite-ignore main`:
@@ -205,8 +210,9 @@ To see beforehand what it will flag, run the vault check yourself. It only reads
 ```
 
 Add `--tasks-dir <your staging folder>` when `setup.md` names one. A `legacy-role-row` warning is a row from the table
-above. Structure warnings (notes named like a task, unindexed notes, entries no guide names) are advice: `set-up`
-offers a structure repair as a separate task, with a manifest of each move for you to agree to, and you can decline it.
+above, and `missing-role-row` names a new row such as `worker` or `fast-worker`. Structure warnings (notes named like
+a task, unindexed notes, entries no guide names) are advice: `set-up` offers a structure repair as a separate task,
+with a manifest of each move for you to agree to, and you can decline it.
 
 Report routes start fresh: the first Primary session after the upgrade records its own route in
 `local/Laima/primary-address`. A route left there by a session that has stopped is replaced only once the multiplexer
@@ -235,8 +241,8 @@ diff "$snap/check-before.txt" "$snap/check-after.txt"
 
 A line only in the new file came with the upgrade: settle it before relying on the vault. A line in both is
 inherited: it predates the upgrade, and an archived record stays as it is, since records are kept for good. A line
-only in the baseline, such as `legacy-role-row`, is one `set-up` fixed. Running the whole upgrade again changes
-nothing: the merge reports `Already up to date`, and `set-up` writes nothing when no answer changed.
+only in the baseline, such as `legacy-role-row`, is one `set-up` fixed. Running steps 3 and 4
+again changes nothing: the merge reports `Already up to date`, and `set-up` writes nothing when no answer changed.
 
 ## Dashboards of your own
 
@@ -273,13 +279,9 @@ since the upgrade stays in that kept copy. Set `snap` to the path step 2 printed
      git cat-file -e "$(cat "$snap/core-head")^{commit}" && echo "snapshot ok" || echo "STOP: not a snapshot"
    ```
 
-   Then the core. Only the five vault guides may differ from the core's commit; anything else is work to commit
-   or move first. This prints any other change, and nothing when it is safe to go on:
-
-   ```sh
-   git status --porcelain --untracked-files=no |
-     grep -vE '^.. local/(work|Laima|Laima/log|Laima/knowledge|Laima/projects)/AGENTS\.md$'
-   ```
+   Then the core: `git status --porcelain --untracked-files=no` should print nothing. Commit or move other
+   changes first; for an edited vault guide, copy out what you want to keep, then `git restore -- <path>`, since
+   step 2 refuses while it differs.
 2. **Return the core**, without moving any branch; git aborts if a file is in the way:
 
    ```sh
@@ -307,5 +309,5 @@ since the upgrade stays in that kept copy. Set `snap` to the path step 2 printed
 
    `$snap/local-v0.3.0` keeps the upgraded vault and its history.
 
-To upgrade again later, switch to `main` and start from step 3; take a new snapshot first. Once you are settled on
+To upgrade again later, start from step 2. Once you are settled on
 v0.3.0, delete the snapshot folder yourself when you no longer need it.
