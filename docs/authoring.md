@@ -31,7 +31,10 @@ the user's own words in a skill description where the skill would merge them.
   frontmatter field and a `Verified:`, `Version checked:`, `Release notes:` or `Tool guide:` line each stay on one line.
 - **Keep the architecture current.** A change to how sessions, workflows, actions, roles or handoffs behave updates
   the affected diagrams, flows and decision rationale under `docs/architecture/` in the same commit, or says in the
-  commit message why none is affected.
+  commit message why none is affected. A change that adds, moves or renames a folder or kind of file, or changes
+  where an artifact goes, also updates `docs/architecture/structure.md` (its § Keeping this page current says when);
+  one that settles a contested structural choice gets a record under `docs/architecture/decisions/` when it meets
+  the bar in that folder's README.
 
 ## Checklists
 

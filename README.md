@@ -241,7 +241,9 @@ own project rules. See the [review action](actions/review.md).
   detail; multiplexers also have a `gotchas.md`, and Herdr/cmux a companion skill beside it.
 - `.codex/config.toml`: Codex defaults for Laima's own session, loaded once the clone is trusted.
 - `templates/`: starters `set-up` copies into your vault. `docs/`: the
-  [authoring guide](docs/authoring.md) and [testing guide](docs/testing.md).
+  [authoring guide](docs/authoring.md), [testing guide](docs/testing.md) and
+  [architecture](docs/architecture/README.md), with a [structure map](docs/architecture/structure.md) of where
+  each kind of file lives in the core and the vault, and [decision records](docs/architecture/decisions/README.md).
 - Model selection: [routing guide](docs/model-routing.md) for choosing a model and effort,
   [December 2026 report](docs/model-routing-2026-12.md) for model profiles, billing and findings, and
   [19-configuration comparison](docs/model-routing-2026-12.md#comparison) for the benchmark data and sources.

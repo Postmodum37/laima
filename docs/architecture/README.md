@@ -331,6 +331,12 @@ flowchart LR
 | Approvals are asynchronous in **Waiting on you** | Independent work continues while the user decides | [`AGENTS.md`](../../AGENTS.md) § A task, start to finish |
 | Planning grants no implementation; investigation grants no fix | Each change of authority is the user's | [`actions/plan.md`](../../actions/plan.md), [`actions/investigate.md`](../../actions/investigate.md) |
 
+## Structure and decisions
+
+Where each kind of file lives in the core and the vault, who writes it and where an ambiguous artifact goes:
+[structure map](structure.md). The structural choices behind it, with alternatives and revisit criteria:
+[decision records](decisions/README.md).
+
 ## History
 
 The early drawings that led here, with editable sources, previews and text transcriptions:
