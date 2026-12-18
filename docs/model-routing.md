@@ -1,10 +1,14 @@
 # Choosing a model and effort
 
-Use this guide when proposing `local/Laima/setup.md` § Roles, comparing providers or modalities, translating effort
-levels across harnesses, or checking whether a better-value route or fallback fits a role. For any launch,
+Use this guide when several eligible routes remain for a launch, a Lead's child or a helper
+(§ Choosing among eligible routes), when proposing or changing `local/Laima/setup.md` § Roles, comparing providers or
+modalities, translating effort levels across harnesses, or checking whether a better-value route or fallback fits a
+role. For any launch,
 [Which harness, model and effort](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort) applies the user's
-choice, project constraints, budget and consent under [Authority](../AGENTS.md#authority). `local/Laima/setup.md` wins
-over this guide; recommendations here grant no access, spend or consent and prescribe no global defaults.
+choice, project constraints, budget and consent under [Authority](../AGENTS.md#authority) first.
+`local/Laima/setup.md` says which routes are eligible and wins wherever it fixes a choice; among the routes it leaves
+open, this guide and the dated comparison inform the choice. Nothing here grants access, spend or consent or
+prescribes a global default.
 
 Volatile model specs, prices and benchmark checks live separately in the
 [December 2026 report](model-routing-2026-12.md): jump directly to the
@@ -13,6 +17,33 @@ Volatile model specs, prices and benchmark checks live separately in the
 [comparison and effort options](model-routing-2026-12.md#comparison),
 [billing and data terms](model-routing-2026-12.md#billing) or
 [corrections](model-routing-2026-12.md#corrections).
+
+## Choosing among eligible routes
+
+Read this before choosing whenever several eligible routes remain and no user pick, `Today's rule` or project pin
+decides ([launch item 3](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort)). Eligibility is settled
+first and is not traded for a score: authority, privacy, project pins, required tools, review independence and budget
+remove routes, and nothing here adds one. Then choose for the task in front of you, from every route left:
+
+- **What the task demands.** Its complexity, how much open judgment it needs and what a miss costs: whether an
+  objective check catches a wrong result, or it reaches review, the user or production.
+- **Quality at the effort you would run.** Read each candidate's rows in the
+  [comparison](model-routing-2026-12.md#comparison) and
+  [additional effort options](model-routing-2026-12.md#additional-effort-options-and-models) at that effort, not its
+  best row: some families lose little below their top effort and others fall steeply. Treat a score as a threshold
+  the task needs, not a ranking to top or a ratio to maximize.
+- **Tooling and reach.** The harness, tools, modalities and context length the step needs
+  ([strengths, limitations and use cases](model-routing-2026-12.md#strengths-limitations-and-use-cases)).
+- **Latency.** Whether someone waits on the result or other work is blocked behind it.
+- **Total cost through verification.** The route's own cost plus the checks, retries and review its likely misses
+  cause. A cheap route that a stronger model must verify or redo can cost more than the stronger route alone; a
+  costly route on a mechanical slice with an objective check buys nothing.
+
+The choice holds when you can say what the task needs, which candidates meet it and why this one over the next
+best. If every launch from a pool lands on the same route whatever the task, that is habit: recheck against the
+rows. No family, tier or price is preferred by default, and a route the user praised for one kind of work is one
+candidate among the eligible for the rest. Record such a remark in setup as what it states: praise or permission
+adds or keeps a candidate, only a stated limit removes others and only a stated order ranks them.
 
 ## What to check before selecting a route
 

@@ -15,8 +15,9 @@ core_rev: <short-sha>  # optional; Laima core commit last synced (absent default
 Which harness, model and effort each role's session runs on; the `launch` skill reads this section at every
 launch, and its § Which harness, model and effort says how a row is chosen. For choosing models, efforts,
 escalation criteria and fallbacks from available providers, see `docs/model-routing.md`. Each cell is
-`harness, model, effort`. The last column lists fallbacks in order (`a -> b`), or says to hold or ask. A row for one
-step of a role is optional. A project note may pin a row for that project.
+`harness, model, effort`, or a pool: several such routes separated by `;`, or the name of a pool listed under the
+table, any of which the role may run on. The last column lists fallbacks in order (`a -> b`), or says to hold or
+ask. A row for one step of a role is optional. A project note may pin a row for that project.
 
 | Role or step | Usual | Raised | When the selected pool is running short |
 |-|-|-|-|
@@ -28,6 +29,7 @@ step of a role is optional. A project note may pin a row for that project.
 | advisor (on request) | <prefer a permitted provider different from the main session> | | |
 | reviewer | <chosen against the author of the plan or change: ...> | | |
 
+- **Pools:** <optional: a named list of routes that several rows share, with any limit the user set on it>
 - **Mode:** <the permission mode every row runs in, or the rows that differ>
 - **Raise when:** <the condition for the Raised column, in a sentence the launch can be checked against>
 - **Review independence:** <optional: which steps get a review before approval, which reviews must run on another

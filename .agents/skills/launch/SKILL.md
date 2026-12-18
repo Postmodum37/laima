@@ -83,32 +83,39 @@ coordinator.
 ## Which harness, model and effort
 
 `local/Laima/setup.md` § Roles defines each role/step row, usual/raised cells (`Raise when`), fallback order and
-`Today's rule`.
+`Today's rule`. A cell holds one route or a pool of several. A Lead takes the pools its brief quotes as its rows,
+and a session choosing a helper takes the pool its brief gives.
 
 1. **Eligibility first:** take the matching step row, else the role row. Only a filled row is a route: an empty or
    missing row (a `lead` row included) leaves no candidate, so hold and ask rather than borrowing another role's row.
-   Check every candidate (children and fallbacks too) against `AGENTS.md` § Authority, project rules,
-   `roles/<role>.md` § Suited to, independence from actual authors, provider limits and item 2's budget. For an
-   explicitly requested effort, verify before selection that the exact harness, host and model deliver it as an
-   effective effort — not just an accepted flag, lower-bucket alias or echoed label; hold and ask if unsupported,
-   mapped lower or unverified. Apply setup § Roles' `Costliest models / efforts` guard. Costly routes need user
-   consent for this use. Honor matching grants and user-confirmed cells within that guard; inference, listing, rank,
-   effort or headroom alone grants none. For conflicts or no route:
-   [When a row does not hold](reference.md#when-a-row-does-not-hold).
+   Every route the row admits is a candidate. Check each (children and fallbacks too) against `AGENTS.md`
+   § Authority, project rules, `roles/<role>.md` § Suited to, independence from actual authors, provider limits and
+   item 2's budget, and drop one only for a constraint you can name: an unexplained shorter list is a preference,
+   and it hides those routes from every session you brief. For an explicitly requested effort, verify before
+   selection that the exact harness, host and model deliver it as an effective effort — not just an accepted flag,
+   lower-bucket alias or echoed label; hold and ask if unsupported, mapped lower or unverified. Apply setup § Roles'
+   `Costliest models / efforts` guard. Costly routes need user consent for this use. Honor matching grants and
+   user-confirmed cells within that guard; inference, listing, rank, effort or headroom alone grants none. For
+   conflicts or no route: [When a row does not hold](reference.md#when-a-row-does-not-hold).
 2. **Budget:** before paid-pool or `xhigh`/`max` launches check live headroom (native usage, else harness
    § Remaining usage), including before switching pools. Skip the manual spend check only for a route the
    user explicitly exempts in setup § Roles. The exemption does not authorize another route or override a provider
    limit. Never commit scarce capacity on missing or stale data.
-3. **Rank eligible routes:** user's pick, unexpired `Today's rule`, project pin, raised cell if applicable and
-   filled, usual cell. Spare capacity never picks between routes. A model alone takes the tier-derived effort capped
+3. **Choose among eligible routes:** the user's pick, an unexpired `Today's rule` or a project pin decides, in that
+   order; otherwise the raised cell if applicable and filled, else the usual cell. Where that still leaves several
+   routes, choose for this step rather than from habit or the last launch: before choosing, read
+   [Choosing among eligible routes](../../../docs/model-routing.md#choosing-among-eligible-routes) and the comparison
+   rows it names for those routes, then take the model and effort that meet the step's difficulty, tools and
+   latency at the lowest total cost through verification. No eligible route outranks another unless the user or
+   setup says so, and spare capacity never picks between routes. A model alone takes the tier-derived effort capped
    at its max; a harness alone takes its one eligible route for the tier; an effort alone applies to the tier's route
    only when item 1 verifies effective support on that exact route (else hold and ask — never cap an explicit pick
    like a tier-derived effort). Where the user picked only part of a route, fill the rest from that role's eligible
-   row. If several fit, ask for the full choice. For a short pool use
+   row, and ask for the full choice if several routes fit that pick. For a short pool use
    [fallback](reference.md#fallback-when-a-pool-runs-short).
-4. **Visibility:** give row and reason at plan approval and in `launched`; recommend better value when warranted.
-   When comparing providers or modalities, translating effort levels across harnesses, or checking whether a
-   better-value route or fallback fits a role, read `docs/model-routing.md`.
+4. **Visibility:** give the row, the routes weighed, the choice with its reason and each route dropped with its
+   constraint, at plan approval and in `launched`; recommend better value when warranted. When translating effort
+   levels across harnesses or proposing a change to a row, read `docs/model-routing.md`.
 
 ## The report block
 

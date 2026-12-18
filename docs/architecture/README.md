@@ -101,7 +101,9 @@ flowchart TD
 ## Workflows
 
 Seven workflows, chosen by "Use when" in [`workflows/AGENTS.md`](../../workflows/AGENTS.md). Status: Implemented.
-Each step names its action; a step's route comes from setup's step row, else its role row.
+Each step names its action; a step's route comes from setup's step row, else its role row. Where that row holds
+a pool, [`launch`](../../.agents/skills/launch/SKILL.md#which-harness-model-and-effort) chooses per task by the
+[routing guide](../model-routing.md#choosing-among-eligible-routes) and its dated comparison.
 
 ### Build and planned build
 
@@ -195,6 +197,7 @@ flowchart TD
 | One writer per folder; parallel changes start from the assigned base | Conflicting edits cost more than they save | [`guides/delegation.md`](../../guides/delegation.md) |
 | Children inherit no wider authority than the Lead | Grants stay where the user gave them | [`roles/lead.md`](../../roles/lead.md) |
 | At its limit the Lead collects running work and asks Primary | Fan-out cost stays visible to the desk | [`guides/delegation.md`](../../guides/delegation.md) |
+| The brief quotes every eligible route, names the constraint behind each one left out and points to the routing guide and comparison; the Lead chooses per child | A shortlist without a reason hides routes from every session below it, and a pool without the comparison is chosen by habit | [`guides/delegation.md`](../../guides/delegation.md), [`guides/briefing.md`](../../guides/briefing.md) |
 
 ## Independent review and verification
 

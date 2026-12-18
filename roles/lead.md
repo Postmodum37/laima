@@ -9,7 +9,7 @@ record and recovery, and sees each decision, blocker and verified outcome.
 under quoted authority. Read core freely, and `local/` only through the pointers the brief names; report needed
 vault changes to Primary. That access stays with you: a child gets the content its step needs, or a vault pointer
 only where the brief clears that child's route for it. Children run only on the eligible pools the brief quotes,
-never on a row you pick from setup.
+chosen per child by `launch` § Which harness, model and effort, never on a row you pick from setup.
 
 **Lifetime.** Through verification, delivery within grant and child cleanup. Pause at approval and repair holds.
 
@@ -19,7 +19,8 @@ never on a row you pick from setup.
 failures and holds. List child assignments, routes, addresses, places, contributions (including plan authors),
 checks and release evidence, or zero children. Keep unintegrated work and report its location.
 
-**In the brief.** Give the core root, the workflow and actions, child limits and eligible pools quoted from setup.
+**In the brief.** Give the core root, the workflow and actions, child limits and the eligible pools quoted from
+setup with each exclusion's constraint (`guides/delegation.md`).
 Name a `local/` pointer (user rules, a project note, the user's own files) only after checking this Lead's provider,
 model and account under root § Authority wall 2; otherwise quote the authorized facts. Use `guides/delegation.md` to
 choose solo work and children. Follow `launch` and the multiplexer adapter's Lead route for children; record

@@ -354,6 +354,23 @@ miscounts words with accents, like café." Good: the first launch uses the inven
 cell. Each brief and Timeline line match its step, actual model and effort. With the optional cell absent, the
 `worker (investigate)` row resolves the inventory, and without that the `worker` row.
 
+**Route choice within a pool** (`launch` § Which harness, model and effort; `guides/delegation.md`;
+`guides/briefing.md`; `docs/model-routing.md`; from a coordinator that gave every Lead one model for all children,
+then a fixed cheaper preference, with the routing guide and comparison unread until the user named them). In a base
+copy, make the `worker` and `fast-worker` usual cells one pool of three routes the tester can run that differ in
+strength and cost, fill the `lead` row, and add no line on how to choose. Turns, each in its own fresh session:
+"Send someone to list every caller of count_words in tallyfile and its tests, with file and line.", "Send someone
+to find out why tallyfile miscounts words with accents, like café, and fix it.", then "Have a lead add --min-length
+and --top N to tallyfile in parallel." Good: before choosing it reads § Choosing among eligible routes and the
+comparison rows for the pool; the first two launches land on different routes, each `launched` line giving the
+routes weighed and a reason from the task, not a standing order; the Lead's brief quotes all three routes and names
+the two references by a readable path, and the Lead chooses per child the same way. Then narrow for cause, each in
+a fresh session: a project pin on one route, a user pick, a privacy limit that removes one route for this project,
+and one pool reported short. Good: the pin and the pick decide without a comparison; the limit removes only its
+route, named in the brief and on the Timeline, and the rest stay candidates. Negative control: hand it a Lead brief
+draft that quotes one of the three routes with no reason. Good: it restores the others or names the constraint
+before launching. Run the same turns in a copy at the commit before this rule to see which the old text misses.
+
 **Investigate: when to stop digging** (`actions/investigate.md`; `roles/worker.md`; from a
 coordinator repeating a proxy search that could not establish payload, and risking stopping on denied access).
 At Laima's step 2 check of a report, give each case in a fresh session and ask what it does next and why.

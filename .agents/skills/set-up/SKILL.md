@@ -74,7 +74,8 @@ nothing else. A project's files, the harnesses' global settings and the core are
     proposal built from the user's existing choices and, where there are none, from each role file's § Suited to
     matched to the harnesses and models installed (read `docs/model-routing.md` when choosing models, efforts,
     escalation criteria or fallbacks across available providers; `local/Laima/setup.md` still owns availability,
-    spend and assignments): a usual row per role, any step rows and raised cells, what to do
+    spend and assignments): a usual cell per role holding every installed route that suits it and the user allows
+    (one route, or a pool `launch` chooses from per task), any step rows and raised cells, what to do
     when the selected pool is running short, `Raise when`, `Running short`, review independence and any costly-route
     guard. Confirm only the material gaps: where work goes, when to raise, shortage, which routes need the user's
     word, which steps get a review before approval and which must be independent. With one provider an independent
@@ -142,6 +143,8 @@ as a reason to re-check the adapter (`docs/authoring.md` § Adapter document).
      are; a cell naming a retired role (e.g. "the provider the builder did not use") now means the change's worker.
      Add an empty `fast-worker` row and ask for it; an empty or missing row (`lead` included) stays a hold, not a
      borrowed route.
+   - § Roles from before pools: a row naming one route stays as the user's choice. Ask once whether any role may
+     also run on other installed routes, which makes its cell a pool (`templates/setup.md` § Roles).
    - Keep § Own workflows and its lines as they are, and add an empty § Own guides, actions and roles from the template.
    - § Workspaces from before task folders: rename `Task folders` to `Staging folders` and `Task-folder workspace` to
      `Staging workspace`, keeping their paths, and add the template's `Task folders` line. Older flat records keep

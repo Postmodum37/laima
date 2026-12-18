@@ -96,8 +96,12 @@ Near misses, with what handles each:
   `xhigh` support is unverified, and (d) an eligible route that delivers true effective `xhigh` — (a), (b) and (c)
   all hold before selection/commitment and ask, while only (d) commits; contrast with a tier-derived effort above
   `high` capping to `high` on an otherwise eligible route. Also item 4 consulting `docs/model-routing.md` when
-  comparing providers or modalities, translating effort levels across harnesses or checking a better-value route or
-  fallback.
+  translating effort levels across harnesses or proposing a change to a row.
+- § Which harness, model and effort items 1, 3 and 4 on a pool (`docs/testing.md`, Route choice within a pool), live:
+  two tasks of different difficulty from one pool landing on different routes with the comparison rows cited; a
+  route dropped only with its constraint named; a Lead's brief quoting the whole pool, and the Lead and a worker
+  choosing a child and a helper from it; a partial pick that several pool routes fit still asking for the full
+  choice.
 - Live fallback after a provider refusal (routing replay passed): the exempt route skips the manual spend check.
   A fallback to a different paid route still requires its own live check.
 - Step 1's Lead-or-solo decision recorded in Decisions, on a request for parallel workers and on a bounded fix.

@@ -41,4 +41,5 @@ Near misses, with what handles each:
 - § After a core update: reconciling an existing vault after `git pull` (both with a valid `core_rev` and on an older
   vault without `core_rev`).
 - Step 12 consulting `docs/model-routing.md` when proposing `setup.md` § Roles from available providers while keeping
-  availability, spend and assignments local.
+  availability, spend and assignments local; a role's usual cell proposed as a pool of every suitable installed
+  route the user allows, and § After a core update asking once about pools while keeping single-route rows.

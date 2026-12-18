@@ -1,9 +1,9 @@
 # Delegation
 
 Read when choosing who carries a task or an action. Choose by responsibility, not number of commands. Check
-`launch` § Which harness, model and effort against setup for every route, children and fallbacks included. Use the
-lightest eligible fit within the user's choices; missing required coverage goes to Primary, not a guessed
-replacement.
+`launch` § Which harness, model and effort against setup for every route, children and fallbacks included, and
+choose each there from the whole eligible pool by what the task needs; missing required coverage goes to Primary,
+not a guessed replacement.
 
 - **Solo worker:** single-track work one session carries to a verified result (a bounded fix, one investigation,
   a serialized single-operator release). Dispatch `worker`, or `fast-worker` for mechanical work with an obvious
@@ -21,7 +21,10 @@ replacement.
   route, it returns the pin to Primary and delivery holds for review.
 
 For a Lead's children, agree eligible purposes and pools, concurrency, dispatch check-in and fix limits under the
-grant, and quote only pools that pass eligibility; allow fewer or none. Name a constraint that narrows the grant.
+grant. Quote every route that passes eligibility for those purposes, and each one you leave out with the constraint
+that removes it (a user limit, privacy, a project pin, tools, independence, budget): the Lead chooses per child
+from what you quote, so a route dropped without a reason is one no child can take. Allow fewer children or none,
+and name any other constraint that narrows the grant.
 At the limit the Lead collects running work and asks Primary before more starts. Keep credentials, production
 actions and approvals with the authorized actor. One writer per folder; separate parallel changes at the assigned
 base. Integrate and verify the whole before delivery.
