@@ -951,7 +951,7 @@ SKIP_DIRS = frozenset({".git", ".obsidian"})
 # A link sits on one line and holds no bracket; text in comments, fences and code spans is an example, not a link.
 WIKILINK_RE = re.compile(r"\[\[([^\]\[|#\n]+)(?:[#|][^\]\n]*)?\]\]")
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
-FENCE_RE = re.compile(r"(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$")
+FENCE_RE = re.compile(r"(?ms)^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[^\n]*$")  # closes on a fence at least as long
 CODE_SPAN_RE = re.compile(r"`[^`\n]*`")
 # A Notes areas line opens with its path, or several: `a`, `b` and `c`. Backticks in the text after are prose.
 NOTES_AREA_RE = re.compile(r"^\s*[-*]\s+((?:`[^`\n]+`(?:\s*,\s*and\s+|\s*,\s*|\s+and\s+)?)+)")
@@ -999,7 +999,7 @@ def notes_areas(vault: Path, findings: List[Finding]) -> List[str]:
 
 def link_targets(text: str) -> List[str]:
     """Wikilink targets outside comments and code, without alias, heading or .md suffix, casefolded."""
-    for pattern in (HTML_COMMENT_RE, FENCE_RE, CODE_SPAN_RE):
+    for pattern in (FENCE_RE, CODE_SPAN_RE, HTML_COMMENT_RE):  # a comment mark inside code opens no comment
         text = pattern.sub("", text)
     out = []
     for target in WIKILINK_RE.findall(text):

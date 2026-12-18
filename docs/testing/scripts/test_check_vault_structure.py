@@ -301,6 +301,21 @@ class StructureTests(unittest.TestCase):
                          ["Laima/knowledge/fenced-only.md", "Laima/knowledge/spanned.md"])
         self.assertEqual([line.split("|")[0] for line in labels("unindexed-project")], ["Laima/projects/demo.md"])
 
+    def test_comment_marks_and_short_fences_inside_code_hide_no_link(self) -> None:
+        for name in ("between", "after", "quoted"):
+            write(self.vault / f"Laima/knowledge/{name}.md", "x\n")
+        write(
+            self.vault / "Laima/index.md",
+            "```md\n<!--\n```\n[[between]]\n```md\n-->\n```\n"
+            "````md\n```\n[[quoted]]\n```\n````\n[[after]] and `<!--` then [[gone]] `-->`\n",
+        )
+        orphans = "".join(warnings(run(self.vault, "--structure"), "orphan-note"))
+        broken = "".join(warnings(run(self.vault, "--structure"), "broken-link"))
+        self.assertNotIn("between", orphans)
+        self.assertNotIn("after", orphans)
+        self.assertIn("knowledge/quoted", orphans)  # inside the four-backtick fence: an example, not a link
+        self.assertIn("gone", broken)  # between two code spans, not inside a comment
+
     def test_notes_areas_take_only_the_path_that_opens_a_line(self) -> None:
         for name in (".env", "commented-dir", "notes", "kept", "one", "two", "three"):
             write(self.vault / name / "a.md" if name != ".env" else self.vault / name, "x\n")
