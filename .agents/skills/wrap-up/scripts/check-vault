@@ -160,6 +160,21 @@ def linked(vault: Path, path: Path, findings: List[Finding]) -> bool:
     return True
 
 
+def record_link(rec_path: Path) -> Optional[Path]:
+    """The first symbolic link on a --record path inside its vault, or None.
+
+    The vault is the outermost folder above the record that holds Laima/ and work/. A link at or above that root
+    (/tmp on macOS, a linked local/) is the user's way to the vault and is not checked, nor is any folder of a
+    record outside a vault. The path is not normalised: the system resolves a ".." after a link from the link's
+    target, so the link before it must still be seen.
+    """
+    parts = Path(os.getcwd(), rec_path).parts
+    above = [Path(*parts[:n]) for n in range(1, len(parts))]
+    root = next((n for n, folder in enumerate(above) if (folder / "Laima").is_dir() and (folder / "work").is_dir()), None)
+    inside = above[root + 1:] if root is not None else []
+    return next((path for path in inside + [rec_path] if path.is_symlink()), None)
+
+
 def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Path]:
     """Records directly in folder: flat <id>.md files and <id>/<id>.md task folders.
 
@@ -1171,7 +1186,7 @@ def check_structure(vault: Path, findings: List[Finding], detail: Optional[str])
     index_md = vault / "Laima" / "index.md"
     if index_md.is_symlink() or index_md.parent.is_symlink():
         findings.append(
-Finding("ERROR", "Laima/index.md", "incomplete-scan", "behind a symbolic link: its links were not checked")
+            Finding("ERROR", "Laima/index.md", "incomplete-scan", "behind a symbolic link: its links were not checked")
         )
     else:
         for target in targets.get(index_md, []):
@@ -1649,8 +1664,9 @@ def main(argv: List[str]) -> int:
 
     if args.record:
         rec_path = Path(args.record)
-        if rec_path.is_symlink():
-            return die_usage(f"record is a symbolic link, not read: {rec_path}")
+        link = record_link(rec_path)
+        if link is not None:
+            return die_usage(f"record is, or is behind, a symbolic link, not read: {link}")
         if not rec_path.is_file():
             return die_usage(f"record file not found: {rec_path}")
         rel = rec_path.as_posix()

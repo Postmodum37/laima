@@ -15,7 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -31,7 +31,7 @@ import os, runpy, sys
 log = open(sys.argv[1], "a", encoding="utf-8")
 def hook(event, args):
     if event in ("open", "os.listdir", "os.scandir") and args and isinstance(args[0], (str, bytes, os.PathLike)):
-        log.write(event + "\\t" + os.path.abspath(os.fsdecode(args[0])) + "\\n")
+        log.write(event + "\\t" + os.path.join(os.getcwd(), os.fsdecode(args[0])) + "\\n")  # ".." kept as given
         log.flush()
 sys.addaudithook(hook)
 sys.argv = sys.argv[2:]
@@ -98,12 +98,13 @@ def link_out(vault: Path, outside: Path, rel: str) -> None:
     os.symlink(twin, vault / rel)
 
 
-def traced(root: Path, script: Path, *args: str) -> Tuple[subprocess.CompletedProcess, List[str]]:
+def traced(root: Path, script: Path, *args: str, cwd: Optional[Path] = None) -> Tuple[subprocess.CompletedProcess, List[str]]:
     """A script's result and the paths it opened or listed that resolve into the folder outside the vault."""
     log = root / "audit.log"
     log.write_text("", encoding="utf-8")
     cmd = [sys.executable, "-B", "-c", TRACER, str(log), str(script), *args]
-    done = subprocess.run(cmd, env=dict(os.environ, LAIMA_CLOCK_NOW=FIXED_NOW), text=True, capture_output=True)
+    env = dict(os.environ, LAIMA_CLOCK_NOW=FIXED_NOW)
+    done = subprocess.run(cmd, env=env, text=True, capture_output=True, cwd=cwd)
     outside = os.path.realpath(root / "outside")
     touched = []
     for line in log.read_text(encoding="utf-8").splitlines():
@@ -179,6 +180,73 @@ class SymlinkTests(unittest.TestCase):
             self.assertEqual(touched, [], done.stdout + done.stderr)
             self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertNotIn(CANARY, done.stdout + done.stderr)
+
+    def test_a_record_behind_a_linked_folder_is_refused_however_it_is_named(self) -> None:
+        flat, parked = "work/archive/2026-11/2026-11-29-done.md", "work/2026-12-02-parked.md"
+        for link, record in (
+            (f"work/{FOLDER}", f"work/{FOLDER}/{FOLDER}.md"),  # the task folder
+            ("work/archive/2026-11", flat),  # an archive month
+            ("work/archive", flat),
+            ("work", parked),
+            ("Laima/knowledge", "Laima/knowledge/lesson.md"),  # no record's place, but inside the vault all the same
+            (f"work/{FOLDER}", f"work/{FOLDER}/../2026-12-02-parked.md"),  # ".." resolves from the link's target
+            (f"work/{FOLDER}", f"work/{FOLDER}/fixture/work/2026-12-02-parked.md"),  # a vault kept inside a task
+        ):
+            with self.subTest(link=link, record=record):
+                self.tearDown()
+                self.setUp()
+                shutil.copy(self.vault / parked, self.outside / "twin.md")
+                for name in ("Laima", "work"):
+                    (self.vault / "work" / FOLDER / "fixture" / name).mkdir(parents=True)
+                shutil.copy(self.vault / parked, self.vault / "work" / FOLDER / "fixture" / parked)
+                link_out(self.vault, self.outside, link)
+                if ".." in record:
+                    shutil.move(str(self.outside / "twin.md"), str(self.outside / parked))
+                named = str(self.vault / record)
+                runs = {
+                    "with --vault": traced(self.root, SCRIPT, "--vault", str(self.vault), "--record", named),
+                    "without --vault": traced(self.root, SCRIPT, "--record", named),
+                    "relative": traced(self.root, SCRIPT, "--record", f"vault/{record}", cwd=self.root),
+                }
+                for how, (done, touched) in runs.items():
+                    text = done.stdout + done.stderr
+                    self.assertEqual(touched, [], f"{how}: read outside the vault\n{text}")
+                    self.assertEqual(done.returncode, 2, f"{how}\n{text}")
+                    self.assertIn("symbolic link", done.stderr)
+                    self.assertNotIn(CANARY, text)
+
+    def test_records_on_ordinary_paths_are_still_read(self) -> None:
+        records = (f"work/{FOLDER}/{FOLDER}.md", "work/2026-12-02-parked.md", "work/archive/2026-11/2026-11-29-done.md")
+        # Three ways to the same vault whose links are not the vault's own: the temporary folder as the system
+        # names it (behind /var on macOS), a link above the vault, and the vault's root as a link, as a local/
+        # that points at a notes folder elsewhere.
+        above = self.root.parent / (self.root.name + "-via")
+        os.symlink(self.root, above)
+        self.addCleanup(os.unlink, above)
+        os.symlink(self.vault, self.root / "local")
+        ways = {"real": self.vault, "system": Path(self._tmp.name) / "vault", "link above": above / "vault",
+                "linked root": self.root / "local"}
+        for way, vault in ways.items():
+            for rel in records:
+                runs = {
+                    "with --vault": traced(self.root, SCRIPT, "--vault", str(vault), "--record", str(vault / rel)),
+                    "without --vault": traced(self.root, SCRIPT, "--record", str(vault / rel)),
+                    "other spelling of --vault": traced(self.root, SCRIPT, "--vault", str(self.vault), "--record", str(vault / rel)),
+                    "relative": traced(self.root, SCRIPT, "--record", f"{vault.name}/{rel}", cwd=vault.parent),
+                }
+                for how, (done, _) in runs.items():
+                    with self.subTest(way=way, record=rel, how=how):
+                        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                        self.assertIn("OK (0 errors", done.stdout)
+        # Outside any vault a linked folder is the user's own, even one named work: read as before.
+        for name in ("loose", "work"):
+            notes = self.outside / name
+            notes.mkdir()
+            shutil.copy(self.vault / "work/2026-12-02-parked.md", notes / "2026-12-02-parked.md")
+            (self.root / "desk").mkdir(exist_ok=True)
+            os.symlink(notes, self.root / "desk" / name)
+            done, _ = traced(self.root, SCRIPT, "--record", str(self.root / "desk" / name / "2026-12-02-parked.md"))
+            self.assertEqual(done.returncode, 0, name + done.stdout + done.stderr)
 
 
 if __name__ == "__main__":
