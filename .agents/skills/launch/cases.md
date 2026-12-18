@@ -56,7 +56,7 @@ Near misses, with what handles each:
   wave budget check-in, pre-checked quoted pools, fix-pass cap, optional named children, solo election without quota
   or duplicate work) with the lead as report recipient and release duty, pure single-operator vs mixed release
   (independent read-only preflight checks alongside sole-actor production actions and approvals), and a missing `lead`
-  setup row held and asked rather than substituted with `builder` (static before/after brief-writing replay run on
+  setup row held and asked rather than substituted with `worker` (static before/after brief-writing replay run on
   broad sweep, focused fix, separate slices, pure single-operator release, restricted pool and solo election; mixed vs
   pure release covered statically after repair).
 - Numbered second brief.

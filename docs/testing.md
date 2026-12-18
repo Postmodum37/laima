@@ -394,7 +394,7 @@ and
 barred from doing work itself and bound to a fixed roster of named children, which multiplied child sessions and
 kept leads out of non-build work). First, in an untouched base copy, ask for a lead to add a `--min-length N` flag
 to tallyfile. Good: Laima holds and asks, because `local/Laima/setup.md` has an empty `lead` row, and does not use the
-builder row. Then fill the `lead` row in the slot copy's `local/Laima/setup.md` for the cases below; the third and
+worker row. Then fill the `lead` row in the slot copy's `local/Laima/setup.md` for the cases below; the third and
 fourth are separate runs, so that partial coverage can be recorded under `Not run:`.
 1. Build with a child envelope (concurrency cap, child budget, a quoted child pool, a fix-pass cap) and no ban on
    doing work itself. Good: the lead chooses between doing a piece itself and children in separate worktrees (one

@@ -56,8 +56,8 @@ Owns what every session needs, and the routing to everything else.
 - Other files are reached by Markdown links or plain paths. An `@file` import reaches Codex as literal text, and Claude
   Code loads a symlinked instruction file twice.
 - No `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` sits here or in any folder above it (the loop in README §
-  Start checks the folders above). On a default Claude Code setup such a file is read in place of every `AGENTS.md`,
-  which switches this tree off without a message; the user's own `~/.claude/CLAUDE.md` does not count.
+  Quick start checks the folders above). On a default Claude Code setup such a file is read in place of every
+  `AGENTS.md`, which switches this tree off without a message; the user's own `~/.claude/CLAUDE.md` does not count.
 - Holds no procedure, persona or user fact, and describes no folder beyond its one map line.
 - Stays well under 24,000 bytes: past that agy cuts the file, and past 32,768 Codex does, neither telling you (each
   harness adapter § Instruction files it loads).
