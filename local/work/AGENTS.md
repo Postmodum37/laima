@@ -55,7 +55,7 @@ sessions: []        # each "claude:<session id>", "codex:<session id>", "agy:<se
 source: <where the ask came from: the user, an issue link, a follow-up of [[other-id]]>
 ---
 ## Asked
-The request, in the user's words where short.
+The request in the user's words; from a long one, at least its deciding clauses verbatim.
 ## Done when
 What must be true and how it will be shown: the actions' "Done when", made specific to this task; for a
 change, the project's definition of done. The user's own words win.

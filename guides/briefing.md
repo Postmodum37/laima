@@ -10,10 +10,15 @@ Write for a cold start, not as a transcript or a checklist. Include what changes
 - **Outcome.** Task id, slug, role, the result wanted and why, and the observable difference that closes each item.
   Brief the result, not your route to it: your own diagnosis, fix or expected figures go in as *lead* for the
   recipient to test. For code changes name the caller that needs the change and what it still relies on.
-- **The user's words.** Quote them verbatim where short, including interaction preferences, limits, exceptions and
-  corrections, each tied to the operation it governs. Only the user's words or a recorded decision settle a
-  requirement; behavior an earlier brief or code chose is a suggestion the recipient may change. Recover the question
-  behind a bare yes, recheck later decisions on resume, and brief rework against the target branch's latest goal.
+- **The user's words.** Quote each decisive clause verbatim (a limit, exclusion, exception, preference, correction
+  or acceptance), tied to the operation it governs; from a long request take the deciding clause itself, not a
+  summary. Quotes hold only what the user said: your readings sit outside them, marked as yours, and add no
+  constraint the user did not state. A Lead copies into each child's brief the clauses that govern that child's step,
+  with their source, so they reach every descendant. Where a route is not cleared for private data in a clause (root
+  § Authority, wall 2), leave that data out, state the rest unquoted and say so; when the constraint cannot be stated
+  without it, hold for a cleared route. Only the user's words or a recorded decision settle a requirement; behavior
+  an earlier brief or code chose is a suggestion the recipient may change. Recover the question behind a bare yes,
+  recheck later decisions on resume, and brief rework against the target branch's latest goal.
 - **Ground.** Working directory, branch, pin, and how changes ship if project docs omit it. Mark facts *checked*
   (you ran or printed it for this brief and copied from that output) or *lead*. A mechanism, flag or cap set as a
   requirement is checked against the file or help, else brief the outcome. Where time, a live precondition or an
