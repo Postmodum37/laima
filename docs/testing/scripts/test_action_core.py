@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.machinery
+import importlib.util
 import os
 import re
 import subprocess
@@ -236,22 +238,42 @@ class CoreReferenceTests(unittest.TestCase):
                     self.fail(f"{wf.name} names unknown action or role `{named}`")
         self.assertIn("workflows/AGENTS.md", (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8"))
 
-    def test_planned_build_stops_for_approval_then_starts_fresh_with_separate_review(self) -> None:
-        text = (REPO_ROOT / "workflows" / "planned-build.md").read_text(encoding="utf-8")
-        plan, approval, build = text.index("`plan`"), text.index("Approval"), text.index("`build`: a fresh session")
-        self.assertLess(plan, approval)
-        self.assertLess(approval, build)
-        self.assertIn("until the user approves", text)
-        build_text = (REPO_ROOT / "workflows" / "build.md").read_text(encoding="utf-8")
-        self.assertIn("fresh, separate `reviewer`", build_text)
-        self.assertLess(build_text.index("`review`"), build_text.index("`ship`"))
-
-    def test_investigation_stops_at_recommendation(self) -> None:
-        text = (REPO_ROOT / "workflows" / "investigate.md").read_text(encoding="utf-8")
+    @staticmethod
+    def led_actions(text: str) -> list:
+        """The action each numbered step leads with, in step order."""
         steps = text.split("**Steps**", 1)[1].split("**Done when**", 1)[0]
-        self.assertNotIn("`build`", steps)
-        self.assertIn("stops there", steps)
-        self.assertIn("outcome `answered`", text)
+        return re.findall(r"(?m)^[0-9]+\. `([a-z-]+)`", steps)
+
+    def test_a_workflow_is_an_answer_exactly_when_its_steps_change_nothing(self) -> None:
+        # check-vault judges a closed record's outcome from workflow: through NON_DELIVERY_WORKFLOWS, and from
+        # actions: through READ_ONLY_ACTIONS. A workflow whose steps lead with read-only actions only must be in
+        # the first set, and one that leads with build, ship or triage must not, or the two fields disagree.
+        loader = importlib.machinery.SourceFileLoader("check_vault_sets", str(CHECK_VAULT))
+        cv = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(cv)
+        for wf in sorted((REPO_ROOT / "workflows").glob("*.md")):
+            if wf.name == "AGENTS.md":
+                continue
+            text = wf.read_text(encoding="utf-8")
+            led = self.led_actions(text)
+            with self.subTest(workflow=wf.name, led=led):
+                self.assertTrue(set(led) <= set(cv.READ_ONLY_ACTIONS) | {"build", "ship", "triage"}, led)
+                changes_nothing = all(a in cv.READ_ONLY_ACTIONS for a in led)
+                self.assertEqual(wf.stem in cv.NON_DELIVERY_WORKFLOWS, changes_nothing)
+                done_when = text.split("**Done when**", 1)[1]
+                self.assertEqual("`answered`" in done_when, changes_nothing)
+
+    def test_no_workflow_ships_before_review_and_verify_or_builds_before_its_plan(self) -> None:
+        for wf in sorted((REPO_ROOT / "workflows").glob("*.md")):
+            if wf.name == "AGENTS.md":
+                continue
+            led = self.led_actions(wf.read_text(encoding="utf-8"))
+            with self.subTest(workflow=wf.name, led=led):
+                for before, after in (("review", "ship"), ("verify", "ship"), ("plan", "build")):
+                    if before in led and after in led:
+                        self.assertLess(led.index(before), led.index(after))
+                if "ship" in led:
+                    self.assertTrue({"review", "verify"} <= set(led), "a workflow ships without review and verify")
 
     def test_every_action_and_guide_is_reachable_from_root(self) -> None:
         root = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
