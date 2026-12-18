@@ -1,6 +1,6 @@
 ---
 name: preview
-description: Use when the user asks to see how you would approach, split, staff or brief a task before anything starts ("show me the plan first", "how would you split this?", "who would you send?"), when their rules ask for a preview before delegating, or when they answer a preview you showed by approving, adjusting, going solo or cancelling.
+description: Use when the user asks to see how you would approach, split, staff or brief a task before anything starts ("show me how you'd split it first", "how would you staff this?", "who would you send?"), when their rules ask for a preview before delegating, or when they answer a preview you showed by approving, adjusting, going solo or cancelling.
 ---
 
 # Preview
@@ -42,21 +42,24 @@ the user, so short sentences and a table:
 
 - **Outcome.** What the user will have at the end, and its boundary ("findings and a recommendation; no fix").
 - **Your words.** The request's decisive words, quoted, each with how you read it. Mark a reading you guessed.
-- **Staffing.** One row per session: who (role) | route (harness, model, effort) | why this route | runs (in
-  parallel, or after which row) | what it is told: its question and key limits | what it hands back.
+- **Staffing.** One row per session, a Lead's children and later steps' sessions included: who (role) | route
+  (harness, model, effort) | why this route | runs (in parallel, or after which row or step) | what it is told: its
+  question and key limits | what it hands back.
+- **Solo instead.** The one session and route you would use if the user goes solo.
 - **Deliverables**, and where they land.
 - **Not doing.** Exclusions, and each outward step (push, PR, post, deploy) with the standing grant that covers it,
   quoted, or "needs your separate word".
 - **Unknowns.** Hypotheses the sessions will test, written as leads, and the facts that would change this plan.
-- **Approval covers** starting exactly these sessions within the existing grant, and nothing outward beyond it.
+- **Approval covers** starting exactly these sessions, each when its step comes, within the existing grant, and
+  nothing outward beyond it.
 
 When the user asks what exactly would be sent, write the briefs (`launch` step 3) and show them; writing a brief
 starts nothing.
 
-Then ask, `local/work/AGENTS.md` § Ask and answer in the record: record the preview verbatim as the question, with
-an indented block under its `- <time> Q: Delegation preview: approve, adjust, solo or cancel?` line, set
-`needs_user` to `"<time> — Approve delegation preview"`, log `asked`, and send it. Where the harness has a question
-dialog, offer Approve (recommended), Solo with the one route it would use, and Cancel; adjustments go in free text.
+Then ask, `local/work/AGENTS.md` § Ask and answer in the record: record the whole preview verbatim as the question,
+an indented block under its `- HH:MM Q: Delegation preview: approve, adjust, solo or cancel?` line, set `needs_user`
+to `"YYYY-MM-DD HH:MM — Approve delegation preview"` with the same time, log `asked`, and send it. Where the harness
+has a question dialog, offer Approve (recommended), Solo with its route, and Cancel; adjustments go in free text.
 
 Done when the preview is in the record as an open question with its cue, `asked` is logged, and the user has it.
 
@@ -65,47 +68,56 @@ Done when the preview is in the record as an open question with its cue, `asked`
 This task starts nothing while the preview waits: no session, helper, subagent or brief send. Other tasks carry on.
 An interruption (another request, a report, a compaction, a new session) leaves the question open; carry it in
 **Waiting on you** until it is answered, deferred or cancelled (`persona.md`). A session that finds the cue reads
-the preview in the record: that is what waits.
+the latest preview question in the record: that is what waits.
 
 Done when the record shows no launch for this task after the question's time, until step 4 records an answer.
 
 ## 4. Read the answer
 
-Record the answer verbatim under the question and clear the cue (`local/work/AGENTS.md`), log `answered`, then:
+First tell which kind of answer it is. Only an approval, an adjustment, solo or a cancellation settles the preview;
+for those, record the answer verbatim under the question, clear the cue (`local/work/AGENTS.md`) and log `answered`.
 
 - **Approve** ("ok", "go", "do the structure you proposed") approves the latest preview in the record. Add to
   Decisions `- Dispatch as the preview of <time> shows, because "<answer>"`, and go to step 5 without asking again.
 - **Adjust** changes rows. When the answer also says to go, or the change leaves nothing to choose, apply it and go
-  to step 5, writing the changed rows into the Decisions line. Otherwise record the revised preview as a new
-  question showing only the changed rows, and ask once more (step 2).
-- **Solo** dispatches one session on the route the option named.
+  to step 5, writing the changed rows into the Decisions line. Otherwise record the whole revised preview as a new
+  question (step 2), show the user only the changed rows, and ask once more.
+- **Solo** dispatches the one session the preview's Solo line named. Add to Decisions `- Solo on <route>, replacing
+  the Lead decision, because "<answer>"` where a Lead was planned, and go to step 5.
 - **Cancel** starts nothing. Close the task with `finish` as `dropped`, unless the user keeps it for later.
-- **Anything else** (a question, a partial yes, an answer that may belong to another open question) is answered or
-  clarified; the preview stays open and nothing starts.
-- **A repeat** of an answer already recorded changes nothing; step 5's Timeline check applies.
+
+Anything else settles nothing and writes no answer: answer a question or a partial yes and keep the cue, and where a
+reply may belong to another open question, ask which. A repeat of an answer already recorded writes nothing; go to
+step 5's check of what is already running.
 
 The answer grants what the preview showed and nothing more. An outward step the preview listed as needing a separate
 word still needs it, and "ok" to the preview is not that word. When the answer grants one in plain words ("and open
 the PR when review passes"), record it in Decisions as its own grant, with its scope.
 
 An adjustment holds for this task only. It becomes a standing rule when the user says it should ("always", "from now
-on", "for investigations"): write it to `local/Laima/user.md` § Their rules in their words with the date, and log
-`promoted`. When the same adjustment recurs across tasks, propose it as a rule at a pause and wait for their word.
+on", "for investigations"): write it in their words with the date where that kind of rule lives (`local/Laima/user.md`
+§ Their rules; a route choice in `local/Laima/setup.md`; a project's rule in its note), and log `promoted`. When the
+same adjustment recurs across tasks, propose it as a rule at a pause and wait for their word.
 
-Done when the answer is in the record, the cue is cleared, and the record holds either a Decisions line for the
-approved preview, a new open question, or the cancellation.
+Done when a settling answer is in the record with the cue cleared and a Decisions line or the cancellation, or the
+revised preview is a new open question; or, for any other reply, the cue and question stand as they were.
 
 ## 5. Dispatch what was approved
 
-Read the Timeline first: a session already launched for this preview is not launched again, whether the approval came
-twice, after a resume or to a second Primary; say it is running. Launch each remaining row once by `launch`, writing its
-brief from the row. A Lead's brief quotes its children's approved rows as the user's pick (`launch` § Which harness,
-model and effort, item 3), so the Lead starts those and asks before changing one. Before each start, compare the brief
-and the route `launch` would now choose with the approved row. A difference in outcome, boundary, role, route, model or
-effort, order, deliverable, exclusion, data a route would see, or outward step is material: stop, show the changed rows
-and ask (step 2). Slugs, file names and wording that keeps the row's meaning are not.
+You start only the sessions you own whose step has come: for a Lead plan, the Lead; for a solo plan, the current
+step's session. A later step's row (a reviewer after a build) starts when its step comes, from the same approved row.
+A Lead's children never appear in your Timeline: their rows go into the Lead's brief as the user's pick (`launch`
+§ Which harness, model and effort, item 3), with the instruction to start exactly those and to ask you before any
+material change to one, including dropping, merging or adding a child.
 
-Done when each approved row is launched once with a brief that matches it and its Timeline line exists, or the
-changed rows are back with the user as an open question.
+Before each start, check the Timeline and the multiplexer listing: a session already launched for this preview is not
+launched again, whether the approval came twice, after a resume or to a second Primary; tell the user what the listing
+shows for it. Then compare the brief and the route `launch` would now choose with the approved row. A difference in
+outcome, boundary, role, split, route, model or effort, order, deliverable, exclusion, data a route would see, or
+outward step is material: stop, record the whole changed preview as a new question and ask (step 2). Slugs, file
+names and wording that keeps the row's meaning are not.
+
+Done when each session whose step has come is launched once with a brief that matches its row and its Timeline line
+exists, or the changed preview is back with the user as an open question.
 
 Verified: 2026-12-18, OMP 19.8.2 (skill listing); author walkthrough of synthetic cases. Not yet run: a live preview with Primary on a real task; unrun cases in cases.md.

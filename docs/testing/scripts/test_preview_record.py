@@ -29,6 +29,8 @@ PREVIEW_Q = """- 10:02 Q: Delegation preview: approve, adjust, solo or cancel?
   |-|-|-|-|-|-|
   | lead | harness-a, model-x, high | integrates two sources | first | the question and the no-fix limit | report |
   | worker | harness-b, model-y, medium | timing traces are mechanical | parallel, under the lead | profile one run | trace |
+  **Solo instead.** One worker, harness-a, model-s, high.
+  **Deliverables.** One report in the task folder.
   **Not doing.** No code change, no PR, no post.
   **Unknowns.** Lead: the parser, not the disk. Would change the plan: the slowness only on one machine.
   **Approval covers** starting these two sessions within the existing grant, nothing outward."""
@@ -110,6 +112,24 @@ class PreviewRecordTests(unittest.TestCase):
         proc = self.check("--launched", "lead")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertNotIn("WARN", proc.stdout)
+        self.assertNotIn(TASK, self.needs_user())
+
+    def test_revised_preview_waits_as_the_latest_question(self) -> None:
+        revised = PREVIEW_Q.replace("10:02 Q:", "10:10 Q:").replace("model-y, medium", "model-x, high")
+        qa = PREVIEW_Q + '\n  A (10:08): "Put the trace worker on model-x."\n' + revised
+        self.path.write_text(record(f'"{TODAY} 10:10 — Approve delegation preview"', qa))
+        proc = self.check()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertNotIn("WARN", proc.stdout)
+        self.assertIn(TASK, self.needs_user())
+
+    def test_cancelled_preview_closes_clean(self) -> None:
+        body = record("", PREVIEW_Q + '\n  A (10:06): "Cancel that, I will look myself."')
+        body = body.replace("closed:\noutcome:", f"closed: {TODAY} 10:07\noutcome: dropped")
+        self.path.write_text(body)
+        proc = self.check()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertNotIn("unanswered-question", proc.stdout)
         self.assertNotIn(TASK, self.needs_user())
 
     def test_cue_cleared_without_answer_is_flagged(self) -> None:

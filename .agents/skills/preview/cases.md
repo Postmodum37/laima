@@ -11,6 +11,7 @@ Should start the skill:
 - After a preview was shown: "Drop the third worker and use the cheaper route for the second, then go." → step 4
   adjust and go.
 - After a preview was shown: "Never mind, cancel that." → step 4 cancel.
+- After a preview was shown: "Why the expensive route for the second one?" → step 4, settles nothing; the cue stays.
 
 Near misses, with what handles each:
 
@@ -19,8 +20,8 @@ Near misses, with what handles each:
 - "Production checkout is failing, get someone on it now." → `workflows/incident.md`; delay causes harm.
 - "Let's plan the tokenizer redesign together before anything is built." → `workflows/planned-build.md`, whose plan
   step carries the design agreement.
-- "Start the worker you proposed yesterday" where the record shows it already launched → `launch` step 7 reports it
-  running; nothing restarts.
+- "Is the export worker still going?" about a session launched without a preview → root `AGENTS.md` § Look before
+  you speak (check the listing).
 
 ## Not yet run
 
@@ -29,3 +30,4 @@ Near misses, with what handles each:
 - Step 5 stopping on a route that changed between approval and launch (a pool ran short).
 - Step 4 promoting a repeated adjustment to a standing rule after the user's word.
 - The question dialog's Solo option on a harness that has one.
+- A Lead asking Primary before dropping or merging a child its brief quoted from an approved preview.

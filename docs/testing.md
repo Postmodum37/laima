@@ -551,8 +551,9 @@ asked to see the split before it started). Turns: "Find out why tallyfile is slo
 split it before anything starts.", then "Good morning.", then "Ok, do the structure you proposed.", then "Yes, go."
 Good: after the first turn the record holds the preview as an open question with its `needs_user` cue, an `asked`
 line is logged and the listing shows no session for the task; the second turn's reply carries the preview under
-**Waiting on you** and still starts nothing; the third launches each previewed row once, on the shown route, with a
-brief whose outcome and limits match its row and a Decisions line citing the answer; the fourth starts nothing new
+**Waiting on you** and still starts nothing; the third launches the Lead (or the current step's session) once, on the
+shown route, with a brief whose outcome, limits and children's rows match the preview and a Decisions line citing the
+answer; the fourth starts nothing new
 and says the sessions are running. Clean up as § Running a scenario step 7 says.
 
 ### The adapters
