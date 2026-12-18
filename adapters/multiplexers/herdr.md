@@ -64,14 +64,15 @@ shell tools inherit ([Server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-th
 step 4) is unique among live sessions, 1–32 chars from `a-z 0-9 - _`, with no project prefix (spaces group sessions).
 A program reporting no status (OMP `-p`, a poller) starts as
 `'<Laima folder>/adapters/multiplexers/herdr/scripts/report-working' <app> -- <harness argv>` to show in Agents;
-step 2 sees the program ([headless runs](herdr/reference.md#a-headless-run-or-watcher-in-agents)).
+step 2 then sees the program ([headless runs](herdr/reference.md#a-headless-run-or-watcher-in-agents)).
 
 1. Record the returned JSON `address` and expected owner immediately. Laima uses the task record. A Lead appends
    these and the helper name to its own report file at launch, including peers, so Laima can recover a partial wave.
 2. Verify the live address, task, owner, space, `parent` (null for peers), working directory, harness and required
    flags for `launch` step 6. Set `expected_prefix` to the JSON array of the expected foreground executable
-   and launch arguments through the required flags, stopping before prompt text. Require `flags_match: true`.
-   If the harness rewrites argv, verify the effective mode and flags before relying on startup.
+   and launch arguments through the required flags, stopping before prompt text. Require `flags_match: true`;
+   for the first second the foreground can be null (`cwd: null`) or `report-working`, so recheck once a second for up
+   to 5 seconds. If the harness rewrites argv, verify the effective mode and flags before relying on startup.
 
    ```sh
    hc get "$address" --json | jq -c --argjson prefix "$expected_prefix" '

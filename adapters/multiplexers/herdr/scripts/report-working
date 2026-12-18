@@ -19,14 +19,21 @@
 # line, or the shell's message for a program that cannot start (exit 126 or
 # 127). Grammar and states: herdr/reference.md § Status.
 #
-# Exit 2: usage (<app> is 1-32 of A-Za-z0-9_.+-). Otherwise the program's own.
+# Exit 2: usage (<app> is 1-32 ASCII bytes of A-Za-z0-9_.+-, and <program> does
+# not start with -). Otherwise the program's own.
 set -u
 usage() { echo "usage: report-working <app> -- <program> [args...]" >&2; exit 2; }
+# The C locale holds only in this subshell, so the program's locale is untouched.
+ascii_app() (
+  LC_ALL=C
+  case $1 in '' | *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.+-]*) exit 1 ;; esac
+  [ "${#1}" -le 32 ]
+)
 [ $# -ge 3 ] && [ "$2" = -- ] || usage
 app=$1
 shift 2
-case $app in '' | *[!A-Za-z0-9_.+-]*) usage ;; esac
-[ "${#app}" -le 32 ] || usage
+ascii_app "$app" || usage
+case $1 in -*) usage ;; esac
 if [ -n "${HC_TERMINAL_ID:-}" ] &&
   pid=$(hc get "$HC_TERMINAL_ID" --json < /dev/null 2> /dev/null | jq -r '.pid // empty' 2> /dev/null) &&
   [ "$pid" = "$$" ]; then
