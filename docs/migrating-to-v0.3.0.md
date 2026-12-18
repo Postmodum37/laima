@@ -155,9 +155,11 @@ afterwards.
   git switch --no-overwrite-ignore main && git merge --ff-only --no-overwrite-ignore v0.3.0 &&
     git merge --no-overwrite-ignore rework/full
   ```
-- **With edits to the five vault guides** (`local/**/AGENTS.md` in `git status`): v0.3.0 changes three of them, so
-  the merge refuses. The snapshot holds your edited copies; after its `snapshot:` line, run `git restore -- <path>`
-  for each listed guide, update, then carry what you still need from `$snap/local` into your own notes.
+- **With edits to the five vault guides** (`local/**/AGENTS.md` in `git status`): v0.3.0 can change them, so the
+  merge refuses. The snapshot holds your edited copies; after its `snapshot:` line, `git restore -- <path>` drops an
+  unstaged edit. A staged one is in the index, which the snapshot does not hold: save it first with
+  `git diff --cached -- local > "$snap/staged-guides.patch"`, then `git restore --staged --worktree -- <path>`.
+  Update, then carry what you still need from `$snap/local` into your own notes.
 - **With uncommitted edits to other tracked core files:** commit them on a branch of their own first, then treat them as
   commits of your own. `git commit -a` takes changed tracked files only, never untracked ones, and the commit stays
   in your clone unless you push it. Run this once: on a rerun the branch exists and `git switch -c` stops the chain,
@@ -280,8 +282,8 @@ since the upgrade stays in that kept copy. Set `snap` to the path step 2 printed
    ```
 
    Then the core: `git status --porcelain --untracked-files=no` should print nothing. Commit or move other
-   changes first; for an edited vault guide, copy out what you want to keep, then `git restore -- <path>`, since
-   step 2 refuses while it differs.
+   changes first; for an edited vault guide, copy out what you want to keep, then reset it as step 3 does (save a
+   staged edit's patch before `git restore --staged --worktree -- <path>`), since step 2 refuses while it differs.
 2. **Return the core**, without moving any branch; git aborts if a file is in the way:
 
    ```sh
