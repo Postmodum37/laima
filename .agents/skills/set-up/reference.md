@@ -47,14 +47,16 @@ is that task folder's `plan.md`.
 
    On failure stop and run `set-up`. Then commit the vault as `wrap-up` step 9 does, which skips a clean tree. For
    each entry: run its before-check, make the change, rewrite only the lines the entry lists, run its after-check
-   and commit the entry alone, naming its paths (`git -C local add -- <paths>`, then `git -C local commit -qm
-   "<id>: structure repair <n>"`). A move or rename, with `src` and `dst` relative to `local/`, refuses a symbolic
-   link and never overwrites:
+   and commit the entry alone, naming the files it rewrote (`git -C local add -- <files>`, then `git -C local
+   commit -qm "<id>: structure repair <n>"`). A move or rename stages itself. With `src` and `dst` as plain paths
+   relative to `local/`, it runs in a subshell so your folder stays the Laima folder, refuses a symbolic link
+   anywhere on either path and never overwrites:
 
    ```sh
-   cd local && test -e "$src" && test ! -L "$src" && test ! -e "$dst" && test ! -L "$dst" &&
-     test -d "$(dirname "$dst")" && test ! -L "$(dirname "$dst")" &&
-     if git ls-files --error-unmatch -- "$src" >/dev/null 2>&1; then git mv -- "$src" "$dst"; else mv -n -- "$src" "$dst"; fi
+   ( cd local && real() { d=$(dirname "$1"); [ "$d" = . ] || [ "$(cd "$d" && pwd -P)" = "$(pwd -P)/$d" ]; } &&
+     test -e "$src" && test ! -L "$src" && test ! -e "$dst" && test ! -L "$dst" && real "$src" && real "$dst" &&
+     if git ls-files --error-unmatch -- "$src" >/dev/null 2>&1; then git mv -- "$src" "$dst"
+     else mv -n -- "$src" "$dst"; fi && git add -- "$dst" )
    ```
 
    Stop and ask at the first check that differs from the entry. Done when each agreed entry has its commit and

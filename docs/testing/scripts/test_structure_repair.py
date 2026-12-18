@@ -71,19 +71,31 @@ class RepairCommandTests(unittest.TestCase):
         (self.local / "kept").mkdir()
         os.symlink(self.local / "notes/taken.md", self.local / "notes/link.md")
         os.symlink(self.local / "notes", self.local / "linked-dir")
+        (self.local / "notes/sub").mkdir()
+        (self.core / "outside/sub").mkdir(parents=True)
+        os.symlink(self.core / "outside", self.local / "out-link")
         refused = [("notes/link.md", "kept/link.md"), ("notes/my-note.md", "notes/taken.md"),
                    ("notes/untracked.md", "notes/taken.md"),  # mv -n alone leaves the source and reports success
                    ("notes/gone.md", "kept/gone.md"), ("notes/my-note.md", "linked-dir/moved.md"),
+                   ("notes/my-note.md", "linked-dir/sub/moved.md"),  # a link above the target's own folder
+                   ("notes/my-note.md", "out-link/sub/moved.md"), ("linked-dir/my-note.md", "kept/moved.md"),
                    ("notes/my-note.md", "missing-dir/moved.md")]
         for src, dst in refused:
             with self.subTest(src=src, dst=dst):
                 self.assertNotEqual(self.sh(move, src=src, dst=dst).returncode, 0)
         self.assertEqual((self.local / "notes/taken.md").read_text(), "t\n")
         self.assertTrue((self.local / "notes/my-note.md").is_file())
-        self.assertEqual(self.sh(move, src="notes/my-note.md", dst="kept/my-note.md").returncode, 0)
-        self.assertIn("R  notes/my-note.md -> kept/my-note.md", self.git("status", "--short", cwd=self.local).stdout)
+        self.assertEqual(list((self.core / "outside/sub").iterdir()), [])
+        # The folder the command is run from stays the same: the next git -C local still finds the vault.
+        stays = move.rstrip() + ' && test "$(pwd -P)" = "$(cd "$start" && pwd -P)"'
+        self.assertEqual(self.sh(stays, src="notes/my-note.md", dst="kept/my-note.md", start=str(self.core)).returncode, 0)
         self.assertEqual(self.sh(move, src="notes/untracked.md", dst="kept/untracked.md").returncode, 0)
         self.assertEqual((self.local / "kept/untracked.md").read_text(), "u\n")
+        # Both moves are staged by the command itself, so the entry's commit needs no path that no longer exists.
+        staged = self.git("status", "--short", cwd=self.local).stdout
+        self.assertIn("R  notes/my-note.md -> kept/my-note.md", staged)
+        self.assertIn("A  kept/untracked.md", staged)
+        self.assertEqual(self.git("commit", "-qm", "repair 1", cwd=self.local).returncode, 0)
 
     def test_reference_check_finds_every_form_of_a_link_and_no_lookalike(self) -> None:
         template = REPAIR.read_text(encoding="utf-8")
