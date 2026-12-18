@@ -314,8 +314,8 @@ exit status and raw runner summary with its counts. Otherwise use the role's own
 4. As soon as start returns, record the new address and brief path on a Timeline line
    `- <time> <slug> resumed (<details>)`. Include
    the recipient and full report and message paths as in `SKILL.md` step 5. Add `"brief pending"` if deferred, and
-   log `launched` with `"resumed"`. If the harness adapter had you recreate the folder, set the record's `worktree`
-   field so that `finish` removes it again.
+   log `launched` with `"resumed"`, then run step 5's check. If the harness adapter had you recreate the folder, set
+   the record's `worktree` field so that `finish` removes it again.
 5. Read the worker's screen. Surface any dialog under `AGENTS.md` § Authority and keep the resume pending. When
    returning to a pending resume, use the recorded address and brief. Send the deferred instruction at a clear
    prompt by multiplexer adapter § Message a session. Verify receipt or acknowledgement as in `SKILL.md` step 6

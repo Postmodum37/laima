@@ -40,7 +40,8 @@ Near misses, with what handles each:
 - Resume usage refresh.
 - Budget gate before an `xhigh`/`max` or paid-pool launch on a stale reading; ground check (host timezone, live
   precondition, exit states) in a brief; a long user wait defaulting to done-and-stop; `check-vault --record` at
-  launch catching a missing session id.
+  launch catching a missing session id, and `--launched` catching a launch line out of form on a live
+  launch.
 - Resume held at an account dialog.
 - Moved setup, registry and private roles.
 - Project-kept worktree.

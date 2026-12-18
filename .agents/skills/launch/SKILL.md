@@ -58,12 +58,14 @@ coordinator.
    its exemption). Set `worktree` once a task-only place exists and `branch` when
    applicable; log `launched` with model, effort and why that row. Add session id (adapter § Session id) to
    `sessions` and Timeline once known (`id pending` until step 6 if minted at first turn), then run
-   `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before advancing. Done when
-   record, log and check pass.
+   `.agents/skills/wrap-up/scripts/check-vault --record <record file> --launched <slug>` and fix errors before
+   advancing: `undeclared-launch` means `pending` cannot read that line as this launch. Done when record, log and
+   check pass.
 6. **See it working:** read the worker's screen (multiplexer adapter § Read a session); surface questions per
    `AGENTS.md` § Authority and harness adapter § Gotchas. Verify directory, flags and brief receipt per
    [`reference.md`](reference.md#verifying-placement-and-receipt-at-startup). Done when checks pass and any
-   `id pending` is resolved, recorded and re-checked with `check-vault` (closed records reject leftover `id pending`).
+   `id pending` is resolved, recorded and re-checked with step 5's `check-vault` (closed records reject leftover
+   `id pending`).
    Record unverified checks; log a failed start as `failed` in log and record.
 7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished), sent to its
    recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a

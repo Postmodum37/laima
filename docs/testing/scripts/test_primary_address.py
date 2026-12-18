@@ -1032,6 +1032,26 @@ class ReceiptTableTest(Base):
                     self.assertFalse([f for f in found if f.split()[0] in ("unread-handoff", "uncertain-handoff")],
                                      out)
 
+    def test_launch_step_5_fails_a_launch_line_pending_cannot_read(self) -> None:
+        (self.folder / "brief-work.md").write_text("brief\n", encoding="utf-8")
+        (self.folder / "brief-review.md").write_text("drafted, not launched yet\n", encoding="utf-8")
+        miss = "- 10:54 t123 owner claude opus; brief brief-work.md, report report-work.md"
+        launch = "- 10:54 work launched (t123 id pending; brief brief-work.md, report report-work.md)"
+        good = ["new work r1 {f}/message-work-r1.md", "next work {f}/message-work-r2.md"]
+        for line, code, want in ((miss, 1, ["uncertain work {f}/message-work-r1.md"]), (launch, 0, good)):
+            with self.subTest(line):
+                for path in self.folder.glob("message-*"):
+                    path.unlink()
+                record = self.write(False, [self.LEAD, "- 10:40 message-lead-r1.md received", line], {})
+                # Step 5's check names only the stems just launched: a brief not launched yet is never read.
+                gate = _run_vault(self.vault, "--record", str(record), "--launched", "work")
+                self.assertEqual(gate.returncode, code, gate.stdout)
+                self.assertEqual("undeclared-launch" in gate.stdout, bool(code), gate.stdout)
+                self.assertEqual(_run_vault(self.vault, "--record", str(record)).returncode, 0)
+                self.publish(1, slug="work")
+                self.assertEqual([x for x in self.read_both(record, self.tmp / "staging")[0] if " work " in x
+                                  or "/message-work" in x], want)
+
     def test_a_flat_record_in_the_mixed_layout_keeps_its_staging_head_visible(self) -> None:
         shutil.rmtree(self.folder)
         flat = self.vault / "work" / f"{TASK}.md"

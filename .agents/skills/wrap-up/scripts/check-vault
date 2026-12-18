@@ -2,7 +2,7 @@
 """Lint Laima vault task records, index, setup Roles table, and daily logs.
 
 Usage:
-  check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--roles-dir <dir>]
+  check-vault [--vault <dir>] [--record <path> [--launched <slug>]...] [--tasks-dir <dir>] [--roles-dir <dir>]
               [--log-days <N>] [--all-logs] [--include-archive]
               [--reconcile [--since YYYY-MM-DD]] [--strict]
 
@@ -88,6 +88,8 @@ PENDING_ID_RE = re.compile(
 
 # A published head in a task folder (launch § The report block).
 HEAD_NAME_RE = re.compile(r"^message-([a-z0-9][a-z0-9-]*)-r[1-9][0-9]*\.md$")
+# A launch's stem (launch step 3), as --launched takes it.
+SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 # log-event replaces a record through ".<name>.<random>"; a hard kill can leave one.
 UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
@@ -355,8 +357,8 @@ def is_fence_close(line: str, fch: str, flen: int) -> bool:
 
 
 def receipt_reader():
-    """primary-address beside this script's skill, whose heads() reads launch lines and receipts for pending: one
-    reading for both. A copy of check-vault without it says so where it would need it."""
+    """primary-address beside this script's skill, whose read_launches() and heads() read launch lines and receipts
+    for pending: one reading for both. A copy of check-vault without it says so where it would need it."""
     global _RECEIPTS
     if _RECEIPTS is None:
         here = Path(__file__).resolve()
@@ -366,7 +368,7 @@ def receipt_reader():
         keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # write nothing into the core
         try:
             loader.exec_module(module)
-            _RECEIPTS = module.heads
+            _RECEIPTS = module
         except Exception as exc:  # any failure to load it is a scan that could not run, never a pass
             raise OSError(f"cannot read handoffs without {script}: {exc}") from exc
         finally:
@@ -385,7 +387,7 @@ def unread_heads(path: Path, rel: str, raw: str, findings: List[Finding]) -> Non
         if not any(HEAD_NAME_RE.match(name) for name in os.listdir(path.parent)):
             return
         errors: List[str] = []
-        found = receipt_reader()(path.stem, raw, True, [path.parent], path.parent, errors)
+        found = receipt_reader().heads(path.stem, raw, True, [path.parent], path.parent, errors)
     except OSError as exc:
         findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
         return
@@ -406,6 +408,23 @@ def unread_heads(path: Path, rel: str, raw: str, findings: List[Finding]) -> Non
             ))
 
 
+def launches_declared(rel: str, raw: str, launched: List[str], findings: List[Finding]) -> None:
+    """For --launched: each stem the caller just launched, resumed or adopted needs a Timeline launch line that declares
+    it as pending reads one, or pending lists its heads as uncertain and arms no wait for them."""
+    try:
+        declared, _ = receipt_reader().read_launches(raw)
+    except OSError as exc:
+        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
+        return
+    for slug in launched:
+        if slug not in declared:
+            findings.append(Finding(
+                "ERROR", rel, "undeclared-launch",
+                f'no Timeline launch line declares {slug}: write "- <time> {slug} launched (...)" (or resumed, '
+                f"adopted) naming brief-{slug}.md, report-{slug}.md or message-{slug}-r<n>.md, as launch step 5 says",
+            ))
+
+
 def check_record(
     path: Path,
     rel: str,
@@ -413,6 +432,7 @@ def check_record(
     is_archived: bool,
     archive_month: Optional[str],
     findings: List[Finding],
+    launched: List[str] = (),
 ) -> None:
     try:
         raw = path.read_text(encoding="utf-8", errors="replace")
@@ -543,6 +563,8 @@ def check_record(
                 "closed record is still in local/work/ instead of archive/<YYYY-MM>/",
             )
         )
+    if launched:
+        launches_declared(rel, raw, launched, findings)
     if (closed or is_archived) and path.parent.name == stem:
         unfinished_writes(path, rel, findings)
         if not is_archived:
@@ -1222,6 +1244,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Check a single task record file (skips log and index scan).",
     )
     parser.add_argument(
+        "--launched", metavar="<slug>", action="append", default=[],
+        help="With --record, require a Timeline launch line declaring this stem (repeatable; launch step 5).",
+    )
+    parser.add_argument(
         "--since", metavar="YYYY-MM-DD",
         help="With --reconcile, pair unarchived tasks and those opened, closed or referenced "
              "since this day inclusive. IDs stay global.",
@@ -1266,6 +1292,11 @@ def main(argv: List[str]) -> int:
         return die_usage("--log-days must be >= 0")
     if args.since is not None and (not args.reconcile or not valid_day(args.since)):
         return die_usage("--since requires --reconcile and a date YYYY-MM-DD")
+    if args.launched and not args.record:
+        return die_usage("--launched requires --record")
+    bad = [slug for slug in args.launched if not SLUG_RE.fullmatch(slug)]
+    if bad:
+        return die_usage(f"--launched takes a brief's stem (brief-<slug>.md), not {bad[0]!r}")
     if args.tasks_dir is not None and args.record:
         return die_usage("--tasks-dir cannot be used with --record")
     if args.roles_dir is not None and args.record:
@@ -1288,7 +1319,7 @@ def main(argv: List[str]) -> int:
             except ValueError:
                 pass
         is_arch, arch_month = detect_archive_info(rec_path, vault_root)
-        check_record(rec_path, rel, now, is_arch, arch_month, findings)
+        check_record(rec_path, rel, now, is_arch, arch_month, findings, args.launched)
     else:
         vault = Path(args.vault).resolve() if args.vault else default_vault_root()
         if not vault.is_dir():
