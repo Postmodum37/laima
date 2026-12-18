@@ -42,15 +42,35 @@ in its folder and in every folder above it up to the filesystem root, with the p
 `<folder>` written as under § Transcripts from the repository's main checkout, which its worktrees and subfolders
 share *(read, not run)*, or from the folder itself outside git. It reads `AGENTS.md` in those folders too, by default
 only when none of them holds one of the three `CLAUDE.md` files. A subfolder's `CLAUDE.md` loads once the session
-reads any file in that folder, by a shell command as well as by its Read tool, and the session follows it; a
-subfolder's `AGENTS.md` does not load unless a hook of the user's own injects it (both seen on 2.1.352). A subfolder
-reached through a symlink, and a subfolder's `.claude/skills/`, are untested.
+reads any file in that folder, by a shell command as well as by its Read tool, and the session follows it. A
+subfolder's `AGENTS.md` loads when the Read tool opens a file there, and not on a shell `cat`. A subfolder's
+`.claude/skills/` are listed once the Read tool opens a file there. A `.claude/rules/` file with `paths:` loads when
+the Read tool opens a file its globs match. For skills and rules, a shell command is untested. A Read through a
+subfolder that is a symlink to a folder outside the project loads no `CLAUDE.md` from that folder. After a
+compaction, a subfolder's `CLAUDE.md` loads again at the next read there (all seen on 2.1.352).
 
 It loads nothing of yours while the workspace sits outside your folder, so the brief carries all the role and
 the task need. Keep the folder holding the workspaces free of instruction files: they would load into every worker.
 Because of that upward walk, a worktree nested inside the main checkout (such as `<repo>/.worktrees/<name>`) also
 loads instruction files from the main checkout's branch and can trigger ancestor `@import` warnings when branches
 diverge (Claude Code `#16600`) *(read, not run)*; external worktrees outside the main checkout avoid both.
+
+To see which of these files a session loaded, and when and why, give that one session an `InstructionsLoaded` hook.
+Make its settings and log in a fresh private folder outside any repository, because the log holds absolute paths and
+must not mix with an earlier run. `jq` writes the paths into the hook command already quoted:
+
+```sh
+d=$(mktemp -d) && jq -n --arg jq "$(command -v jq)" --arg log "$d/loaded.jsonl" '{hooks: {InstructionsLoaded: [{hooks: [{type: "command", command: "\($jq | @sh) -c \"{load_reason, memory_type, file_path, trigger_file_path, parent_file_path, globs}\" >> \($log | @sh)"}]}]}}' > "$d/trace.json"
+```
+
+Start the session with `--settings "$d/trace.json"`, which applies to it alone. Each line records one load of a
+`CLAUDE.md`, `AGENTS.md`, `.claude/rules/` file or `@` import, with `load_reason` `session_start`, `include` (the
+importer in `parent_file_path`), `nested_traversal` (the file read in its folder in `trigger_file_path`),
+`path_glob_match` (a `paths:` rule) or `compact`. After a compaction the files loaded at start log `compact`, and
+their imports `include`, with the next turn rather than at `/compact`. Skills raise no line (all seen on 2.1.352).
+Read the log for the loads it shows: a line says a file loaded, not that the session followed it or received it
+whole, and a missing line or an empty log does not show that a file stayed out. Delete the folder once read
+(`rm -r "$d"`).
 
 ## Session id
 
@@ -147,3 +167,10 @@ API key has no such windows, and what it prints then is not verified: ask the us
 - When its start screen shows `Code Mode (experimental) is on`, the session can be resumed only with Code Mode on,
   and it has no Chrome or computer-use tools: a brief that needs a browser names a command-line browser from
   `local/Laima/setup.md` § Tools found.
+- For configuration, `claude doctor` flags settings the schema rejects, such as a malformed permission rule, an
+  unknown hook event or a matcher given as a list, and not an agent or skill frontmatter field it does not know (seen
+  on 2.1.352). The harness ignores such a field without a message *(read, not run)*.
+- A single-value key such as `disableAllHooks` takes the value of the highest layer that sets it: managed settings,
+  `--settings`, `.claude/settings.local.json`, `.claude/settings.json`, then the user's file. Hooks and lists such as
+  `permissions.allow` merge across layers instead, so a `--settings` hook adds to the others. Only managed settings
+  can switch off managed hooks, and managed `allowManagedHooksOnly` blocks every other layer's hooks. *(read, not run)*
