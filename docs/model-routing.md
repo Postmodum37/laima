@@ -23,7 +23,8 @@ Volatile model specs, prices and benchmark checks live separately in the
 Read this before choosing whenever several eligible routes remain and no user pick, `Today's rule` or project pin
 decides ([launch item 3](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort)). Eligibility is settled
 first and is not traded for a score: authority, privacy, project pins, required tools, review independence and budget
-remove routes, and nothing here adds one. Then choose for the task in front of you, from every route left:
+remove routes, and nothing here adds one. A session a brief started chooses only among the routes that brief gives
+it, or its own route where it gives none. Then choose for the task in front of you, from every route left:
 
 - **What the task demands.** Its complexity, how much open judgment it needs and what a miss costs: whether an
   objective check catches a wrong result, or it reaches review, the user or production.

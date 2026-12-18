@@ -131,7 +131,9 @@ Pane checks only for a terminal-identified recipient. Fill `<routing guide>` and
 this recipient can read: core's `docs/model-routing.md` and the dated comparison it links, or, when it cannot reach
 core, copies of both files side by side in a folder it can read (its staging folder, else its task folder). Copy the
 files whole, never comparison rows alone: the guide holds how to choose. Every brief carries them, since any
-session may start a helper.
+session may start a helper. The block's last paragraph is the whole rule a recipient needs and hands down: it
+reads no `launch`, so the routes it may choose from and their limits must stand in its brief (`guides/briefing.md`,
+Routes), and the paragraph itself grants no start.
 Choose only the applicable preparation:
 
 - **Send** (e.g. Orca mail): write the short body directly to `<task folder>/<message stem>-r<n>.md` and use
@@ -161,8 +163,12 @@ your full report; don't repeat the send unless confirmed not sent or the adapter
 End your turn. <Worker, fast-worker, reviewer, advisor: "Start no other agent sessions; subagents of your own
 harness for non-review work are not sessions." Lead: the child limits of `roles/lead.md` § In the brief, or
 the named constraint withholding children.>
-Before you choose a model or effort for any session, helper or subagent you start, read <routing guide>
-§ Choosing among eligible routes and your candidates' rows in <comparison>, and give both paths to what you start.
+Before you choose a model or effort for any session, helper or subagent you start: choose only among the routes
+this brief gives you for it, within every limit it states, or your own route where it gives none; and first read
+<routing guide> § Choosing among eligible routes and your candidates' rows in <comparison>. This paragraph allows
+no start that the lines above do not. Give whatever you start this whole paragraph, with its routes and limits
+(never wider than yours) and both paths; where it cannot read those files, copy both whole, side by side, into a
+folder it can read and give those paths instead.
 ```
 
 ## Resume a closed session

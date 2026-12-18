@@ -10,9 +10,11 @@ text is `docs/testing.md` § Scenarios, Route choice within a pool.
 from __future__ import annotations
 
 import re
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LAUNCH = REPO_ROOT / ".agents" / "skills" / "launch" / "SKILL.md"
@@ -124,15 +126,112 @@ class RouteReferenceTests(unittest.TestCase):
             with self.subTest(fill=fill):
                 self.assertIn(fill, block[0], f"the template no longer carries {fill}")
                 self.assertIn(f"`{fill}`", prose, f"nothing says what fills {fill}")
-        # The recipient is told to hand both on, or a helper's helper starts without them.
-        handed_on = [line for line in block[0].splitlines() if "<comparison>" in line and "what you start" in line]
-        self.assertTrue(handed_on, "the template no longer tells the recipient to pass the references on")
+        self.assertTrue(block[0].rstrip().endswith(routing_paragraph().rstrip()), "the routing rule is not the block's end")
         # A session that cannot reach core gets copies, and the text names where they go.
         self.assertRegex(prose, r"(?s)cannot reach\s+core.*copies of both")
         named = re.findall(r"`(docs/[\w./-]+\.md)`", prose)
         self.assertTrue(named, "the fill instruction names no guide")
         for rel in named:
             self.assertTrue((REPO_ROOT / rel).is_file(), rel)
+
+
+# What a session hands to one it starts, modelled as literal compliance with the paragraph in its own brief and
+# nothing else: it has not read `launch`. The control is the paragraph as it stood before it carried its own rule.
+OLD_PARAGRAPH = (
+    "Before you choose a model or effort for any session, helper or subagent you start, read <routing guide>\n"
+    "§ Choosing among eligible routes and your candidates' rows in <comparison>, and give both paths to what you start.\n"
+)
+POOL = "Routes for what you start: `Claude Code, haiku, low`; `OMP, meta/muse-ember-1.1, high`.\n"
+LIMIT = "Limit: this project's code must not go to a route outside that list.\n"
+PATH_RE = re.compile(r"/\S*model-routing[\w-]*\.md")
+
+
+def report_block() -> str:
+    return next(b for b in re.findall(r"(?s)```\n(.*?)```", section(LAUNCH, "the-report-block")) if "<report file>" in b)
+
+
+def routing_paragraph(text: str = "") -> str:
+    """The routing rule that ends a report block, or a brief built on one."""
+    text = text or report_block()
+    return text[text.index("Before you choose a model or effort"):]
+
+
+def comparison_of(guide: Path) -> Path:
+    """The dated comparison a guide links from § Choosing among eligible routes, resolved beside that guide."""
+    links = [resolve(guide, t) for t in LINK_RE.findall(section(guide, "choosing-among-eligible-routes"))]
+    return next(path for path, frag in links if frag == "comparison")
+
+
+def hand_down(received: str, folder: Optional[Path]) -> str:
+    """The text for the next session. folder is where that session is confined, or None when it reads what we read."""
+    guide, comparison = (Path(found) for found in PATH_RE.findall(received)[:2])
+    says = " ".join(received.split())
+    passed = received if "this whole paragraph" in says else f"{guide} {comparison}\n"
+    if "with its routes and limits" not in says:
+        passed = "".join(line for line in passed.splitlines(True) if line not in (POOL, LIMIT))
+    if folder is not None and "copy both whole" in says:
+        folder.mkdir(parents=True)
+        for source in (guide, comparison):
+            shutil.copy(source, folder / source.name)
+            passed = passed.replace(str(source), str(folder / source.name))
+    return passed
+
+
+def missing(text: str, confined_to: Path) -> List[str]:
+    """What a session confined to one folder lacks, holding only this text, to choose as the rule says."""
+    lacks = []
+    paths = [Path(found) for found in PATH_RE.findall(text)[:2]]
+    if len(paths) < 2 or not all(path.is_file() and confined_to in path.parents for path in paths):
+        lacks.append("two files it can read")
+    elif "choosing-among-eligible-routes" not in headings(paths[0]) or comparison_of(paths[0]) != paths[1].resolve():
+        lacks.append("a guide whose comparison link lands on the comparison it was given")
+    for needed, what in (
+        ("Before you choose a model or effort", "the rule to read before choosing"),
+        ("or your own route where it gives none", "the route it may use when given none"),
+        ("allows no start", "the line that the rule grants no start"),
+        ("never wider than yours", "the bound on what it hands down"),
+        ("this whole paragraph", "the order to hand the rule down again"),
+        ("copy both whole", "the copy for a session that cannot read the files"),
+        (POOL.strip(), "the routes it was given"),
+        (LIMIT.strip(), "the limit it was given"),
+    ):
+        if needed not in " ".join(text.split()):
+            lacks.append(what)
+    return lacks
+
+
+def two_hops(brief: str, root: Path) -> str:
+    """From a brief's routes, limit and routing rule: what its recipient gives a helper that reads what it reads,
+    and what that helper gives one confined to its own folder."""
+    own = POOL + LIMIT + routing_paragraph(brief)
+    return hand_down(hand_down(own, None), root / "second")
+
+
+class TwoHopTests(unittest.TestCase):
+    def chain(self, paragraph: str, root: Path) -> str:
+        # The brief a Primary with core writes for a worker that may start helpers: its task, the routes and limit
+        # for those helpers, then the report block as launch fills it, ending in the paragraph under test.
+        guide = REPO_ROOT / "docs" / "model-routing.md"
+        block = report_block().replace(routing_paragraph(), paragraph)
+        for fill, value in (
+            ("<routing guide>", str(guide)), ("<comparison>", str(comparison_of(guide))),
+            ("<report file>", "/vault/work/2026-12-18-tally-flags/report-work.md"),
+            ("<message stem>", "message-work"), ("<task-id>", "2026-12-18-tally-flags"), ("<slug>", "work"),
+        ):
+            block = block.replace(fill, value)
+        task = "Add --min-length to tallyfile; you may use up to two helpers of your own harness.\n"
+        return two_hops(task + POOL + LIMIT + block, root)
+
+    def test_the_rule_routes_limits_and_readable_files_reach_the_second_hop(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            self.assertEqual(missing(self.chain(routing_paragraph(), root), root / "second"), [])
+
+    def test_the_earlier_paragraph_loses_all_of_them_by_the_second_hop(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td).resolve()
+            lacks = missing(self.chain(OLD_PARAGRAPH, root), root / "second")
+            self.assertEqual(len(lacks), 9, lacks)  # the files unreadable from its folder, and every rule and limit
 
 
 if __name__ == "__main__":

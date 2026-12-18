@@ -20,7 +20,8 @@ failures and holds. List child assignments, routes, addresses, places, contribut
 checks and release evidence, or zero children. Keep unintegrated work and report its location.
 
 **In the brief.** Give the core root, the workflow and actions, child limits and the eligible pools quoted from
-setup with each exclusion's constraint (`guides/delegation.md`).
+setup with each exclusion's constraint (`guides/delegation.md`), and setup's `Helpers:` line where it has one, for
+the Lead to pass to its children.
 Name a `local/` pointer (user rules, a project note, the user's own files) only after checking this Lead's provider,
 model and account under root § Authority wall 2; otherwise quote the authorized facts. Use `guides/delegation.md` to
 choose solo work and children. Follow `launch` and the multiplexer adapter's Lead route for children; record

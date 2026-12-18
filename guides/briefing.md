@@ -34,8 +34,9 @@ Write for a cold start, not as a transcript or a checklist. Include what changes
   Carry the role's "In the brief" and "Hands back". For conversation, say what it pauses for; otherwise it carries
   on.
 - **Routes.** The report block gives every recipient `docs/model-routing.md` and the dated comparison by a path it
-  can read (`launch` § The report block). Where it will choose (a Lead for its children, any session for helpers of
-  its own harness), quote its eligible pool as `delegation.md` says.
+  can read, and the rule it follows and hands down (`launch` § The report block). Where it will choose (a Lead for
+  its children, any session for helpers of its own harness), quote its eligible pool as `delegation.md` says, and
+  setup's `Helpers:` line where it has one; with neither, a helper runs on the recipient's own route.
 - **Return.** The bound and handoff rules in `context-handoffs.md`, and the `launch` § The report block.
 
 Pointers beat copies: a Lead reads core (`workflows/`, `guides/`, `actions/`, `roles/`) itself, so name the files
