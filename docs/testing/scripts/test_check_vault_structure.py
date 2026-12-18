@@ -246,17 +246,17 @@ class StructureTests(unittest.TestCase):
         self.assertIn("knowledge/lost-lesson", "".join(warnings(result, "orphan-note")))
         self.assertIn("secret-dir", "".join(warnings(result, "unlisted-entry")))
 
-    def test_a_linked_laima_folder_is_not_read_through(self) -> None:
+    def test_a_linked_laima_folder_stops_the_run_before_anything_is_read(self) -> None:
         outside = self.vault.parent / "laima-elsewhere"
         os.rename(self.vault / "Laima", outside)
         os.symlink(outside, self.vault / "Laima")
         write(outside / "user.md", "## Notes areas\n- `secret-dir`: mine\n")
-        write(self.vault / "secret-dir/a.md", "x\n")
+        write(outside / "outside-name.txt", "x\n")
         result = run(self.vault, "--structure")
-        self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("ERROR Laima/user.md: incomplete-scan", result.stdout)
-        self.assertIn("secret-dir", "".join(warnings(result, "unlisted-entry")))
-        self.assertIn(": Laima", "".join(warnings(result, "symlink")))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("Laima/", result.stderr)
+        self.assertIn("symbolic link", result.stderr)
+        self.assertEqual(result.stdout, "")  # no finding, so no name from behind the link
 
     def test_symlinked_index_stops_its_checks_instead_of_misreporting(self) -> None:
         write(self.vault / "Laima/projects/demo.md", "---\nproject: demo\n---\n")

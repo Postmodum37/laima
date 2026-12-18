@@ -149,12 +149,24 @@ def lstat_or_none(path: Path, follow: bool = False) -> Optional[os.stat_result]:
         return None
 
 
+def linked(vault: Path, path: Path, findings: List[Finding]) -> bool:
+    """True, with an error, when path is a symbolic link. check-vault follows and reads none inside the vault:
+    what a link points at is not the vault's, and a scan that skipped it in silence would read as a pass."""
+    if not path.is_symlink():
+        return False
+    findings.append(
+        Finding("ERROR", path.relative_to(vault).as_posix(), "incomplete-scan", "a symbolic link: not followed, not read")
+    )
+    return True
+
+
 def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Path]:
     """Records directly in folder: flat <id>.md files and <id>/<id>.md task folders.
 
     A task folder is a real directory holding a regular <id>.md; its other files (plan, briefs,
     reports, messages) are never records. One id in both layouts is a duplicate-id. An entry that
-    cannot be inspected, a symlinked or dangling folder link, and a .md that is not a file are errors.
+    cannot be inspected, a symlinked or dangling folder link, and a .md that is not a regular file
+    (a link to one included) are errors.
     """
     found: Dict[str, Path] = {}
     try:
@@ -171,9 +183,9 @@ def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Pat
             if own is None:
                 continue
             if entry.name.endswith(".md"):
-                target = lstat_or_none(entry, follow=True)
-                if target is None or not stat.S_ISREG(target.st_mode):
-                    findings.append(Finding("ERROR", loc, "incomplete-scan", "expected a file"))
+                if not stat.S_ISREG(own.st_mode):
+                    what = "expected a file, found a symbolic link" if stat.S_ISLNK(own.st_mode) else "expected a file"
+                    findings.append(Finding("ERROR", loc, "incomplete-scan", what))
                     continue
                 path = entry
             elif stat.S_ISLNK(own.st_mode):
@@ -749,7 +761,7 @@ def check_missing_role_rows(
     if not roles_dir.is_dir():
         return
     setup_md = vault / "Laima" / "setup.md"
-    if not setup_md.is_file():
+    if linked(vault, setup_md, findings) or not setup_md.is_file():
         return
 
     try:
@@ -1157,9 +1169,9 @@ def check_structure(vault: Path, findings: List[Finding], detail: Optional[str])
 
     # index.md: every link finds a file, every project note is listed under § Projects.
     index_md = vault / "Laima" / "index.md"
-    if index_md.is_symlink():
+    if index_md.is_symlink() or index_md.parent.is_symlink():
         findings.append(
-            Finding("ERROR", "Laima/index.md", "incomplete-scan", "is a symbolic link: its links were not checked")
+Finding("ERROR", "Laima/index.md", "incomplete-scan", "behind a symbolic link: its links were not checked")
         )
     else:
         for target in targets.get(index_md, []):
@@ -1198,7 +1210,7 @@ def check_structure(vault: Path, findings: List[Finding], detail: Optional[str])
 
     for folder, named, prefix in ((vault, NAMED_TOP, ""), (vault / "Laima", NAMED_LAIMA, "Laima/")):
         try:
-            found_entries = sorted(folder.iterdir())
+            found_entries = [] if folder.is_symlink() else sorted(folder.iterdir())
         except OSError:
             continue
         for entry in found_entries:
@@ -1391,6 +1403,8 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
 
     def entries(folder):
         # glob suppresses directory scan errors; a failed inventory is not an empty archive.
+        if linked(vault, folder, findings):
+            return []
         try:
             return sorted(folder.iterdir())
         except FileNotFoundError:
@@ -1403,7 +1417,7 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
 
     def inventory(folder, pattern):
         paths = entries(folder)
-        for month in entries(folder / "archive"):
+        for month in [] if folder.is_symlink() else entries(folder / "archive"):
             if month.is_dir():
                 if not valid_day(month.name + "-01"):
                     findings.append(Finding("ERROR", location(month), "archive-path", "expected YYYY-MM"))
@@ -1413,6 +1427,8 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
                 paths.append(month)
         for path in paths:
             if not pattern.fullmatch(path.name):
+                continue
+            if linked(vault, path, findings):
                 continue
             if not path.is_file():
                 findings.append(Finding("ERROR", location(path), "incomplete-scan", "expected a file"))
@@ -1445,6 +1461,8 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
                 findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
                 paths.append((month, True))
         for path, archived in paths:
+            if linked(vault, path, findings):
+                continue
             try:
                 yield path, archived, path.read_text(encoding="utf-8").splitlines()
             except (OSError, UnicodeError) as exc:
@@ -1631,6 +1649,8 @@ def main(argv: List[str]) -> int:
 
     if args.record:
         rec_path = Path(args.record)
+        if rec_path.is_symlink():
+            return die_usage(f"record is a symbolic link, not read: {rec_path}")
         if not rec_path.is_file():
             return die_usage(f"record file not found: {rec_path}")
         rel = rec_path.as_posix()
@@ -1654,6 +1674,9 @@ def main(argv: List[str]) -> int:
             return die_usage(
                 f"not a Laima vault (expected work/ and Laima/ under {vault})"
             )
+        for top in (work_dir, laima_dir):
+            if top.is_symlink():
+                return die_usage(f"{top.name}/ under {vault} is a symbolic link: not followed, nothing was read")
         tasks_dir: Optional[Path] = None
         if args.tasks_dir is not None:
             tasks_dir = Path(args.tasks_dir).expanduser().resolve()
@@ -1680,7 +1703,7 @@ def main(argv: List[str]) -> int:
                     check_record(entry, rel, now, True, month_dir.name, findings)
 
         index_md = laima_dir / "index.md"
-        if index_md.is_file():
+        if not linked(vault, index_md, findings) and index_md.is_file():
             idx_lines = [
                 ln.rstrip("\r")
                 for ln in index_md.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -1690,13 +1713,11 @@ def main(argv: List[str]) -> int:
             )
 
         log_dir = laima_dir / "log"
-        if log_dir.is_dir():
+        if not linked(vault, log_dir, findings) and log_dir.is_dir():
             log_files: List[Tuple[str, Path]] = []
             for entry in sorted(log_dir.iterdir()):
-                if not entry.is_file():
-                    continue
                 lm = DAILY_LOG_NAME_RE.match(entry.name)
-                if lm:
+                if lm and not linked(vault, entry, findings) and entry.is_file():
                     log_files.append((lm.group(1), entry))
             selected = (
                 log_files
