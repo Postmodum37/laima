@@ -10,8 +10,8 @@ git status --short -uall
 ```
 
 Read relevant hunks. Inspect staged, unstaged and untracked changes separately; distinguish pre-existing work.
-A dirty run cannot prove a clean pin. Reconcile both test lists against actual test, helper, fixture and selection
-changes, including inline changes, skips and removals. Record lists and verdict; return unauthorized deltas even
-when green.
+A dirty run cannot prove a clean pin. Reconcile `test_files_added` and `test_files_extended` from `actions/build.md`
+against actual test, helper, fixture and selection changes, including inline changes, skips and removals. Record
+both lists and verdict; return unauthorized deltas even when green.
 
 **Done when** each claim has matching evidence. Return gaps in scope to the owner; surface others separately.
