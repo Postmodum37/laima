@@ -79,6 +79,14 @@ def close_record(rec: Path, day: str = "2026-12-03 17:00") -> None:
     rec.write_bytes(text)
 
 
+def core_update_gitignore_patterns() -> list:
+    """What set-up § After a core update adds to an existing vault's local/.gitignore, from any line there naming it."""
+    section = SET_UP.read_text(encoding="utf-8").split("\n## After a core update\n", 1)[1].split("\n## ", 1)[0]
+    lines = [line for line in section.splitlines() if "`local/.gitignore`" in line]
+    assert lines, "set-up § After a core update no longer brings local/.gitignore up to date"
+    return [p for line in lines for p in re.findall(r"`([^`]+)`", line) if p != "local/.gitignore"]
+
+
 def run_archive(command: str, src, dst) -> subprocess.CompletedProcess:
     return subprocess.run(
         ["/bin/sh", "-c", command.replace('"$src"', '"$1"').replace('"$dst"', '"$2"'), "x", str(src), str(dst)],
@@ -372,26 +380,25 @@ class UnfinishedWriteTests(unittest.TestCase):
         text = SET_UP.read_text(encoding="utf-8")
         seed = re.search(r"seed it with (.*?) so editor noise", text, re.S)
         self.assertIsNotNone(seed)
-        patterns = re.findall(r"`([^`]+)`", seed[1])
-        self.assertIn("*.tmp", patterns)
-        self.assertIn(".*.md.*", patterns)
-        # § After a core update brings an existing vault's .gitignore up to date.
-        self.assertIn("Add `*.tmp`, `.*.md.*` and `Laima/primary-address` to `local/.gitignore` where missing", text)
-        with tempfile.TemporaryDirectory() as td:
-            local = Path(td)
-            subprocess.run(["git", "init", "-q", str(local)], check=True)
-            (local / ".gitignore").write_text("\n".join(patterns) + "\n", encoding="utf-8")
-            folder = local / "work/2026-12-03-active"
-            folder.mkdir(parents=True)
-            names = ["message-worker-r1.md.tmp", ".2026-12-03-active.md.a1b2c3", "report-worker.md", "2026-12-03-active.md"]
-            for name in names:
-                (folder / name).write_text("x\n", encoding="utf-8")
-            res = subprocess.run(
-                ["git", "-C", str(local), "check-ignore", "--no-index", *[f"work/2026-12-03-active/{n}" for n in names]],
-                text=True, capture_output=True,
-            )
-            ignored = sorted(Path(line).name for line in res.stdout.split())
-            self.assertEqual(ignored, sorted(names[:2]))
+        # A new vault gets the seed; an existing one only what § After a core update adds.
+        for name, patterns in (("seed", re.findall(r"`([^`]+)`", seed[1])), ("update", core_update_gitignore_patterns())):
+            with self.subTest(gitignore=name), tempfile.TemporaryDirectory() as td:
+                local = Path(td)
+                subprocess.run(["git", "init", "-q", str(local)], check=True)
+                (local / ".gitignore").write_text("\n".join(patterns) + "\n", encoding="utf-8")
+                folder = local / "work/2026-12-03-active"
+                folder.mkdir(parents=True)
+                names = ["message-worker-r1.md.tmp", ".2026-12-03-active.md.a1b2c3", "report-worker.md",
+                         "2026-12-03-active.md"]
+                for n in names:
+                    (folder / n).write_text("x\n", encoding="utf-8")
+                res = subprocess.run(
+                    ["git", "-C", str(local), "check-ignore", "--no-index",
+                     *[f"work/2026-12-03-active/{n}" for n in names]],
+                    text=True, capture_output=True,
+                )
+                ignored = sorted(Path(line).name for line in res.stdout.split())
+                self.assertEqual(ignored, sorted(names[:2]))
 
 
 class DiscoveryVisibilityTests(unittest.TestCase):

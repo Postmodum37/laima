@@ -16,6 +16,7 @@ from typing import List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_check_vault import _make_clean_vault, _run_vault  # noqa: E402
+from test_task_folders import core_update_gitignore_patterns  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / ".agents" / "skills" / "launch" / "scripts" / "primary-address"
@@ -193,19 +194,19 @@ class RouteFileTest(Base):
         seed = SET_UP.read_text(encoding="utf-8")
         found = re.search(r"seed it with (.*?) so editor noise", seed, re.S)
         self.assertIsNotNone(found, "set-up step no longer seeds local/.gitignore")
-        patterns = re.findall(r"`([^`]+)`", found.group(1))
-        self.assertIn("Laima/primary-address", patterns)
-        # § After a core update adds it to an existing vault's .gitignore.
-        self.assertIn("`Laima/primary-address` to `local/.gitignore` where missing", seed)
-        repo = self.tmp / "vault-git"
-        (repo / "Laima").mkdir(parents=True)
-        subprocess.run(["git", "init", "-q", str(repo)], check=True)
-        (repo / ".gitignore").write_text("\n".join(patterns) + "\n", encoding="utf-8")
-        for rel in ("Laima/primary-address", "Laima/.primary-address.x1y2.tmp"):
-            ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", rel])
-            self.assertEqual(ignored.returncode, 0, rel)
-        kept = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "Laima/setup.md"])
-        self.assertEqual(kept.returncode, 1)
+        # A new vault gets the seed; an existing one only what § After a core update adds.
+        for name, patterns in (("seed", re.findall(r"`([^`]+)`", found.group(1))),
+                               ("update", core_update_gitignore_patterns())):
+            with self.subTest(gitignore=name):
+                repo = self.tmp / f"vault-git-{name}"
+                (repo / "Laima").mkdir(parents=True)
+                subprocess.run(["git", "init", "-q", str(repo)], check=True)
+                (repo / ".gitignore").write_text("\n".join(patterns) + "\n", encoding="utf-8")
+                for rel in ("Laima/primary-address", "Laima/.primary-address.x1y2.tmp"):
+                    ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", rel])
+                    self.assertEqual(ignored.returncode, 0, rel)
+                kept = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "Laima/setup.md"])
+                self.assertEqual(kept.returncode, 1)
         core = subprocess.run(["git", "-C", str(REPO_ROOT), "check-ignore", "-q", "local/Laima/primary-address"])
         self.assertEqual(core.returncode, 0)
 
