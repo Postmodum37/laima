@@ -1,9 +1,9 @@
 # Decisions
 
-Short records of the structural choices behind Laima's core: what was chosen, what else was weighed, what it costs
-and when to look at it again. They let a later change start from the reasons instead of guessing at them, and they
-let a reversal be a decision instead of drift. No session loads them; the current rules stay in their owner files,
-mapped in [the architecture index](../README.md) and [the structure map](../structure.md).
+Short records of the structural choices behind Laima's core: what was chosen, what else was weighed, what it costs and
+when to look at it again. They let a later change start from the reasons instead of guessing at them, and they let a
+reversal be a decision instead of drift. They are not part of any session's routine startup; the current rules stay in
+their owner files, mapped in [the architecture index](../README.md) and [the structure map](../structure.md).
 
 ## Index
 
