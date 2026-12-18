@@ -21,6 +21,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- A Report to Primary brief for a sender off Orca, without the Orca exits, and its exit 7 after an Orca Primary
+  takes the route.
 - Report to Primary across a rollover (`docs/testing.md` § Primary rollover): late lookup on each scheme, a claim
   refused over a live Primary, `pending` collecting a gap head, rearmed waits, an Orca `--native` sender, an
   Orca terminal Primary whose handle changes during the sender's screen check, a Codex Primary in an Orca terminal
