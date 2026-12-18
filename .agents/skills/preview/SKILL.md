@@ -45,7 +45,8 @@ the user, so short sentences and a table:
 - **Staffing.** One row per session, a Lead's children and later steps' sessions included: who (role) | route
   (harness, model, effort) | why this route | runs (in parallel, or after which row or step) | what it is told: its
   question and key limits | what it hands back.
-- **Solo instead.** The one session and route you would use if the user goes solo.
+- **Solo instead**, when you propose a Lead or parallel sessions: the one session and route you would use alone. A
+  separate review step stays either way.
 - **Deliverables**, and where they land.
 - **Not doing.** Exclusions, and each outward step (push, PR, post, deploy) with the standing grant that covers it,
   quoted, or "needs your separate word".
@@ -56,10 +57,11 @@ the user, so short sentences and a table:
 When the user asks what exactly would be sent, write the briefs (`launch` step 3) and show them; writing a brief
 starts nothing.
 
-Then ask, `local/work/AGENTS.md` § Ask and answer in the record: record the whole preview verbatim as the question,
-an indented block under its `- HH:MM Q: Delegation preview: approve, adjust, solo or cancel?` line, set `needs_user`
-to `"YYYY-MM-DD HH:MM — Approve delegation preview"` with the same time, log `asked`, and send it. Where the harness
-has a question dialog, offer Approve (recommended), Solo with its route, and Cancel; adjustments go in free text.
+Then ask, `local/work/AGENTS.md` § Ask and answer in the record: record the whole preview verbatim as the question, an
+indented block under its `- HH:MM Q: Delegation preview: approve, adjust, solo or cancel?` line, set `needs_user` to
+`"YYYY-MM-DD HH:MM — Approve delegation preview"` with the same time, log `asked`, and send it. Where the harness has a
+question dialog, offer Approve (recommended), Solo with its route where the preview has that line, and Cancel;
+adjustments go in free text.
 
 Done when the preview is in the record as an open question with its cue, `asked` is logged, and the user has it.
 
@@ -120,4 +122,4 @@ names and wording that keeps the row's meaning are not.
 Done when each session whose step has come is launched once with a brief that matches its row and its Timeline line
 exists, or the changed preview is back with the user as an open question.
 
-Verified: 2026-12-18, OMP 19.8.2 (skill listing); author walkthrough of synthetic cases. Not yet run: a live preview with Primary on a real task; unrun cases in cases.md.
+Verified: 2026-12-18, OMP 19.8.2 (skill listing); synthetic replays of 11 cases by an independent reviewer, unblinded. Not yet run: a live preview on a real task; unrun cases in cases.md.
