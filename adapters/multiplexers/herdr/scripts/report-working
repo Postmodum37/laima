@@ -1,0 +1,35 @@
+#!/bin/sh
+# report-working <app> -- <program> [args...]
+#
+# Lists a program that reports no status of its own (a headless `-p` run, a
+# poller) in Herdr's Agents list: it reports OSC 7501 state=working with
+# app=<app> to its own terminal, then execs the program in its place. The
+# program keeps this process's PID, argv, stdin, stdout and stderr (a redirected
+# JSON stream or no TTY included), signals, `hc kill` and exit code, as if it
+# had started directly, and nothing is left running beside it. hc clears the
+# status when it exits: the status says the program runs, never that it worked.
+# Take results from its output and exit code. A program that reports status of
+# its own replaces this report with its first one.
+#
+# It reports only when it is its terminal's own program (`hc get
+# $HC_TERMINAL_ID` gives this PID), and only to /dev/tty. Elsewhere (outside
+# Herdr, under a shell that did not exec it, inside an agent's terminal, without
+# hc, jq or a controlling terminal) it reports nothing and runs the program the
+# same way. It writes nothing to stdout or stderr of its own: only its usage
+# line, or the shell's message for a program that cannot start (exit 126 or
+# 127). Grammar and states: herdr/reference.md § Status.
+#
+# Exit 2: usage (<app> is 1-32 of A-Za-z0-9_.+-). Otherwise the program's own.
+set -u
+usage() { echo "usage: report-working <app> -- <program> [args...]" >&2; exit 2; }
+[ $# -ge 3 ] && [ "$2" = -- ] || usage
+app=$1
+shift 2
+case $app in '' | *[!A-Za-z0-9_.+-]*) usage ;; esac
+[ "${#app}" -le 32 ] || usage
+if [ -n "${HC_TERMINAL_ID:-}" ] &&
+  pid=$(hc get "$HC_TERMINAL_ID" --json < /dev/null 2> /dev/null | jq -r '.pid // empty' 2> /dev/null) &&
+  [ "$pid" = "$$" ]; then
+  { printf '\033]7501;state=working:app=%s\033\\' "$app" > /dev/tty; } 2> /dev/null
+fi
+exec "$@"

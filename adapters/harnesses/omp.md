@@ -34,6 +34,8 @@ omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking 
   prompt). Positional prompts run interactively (`-p` exits when done); `--add-dir <dir>` adds folders and `--advisor`
   enables the passive turn advisor *(read, not run)*.
 - Start in the session folder; starting in `$HOME` moves to a temp folder unless `--allow-home` or `--cwd` is passed.
+- A `-p` run reports no status to its terminal, so the multiplexer lists it as a plain program. Under Herdr, start it
+  as `report-working omp -- omp -p ...` (Herdr adapter § Start a task session).
 
 Under Orca, a supervised worker takes OMP directly:
 

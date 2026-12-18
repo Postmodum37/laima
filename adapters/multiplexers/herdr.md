@@ -62,6 +62,9 @@ shell tools inherit ([Server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-th
 `spawn_failed`, see the same heading; for preset collisions, see
 [Preset name collisions](herdr/gotchas.md#a-preset-named-like-a-program-starts-in-its-place). `<name>` (`launch`
 step 4) is unique among live sessions, 1–32 chars from `a-z 0-9 - _`, with no project prefix (spaces group sessions).
+A program reporting no status (OMP `-p`, a poller) starts as
+`'<Laima folder>/adapters/multiplexers/herdr/scripts/report-working' <app> -- <harness argv>` to show in Agents;
+step 2 sees the program ([headless runs](herdr/reference.md#a-headless-run-or-watcher-in-agents)).
 
 1. Record the returned JSON `address` and expected owner immediately. Laima uses the task record. A Lead appends
    these and the helper name to its own report file at launch, including peers, so Laima can recover a partial wave.
@@ -107,8 +110,8 @@ step 4) is unique among live sessions, 1–32 chars from `a-z 0-9 - _`, with no 
    and `herdr-app status` before and after for adjacency, unchanged order of existing tabs and unchanged focus.
    Report a mismatch without refocusing or rearranging other tabs. Agents list order is separate.
 
-A program beside a session (`pane.split`), a worker's hidden helper (`terminal.keep`), a watcher in Agents
-(OSC 7501) or tagging a user's session (`laima.adopted=1`) is in
+A program to watch beside a session (`pane.split`), a pane for a worker's hidden helper (`terminal.keep`), or
+tagging a user-started session (`laima.adopted=1`) is in
 [`herdr/reference.md`](herdr/reference.md#helper-panes-watching-worker-helpers-and-adoption).
 
 ### Lead helpers

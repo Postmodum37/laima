@@ -206,27 +206,26 @@ name the pane with `herdr-app do pane.rename '{"pane":"<pane>","name":"<name>"}'
 with its session. A task session keeps a tab of its own: a pane narrows its screen, and closing a tab ends every
 terminal in it.
 
-### A watcher or manual process in Agents
+### A headless run or watcher in Agents
 
-A long-running program that reports no status, such as a poller, a log follower or a manual test loop, gets a tab
-but no row in the Agents list, and `hc ls` gives it no `status`. The list holds terminals whose program reports one,
-and only the program can. Launch it by adapter § Start a task session (its own tab, the task's labels,
-`--no-parent`) and have it report from the foreground of that terminal, written to `/dev/tty` in case its output
-is redirected ([Status](#status) has the fields):
+A program that reports no status of its own, such as a headless `-p` run, a poller or a manual test loop, gets a tab
+but no row in the Agents list, and `hc ls` gives it no `status`. The list holds terminals whose program reports one.
+Start it through [report-working](scripts/report-working) as adapter § Start a task session shows: it reports
+`working` with the `app` you name, then execs the program, which keeps its PID, argv, streams, signals and exit code.
+Its header lists where it reports nothing and runs the program the same way.
 
-```sh
-osc() { printf '\033]7501;state=%s:app=<app>%s\033\\' "$1" "${2:+:msg=$(printf '%s' "$2" | base64 | tr -d '\n')}" > /dev/tty; }
-osc working 'Polling CI for PR 42'   # at start, and again when the message changes
-```
-
-- Status is the program's claim that it is alive and busy, not evidence of a result. A hung watcher still shows
-  `working`, and exit clears it, so take the outcome from its output, report file or `exit_code`.
-- Keep reporting `working` while it watches. `blocked`, `error` and a turn end (`working` to `idle` or `done`) alert
-  as an agent's do ([Window attention](#window-attention-and-navigation-herdr-app)), so send them only when the user
-  should hear. Exit, `hc kill` and `state=clear` remove the status without an alert *(read, not run;
-  herdr-app 0.1.21)*.
-- A terminal holds one root record: report only from a program that owns its terminal, because a helper writing
-  from inside an agent's terminal replaces the agent's own status.
+- Status is the program's claim to be running, not evidence of a result. A hung program still shows `working` and
+  exit clears it, so take the outcome from its output, report file or `exit_code`.
+- Name the `app` for what runs, as herdr-app's program table does: `omp` shows as oh-my-pi with its icon.
+- Wrap only a program that reports no status. One that reports its own replaces the wrapper's report with its first.
+- Under `sh -c`, as for redirected output, start it with `exec`: under a shell that stays, the wrapper is not the
+  terminal's program and reports nothing.
+- To interrupt it, `hc keys <t> ctrl+c`; `hc interrupt` presses Esc once status is reported ([Status](#status)).
+- A program writing its own reports follows [Status](#status): from the terminal's own program to `/dev/tty`, with
+  the redirection's error silenced and ignored, since a run without a terminal fails to open it. `blocked`, `error`
+  and a turn end (`working` to `idle` or `done`) alert as an agent's do
+  ([Window attention](#window-attention-and-navigation-herdr-app)); exit, `hc kill` and `state=clear` do not *(read,
+  not run; herdr-app 0.1.21)*.
 - Labels, Laima's included, do not make a terminal an agent.
 
 ### Watching a worker's hidden helper
