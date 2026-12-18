@@ -15,7 +15,8 @@ chosen per child by `launch` § Which harness, model and effort, never on a row 
 
 **Suited to.** Strong judgment across boundaries, with enough effort to integrate and challenge evidence.
 
-**Hands back.** What you did, integrated result, review pin and dispositions, delivery evidence, unresolved dissent,
+**Hands back.** What you did, the smallest viable solution you named before building and the need behind each part
+beyond it, integrated result, review pin and dispositions, delivery evidence, unresolved dissent,
 failures and holds. List child assignments, routes, addresses, places, contributions (including plan authors),
 checks and release evidence, or zero children. Keep unintegrated work and report its location.
 

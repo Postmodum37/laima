@@ -1,8 +1,10 @@
 # Build
 
 For a change, confirm its workspace, base and delivery limit. Include the approved plan and later changes. Trace
-the caller and nearest precedent. Test shaky premises first. Prefer simpler means within Locked; if reality
-contradicts Locked, stop and send evidence and options to Primary.
+the caller and nearest precedent. Test shaky premises first. Before implementing, name the smallest change that
+meets Done when within Locked; add a part beyond it (a file, script, abstraction, setting or child session) only for a
+need the smaller change leaves unmet, and report each addition with that need. If reality contradicts Locked, stop
+and send evidence and options to Primary.
 
 By default add tests in new test files or append to existing test files. Inline tests and other changes to tests,
 helpers, fixtures or selection need explicit scope. Never weaken protections. Stop on a conflicting test and name
