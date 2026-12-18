@@ -200,6 +200,140 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(sorted(line.split("[[")[1].split("]]")[0] for line in broken),
                          ["../outside.base", "laima/gone.base", "lost.canvas"], broken)
 
+    def test_instruction_file_at_the_vault_root_is_reported_not_a_crash(self) -> None:
+        write(self.vault / "CLAUDE.md", "# Root\n")
+        result = run(self.vault, "--structure")
+        self.assertNotIn("Traceback", result.stdout + result.stderr)
+        found = warnings(result, "nested-instructions")
+        self.assertEqual(len(found), 1, result.stdout + result.stderr)
+        self.assertTrue(found[0].startswith("WARN  .: "), found[0])
+        self.assertIn("CLAUDE.md (", found[0])  # the guides themselves mention the bare name: counted, never fewer
+
+    def test_no_symbolic_link_is_followed_read_or_counted(self) -> None:
+        tid = "2026-12-01-fix-login"
+        write(self.vault / f"work/{tid}/{tid}.md", record(tid))
+        outside = self.vault.parent / "outside"
+        write(outside / "CLAUDE.md", "# Outside\n")
+        write(outside / "note.md", "[[Laima/knowledge/lost-lesson]]\n")
+        write(outside / "areas.md", "## Notes areas\n- `secret-dir`: mine\n- `notes`: mine\n")
+        write(self.vault / "secret-dir/a.md", "x\n")
+        write(self.vault / "notes/a.md", "x\n")
+        write(self.vault / "Laima/knowledge/lost-lesson.md", "x\n")
+        (self.vault / "Laima/user.md").unlink()
+        os.symlink(outside / "areas.md", self.vault / "Laima/user.md")
+        os.symlink(outside, self.vault / "notes/linked-dir")
+        os.symlink(outside, self.vault / f"notes/{tid}")
+        os.symlink(outside / "note.md", self.vault / "notes/linked-file.md")
+        os.symlink(outside / "missing.md", self.vault / "notes/CLAUDE.md")
+        os.symlink(outside / "areas.md", self.vault / "notes/linked.base")
+        write(self.vault / "Laima/index.md", "[[notes/linked.base]] [[linked-file]]\n")
+        result = run(self.vault, "--structure")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("ERROR Laima/user.md: incomplete-scan", result.stdout)
+        self.assertEqual(len(warnings(result, "symlink")), 1, result.stdout)  # one line for the class
+        links = warnings(run(self.vault, "--structure", "--detail", "symlink"), "symlink")
+        self.assertEqual(
+            sorted(line.split(":")[0] for line in links),
+            ["WARN  Laima/user.md", f"WARN  notes/{tid}", "WARN  notes/CLAUDE.md", "WARN  notes/linked-dir",
+             "WARN  notes/linked-file.md", "WARN  notes/linked.base"],
+        )
+        broken = "".join(warnings(result, "broken-link"))
+        self.assertIn("notes/linked.base", broken)  # a link is no file for an index line to find
+        self.assertIn("linked-file", broken)
+        # Nothing behind a link counts: no instruction file, no task-named folder, no inbound link, no listed area.
+        self.assertEqual(warnings(result, "nested-instructions"), [], result.stdout)
+        self.assertEqual(warnings(result, "task-named-folder"), [], result.stdout)
+        self.assertIn("knowledge/lost-lesson", "".join(warnings(result, "orphan-note")))
+        self.assertIn("secret-dir", "".join(warnings(result, "unlisted-entry")))
+
+    def test_a_linked_laima_folder_is_not_read_through(self) -> None:
+        outside = self.vault.parent / "laima-elsewhere"
+        os.rename(self.vault / "Laima", outside)
+        os.symlink(outside, self.vault / "Laima")
+        write(outside / "user.md", "## Notes areas\n- `secret-dir`: mine\n")
+        write(self.vault / "secret-dir/a.md", "x\n")
+        result = run(self.vault, "--structure")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("ERROR Laima/user.md: incomplete-scan", result.stdout)
+        self.assertIn("secret-dir", "".join(warnings(result, "unlisted-entry")))
+        self.assertIn(": Laima", "".join(warnings(result, "symlink")))
+
+    def test_symlinked_index_stops_its_checks_instead_of_misreporting(self) -> None:
+        write(self.vault / "Laima/projects/demo.md", "---\nproject: demo\n---\n")
+        real = self.vault.parent / "index-elsewhere.md"
+        write(real, "## Projects\n[[demo]] [[gone]]\n")
+        (self.vault / "Laima/index.md").unlink()
+        os.symlink(real, self.vault / "Laima/index.md")
+        result = run(self.vault, "--structure")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("ERROR Laima/index.md: incomplete-scan", result.stdout)
+        self.assertEqual(warnings(result, "unindexed-project") + warnings(result, "broken-link"), [], result.stdout)
+
+    def test_links_resolve_one_way_for_every_rule(self) -> None:
+        tid = "2026-12-01-one"
+        write(self.vault / f"work/{tid}/{tid}.md", record(tid))
+        write(self.vault / f"work/{tid}/plan.md", "# Plan\n")
+        for name in ("used", "Upper", "fenced-only", "spanned"):
+            write(self.vault / f"Laima/knowledge/{name}.md", "x\n")
+        write(self.vault / "Laima/projects/demo.md", "---\nproject: demo\n---\n")
+        write(self.vault / "Laima/projects/listed.md", "---\nproject: listed\n---\n")
+        write(
+            self.vault / "Laima/index.md",
+            "## Knowledge\n- [[knowledge/used]] and [[Upper.MD]] and `[[code-example]]` and [[   ]]\n"
+            "- [[plan]] and [[work/2026-12-01-one/plan]] and [[../broken/demo]] and [[spanned\nacross]]\n"
+            "```md\n[[fenced-only]]\n```\n"
+            "- [[2026-12-01]] and [[2026-12-01-one]]\n"
+            "## Projects\n[[Laima/projects/registry|registry]] [[listed]]\n",
+        )
+        write(self.vault / "Laima/log/2026-12-01.md", "# 2026-12-01\n")
+
+        def labels(rule: str) -> List[str]:
+            found = warnings(run(self.vault, "--structure", "--detail", rule), rule)
+            return sorted(line.split(" — ")[0].split(": ")[0].split()[-1] + "|" + line.split(" — ")[1] for line in found)
+
+        # [[plan]] is no note by name (only a task folder's working file); by path the same file is found. A
+        # day's log and a task record are found by name.
+        self.assertEqual(
+            [line.split("|")[1] for line in labels("broken-link")],
+            ["[[../broken/demo]] finds no file", "[[plan]] finds no file"],
+        )
+        self.assertEqual([line.split("|")[0] for line in labels("orphan-note")],
+                         ["Laima/knowledge/fenced-only.md", "Laima/knowledge/spanned.md"])
+        self.assertEqual([line.split("|")[0] for line in labels("unindexed-project")], ["Laima/projects/demo.md"])
+
+    def test_notes_areas_take_only_the_path_that_opens_a_line(self) -> None:
+        for name in (".env", "commented-dir", "notes", "kept", "one", "two", "three"):
+            write(self.vault / name / "a.md" if name != ".env" else self.vault / name, "x\n")
+        write(
+            self.vault / "Laima/user.md",
+            "## Notes areas\n- `local/notes/`: mine; never touch `.env` or `kept`\n<!-- - `commented-dir`: old -->\n"
+            "- `one/`, `two` and `three/`: edit only on my word\n",
+        )
+        result = run(self.vault, "--structure", "--detail", "unlisted-entry")
+        self.assertEqual(sorted(line.split(":")[0] for line in warnings(result, "unlisted-entry")),
+                         ["WARN  .env", "WARN  commented-dir", "WARN  kept"])
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every file")
+    def test_files_that_are_not_notes_are_opened_only_to_count_citations(self) -> None:
+        write(self.vault / "notes/keys.env", "TOKEN=1\n")
+        write(self.vault / "Laima/user.md", "## Notes areas\n- `notes`: the user's notes\n")
+        locked = self.vault / "notes/keys.env"
+        locked.chmod(0)
+        try:
+            clean = run(self.vault, "--structure", "--strict")
+            write(self.vault / "notes/old/AGENTS.md", "# Old\n")
+            asked = run(self.vault, "--structure")
+        finally:
+            locked.chmod(0o644)
+        self.assertEqual(clean.returncode, 0, clean.stdout)
+        self.assertIn("ERROR notes/keys.env: incomplete-scan", asked.stdout)
+
+    def test_detail_reports_and_notes_only_its_own_rule(self) -> None:
+        write(self.vault / "brainstorm/a.md", "x\n")
+        result = run(self.vault, "--structure", "--detail", "name-collision", "--strict")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("NOTE structure", result.stdout)
+
     def test_unlisted_entries_and_listed_areas(self) -> None:
         write(self.vault / ".env", "EXAMPLE=1\n")
         write(self.vault / "brainstorm/a.md", "x\n")

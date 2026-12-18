@@ -29,6 +29,8 @@ is that task folder's `plan.md`.
      name is free there, or link it from the record and leave it.
    - `unindexed-project`, `orphan-note`, `broken-link`: the line to add to or drop from `index.md` or a project note.
    - `unlisted-entry`: the question for the user; the answer becomes a § Notes areas line or a move.
+   - `symlink`: the question for the user, naming the link and never what it points at. The check follows and
+     reads none, so nothing behind one was checked; a linked `user.md` or `index.md` stops its checks with an error.
 
    Done when every entry names its source, target, reference checks and undo.
 3. **Ask** with the manifest, recording the question and answers in the record. Done when the user has agreed,
