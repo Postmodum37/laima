@@ -17,6 +17,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- Step 3 routing a cross-task decision to `design/` and a research finding as a short note linking its task
+  folder.
 - A pass over task-folder and older flat records together.
 - The shortened follow-up route in a live session.
 - Step 1 Outcome/Timeline scan, touched-project list, inclusive boundary re-read of an archived closure, and a

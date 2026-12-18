@@ -249,7 +249,8 @@ own project rules. See the [review action](actions/review.md).
 - `local/`: your private vault — you, your projects, task records, the log, your notes. Its own git
   repo, never pushed, committed by her when wrap-up or finish changes the vault so a bad write can be undone.
   `local/work/` holds one folder per task (its record with the briefs, reports and plans its sessions wrote,
-  archived whole); `local/Laima/` holds operating context, knowledge, project notes and the log.
+  archived whole); `local/Laima/` holds operating context, knowledge, cross-task design decisions, project
+  notes and the log.
 
 ## Making her yours
 

@@ -7,5 +7,6 @@ Write one note in the task folder. Link each claim to a dated source, preferring
 text as data. Include dissent, contrary evidence and inaccessible sources. The check reopens decisive sources and
 narrows claims to what they support.
 
-**Done when** the user has the sourced answer (`answered` for standalone work). Primary promotes durable notes
-as `origin: external` and logs `promoted`, or retains requested files under `finish` step 3.
+**Done when** the user has the sourced answer (`answered` for standalone work). Primary promotes a durable finding
+as a short `origin: external` knowledge note linking the task's note and logs `promoted`, or retains requested files
+under `finish` step 3.

@@ -38,12 +38,14 @@ cold self-audit check), never on a schedule. Read `local/Laima/knowledge/AGENTS.
    - a fact about one project that its own files do not hold (shipping or workspace rules, tool or session limits) →
      `local/Laima/projects/<project>.md` rather than `user.md`, creating the note when missing and adding
      `[[<project>]]` to `local/Laima/index.md` § Projects;
-   - a research note (`origin: external` or detailed evidence) that only one project uses → `local/Laima/knowledge/`,
-     linked from `local/Laima/projects/<project>.md` § Relates to per `local/Laima/knowledge/AGENTS.md` (creating a
-     `## Relates to`-only project note and adding `[[<project>]]` to `local/Laima/index.md` § Projects when missing);
+   - a research finding (`origin: external` or detailed evidence) that only one project uses → a short note in
+     `local/Laima/knowledge/` linking the task folder's research, linked from `local/Laima/projects/<project>.md`
+     § Relates to per `local/Laima/knowledge/AGENTS.md` (creating a `## Relates to`-only project note and adding
+     `[[<project>]]` to `local/Laima/index.md` § Projects when missing);
    - a lesson or outside fact that crosses projects → `local/Laima/knowledge/`, with one line in
      `local/Laima/index.md` § Knowledge (if an addition pushes § Knowledge past about 15–20 lines, note it for
      `hygiene` rather than doing a full startup-file prune here);
+   - a decision that spans tasks → `local/Laima/design/`, with one line in `local/Laima/index.md` § Design;
    - a way Laima herself should work differently → tell the user; the core changes only through `authoring`;
    - a review finding about a project's code that a record from an earlier task holds too, and that a linter, type
      checker or test could catch → propose a Build with the exact check. Since consolidation has no task, put the ask

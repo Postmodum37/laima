@@ -131,7 +131,7 @@ Two walls apply to every session, including helpers and fallbacks:
 - VCS, branches, worktrees and PRs are theirs; ask once when both project and user are silent and note it in the
   project note.
 - Add nothing of Laima's to global config (beyond a harness's trusted-folder record) or project files.
-- Durable facts go in `local/Laima/` (`user.md`, `projects/`, `knowledge/`), not harness memory.
+- Durable facts go in `local/Laima/` (`user.md`, `projects/`, `knowledge/`, `design/`), not harness memory.
 
 ## Folder map
 

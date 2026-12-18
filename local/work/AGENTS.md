@@ -3,8 +3,9 @@
 One folder per task, `<id>/`, holding its record `<id>/<id>.md`, with id `YYYY-MM-DD-slug` (the day it was opened,
 and a slug of at most 18 characters that names the subject in two or three words, different from every existing id).
 The slug becomes the task's session names (`launch` step 4), so it is never only a ticket number; the ticket goes in
-`source`. Create both when the task opens. First run `find local/work \( -name '<id>' -o -name '<id>.md' \)`, which
-covers all archive months. Require success and no match; on collision choose a distinct slug. Then
+`source`. Create both when the task opens. First run `find local \( -name '<id>' -o -name '<id>.md' \)`, which
+covers all archive months and every note, so that `[[<id>]]` finds one file. Require success and no match; on
+collision choose a distinct slug. Then
 `mkdir local/work/<id>` and create the record exclusively, so nothing existing is truncated.
 Quick lookups stay outside the task records; one that leaves a decision or follow-up opens a record for it.
 

@@ -1,7 +1,7 @@
 # local/Laima/knowledge/: curated notes
 
-Durable notes that will change how a later task is done: a lesson from a finished task, a decision that outlives
-its task, a research note worth keeping, a fact about the user's systems that no project's files record.
+Durable notes that will change how a later task is done: a lesson from a finished task, the finding of research
+kept in its task folder, a fact about the user's systems that no project's files record.
 
 One topic per note, named for the topic in kebab-case (`worktree-cleanup.md`). Update the note that exists before
 adding a new one.
@@ -19,7 +19,8 @@ The fact or lesson in a sentence or two, then the detail.
 ```
 
 - **Belongs elsewhere:** a fact a project's own files hold (read them); a fact about one project's workings
-  (`projects/`); the story of one task (its record); a preference of the user (`user.md`).
+  (`projects/`); the story of one task, its plan and its research (its task folder); a decision that spans tasks
+  (`design/`); a preference of the user (`user.md`).
 - A note enters through the `consolidate` skill, at the delivery of research (`actions/research.md`), or
   when the user says "remember this". Log `promoted`.
 - **Linking (supersedes any generic comment in `local/Laima/index.md`):** every note needs a link or it is lost. Link a
