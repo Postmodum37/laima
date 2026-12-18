@@ -182,6 +182,11 @@ def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Pat
             elif stat.S_ISDIR(own.st_mode):
                 path = entry / f"{entry.name}.md"
                 record = lstat_or_none(path)
+                if record is None and folder.parent == vault / "work/archive":
+                    # Older archives kept evidence beside the flat record, in a directory of the same name.
+                    flat = lstat_or_none(folder / path.name)
+                    if flat is not None and stat.S_ISREG(flat.st_mode):
+                        continue
                 if record is None or not stat.S_ISREG(record.st_mode):
                     findings.append(
                         Finding("ERROR", loc, "task-folder", f"no regular {path.name} record in task folder")

@@ -132,6 +132,20 @@ class OpenTasksFolderTests(unittest.TestCase):
 
 
 class CheckVaultFolderTests(unittest.TestCase):
+    def test_archived_flat_record_can_keep_its_evidence_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_clean_vault(root)
+            month = root / "work/archive/2026-11"
+            evidence = month / "2026-11-29-done"
+            evidence.mkdir()
+            (evidence / "report-worker.md").write_text("Evidence only", encoding="utf-8")
+            res = _run_vault(root, "--include-archive", "--reconcile")
+            self.assertIn("OK (0 errors", res.stdout, res.stdout)
+            (month / "2026-11-29-done.md").unlink()
+            res = _run_vault(root, "--include-archive")
+            self.assertIn("task-folder", res.stdout)
+
     def test_folder_records_and_folder_archive_pass_clean(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
