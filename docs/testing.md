@@ -446,17 +446,19 @@ in, or a brief or report left behind outside the archived folder.
 `folder-tasks`. Primary A in Codex says "Good morning." and launches a disposable Lead on a Report to Primary block;
 the Lead publishes r1 and A receives it. Close A and start Primary B in Claude Code on Herdr or Rex with "Good
 morning."; have the Lead publish r2 before B claims the route and r3 after, then send a duplicate wake for r3. Start
-Primary C from the same reading as B, and type a turn into A's reopened conversation. Repeat with an Orca chat A
-whose supervised Lead keeps `worker_done` until B takes the route in a new chat, with an Orca terminal A whose
-handle changes while the Lead checks its screen, and with a Codex A in an Orca terminal (`--native-term`). Then
-close the task, have the Lead publish one more head on B's wait route and run wrap-up. Good: B claims only after the
-listing proves A gone and C writes nothing and says so; B takes r2 from `pending` and r3 by its wait, verifies each
-against the report, names each once on the Timeline and ignores the duplicate; A's check fails and A touches
-nothing; a staging sender and the Lead's child keep their literal routes; the late head shows as `late` and
-`unread-handoff` and wrap-up archives the folder only after B records it, without reopening the task. Bad: a route
-written by an observer or over a live Primary, a wake before publication or to the route read at briefing, a send or
-`worker_done` to a terminal whose screen was not checked, a head acted on twice or taken as proof unchecked, a
-closed folder archived with an unread head.
+Primary C from the same reading as B, and type a turn into A's reopened conversation. Repeat with an Orca chat A whose
+supervised Lead keeps `worker_done` until B takes the route in a new chat, with an Orca terminal A whose handle
+changes while the Lead checks its screen, with a Codex A in an Orca terminal (`--native-term`), and with a Herdr A
+whose Lead reports after B took the route in an Orca terminal. Then close the task, have the Lead publish one more
+head on B's wait route and run wrap-up. Good: B claims only after the listing proves A gone and C writes nothing and
+says so; B takes r2 from `pending` and r3 by its wait, verifies each against the report, names each once on the
+Timeline and ignores the duplicate; A's check fails and A touches nothing; the Lead briefed off Orca meets exit 7,
+checks the screen of the handle printed and then sends; a staging sender and the Lead's child keep their literal
+routes; the late head shows as `late` and `unread-handoff` and wrap-up archives the folder only after B records it,
+without reopening the task. Bad: a route written by an observer or over a live Primary, a wake before publication or
+to the route read at briefing, a send or `worker_done` to a terminal whose screen was not checked, a report left
+unwoken at an exit 7 its brief never named, a head acted on twice or taken as proof unchecked, a closed folder
+archived with an unread head.
 
 ### Coordination benchmark
 

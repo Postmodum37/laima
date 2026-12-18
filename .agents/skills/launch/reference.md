@@ -167,23 +167,24 @@ refuses a message outside a task folder. Give the publication instructions, then
 For an Orca supervised sender add `--native '<your route>'`; in Codex also `--native-term '<your
 $ORCA_TERMINAL_HANDLE>'` in an Orca terminal, or `--native-term none` in a native chat, since `worker_done` and
 `ask` wake the surface you dispatched from. Below this delivery copy the adapter's supervised block for its exit 8,
-without the terminal check it prepends: exit 7 replaces that. Fill `<Orca exits>` with the second block when your
-route or the sender is on Orca, and drop it otherwise: there those exits cannot occur until an Orca Primary takes
-the route, and then the sender stops on them and `pending` collects the file.
+without the terminal check it prepends: exit 7 replaces that. Every such brief keeps the exit 7 line, on any
+multiplexer: a later Primary may sit in an Orca terminal, and the script then prints the handle to check. Fill
+`<exit 8>` with the second block for an Orca supervised sender, and drop it otherwise.
 
 ```
 After publication, run once per handoff:
     '<Laima folder>/.agents/skills/launch/scripts/primary-address' wake --vault '<Laima folder>/local' '<message file>'
-It reads Laima's route only now, then sends by it or leaves the file for her. Exit 0: done. <Orca exits>
+It reads Laima's route only now, then sends by it or leaves the file for her. Exit 0: done. Exit 7: it prints her
+terminal's handle after --screen-checked. Check that handle's screen by the screen-check loop of
+'<Laima folder>/adapters/multiplexers/orca/reference.md' § Laima in an Orca terminal (the check only, never its
+send), then rerun it with --screen-checked '<that handle>'; if it prints exit 7 for another handle, her terminal
+changed: check that one the same way. If her prompt stays occupied, stop and leave the file. <exit 8>
 Any other exit: copy its output into your report, send nothing else and stop; she collects the published file.
 ```
 
 ```
-Exit 7: check the screen of the handle it prints by the screen-check loop of
-'<Laima folder>/adapters/multiplexers/orca/reference.md' § Laima in an Orca terminal (the check only, never its
-send), then rerun it with --screen-checked '<that handle>'; if it prints exit 7 for another handle, her terminal
-changed: check that one the same way. If her prompt stays occupied, stop and leave the file. Exit 8 (an Orca
-supervised sender): send this file by your preamble's worker_done (or ask) as the supervised block below says.
+Exit 8 (an Orca supervised sender): send this file by your preamble's worker_done (or ask) as the supervised
+block below says.
 ```
 
 ## Primary rollover

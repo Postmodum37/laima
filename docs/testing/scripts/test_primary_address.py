@@ -337,6 +337,26 @@ class WakeTest(Base):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("[--to] [term_7]", self.transports())
 
+    def test_a_brief_written_before_an_orca_terminal_took_the_route_says_what_exit_7_asks(self) -> None:
+        # A sender briefed under a Herdr Primary reports after a Primary in an Orca terminal took the route. The
+        # script asks for a screen check; the delivery block every such brief carries must say how, or the sender
+        # either stops with the report unwoken or passes --screen-checked blind.
+        self.route_file().write_text("wait:herdr:t1\n", encoding="ascii")
+        msg = self.publish(2)
+        self.assertEqual(self.wake(msg).returncode, 0)
+        self.route_file().write_text("orca:term:h42\n", encoding="ascii")
+        guarded = self.wake(msg)
+        self.assertEqual(guarded.returncode, 7)
+        self.assertIn("--screen-checked h42", guarded.stdout)
+        text = (REPO_ROOT / ".agents/skills/launch/reference.md").read_text(encoding="utf-8")
+        section = text.split("\n## Report to Primary\n", 1)[1].split("\n## ", 1)[0]
+        delivery = re.findall(r"(?s)```\n(.*?)```", section)[0]
+        self.assertIn("primary-address' wake", delivery)
+        for needed in ("Exit 7", "--screen-checked", "orca/reference.md"):
+            self.assertIn(needed, delivery, f"the block every sender gets no longer covers {needed}")
+        self.assertNotIn("Exit 8", delivery.replace("<exit 8>", ""))
+        self.assertEqual(self.transports(), "")
+
     def test_a_terminal_swap_after_the_screen_check_sends_nothing(self) -> None:
         self.route_file().write_text("orca:term:term_1\n", encoding="ascii")
         msg = self.publish(2)
