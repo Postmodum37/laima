@@ -1080,6 +1080,58 @@ class ReceiptTableTest(Base):
         self.assertNotIn("Traceback", done.stderr)
         self.assertFalse(list(SCRIPT.parent.glob("__pycache__/*laima*")), "check-vault writes no bytecode")
 
+    def test_a_check_vault_beside_an_older_primary_address_stops_and_recovers(self) -> None:
+        """A partly updated core: check-vault is current and the primary-address beside it is not the one it reads
+        through. Neither step 5's gate nor a closed folder's scan may pass or crash, and both work again once the
+        sibling is whole."""
+        gate = self.tmp / "core" / "wrap-up" / "scripts" / "check-vault"
+        sibling = self.tmp / "core" / "launch" / "scripts" / "primary-address"
+        for path in (gate, sibling):
+            path.parent.mkdir(parents=True)
+        gate.write_bytes(CHECK_VAULT.read_bytes())
+        current = SCRIPT.read_text(encoding="utf-8")
+        # An earlier release had neither function under these names; an interrupted update leaves half a file.
+        broken = {f"no {name}()": current.replace(f"def {name}(", f"def earlier_{name}(")
+                  for name in ("read_launches", "heads")}
+        self.assertNotIn(current, broken.values())
+        broken["cut short"] = current[:len(current) // 2]
+        launch = "- 10:54 work launched (t123; brief brief-work.md, report report-work.md)"
+        miss = "- 10:54 t123 owner claude opus; brief brief-work.md, report report-work.md"
+        (self.folder / "brief-work.md").write_text("brief\n", encoding="utf-8")
+
+        def run(*args: str) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, str(gate), "--vault", str(self.vault), *args], text=True,
+                                  capture_output=True)
+
+        def scans(line: str) -> tuple:
+            """Step 5's gate on the open record, then the record closed with a head nobody has read."""
+            for path in self.folder.glob("message-*"):
+                path.unlink()
+            record = self.write(False, [self.LEAD, line], {})
+            step5 = run("--record", str(record), "--launched", "work")
+            self.write(True, [self.LEAD, line, "- 11:00 finished"], {})
+            self.place(self.folder, ["message-lead-r2.md"])
+            return step5, run("--record", str(record))
+
+        for name, text in broken.items():
+            sibling.write_text(text, encoding="utf-8")
+            for done in scans(launch):
+                with self.subTest(name, argv=done.args[4:]):
+                    self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+                    self.assertIn("incomplete-scan — cannot read handoffs without", done.stdout)
+                    self.assertNotIn("Traceback", done.stderr)
+                    self.assertNotRegex(done.stdout, "undeclared-launch|unread-handoff")
+        sibling.write_text(current, encoding="utf-8")
+        step5, closed = scans(launch)
+        self.assertEqual(step5.returncode, 0, step5.stdout + step5.stderr)
+        self.assertIn("unread-handoff — message-lead-r2.md", closed.stdout)
+        self.assertNotIn("incomplete-scan", closed.stdout)
+        step5, closed = scans(miss)
+        self.assertEqual(step5.returncode, 1, step5.stdout + step5.stderr)
+        self.assertIn("undeclared-launch", step5.stdout)
+        self.assertNotIn("incomplete-scan", step5.stdout + closed.stdout)
+        self.assertFalse(list(sibling.parent.glob("__pycache__")), "check-vault writes no bytecode")
+
 
 class NativeCodexTerminalTest(Base):
     """A Codex Primary in an Orca terminal: worker_done and ask paste into that terminal."""

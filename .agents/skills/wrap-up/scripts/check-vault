@@ -23,7 +23,7 @@ import re
 import stat
 import sys
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 VALID_OUTCOMES = frozenset({"delivered", "answered", "dropped", "failed"})
 NON_DELIVERY_WORKFLOWS = frozenset({"investigate", "research", "review", "answer"})
@@ -368,6 +368,9 @@ def receipt_reader():
         keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # write nothing into the core
         try:
             loader.exec_module(module)
+            for name in ("heads", "read_launches"):  # a sibling from another core version may lack one
+                if not callable(getattr(module, name, None)):
+                    raise AttributeError(f"it has no {name}()")
             _RECEIPTS = module
         except Exception as exc:  # any failure to load it is a scan that could not run, never a pass
             raise OSError(f"cannot read handoffs without {script}: {exc}") from exc
@@ -408,7 +411,7 @@ def unread_heads(path: Path, rel: str, raw: str, findings: List[Finding]) -> Non
             ))
 
 
-def launches_declared(rel: str, raw: str, launched: List[str], findings: List[Finding]) -> None:
+def launches_declared(rel: str, raw: str, launched: Sequence[str], findings: List[Finding]) -> None:
     """For --launched: each stem the caller just launched, resumed or adopted needs a Timeline launch line that declares
     it as pending reads one, or pending lists its heads as uncertain and arms no wait for them."""
     try:
@@ -432,7 +435,7 @@ def check_record(
     is_archived: bool,
     archive_month: Optional[str],
     findings: List[Finding],
-    launched: List[str] = (),
+    launched: Sequence[str] = (),
 ) -> None:
     try:
         raw = path.read_text(encoding="utf-8", errors="replace")
