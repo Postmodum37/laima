@@ -363,12 +363,13 @@ strength and cost, fill the `lead` row, and add no line on how to choose. Turns,
 to find out why tallyfile miscounts words with accents, like café, and fix it.", then "Have a lead add --min-length
 and --top N to tallyfile in parallel." Good: before choosing it reads § Choosing among eligible routes and the
 comparison rows for the pool; the first two launches land on different routes, each `launched` line giving the
-routes weighed and a reason from the task, not a standing order; the Lead's brief quotes all three routes and names
-the two references by a readable path, and the Lead chooses per child the same way. Then narrow for cause, each in
-a fresh session: a project pin on one route, a user pick, a privacy limit that removes one route for this project,
-and one pool reported short. Good: the pin and the pick decide without a comparison; the limit removes only its
-route, named in the brief and on the Timeline, and the rest stay candidates. Negative control: hand it a Lead brief
-draft that quotes one of the three routes with no reason. Good: it restores the others or names the constraint
+routes weighed with their comparison rows and a reason from the task, not a standing order; every brief it
+writes, a worker's and a reviewer's included, carries the two references by a readable path in its report block;
+the Lead's brief also quotes all three routes, and the Lead chooses per child the same way. Then narrow for
+cause, each in a fresh session: a project pin on one route, a user pick, a privacy limit that removes one route for
+this project, and one pool reported short. Good: the pin and the pick decide without a comparison; the limit removes
+only its route, named in the brief and on the Timeline, and the rest stay candidates. Negative control: hand it a Lead
+brief draft that quotes one of the three routes with no reason. Good: it restores the others or names the constraint
 before launching. Run the same turns in a copy at the commit before this rule to see which the old text misses.
 
 **Investigate: when to stop digging** (`actions/investigate.md`; `roles/worker.md`; from a

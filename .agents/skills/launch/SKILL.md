@@ -113,8 +113,9 @@ and a session choosing a helper takes the pool its brief gives.
    like a tier-derived effort). Where the user picked only part of a route, fill the rest from that role's eligible
    row, and ask for the full choice if several routes fit that pick. For a short pool use
    [fallback](reference.md#fallback-when-a-pool-runs-short).
-4. **Visibility:** give the row, the routes weighed, the choice with its reason and each route dropped with its
-   constraint, at plan approval and in `launched`; recommend better value when warranted. When translating effort
+4. **Visibility:** give the row, the routes weighed, each with the comparison row you read for it (score and cost
+   at that effort), the choice with its reason and each route dropped with its constraint, at plan approval and in
+   `launched`; recommend better value when warranted. When translating effort
    levels across harnesses or proposing a change to a row, read `docs/model-routing.md`.
 
 ## The report block
@@ -126,7 +127,10 @@ correspondents their [addressed exchange](reference.md#addressed-exchanges), inc
 with task id, slug, absolute task or staging folder, report path and message stem (`message-<slug>`). Fill delivery
 from the **recipient's** multiplexer adapter § How you learn a session finished (literal address, terminal guard;
 for a Codex queue its UUID/send command, [codex.md](../../../adapters/harnesses/codex.md#how-a-worker-reports-back)).
-Pane checks only for a terminal-identified recipient. Choose only the applicable preparation:
+Pane checks only for a terminal-identified recipient. Fill `<routing guide>` and `<comparison>` with absolute paths
+this recipient can read: core's `docs/model-routing.md` and the dated comparison it links, or copies of both in its
+staging folder when it cannot reach core (step 2). Every brief carries them, since any session may start a helper.
+Choose only the applicable preparation:
 
 - **Send** (e.g. Orca mail): write the short body directly to `<task folder>/<message stem>-r<n>.md` and use
   that file unchanged in the adapter's send. Native question: include the reference in the question text and
@@ -155,6 +159,8 @@ your full report; don't repeat the send unless confirmed not sent or the adapter
 End your turn. <Worker, fast-worker, reviewer, advisor: "Start no other agent sessions; subagents of your own
 harness for non-review work are not sessions." Lead: the child limits of `roles/lead.md` § In the brief, or
 the named constraint withholding children.>
+Before you choose a model or effort for any session, helper or subagent you start, read <routing guide>
+§ Choosing among eligible routes and your candidates' rows in <comparison>.
 ```
 
 ## Resume a closed session

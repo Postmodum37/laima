@@ -33,11 +33,9 @@ Write for a cold start, not as a transcript or a checklist. Include what changes
   rules it will not load itself (a parent instruction file, an ignored overlay, a nested guide) by accessible path.
   Carry the role's "In the brief" and "Hands back". For conversation, say what it pauses for; otherwise it carries
   on.
-- **Routes.** Name `docs/model-routing.md` and the dated comparison it links by a path the recipient can read, as
-  its reference for any model or effort it chooses, read only then (`launch` § Which harness, model and effort,
-  item 3). For a session that cannot reach core or is not cleared for vault paths (`launch` step 2), copy both files
-  into its staging folder, or the comparison rows for its pool into the brief. Where it will choose (a Lead for its
-  children, any session for helpers of its own harness), quote its eligible pool as `delegation.md` says.
+- **Routes.** The report block gives every recipient `docs/model-routing.md` and the dated comparison by a path it
+  can read (`launch` § The report block). Where it will choose (a Lead for its children, any session for helpers of
+  its own harness), quote its eligible pool as `delegation.md` says.
 - **Return.** The bound and handoff rules in `context-handoffs.md`, and the `launch` § The report block.
 
 Pointers beat copies: a Lead reads core (`workflows/`, `guides/`, `actions/`, `roles/`) itself, so name the files

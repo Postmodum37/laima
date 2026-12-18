@@ -110,6 +110,23 @@ class RouteReferenceTests(unittest.TestCase):
                 with self.subTest(file=rel, pointer=named):
                     self.assertTrue((REPO_ROOT / named).is_file(), f"{rel} points to missing {named}")
 
+    def test_every_brief_gets_both_references_through_the_report_block(self) -> None:
+        # The report block is the one part of a brief copied whole for every role, so the two references ride in
+        # it; the text above the block must say what fills them, and that guide must exist.
+        text = section(LAUNCH, "the-report-block")
+        fenced = re.findall(r"(?s)```\n(.*?)```", text)
+        block = [b for b in fenced if "<report file>" in b]
+        self.assertEqual(len(block), 1, "§ The report block lost its template")
+        prose = text.replace(block[0], "")
+        for fill in ("<routing guide>", "<comparison>"):
+            with self.subTest(fill=fill):
+                self.assertIn(fill, block[0], f"the template no longer carries {fill}")
+                self.assertIn(f"`{fill}`", prose, f"nothing says what fills {fill}")
+        named = re.findall(r"`(docs/[\w./-]+\.md)`", prose)
+        self.assertTrue(named, "the fill instruction names no guide")
+        for rel in named:
+            self.assertTrue((REPO_ROOT / rel).is_file(), rel)
+
 
 if __name__ == "__main__":
     unittest.main()
