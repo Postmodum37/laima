@@ -163,6 +163,7 @@ all of `local/`, including `work/` and `local/Laima/user.md` § Notes areas; oth
 |-|-|
 | `local/` missing/incomplete; projects or tools changed; core updated | `set-up` |
 | Starting a step's session; resuming a closed session; adopting a user session | `launch` |
+| Showing how a task would be split, staffed and briefed before it starts; its answer | `preview` |
 | Last step reported; closing/dropping a task; rechecking an owned worker's handoff or hold (step 4 only) | `finish` |
 | Ending the day, checking nothing is dropped, or explicit retrospective | `wrap-up` |
 | Consolidating memory or folding old logs | `consolidate` |

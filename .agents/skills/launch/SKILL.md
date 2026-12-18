@@ -13,8 +13,9 @@ coordinator.
 ## Steps
 
 1. **Read the ground:** check the active workflow step and its action (`actions/<action>.md`) against the record's Done
-   when, Decisions and applicable grant. Choose solo worker or Lead by `guides/delegation.md` and record `Lead` or
-   `solo` with the reason in Decisions before launch. Read `roles/<role>.md` and any layered file under
+   when, Decisions and applicable grant. While the record holds an unanswered delegation preview, start nothing for the
+   task; once approved, launch what it shows (`preview`). Choose solo worker or Lead by `guides/delegation.md` and
+   record `Lead` or `solo` with the reason in Decisions before launch. Read `roles/<role>.md` and any layered file under
    `local/Laima/roles/`. Check `local/Laima/projects/registry.md` and the note (`project: none`: step 2), project and
    ancestor instructions, globals (adapter § Instruction files it loads), `local/Laima/user.md` § Their rules,
    `local/Laima/setup.md` § Tools found and § Which harness, model and effort below. For a change, settle its separate

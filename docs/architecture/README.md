@@ -330,6 +330,7 @@ flowchart LR
 | Chat posts are drafted for the user, never sent, whatever a note says | A post cannot be taken back | [`AGENTS.md`](../../AGENTS.md) § Authority |
 | Approvals are asynchronous in **Waiting on you** | Independent work continues while the user decides | [`AGENTS.md`](../../AGENTS.md) § A task, start to finish |
 | Planning grants no implementation; investigation grants no fix | Each change of authority is the user's | [`actions/plan.md`](../../actions/plan.md), [`actions/investigate.md`](../../actions/investigate.md) |
+| Approving a delegation preview starts only the sessions it showed; an outward step it lists keeps its own grant | A plan the user saw is not a grant they gave, and a material change after approval goes back to them | [`preview`](../../.agents/skills/preview/SKILL.md) |
 
 ## Structure and decisions
 

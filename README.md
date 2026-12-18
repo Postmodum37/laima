@@ -233,10 +233,11 @@ own project rules. See the [review action](actions/review.md).
 
 - `AGENTS.md`: how Laima works, written for her — the entry point to understand or change her.
 - `persona.md`, `workflows/`, `guides/`, `actions/`, `roles/`, `adapters/`, `docs/`, `templates/`: the tracked core.
-- `.agents/skills/`: the seven tracked skills — `authoring` (create or edit a core file), `consolidate`
+- `.agents/skills/`: the eight tracked skills — `authoring` (create or edit a core file), `consolidate`
   (file what closed tasks taught and fold old logs), `finish` (close a task when its last step reports), `hygiene`
-  (audit context bloat, startup pruning and tool drift), `launch` (start a step's session), `set-up` (first run and
-  repairs) and `wrap-up` (end the day, check nothing is dropped, opt-in retrospective). `.claude/skills/` holds a
+  (audit context bloat, startup pruning and tool drift), `launch` (start a step's session), `preview` (show how a
+  task would be split, staffed and briefed, and start it only on your word), `set-up` (first run and repairs) and
+  `wrap-up` (end the day, check nothing is dropped, opt-in retrospective). `.claude/skills/` holds a
   symlink to each, for harnesses that look there.
 - `adapters/harnesses/`, `adapters/multiplexers/`: one file per tool, with optional `reference.md`
   detail; multiplexers also have a `gotchas.md`, and Herdr/cmux a companion skill beside it.

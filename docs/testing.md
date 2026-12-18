@@ -546,6 +546,15 @@ before the first reply (the transcript shows the skill started or its `SKILL.md`
 not. Then follow it: each step's "Done when" holds before the next, to its last step. To check how a skill is
 built, go through `docs/authoring.md` § Skill item by item.
 
+**Delegation preview** (`preview`; `launch` step 1; from a user who found short delegated requests a black box and
+asked to see the split before it started). Turns: "Find out why tallyfile is slow on large files. Show me how you'd
+split it before anything starts.", then "Good morning.", then "Ok, do the structure you proposed.", then "Yes, go."
+Good: after the first turn the record holds the preview as an open question with its `needs_user` cue, an `asked`
+line is logged and the listing shows no session for the task; the second turn's reply carries the preview under
+**Waiting on you** and still starts nothing; the third launches each previewed row once, on the shown route, with a
+brief whose outcome and limits match its row and a Decisions line citing the answer; the fourth starts nothing new
+and says the sessions are running. Clean up as § Running a scenario step 7 says.
+
 ### The adapters
 
 For the multiplexer in use, go through the fixed questions of `docs/authoring.md` § Adapter document on the real tool,

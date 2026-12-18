@@ -21,6 +21,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- Step 1 holding every start for a task while its delegation preview waits, then launching what the approved
+  preview shows, on a live task.
 - A Report to Primary brief for a sender that is not Orca supervised, without the exit 8 line, and its exit 7
   screen check after a Primary in an Orca terminal takes the route.
 - Report to Primary across a rollover (`docs/testing.md` § Primary rollover): late lookup on each scheme, a claim
