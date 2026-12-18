@@ -70,8 +70,8 @@ Find your starting point with `git describe --tags --always` and `git branch --s
 ## 1. Before you start
 
 Let running sessions finish. A worker started before the upgrade holds a brief written for the old roles and may cite
-files v0.3.0 removes, such as `roles/builder.md`. Have Laima collect its report or close it, then end Laima's own
-session, so nothing writes the vault while you upgrade. Your multiplexer's session list shows what is still live.
+role files v0.3.0 removes, such as the old builder role's. Have Laima collect its report or close it, then end Laima's
+own session, so nothing writes the vault while you upgrade. Your multiplexer's session list shows what is still live.
 
 Prove that the vault is a git repository of its own before any `git -C local` command, here and later. Without
 `local/.git`, git looks upward and `git -C local` acts on the core instead:
@@ -86,15 +86,27 @@ step 4. Then look for anything an update could stop on:
 ```sh
 git status --short                 # core changes; of local/, only the five guides the core tracks, if edited
 git log --oneline HEAD --not --remotes   # commits of your own, on a branch or detached
+for f in local/work/*.md; do [ -d "${f%.md}" ] && echo "folder named like a flat record: ${f%.md}"; done
 git diff --name-only --diff-filter=A HEAD v0.3.0 | while IFS= read -r f; do
   { [ -e "$f" ] || [ -L "$f" ]; } && echo "in the way: $f"; done
-git -C local status --short        # only after the proof above: vault changes not yet committed
 ```
+
+The second loop lists folders in `local/work/` named like a flat record: v0.3.0 reads such a folder as that task's
+folder, so `check-vault` and `open-tasks` stop on it. Rename or move each before you start Laima on v0.3.0, leaving
+the record as it is. The last loop lists files at paths v0.3.0 adds. Git refuses to overwrite an untracked one, but
+overwrites an ignored one unless told not to, so every merge and switch below passes `--no-overwrite-ignore`.
 
 In the first command, a `local/` path other than those five guides (`local/work/AGENTS.md`,
 `local/Laima/{,log/,knowledge/,projects/}AGENTS.md`) means the core's `.gitignore` no longer covers your vault: stop
 and find out why.
-Uncommitted vault changes can stay; the snapshot below keeps them as they are.
+With the vault's own repository, list its uncommitted changes:
+
+```sh
+test -d local/.git && test "$(git -C local rev-parse --show-toplevel)" = "$(cd local && pwd -P)" && git -C local status --short
+```
+
+They can stay: the snapshot keeps them as they are, and `set-up`'s commit in step 4 takes them into the vault's own
+history, which is never pushed.
 
 ## 2. Take a snapshot
 
@@ -121,37 +133,39 @@ private untracked files stay untracked. The copy holds private data: keep it out
 git fetch origin --tags
 ```
 
-Then take the case that matches. Git refuses, and changes nothing, whenever an update would lose work.
+Then take the case that matches. Each command runs only if the one before it succeeded, and git aborts without
+changing anything when a file is in the way: move that file out of the clone, rerun, and compare it with the new file
+afterwards.
 
-- **On `main` with no commits of your own:** `git merge --ff-only v0.3.0`.
+- **On `main` with no commits of your own:** `git merge --ff-only --no-overwrite-ignore v0.3.0`.
 - **Detached at `v0.2.0`, or another commit, with no commits of your own:** run the two commands of the next case.
 - **On `rework/full` with no commits of your own:** switch to `main`, which carries everything `rework/full` had,
   then fast-forward it. `git switch main` makes a local `main` from `origin/main` when there is none. Your
   `rework/full` branch stays as it was.
 
   ```sh
-  git switch main
-  git merge --ff-only v0.3.0
+  git switch --no-overwrite-ignore main && git merge --ff-only --no-overwrite-ignore v0.3.0
   ```
 - **With commits of your own:** `--ff-only` refuses. Keep them by merging, which adds a merge commit and rewrites
-  nothing: on `main`, `git merge v0.3.0`; from `rework/full`, run `git switch main`, `git merge --ff-only v0.3.0`,
-  then `git merge rework/full` to bring your commits across.
-- **With uncommitted edits to tracked core files:** commit them on a branch of their own first, then treat them as
-  commits of your own. `git switch -c` refuses if the name is taken; choose another. `git commit -a` takes changed
-  tracked files only, never untracked ones:
+  nothing. On `main`: `git merge --no-overwrite-ignore v0.3.0`. From `rework/full`, bring your commits across:
 
   ```sh
-  git switch -c my-core-edits
-  git commit -am "My core edits before v0.3.0"
-  git switch main
-  git merge --ff-only v0.3.0
-  git merge my-core-edits
+  git switch --no-overwrite-ignore main && git merge --ff-only --no-overwrite-ignore v0.3.0 &&
+    git merge --no-overwrite-ignore rework/full
+  ```
+- **With uncommitted edits to tracked core files:** commit them on a branch of their own first, then treat them as
+  commits of your own. `git commit -a` takes changed tracked files only, never untracked ones, and the commit stays
+  in your clone unless you push it. Run this once: on a rerun the branch exists and `git switch -c` stops the chain,
+  so go on from `git switch --no-overwrite-ignore main`:
+
+  ```sh
+  git switch -c my-core-edits && git commit -am "My core edits before v0.3.0" &&
+    git switch --no-overwrite-ignore main && git merge --ff-only --no-overwrite-ignore v0.3.0 &&
+    git merge --no-overwrite-ignore my-core-edits
   ```
 
   (From `rework/full`, `git switch main` makes `main` as above.) A conflict stops the last merge for you to resolve;
   `git merge --abort` returns to the state before it.
-- **With a file in the way** (step 1's last check): move it out of the clone, update, then compare it with the new
-  file before deciding what to keep.
 
 Check the result: `git describe --tags` prints `v0.3.0`, followed by `-<n>-g<hash>` when you merged commits of your
 own, and `git status --short` lists nothing new. `git diff "$(cat "$snap/core-head")" -- local` shows how the five
@@ -159,7 +173,17 @@ vault guides the core tracks (`local/**/AGENTS.md`) changed.
 
 ## 4. Carry the vault over
 
-Start a fresh session of your harness from the clone, so it loads v0.3.0's instructions, and paste this prompt:
+First record the vault's findings before `set-up` touches it, read by v0.3.0's rules. The core update did not change
+the vault, so this is the vault as it was; an older vault often already has findings, archived records included:
+
+```sh
+test -e "$snap/check-before.txt" ||
+  .agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --structure > "$snap/check-before.txt"
+```
+
+`snap` is the path step 2 printed; a repeat run keeps the first baseline.
+
+Then start a fresh session of your harness from the clone, so it loads v0.3.0's instructions, and paste this prompt:
 
 ```text
 The core is now v0.3.0. Run set-up after a core update, following docs/migrating-to-v0.3.0.md "4. Carry the vault
@@ -193,12 +217,25 @@ shows that session gone.
 ```sh
 git status --short                                                    # nothing from local/
 grep '^core_rev:' local/Laima/setup.md; git rev-parse --short HEAD    # the same commit
-.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict
 .agents/skills/wrap-up/scripts/open-tasks                             # your open tasks, flat and folder records
-git -C local log --oneline -3                                         # after the step 1 proof: set-up's commit on top
 ```
 
-`check-vault --strict` exits 0, or lists only warnings you chose to keep. Running the whole upgrade again changes
+With the vault's own repository, `set-up`'s commit is on top of your history:
+
+```sh
+test -d local/.git && test "$(git -C local rev-parse --show-toplevel)" = "$(cd local && pwd -P)" && git -C local log --oneline -3
+```
+
+Compare the vault check with the baseline from step 4:
+
+```sh
+.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --structure > "$snap/check-after.txt"
+diff "$snap/check-before.txt" "$snap/check-after.txt"
+```
+
+A line only in the new file came with the upgrade: settle it before relying on the vault. A line in both is
+inherited: it predates the upgrade, and an archived record stays as it is, since records are kept for good. A line
+only in the baseline, such as `legacy-role-row`, is one `set-up` fixed. Running the whole upgrade again changes
 nothing: the merge reports `Already up to date`, and `set-up` writes nothing when no answer changed.
 
 ## Dashboards of your own
@@ -243,8 +280,13 @@ since the upgrade stays in that kept copy. Set `snap` to the path step 2 printed
    git status --porcelain --untracked-files=no |
      grep -vE '^.. local/(work|Laima|Laima/log|Laima/knowledge|Laima/projects)/AGENTS\.md$'
    ```
-2. **Return the core**, without moving any branch: `git switch --detach "$(cat "$snap/core-head")"`. Git refuses if a
-   change would be lost. To work on a branch there, `git switch -c <new-name>` (it refuses a name in use), or switch to
+2. **Return the core**, without moving any branch; git aborts if a file is in the way:
+
+   ```sh
+   git switch --no-overwrite-ignore --detach "$(cat "$snap/core-head")"
+   ```
+
+   To work on a branch there, `git switch -c <new-name>` (it refuses a name in use), or switch to
    the branch you started on when it still points there, as an untouched `rework/full` does
    (`cat "$snap/core-branch"` names it).
 3. **Set the upgraded vault aside and restore the snapshot's.** The tests refuse when `local` is a link or the
@@ -256,8 +298,14 @@ since the upgrade stays in that kept copy. Set `snap` to the path step 2 printed
      delta=$(rsync -anci --delete "$snap/local/" local/) && test -z "$delta" && echo restored ||
      echo "STOP: see which test failed before going on"
    ```
-4. **Check:** `git status --short` lists nothing from `local/`, and after the step 1 proof `git -C local log -1` shows
-   the commit the vault had before the upgrade. `$snap/local-v0.3.0` keeps the upgraded vault and its history.
+4. **Check:** `git status --short` lists nothing from `local/`, and with the vault's own repository this shows the
+   commit the vault had before the upgrade:
+
+   ```sh
+   test -d local/.git && test "$(git -C local rev-parse --show-toplevel)" = "$(cd local && pwd -P)" && git -C local log -1
+   ```
+
+   `$snap/local-v0.3.0` keeps the upgraded vault and its history.
 
 To upgrade again later, switch to `main` and start from step 3; take a new snapshot first. Once you are settled on
 v0.3.0, delete the snapshot folder yourself when you no longer need it.
