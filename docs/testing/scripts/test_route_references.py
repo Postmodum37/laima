@@ -106,7 +106,9 @@ class RouteReferenceTests(unittest.TestCase):
         # A Lead and a worker get these pointers through a brief; one that leads nowhere is found only in use.
         for rel in ("guides/briefing.md", "guides/delegation.md", "roles/lead.md"):
             text = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            for named in re.findall(r"`((?:docs|guides|roles|actions|workflows)/[\w./-]+\.md)`", text):
+            pointers = re.findall(r"`((?:docs|guides|roles|actions|workflows)/[\w./-]+\.md)`", text)
+            self.assertTrue(pointers, f"{rel} names no file: this test would pass on nothing")
+            for named in pointers:
                 with self.subTest(file=rel, pointer=named):
                     self.assertTrue((REPO_ROOT / named).is_file(), f"{rel} points to missing {named}")
 
@@ -122,6 +124,11 @@ class RouteReferenceTests(unittest.TestCase):
             with self.subTest(fill=fill):
                 self.assertIn(fill, block[0], f"the template no longer carries {fill}")
                 self.assertIn(f"`{fill}`", prose, f"nothing says what fills {fill}")
+        # The recipient is told to hand both on, or a helper's helper starts without them.
+        handed_on = [line for line in block[0].splitlines() if "<comparison>" in line and "what you start" in line]
+        self.assertTrue(handed_on, "the template no longer tells the recipient to pass the references on")
+        # A session that cannot reach core gets copies, and the text names where they go.
+        self.assertRegex(prose, r"(?s)cannot reach\s+core.*copies of both")
         named = re.findall(r"`(docs/[\w./-]+\.md)`", prose)
         self.assertTrue(named, "the fill instruction names no guide")
         for rel in named:

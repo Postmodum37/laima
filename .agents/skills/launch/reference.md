@@ -279,12 +279,13 @@ Recheck at expiry: a price change grants neither budget nor permission.
 
 ## Fallback when a pool runs short
 
-For `SKILL.md` § Which harness, model and effort, item 3: when the selected pool actually runs short (spend limit
-included), take the first listed entry in the row's fallback (`a -> b`) that meets item 1's conditions, and tell the
-user once this session with the reading. Use the entry's own effort when it names one; otherwise keep the step's tier
-(capped at the fallback model's max) without downgrading capability below the row (usual rows may still pick a faster
-model for routine/parallel work). Where the column says to hold or ask, do that; if no entry qualifies, ask the user
-or wait.
+For `SKILL.md` § Which harness, model and effort, item 3: in a cell holding several routes, a route whose provider
+runs short drops out and item 3 chooses among the cell's other routes; the fallback applies once none is left. When
+the selected pool actually runs short (spend limit included), take the first listed entry in the row's fallback
+(`a -> b`) that meets item 1's conditions, and tell the user once this session with the reading. Use the entry's own
+effort when it names one; otherwise keep the step's tier (capped at the fallback model's max) without downgrading
+capability below the row (usual rows may still pick a faster model for routine/parallel work). Where the column says
+to hold or ask, do that; if no entry qualifies, ask the user or wait.
 
 ## Checkpoint restart
 

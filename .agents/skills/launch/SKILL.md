@@ -84,7 +84,7 @@ coordinator.
 
 `local/Laima/setup.md` § Roles defines each role/step row, usual/raised cells (`Raise when`), fallback order and
 `Today's rule`. A cell holds one route or a pool of several. A Lead takes the pools its brief quotes as its rows,
-and a session choosing a helper takes the pool its brief gives.
+and a session choosing a helper takes the pool its brief gives, or its own route where the brief gives none.
 
 1. **Eligibility first:** take the matching step row, else the role row. Only a filled row is a route: an empty or
    missing row (a `lead` row included) leaves no candidate, so hold and ask rather than borrowing another role's row.
@@ -128,8 +128,10 @@ with task id, slug, absolute task or staging folder, report path and message ste
 from the **recipient's** multiplexer adapter § How you learn a session finished (literal address, terminal guard;
 for a Codex queue its UUID/send command, [codex.md](../../../adapters/harnesses/codex.md#how-a-worker-reports-back)).
 Pane checks only for a terminal-identified recipient. Fill `<routing guide>` and `<comparison>` with absolute paths
-this recipient can read: core's `docs/model-routing.md` and the dated comparison it links, or copies of both in its
-staging folder when it cannot reach core (step 2). Every brief carries them, since any session may start a helper.
+this recipient can read: core's `docs/model-routing.md` and the dated comparison it links, or, when it cannot reach
+core, copies of both files side by side in a folder it can read (its staging folder, else its task folder). Copy the
+files whole, never comparison rows alone: the guide holds how to choose. Every brief carries them, since any
+session may start a helper.
 Choose only the applicable preparation:
 
 - **Send** (e.g. Orca mail): write the short body directly to `<task folder>/<message stem>-r<n>.md` and use
@@ -160,7 +162,7 @@ End your turn. <Worker, fast-worker, reviewer, advisor: "Start no other agent se
 harness for non-review work are not sessions." Lead: the child limits of `roles/lead.md` § In the brief, or
 the named constraint withholding children.>
 Before you choose a model or effort for any session, helper or subagent you start, read <routing guide>
-§ Choosing among eligible routes and your candidates' rows in <comparison>.
+§ Choosing among eligible routes and your candidates' rows in <comparison>, and give both paths to what you start.
 ```
 
 ## Resume a closed session
