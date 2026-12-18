@@ -32,9 +32,11 @@ it, or its own route where it gives none. Then choose for the task in front of y
   [comparison](model-routing-2026-12.md#comparison) and
   [additional effort options](model-routing-2026-12.md#additional-effort-options-and-models) at that effort, not its
   best row: some families lose little below their top effort and others fall steeply. Treat a score as a threshold
-  the task needs, not a ranking to top or a ratio to maximize.
+  the task needs, not a ranking to top or a ratio to maximize. Compare rows only within one benchmark version: a
+  reweighted index shifts every model's score, so a row from a newer version is not comparable with an older one.
 - **Tooling and reach.** The harness, tools, modalities and context length the step needs
-  ([strengths, limitations and use cases](model-routing-2026-12.md#strengths-limitations-and-use-cases)).
+  ([strengths, limitations and use cases](model-routing-2026-12.md#strengths-limitations-and-use-cases)). Read
+  context and effort limits from the harness's own docs: a harness can cap below the provider API.
 - **Latency.** Whether someone waits on the result or other work is blocked behind it.
 - **Total cost through verification.** The route's own cost plus the checks, retries and review its likely misses
   cause. A cheap route that a stronger model must verify or redo can cost more than the stronger route alone; a

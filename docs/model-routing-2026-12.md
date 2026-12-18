@@ -2,7 +2,8 @@
 
 Volatile cross-provider snapshot verified on `2026-12-16` against primary provider docs, Artificial Analysis (AA)
 provider/model tables, Arena leaderboards and OpenRouter rankings (Mistral 5 Flash Public Preview, released
-`2026-12-17`, verified `2026-12-18` with a separate local OMP synthetic pilot). Use the durable
+`2026-12-17`, verified `2026-12-18` with a separate local OMP synthetic pilot; Gemini Helium, released `2026-12-18`,
+verified the same day from public sources only, with no local test). Use the durable
 [routing guide](model-routing.md)
 for authority, effort-flag translation and fallback rules; `local/Laima/setup.md` owns availability, spend and
 assignments.
@@ -19,9 +20,9 @@ Jump to: [Model catalog](#model-catalog) · [Strengths, limitations and use case
 
 ## Model catalog
 
-Verified on `2026-12-16` from primary provider docs (Mistral 5 Flash added `2026-12-18`). Rates are Standard API USD
-per 1M tokens (input / output / cache read) before cliffs, cache-write charges, fast tiers or regional surcharges
-(§ Billing).
+Verified on `2026-12-16` from primary provider docs (Mistral 5 Flash and Gemini Helium added `2026-12-18`). Rates are
+Standard API USD per 1M tokens (input / output / cache read) before cliffs, cache-write charges, fast tiers or regional
+surcharges (§ Billing).
 
 | Provider | Model (`API ID`) | Context / Max out | Input modalities | Efforts (API default) | Standard $/1M (In/Out/Cache) |
 |---|---|---|---|---|---|
@@ -36,6 +37,7 @@ per 1M tokens (input / output / cache read) before cliffs, cache-write charges, 
 | Google | Gemini 4 Carbon (`gemini-4-carbon`) | 1M shared / 64K sync (1M bg) | Text, image, audio, video, PDF/Office/ODF | `low`, `medium`, `high` (`medium`; no `xhigh`/`max`) | $4 / $20 / $0.20 |
 | Google | Gemini 4 Neon (`gemini-4-neon`) | 1M shared / 64K sync (1M bg) | Text, image, audio, video, PDF/Office/ODF | `low`, `medium`, `high`, `xhigh` (`high`; no `max`) | $3 / $15 / $0.15 |
 | Google | Gemini 4 Hydrogen (`gemini-4-hydrogen`) | 1M shared / 64K sync (1M bg) | Text, image, audio, video, PDF/Office/ODF | `low`, `medium`, `high`, `xhigh` (`high`; no `max`) | $1.50 / $7.50 / $0.075 |
+| Google | Gemini Helium (`gemini-helium`, GA; succeeds Hydrogen) | 1M shared / 64K sync (1M bg); 512K in Antigravity | Text, image, audio, video, PDF/Office/ODF | `minimal` (API only), `low`, `medium`, `high`, `xhigh` (`high`; no `max`) | $1.50 / $7.50 / $0.075 |
 | Google | Gemini 3.8 Flash (`gemini-3.8-flash`) | 1M / 64K | Text, image, video, audio, PDF | `low`, `medium`, `high` (`medium`) | $0.75 / $3.75 / $0.075 (2x `2027-01-01`) |
 | DeepSeek | DeepSeek-V4.1-Flash-1214 (`deepseek-flash`, MIT open-weight) | 1M / 384K | Text, image (vision) | `none`, `low`, `high` (default), `max` (`medium`/`xhigh` -> `high`, `minimal` -> `low`, `ultra` -> `max`) | $0.30 / $1.20 / $0.006 peak (0.5x off-peak) |
 | Meta | Muse Ember 1.1 (`muse-ember-1.1`) | 1M / 524K | Text, image, video, audio, PDF | `minimal`–`max` (`max`) | $0.07 / $0.35 / $0.002 |
@@ -45,6 +47,12 @@ per 1M tokens (input / output / cache read) before cliffs, cache-write charges, 
 
 Note: `gemini-4-argon` is deprecated and removed from Google AI Studio; since `2026-12-15`, API calls from existing
 projects route to `gemini-4-carbon` at Carbon rates.
+
+Note: Helium names differ by surface. Google's API, Vertex and Antigravity use `gemini-helium` (Antigravity CLI also
+accepts `gemini-helium-xhigh`). OpenRouter serves
+`google/gemini-helium` (canonical `google/gemini-helium-20261218`), a floating `~google/gemini-helium-latest` alias and
+`google/gemini-helium:batch`. Arena lists it as `Gemini 4 Helium`. Google's model card says it is adapted from
+Hydrogen, with a March 2026 knowledge cutoff. `gemini-4-hydrogen` stays available on the API and in Antigravity.
 
 ## Strengths, limitations and use cases
 
@@ -72,6 +80,17 @@ and times live in § Comparison):
   - *Gemini 4 Hydrogen:* fast everyday multimodal coding and media inspection with flat 1M pricing. Limitations: Free
     tier trains Google products (keep private code on Paid tier). Gemini 3.8 Flash doubles on `2027-01-01` and rarely
     beats Hydrogen.
+  - *Gemini Helium (`2026-12-18`, provisional):* Hydrogen's successor at the same rates. On AA v5.1 it beats
+    Hydrogen at every shared effort and finishes sooner (§ Gemini Helium addendum). Google and Antigravity position
+    it as a scoped executor or parallel subagent under a Neon or Carbon planner. Provisional fit, pending
+    `local/Laima/setup.md` eligibility and a same-task trial: a [worker](../roles/worker.md) making scoped changes
+    or a [fast worker](../roles/fast-worker.md) at `high` (`medium` only where an objective check catches misses),
+    and long-document or media extraction. Raise to `xhigh` only on an observed `high` miss: on AA it costs `1.7x`
+    for `+5` points. Hold it off planning, hard debugging and security-boundary work (Neon High/xHigh and GPT-6.3
+    Astra High score `57`–`59` on AA v5.1), and off review of Gemini-authored work (same family). Limitations:
+    Google's capability claims are vendor-run; the independent rows are launch-day (AA) or pre-release (Arena);
+    no `eu` endpoint; the Free API tier trains Google products; no explicit caching; Antigravity caps context at
+    512K; `minimal` is API-only.
 - **Bounded work, parallel sweeps, extraction and triage:**
   - *Muse Ember 1.1:* lowest verified task cost (`Terminal-Bench 4.1 54.0%`, `AutomationBench 71.6%`), flat 1M
     multimodal input, Standard no-training API mode and native `meta` provider in OMP 19.7. Fits bounded tests, lint,
@@ -170,10 +189,68 @@ OpenRouter backend served each request. Agent Arena's `2026-12-16` snapshot does
 vendor-reported Mistral blog scores (`77%` monorepo PRs, `64%` Surge AI win rate vs DeepSeek Flash) are not
 independently guide-comparable.
 
+### Gemini Helium addendum
+
+Public sources only, `2026-12-18`; nothing was run locally. AA moved to Intelligence Index v5.1 in December 2026
+(FrontierPhysics replaced CritPt v2; AutomationBench-AA 1.5; GDP.pdf v1.1), so the rows below cannot be compared
+with the v5.0.2 rows above: Gemini 4 Neon xHigh reads `59` here and `62` above. All rows are same-day v5.1 readings
+from AA provider tables:
+
+| Model and effort | AA v5.1 | USD per task | Minutes |
+|---|---:|---:|---:|
+| Gemini Helium (xHigh) | 55 | $3.80 | 11.0 |
+| Gemini Helium (High, API default) | 50 | $2.28 | 6.4 |
+| Gemini Helium (Medium) | 40 | $0.91 | 2.9 |
+| Gemini Helium (Low) | 25 | $0.21 | 1.1 |
+| Gemini Helium (Minimal) | 21 | $0.15 | 0.8 |
+| Gemini 4 Hydrogen (xHigh / High / Medium / Low) | 50 / 47 / 36 / 22 | $3.61 / $2.17 / $0.90 / $0.41 | 15.0 / 8.6 / 4.1 / 1.5 |
+| Gemini 4 Neon (xHigh / High / Medium) | 59 / 57 / 51 | $7.52 / $4.39 / $2.18 | 21.5 / 13.7 / 7.5 |
+| GPT-6.3 Astra (High / Medium) | 58 / 54 | $2.39 / $1.20 | 4.9 / 2.9 |
+| GPT-6.2 Sol (High / Medium) | 51 / 48 | $0.65 / $0.47 | 6.3 / 4.5 |
+| DeepSeek V4.1 Flash 1214 (Max, DeepSeek API) | 38 | $0.97 | 16.8 |
+| Muse Ember 1.1 (Max) | 37 | $0.0882 | 8.2 |
+| Mistral 5 Flash (Max) | 37 | $0.99 | 9.8 |
+
+- **Against Hydrogen:** Helium High matches Hydrogen xHigh (`50`) at 63% of the cost and 43% of the time, and it
+  scores higher at each shared effort. That bears out, on AA, Google's claim that the default matches Hydrogen's top
+  score. Helium had `0.0%` AA errors (Hydrogen `2.3%`–`3.9%`), but only over launch-day runs.
+- **Against other families:** on AA alone, Helium is not the cheapest route to a given score. Sol High (`51`) costs
+  29% of Helium High per task. Astra Medium (`54`) beats Helium High on score, cost and time. Helium's case rests on
+  reach rather than AA value: native audio, video and Office input, Google-hosted harnesses (Antigravity plan
+  quota) and Gemini pricing. At xHigh, AA rates it very verbose (`166k` output tokens per task against a `64.2k`
+  median), with a `25.2s` time to first answer token.
+- **Arena (pre-release):** the Agent Arena snapshot of `2026-12-17` (`8,072` sessions) lists `Gemini 4 Helium
+  (xHigh)` at `1,284 ±23` (#8, rank spread 5–13; P50 `$1.17`, `3.7 min`). That is within its interval of Hydrogen
+  xHigh (`1,265`, `$1.51`, `6.8 min`) and Opus 5.5 High (`1,283`). Task Outcome reads `1,362` against Hydrogen's
+  `1,342`, and Code Arena WebDev `1,755` (#9).
+- **Vendor-reported only (Google model card, not reproduced):** SWE-sweep `9.1%` (mini-SWE) and `18.9%`
+  (Antigravity CLI, parallel subagents), Terminal-Bench 4.1 `60.0%` (cheating-adjusted), AutomationBench v1.5 `52.0%`
+  Pass^5, GraphWalks 256K–1M `86.8%`, live-coding cost `-20%` to `-30%` at Medium. Use these as leads only.
+
+Route availability, from public docs only (account access was not checked):
+
+- **Antigravity (agy):** Google's blog and the Antigravity docs say Helium is rolling out to all plans, Gemini for
+  business included, across the app, the CLI and the IDE extensions. It is the default model for Free, Google AI
+  Plus and Pro trial accounts. Its levels are `low`–`xhigh` (default `high`; `minimal` is API-only), selected in the
+  CLI with `--model gemini-helium` plus `--effort`, or with `--model gemini-helium-xhigh`. Context is up to 512K.
+  On Pro and Ultra it can serve as the Orchestrator executor; Enterprise Orchestrator pairs only Carbon with
+  Hydrogen. A catalog cached before the rollout reached an account can still omit Helium, so recheck `agy models`
+  before relying on the route.
+- **Cursor:** Cursor is now Grok Build (SpaceXSI), and `cursor.com/docs/models` redirects to the Grok Build docs.
+  Their models and pricing page lists Gemini Helium as a third-party model at API list price (`$1.50/$7.50`, cache
+  read `$0.075`, no cache-write charge, US data residency). It is available on Premium, Super and Ultra from
+  prepaid credit, and on Teams and Enterprise at list price plus the Grok Build Token Rate; Free and Plus do not get
+  it. It is outside the included usage pool, so every request is paid. Legacy plans (Pro, Pro+, Ultra, Start) are
+  not addressed. No changelog entry was found, and the x.ai changelog returned 403.
+- **OpenRouter:** Google AI Studio and Vertex serve it at Standard `$1.50/$7.50/$0.075`, AI Studio Flex at
+  `$0.75/$3.75`, Priority at `$2.70/$13.50`, and US-regional Vertex at `$1.65/$8.25`. EU in-region routing is not
+  available. OpenRouter lists a 65,536-token completion cap and a `medium` default effort; Google's default is
+  `high`, so pass the effort explicitly.
+
 ## Billing
 
-Pricing traps, multipliers, retention/training rules and scheduled changes as of `2026-12-16` (Mistral added
-`2026-12-18`; base $/1M rates are in § Model catalog):
+Pricing traps, multipliers, retention/training rules and scheduled changes as of `2026-12-16` (Mistral and Gemini
+Helium added `2026-12-18`; base $/1M rates are in § Model catalog):
 
 - **OpenAI:** above 272K input tokens, all four GPT-6 models double input/cache rates and multiply output by 1.5x for
   the whole request (`gpt-6.3-astra` Standard >272K output is `$60`, not Fast short-context `$80`). Cache writes are
@@ -191,6 +268,17 @@ Pricing traps, multipliers, retention/training rules and scheduled changes as of
   content is used to improve Google's products (Paid tier is not). Scheduled `2027-01-12`: Gemini 4 cache writes cost
   `1.25x` base input (5m minimum TTL for 95% read discount; opt-out available). Scheduled `2027-01-01`:
   `gemini-3.8-flash` doubles to `$1.50/$7.50/$0.15` read and `$1.00/1M tok-hr` explicit cache storage.
+- **Google: Gemini Helium (`2026-12-18`):** Standard `$1.50/$7.50/$0.075` applies flat across 1M, and output
+  includes thinking tokens. Batch and Flex run at half price (`$0.75/$3.75/$0.0375`) and Priority at `1.8x`
+  (`$2.70/$13.50/$0.135`). The Free API tier exists and its content is used to improve Google's products (Paid is
+  not). Caching is implicit only (4,096-token minimum, 95% read discount); explicit caching is unsupported, and the
+  docs do not say whether the scheduled `2027-01-12` Gemini 4 cache-write charge covers Helium. Search grounding is
+  free for 5,000 requests a month (shared across Gemini 3+), then `$14` per 1,000. Vertex serves `global` and `us`
+  only (no `eu` or DRZ); grounding has no data residency. Antigravity serves individual accounts under terms derived
+  from Google's Terms of Service, and its no-training statement covers only Gemini Team and Workspace pay-as-you-go
+  plans: training terms for individual Free, Plus, Pro and Ultra plans were not verified. OpenRouter says public
+  Google AI Studio and Vertex endpoints do not train on prompts sent with OpenRouter credentials, but AI Studio may
+  retain prompts and Vertex retention varies by endpoint. ZDR for Helium was not confirmed on either.
 - **DeepSeek:** peak rates apply Mon–Fri `01:00–04:00Z` and `06:00–10:00Z` except Chinese public holidays; all other
   hours are off-peak (`0.5x`: `$0.15/$0.60/$0.003`). Server-side web search/fetch tool fees were waived starting
   `2026-11-18` (returned context still bills as tokens).
@@ -236,6 +324,12 @@ Material errors and disputed claims in the December 2026 summary PDF/CSV checked
 - **Verbosity and throughput:** Fable Max cost `4.33x` and took `3.43x` as long as Astra Max using summary times; the
   `274k` vs `44.6k` figure counted total output (reasoning cannot be isolated from reuse and throughput). Flash 1214
   emitted `208k` output tokens at `232` tok/s (`14.9 min`, `1.51x` Sol Max or `2.98x` Sol High).
+- **Gemini Helium launch sources (`2026-12-18`):** sources disagree on output limits. The model card says `128K`
+  default synchronous output, while the API and Vertex docs say `65,536` per request (up to 1M with background long
+  decode). Default effort also differs: `high` per Google and AA, `medium` per OpenRouter's catalog. Google's blog
+  puts Helium's Agent Arena median at `$1.25` per task, 17% below Hydrogen, with 43% less median time. Arena's
+  `2026-12-17` page shows `$1.17` against `$1.51` (23% below) and `3.7` against `6.8 min` (46% less). Google's AA
+  v5.1 figures (`55` xHigh vs Hydrogen `50`) match AA's own table.
 - **Unverified claims:** primary sources did not confirm Astra `88.5%` planning accuracy, Sol `73%` vs `65%`
   implementation or `42–75%` savings over 15–20 turns, DeepSeek `31–34%` request share, Opus `19.8%` developer share,
   paid spend leadership, Wonder's Active Memory advantage or universal role winners.
@@ -248,12 +342,15 @@ individual account access or custom gateways, measure live invoices or compare a
 harnesses. The `2026-12-18` local OMP pilot used bounded synthetic fixtures that hit a `100%` accuracy ceiling across
 all five arms and routed Mistral through OpenRouter rather than Mistral's direct API, so it does not establish
 open-ended coding superiority, direct Mistral API latency, live OpenRouter invoice totals or which OpenRouter backend
-served individual requests.
+served individual requests. The Gemini Helium addendum is launch-day desk research: no local probe, CLI listing,
+account check or paid call was made. AA and Arena rows reflect launch-day or pre-release runs and can still move.
+Account-level availability in Antigravity and Cursor (Grok Build), the training terms of individual Antigravity
+plans, and quality on this vault's own tasks all remain unverified.
 
 ## Primary sources
 
-Consulted `2026-12-16` (Mistral 5 Flash and OpenRouter endpoints consulted `2026-12-18`). On AA, check effort tables —
-model pages can open on `Max`.
+Consulted `2026-12-16` (Mistral 5 Flash, Gemini Helium and OpenRouter endpoints consulted `2026-12-18`). On AA, check
+effort tables — model pages can open on `Max`.
 
 - **OpenAI:** pricing <https://developers.openai.com/api/docs/pricing>; prompt caching
   <https://developers.openai.com/api/docs/guides/prompt-caching>; reasoning
@@ -289,6 +386,22 @@ model pages can open on `Max`.
   zero data retention <https://docs.mistral.ai/admin/monitor-comply/zero-data-retention>; announcement
   <https://mistral.ai/news/mistral-5>; license
   <https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/raw/main/LICENSE.md>
+- **Gemini Helium (`2026-12-18`):** announcement
+  <https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/>; model card
+  <https://deepmind.google/models/model-cards/gemini-helium/>; Gemini API model page and migration guide
+  <https://aistudio.google.com/docs/models/gemini-helium> (redirected from `ai.google.dev`),
+  <https://aistudio.google.com/docs/whats-new-gemini-helium.md>; Vertex guide
+  <https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium>; Antigravity
+  <https://antigravity.google/blog/gemini-helium-in-google-antigravity/>, <https://antigravity.google/docs/models/>,
+  <https://antigravity.google/docs/plans/>; Cursor / Grok Build
+  <https://docs.grok.com/build/agents-window/models-and-pricing> (redirected from <https://cursor.com/docs/models>);
+  OpenRouter <https://openrouter.ai/google/gemini-helium>,
+  <https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints>,
+  <https://openrouter.ai/provider/google-ai-studio>, <https://openrouter.ai/provider/google-vertex>; AA
+  <https://artificialanalysis.ai/models/gemini-helium>, provider tables for google, openai, meta, deepseek and
+  mistral, methodology version history; Arena <https://arena.ai/leaderboard/agent>,
+  <https://arena.ai/leaderboard/agent/models/gemini-4-helium-xhigh-u26j>,
+  <https://arena.ai/leaderboard/code/webdev>
 - **Benchmarks and rankings:** Artificial Analysis methodology
   <https://artificialanalysis.ai/methodology/intelligence-benchmarking>, AutomationBench-AA
   <https://artificialanalysis.ai/evaluations/automationbench-aa>, provider tables
