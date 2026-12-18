@@ -187,6 +187,19 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(len(broken), 1, result.stdout)
         self.assertIn("laima/knowledge/gone", broken[0])
 
+    def test_index_link_to_a_file_that_is_not_a_note_is_not_broken(self) -> None:
+        write(self.vault / "Laima/Open work.base", "views:\n")
+        (self.vault / "Laima/board.canvas").write_bytes(b"\0\1 not text")
+        write(
+            self.vault / "Laima/index.md",
+            "[[Laima/Open work.base|Open work]] [[board.canvas]] [[Laima/Gone.base|gone]] [[lost.canvas]]\n"
+            "[[../outside.base]]\n",
+        )
+        write(self.vault.parent / "outside.base", "views:\n")
+        broken = warnings(run(self.vault, "--structure", "--detail", "broken-link"), "broken-link")
+        self.assertEqual(sorted(line.split("[[")[1].split("]]")[0] for line in broken),
+                         ["../outside.base", "laima/gone.base", "lost.canvas"], broken)
+
     def test_unlisted_entries_and_listed_areas(self) -> None:
         write(self.vault / ".env", "EXAMPLE=1\n")
         write(self.vault / "brainstorm/a.md", "x\n")

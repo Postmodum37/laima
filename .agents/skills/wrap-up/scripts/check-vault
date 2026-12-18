@@ -1000,6 +1000,7 @@ def check_structure(vault: Path, findings: List[Finding], detail: Optional[str])
     markdown: List[Path] = []
     texts: Dict[Path, str] = {}
     instructions: List[Path] = []
+    entries: Set[str] = set()  # every file's vault path and bare name, casefolded: a link may name a non-note
     def unread(exc: OSError) -> None:  # a folder the walk cannot list is a scan that did not run there
         findings.append(Finding("ERROR", os.path.relpath(exc.filename or str(vault), vault), "incomplete-scan", str(exc)))
 
@@ -1019,6 +1020,7 @@ def check_structure(vault: Path, findings: List[Finding], detail: Optional[str])
         for name in sorted(filenames):
             path = here / name
             rel = path.relative_to(vault).as_posix()
+            entries.update((rel.casefold(), name.casefold()))
             if name in INSTRUCTION_NAMES and rel not in VAULT_GUIDES:
                 instructions.append(path)
             if path.is_symlink() or not path.is_file():
@@ -1080,7 +1082,8 @@ def check_structure(vault: Path, findings: List[Finding], detail: Optional[str])
     stems = {p.stem.casefold() for p in markdown}
     rels = {p.relative_to(vault).as_posix()[:-3].casefold() for p in markdown}
     for target in index_targets:
-        if target not in (rels if "/" in target else stems):
+        # A note by path or name, or any other file in the vault (a base, a canvas) by the name the link gives.
+        if target not in (rels if "/" in target else stems) and target not in entries:
             items.append((Finding("WARN", "Laima/index.md", "broken-link", f"[[{target}]] finds no note"),
                           target, "Laima/index.md"))
     projects_dir = vault / "Laima" / "projects"
