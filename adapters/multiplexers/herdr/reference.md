@@ -117,15 +117,19 @@ label sets none. Spec: https://www.superlogical.com/rex/docs/build/program-statu
   `msg` over 2048 decoded bytes, a `title` over 192, or a sequence over 4096. A bad `progress` or a bad character in
   `app` drops only that field.
 - `id=a/b` adds a record shown under `records` in `hc get`. `hc ls` and the app read only the root record (no
-  `id`), so a record with an `id` adds no Agents row (app: source). `state=clear:id=a` removes `a` and the records
-  beneath it.
-- The query `ESC ] 7501 ; ? ESC \` gets the reply
-  `?:states=idle,working,done,blocked,error:kinds=permission,question,auth`.
+  `id`), so a record with an `id` adds no Agents row (app: *read, not run*). `state=clear:id=a` removes `a` and the
+  records beneath it.
+- A program asking `ESC ] 7501 ; ? ESC \` gets the reply on its own stdin, framed the same way:
+  `ESC ] 7501 ; ?:states=idle,working,done,blocked,error:kinds=permission,question,auth ESC \`. A program that asks
+  reads it, or it lands in the program's input.
 - Exit and `hc kill` clear every record, `done` and `error` included, which the spec keeps: a finished terminal
   shows `status: null` beside its `exit_code`. Under an interactive shell, see `hc --skill` § Status, recovery, and
   cleanup: a report from a `&` job or from the shell itself clears at once.
-- Leaving `working` for any state, `clear` or exit adds one to `turn`, and `hc wait` returns with `reason: status`.
-  On a program with no status it runs to its timeout.
+- Leaving `working` for another state, `clear` or exit adds one to `turn`. `hc wait` returns `reason: status` on a
+  status change and `reason: exit` with `exit_code` when the program ends, with or without status. On a live program
+  with no status it runs to its timeout.
+- Once a program reports any status, `hc interrupt` presses Esc, an agent's stop key, instead of Ctrl+C. Interrupt a
+  program that is not an agent with `hc keys <t> ctrl+c`, or end it with `hc kill`.
 - A report written to a redirected stdout lands in that file or pipe and sets nothing. Write to `/dev/tty`. The
   sequence never shows in `hc read`.
 
@@ -219,7 +223,8 @@ osc working 'Polling CI for PR 42'   # at start, and again when the message chan
   `working`, and exit clears it, so take the outcome from its output, report file or `exit_code`.
 - Keep reporting `working` while it watches. `blocked`, `error` and a turn end (`working` to `idle` or `done`) alert
   as an agent's do ([Window attention](#window-attention-and-navigation-herdr-app)), so send them only when the user
-  should hear. Exit, `hc kill` and `state=clear` remove the status without an alert (herdr-app source).
+  should hear. Exit, `hc kill` and `state=clear` remove the status without an alert *(read, not run;
+  herdr-app 0.1.21)*.
 - A terminal holds one root record: report only from a program that owns its terminal, because a helper writing
   from inside an agent's terminal replaces the agent's own status.
 - Labels, Laima's included, do not make a terminal an agent.
