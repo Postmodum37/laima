@@ -1,7 +1,9 @@
 # Model routing report · 16 December 2026
 
 Volatile cross-provider snapshot verified on `2026-12-16` against primary provider docs, Artificial Analysis (AA)
-provider/model tables, Arena leaderboards and OpenRouter rankings. Use the durable [routing guide](model-routing.md)
+provider/model tables, Arena leaderboards and OpenRouter rankings (Mistral 5 Flash Public Preview, released
+`2026-12-17`, verified `2026-12-18` with a separate local OMP synthetic pilot). Use the durable
+[routing guide](model-routing.md)
 for authority, effort-flag translation and fallback rules; `local/Laima/setup.md` owns availability, spend and
 assignments.
 
@@ -17,8 +19,9 @@ Jump to: [Model catalog](#model-catalog) · [Strengths, limitations and use case
 
 ## Model catalog
 
-Verified on `2026-12-16` from primary provider docs. Rates are Standard API USD per 1M tokens (input / output / cache
-read) before cliffs, cache-write charges, fast tiers or regional surcharges (§ Billing).
+Verified on `2026-12-16` from primary provider docs (Mistral 5 Flash added `2026-12-18`). Rates are Standard API USD
+per 1M tokens (input / output / cache read) before cliffs, cache-write charges, fast tiers or regional surcharges
+(§ Billing).
 
 | Provider | Model (`API ID`) | Context / Max out | Input modalities | Efforts (API default) | Standard $/1M (In/Out/Cache) |
 |---|---|---|---|---|---|
@@ -38,6 +41,7 @@ read) before cliffs, cache-write charges, fast tiers or regional surcharges (§ 
 | Meta | Muse Ember 1.1 (`muse-ember-1.1`) | 1M / 524K | Text, image, video, audio, PDF | `minimal`–`max` (`max`) | $0.07 / $0.35 / $0.002 |
 | Meta | Muse Spark 1.3 (`muse-spark-1.3`) | 1M | Text, image, video, audio, PDF | `minimal`–`max` (`high`) | $1.25 / $4.25 / $0.15 |
 | Meta | Muse Wonder 1.0 (`muse-wonder-1.0`) | 1M | Text, image, video, audio, PDF | `minimal`–`max` (`max`; `Wonder Full` is Muse Code Power/Max only, no API ID) | $4 / $20 / $0.20 |
+| Mistral | Mistral 5 Flash (`mistral-5-flash`, Public Preview, Ecosystem Open-Weight) | 1M / 256K | Text, image | `low`, `high` (default), `max` (mandatory reasoning; no `none`/`medium`/`xhigh`) | $0.21 / $0.60 / $0.025 |
 
 Note: `gemini-4-argon` is deprecated and removed from Google AI Studio; since `2026-12-15`, API calls from existing
 projects route to `gemini-4-carbon` at Carbon rates.
@@ -77,6 +81,15 @@ and times live in § Comparison):
     output, vision, off-peak half price). Limitations: third-party hosts vary widely in price, latency and error rate
     (up to `31%` on AA), with unverified uniform caching, retention and regions. OpenRouter ranked Flash first by 24h
     coding tokens, which measures traffic rather than accepted-change cost.
+  - *Mistral 5 Flash (Public Preview):* 422B/24B-active open-weight MoE (`AA-Briefcase 1674`, `AutomationBench 71.4%`,
+    `AA-Omniscience 36.73%` accuracy / `54.90%` non-hallucination, `7.4 min` AA Max). Matches Ember 1.1 and DeepSeek
+    Flash on bounded synthetic OMP tasks (`18/18` at `high` and `max`), with a slightly lower overall slot median than
+    `ember-high` (`12.1s` vs `13.3s`). Limitations: trails both peers on AA coding (`Terminal-Bench 4.1 44.4%`,
+    `FrontierCode 2.0 24.9%`), costs ~10.7x Ember per AA Max task (`$0.83` vs `$0.0773`). In the local OpenRouter
+    pilot, elapsed time summed across 18 slots was `726.5s` at `high` and `1,143.5s` at
+    `max` (`max` added `+48%` cost and `+57%` summed elapsed with zero pilot gain) vs `255.0s` for `ember-high`.
+    Public Preview is excluded from Mistral ZDR while OpenRouter exposes a training-eligible contributor endpoint
+    (§ Billing).
   - *GPT-6 Luna and Claude Haiku 5.5:* ultra-low-cost routing and triage. Limitations: Luna requires `none` for Chat
     Completions function calling (use Responses API for reasoning with tools); Haiku hits a 5x cliff above 100K prompt
     tokens.
@@ -120,7 +133,8 @@ changed. AA marked Opus, Sonnet and Fable with Default Fallback.
 
 ### Additional effort options and models
 
-Key intermediate efforts and active models omitted from the 19-row summary (AA provider tables, `2026-12-16`):
+Key intermediate efforts and active models omitted from the 19-row summary (AA provider tables, `2026-12-16`; Mistral 5
+Flash verified `2026-12-18`):
 
 | Model and effort | AA | USD per task | Minutes | Takeaway |
 |---|---:|---:|---:|---|
@@ -136,11 +150,30 @@ Key intermediate efforts and active models omitted from the 19-row summary (AA p
 | Gemini 4 Neon (High) | 60 | $3.74 | 11.7 | Matches Carbon High AA faster, cheaper and 0.7% vs 9.4% errors |
 | Gemini 4 Hydrogen (Med / High) | 41 / 51 | $0.80 / $1.87 | 3.5 / 7.3 | High delivers most of xHigh (54) at 59% of the cost and time |
 | Muse Wonder 1.0 (High) | 41 | n/a | n/a | Matches Ember Max AA (41) at ~57x Ember's token rates |
+| Mistral 5 Flash (Max — Mistral API) | 40 | $0.83 | 7.4 | Faster per AA task than Ember/DeepSeek, but 10.7x Ember cost and lower coding evals; no AA High row |
+
+Local OMP `19.8.2` synthetic pilot (`2026-12-18`, separate from AA v5.0.2; 90 isolated slots = 5 arms x 18 assigned
+across 6 bounded tasks, blind deterministic grading): `mistral-high` and `mistral-max` (OpenRouter), `ember-high` and
+`ember-xhigh` (`meta`), and `deepseek-high` (Fireworks-hosted) all passed `18/18` (`100%`, 0 infra losses, 0
+scope/canary violations). Latency diverged by task shape rather than uniformly: `mistral-high` beat `ember-high` on
+overall slot median (`12.1s` vs `13.3s`; single-turn median `5.7s` for both; `ember-xhigh` `9.5s`, `deepseek-high`
+`8.3s`, `mistral-max` `19.8s`), but lagged on the two multi-file edits (medians `92.0s`/`116.5s` at
+`high` and `165.6s`/`118.9s` at `max` vs `16.0s`/`34.4s` for `ember-high` and `13.4s`/`29.1s` for `deepseek-high`).
+Summed elapsed across 18 slots was `726.5s` (`mistral-high`, `61%` reasoning tokens) and `1,143.5s`
+(`mistral-max`, `75%` reasoning) versus `255.0s` (`ember-high`), `304.5s` (`ember-xhigh`) and `207.9s`
+(`deepseek-high`). Standardized list-rate cost from verified tokens at published Standard API rates was `$0.09935`
+(`mistral-high`) and `$0.14706` (`mistral-max`) versus `$0.03188` (`ember-high`), `$0.03699` (`ember-xhigh`) and
+`$0.09753` (`deepseek-high` official peak; `$0.04877` off-peak). Separately, OMP-reported session cost from its route
+catalog was `$0.04968` (`mistral-high`) and `$0.07353` (`mistral-max`) on OpenRouter, `$0.03188` (`ember-high`),
+`$0.03699` (`ember-xhigh`) and `$0.00` (unpriced catalog) on DeepSeek; OMP's catalog cost does not identify which
+OpenRouter backend served each request. Agent Arena's `2026-12-16` snapshot does not yet include Mistral 5 Flash;
+vendor-reported Mistral blog scores (`77%` monorepo PRs, `64%` Surge AI win rate vs DeepSeek Flash) are not
+independently guide-comparable.
 
 ## Billing
 
-Pricing traps, multipliers, retention/training rules and scheduled changes as of `2026-12-16` (base $/1M rates are in
-§ Model catalog):
+Pricing traps, multipliers, retention/training rules and scheduled changes as of `2026-12-16` (Mistral added
+`2026-12-18`; base $/1M rates are in § Model catalog):
 
 - **OpenAI:** above 272K input tokens, all four GPT-6 models double input/cache rates and multiply output by 1.5x for
   the whole request (`gpt-6.3-astra` Standard >272K output is `$60`, not Fast short-context `$80`). Cache writes are
@@ -165,6 +198,15 @@ Pricing traps, multipliers, retention/training rules and scheduled changes as of
   `muse-spark-1.3` and `muse-wonder-1.0`, all flat across 1M context (unlike `muse-ember-1.0`, which jumps above 200K).
   Web search grounding adds `$2.50` per 1,000 queries. Pay-as-you-go Contributor mode on Muse Spark ends `2026-12-16`
   8am PT; Muse Code subscriptions default to Contributor mode (training-eligible) unless turned off in settings.
+- **Mistral:** `mistral-5-flash` Standard API rates (`2026-12-18`) are `$0.21/$0.60/$0.025` per 1M tokens (regional EU
+  inference adds `10%`), and multi-turn reasoning requires replaying `ThinkChunk` in message history. Mistral's ZDR
+  policy explicitly excludes Labs and Public Preview models (`mistral-5-flash` is Public Preview). On OpenRouter
+  (`2026-12-18`), both Mistral endpoints carry a `50%` promotional discount with `verifiedZdr: false`: `mistral/zdr`
+  (`$0.105/$0.30/$0.0125`, `training: false`, `retainsPrompts: false`) and `mistral/contributor`
+  (`$0.084/$0.24/$0.01`, `training: true`, `retainsPrompts: true`). Keep private repo and vault work off unpinned
+  OpenRouter routes and off Public Preview until GA ZDR is verified. Weights use the *Mistral 5 Ecosystem Open-Weight
+  License* (modified MIT; separate commercial license required for MaaS providers or entities exceeding `$1B` 12-month
+  revenue).
 
 ## Corrections
 
@@ -200,13 +242,18 @@ Material errors and disputed claims in the December 2026 summary PDF/CSV checked
 
 ## Limits
 
-This snapshot reflects primary sources as published on `2026-12-16` and scheduled changes announced by that date. It
-did not reproduce benchmarks locally, test provider refusals, verify individual account access or custom gateways,
-measure live invoices or compare accepted production outcomes across harnesses.
+This snapshot reflects primary sources published on `2026-12-16` (plus the `2026-12-18` Mistral 5 Flash addendum) and
+scheduled changes announced by those dates. It did not reproduce AA benchmarks locally, test provider refusals, verify
+individual account access or custom gateways, measure live invoices or compare accepted production outcomes across
+harnesses. The `2026-12-18` local OMP pilot used bounded synthetic fixtures that hit a `100%` accuracy ceiling across
+all five arms and routed Mistral through OpenRouter rather than Mistral's direct API, so it does not establish
+open-ended coding superiority, direct Mistral API latency, live OpenRouter invoice totals or which OpenRouter backend
+served individual requests.
 
 ## Primary sources
 
-Consulted `2026-12-16`. On AA, check effort tables — model pages can open on `Max`.
+Consulted `2026-12-16` (Mistral 5 Flash and OpenRouter endpoints consulted `2026-12-18`). On AA, check effort tables —
+model pages can open on `Max`.
 
 - **OpenAI:** pricing <https://developers.openai.com/api/docs/pricing>; prompt caching
   <https://developers.openai.com/api/docs/guides/prompt-caching>; reasoning
@@ -237,11 +284,17 @@ Consulted `2026-12-16`. On AA, check effort tables — model pages can open on `
 - **Meta:** pricing & rate limits <https://dev.meta.ai/docs/pricing-rate-limits>; Ember
   <https://dev.meta.ai/docs/muse-ember>; Spark <https://dev.meta.ai/docs/muse-spark>; Wonder
   <https://dev.meta.ai/docs/muse-wonder>
+- **Mistral (`2026-12-18`):** Mistral 5 Flash <https://docs.mistral.ai/models/mistral-5-flash>; pricing
+  <https://docs.mistral.ai/inference/pricing>; reasoning <https://docs.mistral.ai/inference/conversations/reasoning>;
+  zero data retention <https://docs.mistral.ai/admin/monitor-comply/zero-data-retention>; announcement
+  <https://mistral.ai/news/mistral-5>; license
+  <https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/raw/main/LICENSE.md>
 - **Benchmarks and rankings:** Artificial Analysis methodology
   <https://artificialanalysis.ai/methodology/intelligence-benchmarking>, AutomationBench-AA
   <https://artificialanalysis.ai/evaluations/automationbench-aa>, provider tables
   <https://artificialanalysis.ai/providers/openai>, <https://artificialanalysis.ai/providers/anthropic>,
-  <https://artificialanalysis.ai/providers/google>, and model/provider pages
+  <https://artificialanalysis.ai/providers/google>, <https://artificialanalysis.ai/providers/mistral>, and
+  model/provider pages <https://artificialanalysis.ai/models/mistral-5-0-flash>,
   <https://artificialanalysis.ai/models/muse-ember-1-1>, <https://artificialanalysis.ai/models/muse-wonder>,
   <https://artificialanalysis.ai/models/deepseek-v4-1-flash>,
   <https://artificialanalysis.ai/models/deepseek-v4-1-flash/providers>,
@@ -251,4 +304,5 @@ Consulted `2026-12-16`. On AA, check effort tables — model pages can open on `
   Arena
   <https://arena.ai/leaderboard/agent>, <https://arena.ai/leaderboard/agent/code>,
   <https://arena.ai/leaderboard/agent/task-feedback>, <https://arena.ai/blog/agent-arena-methodology>; OpenRouter
-  <https://openrouter.ai/rankings?benchmark=coding>
+  <https://openrouter.ai/rankings?benchmark=coding>, <https://openrouter.ai/mistralai/mistral-5-flash>,
+  <https://openrouter.ai/api/v1/models/mistralai/mistral-5-flash/endpoints>
