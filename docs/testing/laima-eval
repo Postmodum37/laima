@@ -681,9 +681,9 @@ def run_suite(
     env: Optional[Dict[str, str]] = None,
     guard_set: bool = False,
 ) -> Dict:
-    cmd = [sys.executable, "-m", "unittest", "discover", "-s", str(start_dir), "-v"]
+    cmd = [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(start_dir), "-v"]
     suite_env = os.environ.copy()
-    suite_env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    suite_env["PYTHONDONTWRITEBYTECODE"] = "1"
     if env:
         suite_env.update(env)
     proc = run_cmd(cmd, cwd=cwd, env=suite_env)
@@ -951,7 +951,11 @@ def parse_description(text: str) -> str:
         if spec is None:
             raise RuntimeError(f"cannot load {path}")
         mod = importlib.util.module_from_spec(spec)
-        loader.exec_module(mod)
+        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            loader.exec_module(mod)
+        finally:
+            sys.dont_write_bytecode = kept
         _CHECK_CORE_PARSE_FRONTMATTER = mod.parse_frontmatter
     fields, _invalid, _body = _CHECK_CORE_PARSE_FRONTMATTER(text)
     if not fields:

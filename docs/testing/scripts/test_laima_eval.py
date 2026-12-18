@@ -12,6 +12,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,7 +38,11 @@ def load_module():
     loader = importlib.machinery.SourceFileLoader("laima_eval", str(SCRIPT))
     spec = importlib.util.spec_from_loader("laima_eval", loader)
     mod = importlib.util.module_from_spec(spec)
-    loader.exec_module(mod)
+    kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = kept
     return mod
 
 
@@ -901,12 +906,16 @@ class TriggerUnitTests(unittest.TestCase):
         mc_loader = importlib.machinery.SourceFileLoader("mc_blank_para", str(MEASURE_SRC))
         mc_spec = importlib.util.spec_from_loader("mc_blank_para", mc_loader)
         mc_mod = importlib.util.module_from_spec(mc_spec)
-        mc_loader.exec_module(mc_mod)
         cc_path = REPO_ROOT / ".agents" / "skills" / "authoring" / "scripts" / "check-core"
         cc_loader = importlib.machinery.SourceFileLoader("cc_blank_para", str(cc_path))
         cc_spec = importlib.util.spec_from_loader("cc_blank_para", cc_loader)
         cc_mod = importlib.util.module_from_spec(cc_spec)
-        cc_loader.exec_module(cc_mod)
+        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            mc_loader.exec_module(mc_mod)
+            cc_loader.exec_module(cc_mod)
+        finally:
+            sys.dont_write_bytecode = kept
 
         eval_desc = mod.parse_description(folded_blank_sample)
         mc_desc = mc_mod.parse_description(folded_blank_sample)
@@ -1715,6 +1724,83 @@ class TriggerEvalTests(unittest.TestCase):
         routine_proc, routine_data = self.fake.payload()
         self.assertEqual(routine_proc.returncode, 0, routine_proc.stdout)
         self.assertNotIn("arms", routine_data["gates"]["triggers"])
+
+
+class NoBytecodeRegressionTests(unittest.TestCase):
+    def test_parse_description_writes_no_pycache_in_isolated_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            eval_copy = root / "docs" / "testing" / "laima-eval"
+            check_copy = root / ".agents" / "skills" / "authoring" / "scripts" / "check-core"
+            eval_copy.parent.mkdir(parents=True)
+            check_copy.parent.mkdir(parents=True)
+            shutil.copy2(SCRIPT, eval_copy)
+            shutil.copy2(CHECK_CORE_SRC, check_copy)
+
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "import importlib.machinery, importlib.util, sys\n"
+                        "l = importlib.machinery.SourceFileLoader('le', sys.argv[1])\n"
+                        "m = importlib.util.module_from_spec(importlib.util.spec_from_loader('le', l))\n"
+                        "sys.dont_write_bytecode = True\n"
+                        "l.exec_module(m)\n"
+                        "sys.dont_write_bytecode = False\n"
+                        "assert m.parse_description('---\\ndescription: Use when testing.\\n---\\n') == 'Use when testing.'\n"
+                    ),
+                    str(eval_copy),
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(list(root.rglob("__pycache__")), [])
+            self.assertEqual(list(root.rglob("*.pyc")), [])
+
+    def test_run_suite_writes_no_pycache_even_with_empty_env_var(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            suite_dir = root / "suite"
+            suite_dir.mkdir()
+            (suite_dir / "test_noop.py").write_text(
+                "import unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self):\n"
+                "        self.assertTrue(True)\n",
+                encoding="utf-8",
+            )
+
+            env = dict(os.environ)
+            env["PYTHONDONTWRITEBYTECODE"] = ""
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "import importlib.machinery, importlib.util, sys\n"
+                        "from pathlib import Path\n"
+                        "l = importlib.machinery.SourceFileLoader('le', sys.argv[1])\n"
+                        "m = importlib.util.module_from_spec(importlib.util.spec_from_loader('le', l))\n"
+                        "sys.dont_write_bytecode = True\n"
+                        "l.exec_module(m)\n"
+                        "sys.dont_write_bytecode = False\n"
+                        "res = m.run_suite('iso', Path(sys.argv[2]), Path(sys.argv[2]))\n"
+                        "assert res['ok'] and res['run'] == 1, res\n"
+                    ),
+                    str(SCRIPT),
+                    str(suite_dir),
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(list(root.rglob("__pycache__")), [])
+            self.assertEqual(list(root.rglob("*.pyc")), [])
 
 
 if __name__ == "__main__":

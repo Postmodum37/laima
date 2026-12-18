@@ -21,7 +21,11 @@ def load_module():
     loader = importlib.machinery.SourceFileLoader("measure_context", str(SCRIPT))
     spec = importlib.util.spec_from_loader("measure_context", loader)
     mod = importlib.util.module_from_spec(spec)
-    loader.exec_module(mod)
+    kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = kept
     return mod
 
 
@@ -291,7 +295,11 @@ class MeasureContextTests(unittest.TestCase):
         cc_loader = importlib.machinery.SourceFileLoader("check_core_blank_para", str(cc_path))
         cc_spec = importlib.util.spec_from_loader("check_core_blank_para", cc_loader)
         cc = importlib.util.module_from_spec(cc_spec)
-        cc_loader.exec_module(cc)
+        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            cc_loader.exec_module(cc)
+        finally:
+            sys.dont_write_bytecode = kept
 
         second_para = "x" * 860
         folded_blank = (

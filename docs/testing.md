@@ -10,7 +10,7 @@ real multiplexer, judged by a reader against the goals below.
 | `fixture/local/` | The canned vault: an invented user, one project, nothing pending (placeholders in `@CAPS@`) |
 | `fixture/toy/` | The toy project, `tallyfile`: a word counter with tests |
 | `fixture/seeds/` | A scenario's starting state, one file each, given to `make-fixture --seed` |
-| `scripts/` | Unit tests for core helper scripts (`python3 -m unittest discover -s docs/testing/scripts`) |
+| `scripts/` | Unit tests for core helper scripts (`python3 -B -m unittest discover -s docs/testing/scripts`) |
 | `laima-eval` | The fitness scoreboard: one command grading the core, budget, vault, tests and triggers |
 
 ## When to test
@@ -614,7 +614,7 @@ session). That listing is the command's own output, not proof of what a session 
 supported version it lists a skill marked `disable-model-invocation`, so whether a session excludes one stays
 a live case below, and only semantics the adapter documents for that version are asserted. The `pre_bash`
 guard has its own inert suite, `test_freehand_guard.py`, run against an explicitly named copy:
-`FREEHAND_PRE_BASH_GUARD=<path> python3 -m unittest discover -s docs/testing/scripts -p
+`FREEHAND_PRE_BASH_GUARD=<path> python3 -B -m unittest discover -s docs/testing/scripts -p
 'test_freehand_guard.py' -v` (unset, it skips; fixture commands are fed as JSON on stdin and never executed).
 Live half, by hand in a disposable profile: whether a session's first prompt actually loads
 `~/.freehand/AGENTS.md`, trusted-project `AGENTS.md` and `.agents/skills/`, excludes a

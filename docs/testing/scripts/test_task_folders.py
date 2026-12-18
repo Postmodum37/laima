@@ -635,7 +635,7 @@ class FolderSeedLifecycleTests(unittest.TestCase):
             rec.write_text(rec.read_text().replace("waiting_on:\n", 'waiting_on:\nneeds_user: "x - pick"\n'))
             loader_env = dict(os.environ)
             proc = subprocess.run(
-                [sys.executable, "-c", (
+                [sys.executable, "-B", "-c", (
                     "import importlib.machinery, importlib.util, json, sys\n"
                     "from pathlib import Path\n"
                     "l = importlib.machinery.SourceFileLoader('le', sys.argv[1])\n"

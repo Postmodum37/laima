@@ -3,9 +3,9 @@
 The guard under test is named explicitly, never discovered:
 
     FREEHAND_PRE_BASH_GUARD=/path/to/pre_bash_guard.py \\
-        python3 -m unittest discover -s docs/testing/scripts -p 'test_freehand_guard.py' -v
+        python3 -B -m unittest discover -s docs/testing/scripts -p 'test_freehand_guard.py' -v
 
-Unset, every test skips: the plain gate (`python3 -m unittest discover -s docs/testing/scripts -v`)
+Unset, every test skips: the plain gate (`python3 -B -m unittest discover -s docs/testing/scripts -v`)
  stays green on a machine with no candidate. Set to a missing file, the suite fails loudly.
 
 Every case feeds one JSON event on the guard's stdin and reads its exit code. Fixture shell commands are
