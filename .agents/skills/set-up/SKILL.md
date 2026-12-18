@@ -149,8 +149,9 @@ as a reason to re-check the adapter (`docs/authoring.md` § Adapter document).
    - Add `*.tmp`, `.*.md.*` and `Laima/primary-address` to `local/.gitignore` where missing.
 
    Done when handled and `check-vault --strict` shows no `legacy-role-row`.
-4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict`
-   (add `--tasks-dir <path>` if `setup.md` names an existing staging folder); resolve or surface warnings. Run step 13
+4. **Verify and finish:** run `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --structure
+   --strict` (add `--tasks-dir <path>` if `setup.md` names an existing staging folder); resolve or surface warnings,
+   offering a structure repair by [`reference.md`](reference.md#repair-the-vaults-structure). Run step 13
    (whenever changes or `core_rev != HEAD` apply), then run `docs/testing/laima-eval --json` if present (post-commit
    so new rows do not trip vault-delta checks) and settle findings. Done when `core_rev` matches `HEAD` and checks are
    settled.

@@ -19,6 +19,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- Step 4's `--structure` warnings on a live vault older than the document homes, and the structure repair
+  in `reference.md` from manifest to applied entries, with the user agreeing, changing and dropping entries.
 - Seeding set-up in the Laima/ layout.
 - Step 12's one Roles proposal with its material-gap questions.
 - Re-making the links to the user's own skills.

@@ -4,7 +4,7 @@
 Usage:
   check-vault [--vault <dir>] [--record <path> [--launched <slug>]...] [--tasks-dir <dir>] [--roles-dir <dir>]
               [--log-days <N>] [--all-logs] [--include-archive]
-              [--reconcile [--since YYYY-MM-DD]] [--strict]
+              [--reconcile [--since YYYY-MM-DD]] [--structure [--detail <rule>]] [--strict]
 
 Exit codes:
   0  0 errors (and 0 warnings under --strict)
@@ -922,6 +922,232 @@ def check_stale_task_dirs(
             )
 
 
+# --structure: where each kind of document goes (local/Laima/AGENTS.md § Where each kind of document goes).
+VAULT_GUIDES = frozenset(
+    {"Laima/AGENTS.md", "Laima/knowledge/AGENTS.md", "Laima/log/AGENTS.md", "Laima/projects/AGENTS.md", "work/AGENTS.md"}
+)
+INSTRUCTION_NAMES = frozenset({"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md"})
+# Entries a guide names, directly under the vault and under Laima/.
+NAMED_TOP = frozenset({"work", "Laima", ".git", ".gitignore", ".obsidian", ".DS_Store"})
+NAMED_LAIMA = frozenset(
+    {
+        "AGENTS.md", "index.md", "setup.md", "user.md", "persona.md", "primary-address", ".DS_Store",
+        "knowledge", "projects", "log", "design", "workflows", "guides", "actions", "roles", "skills",
+    }
+)
+SKIP_DIRS = frozenset({".git", ".obsidian"})
+WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]")
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+REPAIR_POINTER = "propose any repair as set-up reference.md § Repair the vault's structure says; move nothing unasked"
+STRUCTURE_RULES = {  # rule: what its summary counts
+    "name-collision": "task ids also name another file",
+    "task-named-folder": "folders outside work/ named for a task id",
+    "nested-instructions": "instruction files",
+    "broken-link": "index.md links find no note",
+    "unindexed-project": "project notes missing from index.md § Projects",
+    "orphan-note": "notes no [[link]] leads to",
+    "unlisted-entry": "entries no guide or Notes areas line names",
+}
+
+
+def notes_areas(vault: Path) -> List[str]:
+    """Vault-relative paths named in backticks under user.md § Notes areas."""
+    try:
+        lines = (vault / "Laima" / "user.md").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    areas: List[str] = []
+    inside = False
+    for line in lines:
+        if line.startswith("## "):
+            inside = line.strip() == "## Notes areas"
+            continue
+        if inside:
+            for token in re.findall(r"`([^`]+)`", line):
+                token = token.strip().rstrip("/")
+                if token.startswith("local/"):
+                    token = token[len("local/"):]
+                if token:
+                    areas.append(token)
+    return areas
+
+
+def link_targets(text: str) -> List[str]:
+    """Wikilink targets outside HTML comments, without alias, heading or .md suffix, casefolded."""
+    out = []
+    for target in WIKILINK_RE.findall(HTML_COMMENT_RE.sub("", text)):
+        target = target.strip()
+        if target.endswith(".md"):
+            target = target[:-3]
+        out.append(target.casefold())
+    return out
+
+
+def check_structure(vault: Path, findings: List[Finding], detail: Optional[str]) -> bool:
+    """Warn where the vault departs from its document homes. Reads names and links; moves nothing.
+
+    One warning per class (per folder for nested instruction files) names every item; detail gives one
+    warning per item of that rule instead. Returns whether any item was found.
+    """
+    items: List[Tuple[Finding, str, str]] = []  # (per-item finding, its label in the summary, summary location)
+    areas = notes_areas(vault)
+    work_dir = vault / "work"
+    record_paths = task_records(vault, work_dir, findings)
+    for month_dir in archive_months(vault, work_dir, findings):
+        record_paths.extend(task_records(vault, month_dir, findings))
+    task_dirs = {rec.parent for rec in record_paths if rec.parent.name == rec.stem}
+
+    markdown: List[Path] = []
+    texts: Dict[Path, str] = {}
+    instructions: List[Path] = []
+    def unread(exc: OSError) -> None:  # a folder the walk cannot list is a scan that did not run there
+        findings.append(Finding("ERROR", os.path.relpath(exc.filename or str(vault), vault), "incomplete-scan", str(exc)))
+
+    task_ids = {rec.stem.casefold() for rec in record_paths}
+    for dirpath, dirnames, filenames in os.walk(vault, onerror=unread):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        here = Path(dirpath)
+        # A folder named for a task outside work/ usually holds that task's plan or research.
+        if here != work_dir and work_dir not in here.parents:
+            for name in dirnames:
+                if name.casefold() in task_ids:
+                    rel = (here / name).relative_to(vault).as_posix()
+                    items.append((
+                        Finding("WARN", rel, "task-named-folder", f"named for task [[{name}]], outside its task folder"),
+                        name, here.relative_to(vault).as_posix(),
+                    ))
+        for name in sorted(filenames):
+            path = here / name
+            rel = path.relative_to(vault).as_posix()
+            if name in INSTRUCTION_NAMES and rel not in VAULT_GUIDES:
+                instructions.append(path)
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                data = path.read_bytes()
+            except OSError as exc:
+                findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
+                continue
+            if b"\0" in data[:8192]:
+                continue
+            texts[path] = data.decode("utf-8", errors="replace")
+            if name.endswith(".md"):
+                markdown.append(path)
+
+    # [[<task-id>]] should find one file: a task record's name shared by a note outside task folders and the log.
+    # Repeated names among the user's own notes are theirs, not a task link's.
+    log_dir = vault / "Laima" / "log"
+    by_name: Dict[str, List[Path]] = {}
+    for path in markdown:
+        if path.name in INSTRUCTION_NAMES or log_dir in path.parents:
+            continue
+        if path.parent in task_dirs and path.stem != path.parent.name:
+            continue
+        by_name.setdefault(path.stem.casefold(), []).append(path)
+    targets = {path: link_targets(texts[path]) for path in markdown}
+    links: Dict[str, int] = {}
+    for found in targets.values():
+        for target in found:
+            links[target] = links.get(target, 0) + 1
+    records = set(record_paths)
+    for name, paths in sorted(by_name.items()):
+        if len(paths) < 2 or not records.intersection(paths):
+            continue
+        rels = ", ".join(p.relative_to(vault).as_posix() for p in paths)
+        stem = next(p.stem for p in paths if p in records)
+        items.append((
+            Finding("WARN", stem, "name-collision", f"[[{stem}]] can mean {rels} ({links.get(name, 0)} links by name)"),
+            stem, "work",
+        ))
+
+    # Instruction files other than the vault guides: data, kept in place when evidence names their path.
+    for path in instructions:
+        rel = path.relative_to(vault).as_posix()
+        # The last two parts also match a path written from another folder; counting too many keeps it in place.
+        tail = f"{path.parent.name}/{path.name}"
+        cited = sum(1 for other, text in texts.items() if other != path and tail in text)
+        items.append((
+            Finding(
+                "WARN", rel, "nested-instructions",
+                f"not a vault guide: data, though a harness may load it on a read beside it; {cited} files cite its path",
+            ),
+            f"{path.parent.name}/{path.name} ({cited} citing)", path.parent.parent.relative_to(vault).as_posix(),
+        ))
+
+    # index.md: every project note listed, every link finds a file.
+    index_md = vault / "Laima" / "index.md"
+    index_targets = targets.get(index_md, [])
+    stems = {p.stem.casefold() for p in markdown}
+    rels = {p.relative_to(vault).as_posix()[:-3].casefold() for p in markdown}
+    for target in index_targets:
+        if target not in (rels if "/" in target else stems):
+            items.append((Finding("WARN", "Laima/index.md", "broken-link", f"[[{target}]] finds no note"),
+                          target, "Laima/index.md"))
+    projects_dir = vault / "Laima" / "projects"
+    for path in sorted(p for p in markdown if p.parent == projects_dir):
+        if path.name == "registry.md" or path.name in INSTRUCTION_NAMES:
+            continue
+        stem = path.stem.casefold()
+        if not any(t.rsplit("/", 1)[-1] == stem for t in index_targets):
+            items.append((
+                Finding("WARN", path.relative_to(vault).as_posix(), "unindexed-project",
+                        "project note missing from index.md § Projects"),
+                path.stem, "Laima/projects",
+            ))
+
+    # Knowledge and design notes need an inbound link, or nothing leads to them.
+    for folder in ("knowledge", "design"):
+        home = vault / "Laima" / folder
+        for path in sorted(p for p in markdown if p.parent == home and p.name not in INSTRUCTION_NAMES):
+            stem = path.stem.casefold()
+            rel_stem = path.relative_to(vault).as_posix()[:-3].casefold()
+            linked = any(
+                t in (stem, rel_stem, f"{folder}/{stem}")
+                for other, found in targets.items() if other != path
+                for t in found
+            )
+            if not linked:
+                items.append((
+                    Finding("WARN", path.relative_to(vault).as_posix(), "orphan-note",
+                            "no [[link]] leads here; link it from index.md or a project note"),
+                    f"{folder}/{path.stem}", "Laima",
+                ))
+
+    # Entries no guide names and no user.md § Notes areas line lists: ask the user what they are.
+    def listed(rel: str) -> bool:
+        return any(rel == a or rel.startswith(a + "/") or a.startswith(rel + "/") for a in areas)
+
+    for folder, named, prefix in ((vault, NAMED_TOP, ""), (vault / "Laima", NAMED_LAIMA, "Laima/")):
+        try:
+            entries = sorted(folder.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            rel = prefix + entry.name
+            if entry.name in named or entry.name.endswith(".tmp") or UNFINISHED_TEMP_RE.match(entry.name):
+                continue
+            if not listed(rel):
+                items.append((
+                    Finding("WARN", rel, "unlisted-entry",
+                            "no guide names it and no user.md § Notes areas line lists it; ask the user what it is"),
+                    rel, ".",
+                ))
+
+
+    if detail is not None:
+        findings.extend(item for item, _, _ in items if item.rule == detail)
+        return bool(items)
+    groups: Dict[Tuple[str, str], List[str]] = {}
+    for item, label, where in items:
+        groups.setdefault((item.rule, where), []).append(label)
+    for rule in STRUCTURE_RULES:
+        for (each, where), labels in sorted(groups.items()):
+            if each == rule:
+                findings.append(
+                    Finding("WARN", where, rule, f"{len(labels)} {STRUCTURE_RULES[rule]}: {', '.join(labels)}")
+                )
+    return bool(items)
+
 def check_daily_log(
     path: Path,
     rel: str,
@@ -1280,6 +1506,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Core roles directory for checking setup.md Roles rows (default: <repo>/roles).",
     )
     parser.add_argument(
+        "--structure",
+        action="store_true",
+        help="Also warn where documents depart from their homes: notes and folders named for a task id, nested "
+             "instruction files, index drift, unlinked notes and entries no guide or Notes areas line names.",
+    )
+    parser.add_argument(
+        "--detail", metavar="<rule>", choices=sorted(STRUCTURE_RULES),
+        help="With --structure, one warning per item of this rule, with paths and counts, in place of the summary.",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="Treat warnings as exit code 1.",
@@ -1302,11 +1538,16 @@ def main(argv: List[str]) -> int:
         return die_usage(f"--launched takes a brief's stem (brief-<slug>.md), not {bad[0]!r}")
     if args.tasks_dir is not None and args.record:
         return die_usage("--tasks-dir cannot be used with --record")
+    if args.detail is not None and not args.structure:
+        return die_usage("--detail requires --structure")
+    if args.structure and args.record:
+        return die_usage("--structure cannot be used with --record")
     if args.roles_dir is not None and args.record:
         return die_usage("--roles-dir cannot be used with --record")
 
     now = get_clock_now()
     findings: List[Finding] = []
+    structure_found = False
 
     if args.record:
         rec_path = Path(args.record)
@@ -1398,12 +1639,17 @@ def main(argv: List[str]) -> int:
         if tasks_dir is not None:
             check_stale_task_dirs(vault, tasks_dir, findings)
 
+        if args.structure:
+            structure_found = check_structure(vault, findings, args.detail)
+
     # The active-folder scan runs again under --reconcile; report each finding once.
     findings = list(dict.fromkeys(findings))
     for f in findings:
         tag = "ERROR" if f.level == "ERROR" else "WARN "
         print(f"{tag} {f.loc}: {f.rule} — {f.detail}")
 
+    if structure_found:
+        print(f"NOTE structure: expand a class with --structure --detail <rule>; {REPAIR_POINTER}")
     errors = sum(1 for f in findings if f.level == "ERROR")
     warnings = sum(1 for f in findings if f.level == "WARN")
     failed = errors > 0 or (args.strict and warnings > 0)
