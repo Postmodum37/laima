@@ -77,7 +77,8 @@ small model skipped the task record and did the worker's work itself, and `set-u
 choice.
 
 - **Update:** `git pull`. Git ignores your private files in `local/` (except the core `AGENTS.md`
-  guides), so your vault is untouched.
+  guides), so your vault is untouched; then ask her to run `set-up` after a core update. Coming from v0.2.0,
+  an earlier `main` or the `rework/full` branch, follow [Upgrading to v0.3.0](docs/migrating-to-v0.3.0.md).
 - **Remove:** have her finish or drop open tasks first, then delete the clone and the task-workspaces
   folder. Removing the clone leaves the harnesses' trusted-folder records and any companion-skill
   symlinks you made (see [Making her yours](#making-her-yours)).

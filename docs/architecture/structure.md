@@ -67,6 +67,7 @@ through `set-up`'s repair, on the user's word.
 | `docs/testing.md` | Manual scenarios and when to test; the root folder map and `authoring` step 5 point to it | Required | `authoring` |
 | `docs/testing/` | The synthetic fixture vault (invented data, instruction files under other names), test scripts, the eval tool | Conventional | `authoring`; `docs/testing.md` |
 | `docs/model-routing.md`, `docs/model-routing-<YYYY-MM>.md` | How to choose a model and effort, and the dated comparison it links; `launch` puts both in every brief and a test checks the references | Required | Their own files |
+| `docs/migrating-to-<version>.md` | For people: how an existing clone and vault reach that release, with rollback; the README's Update line links the current one | Optional | Their own files |
 | `docs/architecture/` | For people: diagrams, this map, decision records, history and dated reference | Conventional | [Changing these diagrams](README.md#changing-these-diagrams), [decisions](decisions/README.md) |
 | `README.md`, `CONTRIBUTING.md`, `LICENSE` | For people: what Laima is, what is where, how to contribute, the terms | Required for publishing | Changed in the same commit as what they describe |
 | `.codex/config.toml`, `.github/` | Codex defaults for Laima's own session; the issue template | Conventional | `authoring` |
