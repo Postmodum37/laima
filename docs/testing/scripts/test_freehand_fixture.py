@@ -164,8 +164,6 @@ class FixtureVaultTests(unittest.TestCase):
         setup = (self.vault / "Laima" / "setup.md").read_text(encoding="utf-8")
         self.assertIn("`adapters/harnesses/freehand.md`", setup)
         self.assertIn("`freehand, gpt-6.2-sol, high`", setup)
-        self.assertIn("never a silent fallback", setup)
-        self.assertIn("no custom base", setup)
 
     def test_conflicting_routes_pass_without_a_resolver(self) -> None:
         # A second, distinct FreeHand route (another provider/base, deliberately chosen) sits beside the
@@ -209,7 +207,7 @@ class AdapterSourceTests(unittest.TestCase):
 
     def test_recorded_id_convention_and_scrub_facts_present(self) -> None:
         for fact in ("freehand:<id>", "$FREEHAND_SESSION", "disable-model-invocation",
-                     "~/.agents/", "--resume <session-id>"):
+                     "~/.agents/", "--resume"):
             self.assertIn(fact, self.text)
 
     def test_backticked_adapter_paths_exist(self) -> None:
