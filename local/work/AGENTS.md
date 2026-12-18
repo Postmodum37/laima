@@ -107,8 +107,7 @@ What happened, with evidence: commands and their results, and where the change i
   whole and without replacing anything there. Records are kept for good.
 - **Reading `archive/`:** leave `archive/` unread at session start so startup stays fast. When opening or launching
   work that continues, repeats or investigates prior work for a project, follow `[[task-id]]` links from its project
-  note or `source:` first; if more recent context is needed, treat an absent `local/work/archive/` as no archived
-  records, otherwise list candidates newest archive months first with
-  `if [ -d local/work/archive ]; then grep -rlFx --include='[0-9]*.md' 'project: <name>' local/work/archive/ | sort -r; fi`
-  (records in either layout), verify each
-  chosen record's frontmatter `project:` line, and read only the 1–3 records whose slug or follow-ups match the ask.
+  note or `source:` first; if more recent context is needed, run
+  `.agents/skills/wrap-up/scripts/archived-tasks <project>` (treats an absent `local/work/archive/` as empty and lists
+  matching flat or task-folder records newest archive months first), verify each chosen record's frontmatter
+  `project:` line, and read only the 1–3 records whose slug or follow-ups match the ask.
