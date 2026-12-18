@@ -205,6 +205,12 @@ context are loaded) with the command `local/Laima/setup.md` names.
   `retry.modelFallback` and `contextPromotion` can switch models. Which settings apply is the user's policy
   (`local/Laima/setup.md`). Orca passes no profile/env, so profiles apply only in terminals. `defaultThinkingLevel`
   maps `off` to `high`, unlike `--thinking` or a role suffix `<provider>/<id>:off` *(read, not run)*.
+- **Built-in `ast-grep`, `sg` and `rg` can shadow installed ones.** A session's bash tool can answer these names
+  with OMP's own built-ins ahead of `PATH`, whose version and output differ from the installed binary (`rg`: *(read,
+  not run)*); `omp bash` in a terminal resolves `PATH`, so it shows nothing of this. Before quoting a result or
+  version, run `type -a <name>` and `<name> --version` in the session's shell; on a built-in or an unexpected
+  version, call the installed binary by the absolute path `command -v <name>` prints in a plain terminal, and name
+  that path in briefs that rely on it.
 - **`--from-agy` / `/resume @agy` limits:** imports prompts, replies, thinking, paired tool results, user images and
   compactions, but drops subagent/side-question transcripts, `RUNNING` backgrounded tools, assistant images, the
   separate thought level, and MCP/approval/Orca state *(read, not run)*.
