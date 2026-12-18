@@ -99,8 +99,35 @@ provenance. See `hc --skill` for other delivery settings.
 
 ## Status
 
-`status` can carry `app` and `progress` (0–100). Programs report by writing OSC 7501 to their own TTY (source and
-isolated live test). The core has no status-setting RPC.
+A program reports its own status by writing OSC 7501 to its own terminal. The core has no status-setting RPC, and a
+label sets none. Spec: https://www.superlogical.com/rex/docs/build/program-status; hc parses it with Ghostty's
+`program_status.zig`. Read in source and run on an isolated core (hc 0.1.23), and for the app in source and
+`herdr-app ls` (herdr-app 0.1.21), unless marked.
+
+- A report is `ESC ] 7501 ; state=working:app=<app> ESC \`, or ended by BEL. Pairs are separated by `:` alone, and
+  values need no escaping because they allow only `A-Za-z0-9_.,+/=-`. `state` is required: `app=x;state=working`
+  reads as one pair with no state, so hc drops the whole report.
+- `state` is `idle`, `working`, `done`, `blocked`, `error`, or `clear` to remove the record. An unknown state is
+  ignored and the old status stays.
+- `app` is 1–32 of `A-Za-z0-9_.+-` and becomes the `hc ls` `agent` and the app's `app`. `progress` is 0–100 and
+  counts only with `working` or `blocked`, `kind` (`permission`, `question`, `auth`) only with `blocked`. `msg` and
+  `title` are base64 of one line of UTF-8, padding optional, decoded in `hc get` `.status`.
+- Each report replaces the record whole, so repeat `app` and `title` every time.
+- hc drops the whole report, silently, for a decoded newline or other control character, an `app` over 32 bytes, a
+  `msg` over 2048 decoded bytes, a `title` over 192, or a sequence over 4096. A bad `progress` or a bad character in
+  `app` drops only that field.
+- `id=a/b` adds a record shown under `records` in `hc get`. `hc ls` and the app read only the root record (no
+  `id`), so a record with an `id` adds no Agents row (app: source). `state=clear:id=a` removes `a` and the records
+  beneath it.
+- The query `ESC ] 7501 ; ? ESC \` gets the reply
+  `?:states=idle,working,done,blocked,error:kinds=permission,question,auth`.
+- Exit and `hc kill` clear every record, `done` and `error` included, which the spec keeps: a finished terminal
+  shows `status: null` beside its `exit_code`. Under an interactive shell, see `hc --skill` § Status, recovery, and
+  cleanup: a report from a `&` job or from the shell itself clears at once.
+- Leaving `working` for any state, `clear` or exit adds one to `turn`, and `hc wait` returns with `reason: status`.
+  On a program with no status it runs to its timeout.
+- A report written to a redirected stdout lands in that file or pipe and sets nothing. Write to `/dev/tty`. The
+  sequence never shows in `hc read`.
 
 ## Lifetime and recovery
 
@@ -174,6 +201,28 @@ changes into it, and a split in a tab out of view leaves the user's view where i
 name the pane with `herdr-app do pane.rename '{"pane":"<pane>","name":"<name>"}'`, record its address, and close it
 with its session. A task session keeps a tab of its own: a pane narrows its screen, and closing a tab ends every
 terminal in it.
+
+### A watcher or manual process in Agents
+
+A long-running program that reports no status, such as a poller, a log follower or a manual test loop, gets a tab
+but no row in the Agents list, and `hc ls` gives it no `status`. The list holds terminals whose program reports one,
+and only the program can. Launch it by adapter § Start a task session (its own tab, the task's labels,
+`--no-parent`) and have it report from the foreground of that terminal, written to `/dev/tty` in case its output
+is redirected ([Status](#status) has the fields):
+
+```sh
+osc() { printf '\033]7501;state=%s:app=<app>%s\033\\' "$1" "${2:+:msg=$(printf '%s' "$2" | base64 | tr -d '\n')}" > /dev/tty; }
+osc working 'Polling CI for PR 42'   # at start, and again when the message changes
+```
+
+- Status is the program's claim that it is alive and busy, not evidence of a result. A hung watcher still shows
+  `working`, and exit clears it, so take the outcome from its output, report file or `exit_code`.
+- Keep reporting `working` while it watches. `blocked`, `error` and a turn end (`working` to `idle` or `done`) alert
+  as an agent's do ([Window attention](#window-attention-and-navigation-herdr-app)), so send them only when the user
+  should hear. Exit, `hc kill` and `state=clear` remove the status without an alert (herdr-app source).
+- A terminal holds one root record: report only from a program that owns its terminal, because a helper writing
+  from inside an agent's terminal replaces the agent's own status.
+- Labels, Laima's included, do not make a terminal an agent.
 
 ### Watching a worker's hidden helper
 
