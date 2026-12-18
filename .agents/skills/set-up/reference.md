@@ -32,13 +32,33 @@ is that task folder's `plan.md`.
    - `symlink`: the question for the user, naming the link and never what it points at. The check follows and
      reads none, so nothing behind one was checked; a linked `user.md` or `index.md` stops its checks with an error.
 
-   Done when every entry names its source, target, reference checks and undo.
+   Done when every entry names its source, target, reference checks and undo. The check's `<name>` is the file's
+   or folder's name without `.md`, matched as plain text in any case, so that `[[name]]`, `[[folder/name]]`,
+   `[[NAME.md]]` and a path in a data file all show; a line that only mentions the word is listed as left alone.
 3. **Ask** with the manifest, recording the question and answers in the record. Done when the user has agreed,
    changed or dropped each entry.
-4. **Apply** agreed entries one at a time: commit the vault (`git -C local add -A && git -C local commit -m "<id>:
-   before structure repair"`), run the entry's before-check, make the change (`git -C local mv` for a move), rewrite
-   only the links the entry lists, run its after-check and commit the entry alone. Stop and ask at the first check
-   that differs from the entry. Done when each agreed entry has its commit and matching checks.
+4. **Apply** agreed entries one at a time, from the Laima folder. Before the first, prove that `local/` is its own
+   repository, since without `local/.git` a `git -C local` command acts on the core and would stage the vault into
+   it:
+
+   ```sh
+   test -d local/.git && test "$(git -C local rev-parse --show-toplevel)" = "$(cd local && pwd -P)"
+   ```
+
+   On failure stop and run `set-up`. Then commit the vault as `wrap-up` step 9 does, which skips a clean tree. For
+   each entry: run its before-check, make the change, rewrite only the lines the entry lists, run its after-check
+   and commit the entry alone, naming its paths (`git -C local add -- <paths>`, then `git -C local commit -qm
+   "<id>: structure repair <n>"`). A move or rename, with `src` and `dst` relative to `local/`, refuses a symbolic
+   link and never overwrites:
+
+   ```sh
+   cd local && test -e "$src" && test ! -L "$src" && test ! -e "$dst" && test ! -L "$dst" &&
+     test -d "$(dirname "$dst")" && test ! -L "$(dirname "$dst")" &&
+     if git ls-files --error-unmatch -- "$src" >/dev/null 2>&1; then git mv -- "$src" "$dst"; else mv -n -- "$src" "$dst"; fi
+   ```
+
+   Stop and ask at the first check that differs from the entry. Done when each agreed entry has its commit and
+   matching checks.
 5. **Verify:** rerun `check-vault --vault local --structure`. Done when each warning is fixed or the record names it
    as kept by the user.
 
@@ -47,9 +67,8 @@ is that task folder's `plan.md`.
 - Source: <vault path>
 - Target: <vault path, or "stays">
 - Change: <move | rename | link rewrite | index line | Notes areas line | none>
-- Before: `grep -rlE --exclude-dir=.git '\[\[<name>(\||#|\]\])' local; grep -rlF --exclude-dir=.git '<path>' local`
-  → <expected: the files linking or citing it>
-- After: <same commands with the new name or path> → <expected>
+- Before: `grep -rniF --exclude-dir=.git -e '<name>' -- local` → <expected: each line linking or citing it>
+- After: <the same command with the old name, then the new> → <expected>
 - Undo: `git -C local revert <the entry's commit>`
 - User: <agreed | changed | dropped, in their words>
 ```
