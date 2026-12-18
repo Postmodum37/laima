@@ -27,7 +27,6 @@ OPEN_TASKS = WRAP_UP / "scripts" / "open-tasks"
 PRIMARY_ADDRESS = REPO_ROOT / ".agents" / "skills" / "launch" / "scripts" / "primary-address"
 
 TODAY = date.today().isoformat()
-YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
 TOMORROW = (date.today() + timedelta(days=1)).isoformat()
 TASK = f"{TODAY}-tally-docs"
 ROUTE_A = "wait:herdr:t1"

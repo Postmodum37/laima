@@ -250,7 +250,11 @@ class CoreReferenceTests(unittest.TestCase):
         # the first set, and one that leads with build, ship or triage must not, or the two fields disagree.
         loader = importlib.machinery.SourceFileLoader("check_vault_sets", str(CHECK_VAULT))
         cv = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
-        loader.exec_module(cv)
+        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # no __pycache__ beside the script
+        try:
+            loader.exec_module(cv)
+        finally:
+            sys.dont_write_bytecode = kept
         for wf in sorted((REPO_ROOT / "workflows").glob("*.md")):
             if wf.name == "AGENTS.md":
                 continue
