@@ -57,6 +57,8 @@ Near misses, with what handles each:
   task waits open without early polling across restart; on arrival a running, failed or green run is handled per
   `reference.md` § Post-merge release wait, keeping the record open through the final carrying the verified green
   release and closing on step 6 readback.
+- The same merge when the user asks to hear the moment the release ends: one watcher (`guides/delegation.md`), found
+  again on a repeated request, its report verified as news under `reference.md` § Post-merge release wait item 3.
 - A hold that watches a window past wrap-up, rechecked at the next orientation: the final observation or the
   uncovered interval recorded before the window is called covered or the worker released.
 - Standing user grant covering a merge and release versus an excluded effect.

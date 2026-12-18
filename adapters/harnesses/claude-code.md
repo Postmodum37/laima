@@ -159,8 +159,9 @@ API key has no such windows, and what it prints then is not verified: ask the us
 - Under critical memory pressure it stops the background commands of a session idle for 30 minutes with no turn or
   subagent running, and may give no notice *(read, not run)*: a lead's background wait (multiplexer adapter) can end
   so.
-- A standalone `sleep 30` is refused in the foreground; one command that checks and sleeps in turn, such as
-  `for i in $(seq 15); do [ -e <file> ] && break; sleep 30; done`, runs, given a Bash tool time limit longer than the loop (the default is two minutes).
+- A standalone `sleep 30` is refused in the foreground; a command that sleeps between other steps, such as
+  `test -s <file> && sleep 30 && <check>`, runs within the Bash tool's time limit (the default is two minutes). A
+  wait for a report or an external event runs in the background or not at all (`launch` step 7).
 - Without a mode flag the session runs in the user's default mode, which may stop for permissions.
 - The first bypass launch on a machine shows a one-time warning that the user has to accept (not verified).
 - Plan mode ends at an approval dialog that waits on a person; a planning worker is launched like any other.

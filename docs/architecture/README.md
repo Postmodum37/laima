@@ -299,6 +299,7 @@ sequenceDiagram
 
 | Decision | Why | Owner |
 |-|-|-|
+| Between launch and report the recipient arms at most one background report wait and polls nothing; an external wait that must be acted on before the next orientation gets one watcher session, found in the listing and open records before another starts | A foreground or repeated check holds the user for news the wake brings anyway; a watcher's report wakes the recipient like any other, so nothing watches twice | [`launch`](../../.agents/skills/launch/SKILL.md) step 7, [`guides/delegation.md`](../../guides/delegation.md) |
 | A sender publishes first and reads the route after | A handoff published during a change is found by the new Primary's scan or woken by the new route; none is lost | [`launch/reference.md`](../../.agents/skills/launch/reference.md#report-to-primary) § Report to Primary |
 | Only the sole coordinator writes the route, and only over the route it read, under a lock | An observer never writes; two claimants from one reading cannot both win | [`launch/reference.md`](../../.agents/skills/launch/reference.md#primary-rollover) § Primary rollover |
 | The record names each received head by file name; a head is a lead, not proof | A late duplicate wake and the next scan skip it, so each handoff is acted on once | [`launch/reference.md`](../../.agents/skills/launch/reference.md#collect-published-reports) |

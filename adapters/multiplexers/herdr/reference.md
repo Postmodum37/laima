@@ -24,9 +24,11 @@ At turn start and on a wake, match the compact listing to recorded addresses and
 ([Claude Code, agy and OMP](../../../.agents/skills/launch/reference.md#wake-on-a-published-message)). In Codex, use the
 numbered queue, peer alerts and required session checks. Keep the assigned publish and wake route armed separately.
 
-For one recorded target already working or just sent input, use the
-[turn-aware wait](gotchas.md#waiting-for-a-turn-to-end). It handles startup settling and
-unrelated wakes from `hc wait`.
+For one recorded agent that will not report (a test session) and is already working or just sent input, use the
+[turn-aware wait](gotchas.md#waiting-for-a-turn-to-end) as a background command. It handles startup settling and
+unrelated wakes from `hc wait`. A headless run ends by exiting, which `turn-wait` treats as an error: wait for its
+exit with `hc wait` in the background ([Status](#status)). A target that will report gets its report wake
+(`launch` step 7).
 
 ```sh
 set -o pipefail

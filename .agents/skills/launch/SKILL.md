@@ -71,8 +71,12 @@ coordinator.
    `id pending`).
    Record unverified checks; log a failed start as `failed` in log and record.
 7. **Go on.** The worker reports by message (multiplexer adapter § How you learn a session finished), sent to its
-   recipient or published as a numbered file. End your turn or continue other work; never foreground-wait (a
-   background wait only where that adapter gives your harness one). As Primary, hold your report route and reconcile
+   recipient or published as a numbered file, and its wake starts your next turn. Arm the one background report wait
+   that adapter gives your harness, if any, then end your turn or continue other work. Within a turn, a repeated status,
+   screen or file check, a `sleep` loop or a turn wait on a session that will report is polling: it holds the user
+   for news the wake brings anyway. "Tell me when it's done" is answered by that wake. An external wait that must be
+   acted on sooner than your next orientation gets one watcher session (`guides/delegation.md`). As Primary, hold
+   your report route and reconcile
    heads published while it changed ([Primary rollover](reference.md#primary-rollover)). Collect published messages
    at turn start, on a wake and after compaction ([`reference.md`](reference.md#collect-published-reports));
    missing/recovered/corrected reports follow

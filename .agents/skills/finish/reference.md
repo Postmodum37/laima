@@ -42,11 +42,13 @@ When a merge sets off a release or deploy on the target branch (`SKILL.md` step 
    `waiting_on: post-merge <repository> <workflow> on <branch> (<short merge sha>)`, one entry per repository when
    several merged, and `not_before` from `date` to when the runs should end (the window the project note or the
    project's instructions give, else about 15 minutes after the merge). Leave `closed`, `outcome` and `needs_user`
-   empty, and keep no session, `sleep` or watch command on it: `open-tasks` shows the record `arrived` at
-   `not_before`, so orientation, catch-up or wrap-up picks it up. Then run `SKILL.md` steps 3, 4 and 5. The record
-   holds the evidence, and a fix for a failed release starts from the updated target branch in a new workspace, so
-   the merged one is not kept (a worktree the record's "Done when" keeps for a later check stays). A step 4 hold or
-   a step 5 question pauses cleanup without ending the wait; step 6 waits for both cleanup and the releases.
+   empty, and keep no `sleep` or watch command of your own on it: `open-tasks` shows the record `arrived` at
+   `not_before`, so orientation, catch-up or wrap-up picks it up. Only a wait that must be acted on sooner gets a
+   session, the one watcher of `guides/delegation.md`, whose report counts as news under item 3. Then run
+   `SKILL.md` steps 3, 4 and 5. The record holds the evidence, and a fix for a failed release starts from the updated
+   target branch in a new workspace, so the merged one is not kept (a worktree the record's "Done when" keeps for a
+   later check stays). A step 4 hold or a step 5 question pauses cleanup without ending the wait; step 6 waits for
+   both cleanup and the releases.
 2. **Asking the user during the wait** (a cleanup question, a manual gate, an overrun, a failure): clear
    `not_before` in the same edit that sets `needs_user`, because a future `not_before` hides the question from
    `open-tasks --needs-user` and `check-vault` rejects the pair. Keep `waiting_on` entries for releases still

@@ -15,6 +15,14 @@ not a guessed replacement.
   (`roles/lead.md`), works solo where its model and effort fit (especially coupled changes and state-sensitive
   steps), delegates separable mechanical work to `fast-worker` and uses `worker` for judgment or depth beyond its
   own route.
+- **Watcher:** an external wait (a CI run, a deploy, a soak) that must be acted on sooner than the next orientation
+  would see it, such as the user asking to hear the moment it ends. Otherwise the record's `not_before` carries the
+  wait and no session runs (`finish`). One `fast-worker` per target waits on the tool's own wait or event, reports
+  through its report block on the event, a failure or its deadline, and stops; that report wakes you like any
+  other, so you keep no wait of your own on the target. Its launch line names the target. Before starting one, look
+  for a live watcher on that target in the session listing and the open records (a Lead's in its report): one found
+  is the watcher, and a changed deadline or question goes to it by its addressed route, as a correction to an active
+  brief (`launch`).
 - **Review** always runs in a separate, fresh `reviewer` session independent of everyone who made or watched the
   work. Neither an in-harness pass nor advice substitutes. Setup's reviewer rows tune cost and latency (a fast
   default, raised effort or a second provider for risky or multi-file changes). If the Lead lacks an eligible

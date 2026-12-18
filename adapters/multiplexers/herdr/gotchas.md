@@ -33,10 +33,11 @@ A turn counter can advance at a dialog or on Codex startup. Work can also be abo
 `ended: true`. Even an old message to the caller can wake a new wait while the target still works. Claude Code
 and agy can stay `working` until a background command ends, so a turn wait also waits for that command.
 
-If the agent will report with `hc send`, end your turn and let the report start the next one. If you need to read
-the result yourself, use [turn-wait](scripts/turn-wait) beside this file. With text it sends and waits for the
-resulting turn. Without text it waits for current work, including work about to start after a dialog. Run a long
-wait as a background command so the user and incoming reports can reach you. For JSON fields, timing and
+If the agent will report, with `hc send` or by a file your background wait watches, end your turn and let the
+report start the next one. If you need to read the result yourself, use [turn-wait](scripts/turn-wait) beside this
+file. With text it sends and waits for the resulting turn. Without text it waits for current work, including work
+about to start after a dialog. Run a long wait as a background command so the user and incoming reports can reach
+you. For JSON fields, timing and
 harness-specific transitions, see [Waiting and wakeups](reference.md#waiting-and-wakeups).
 
 ## `status` is a string in `hc ls` and an object in `hc get`
