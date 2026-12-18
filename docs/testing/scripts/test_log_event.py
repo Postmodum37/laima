@@ -962,7 +962,10 @@ if mode == "record-kept-clean-log":
     mod.replace_file = faulty_replace
 elif mode == "newlog-partial-unlink-fail":
     mod.open = fake_open
+    # log-event removes a new log with Path.unlink, which calls os.unlink only from Python 3.11 on: patch both.
+    import pathlib
     os.unlink = readonly
+    pathlib.Path.unlink = readonly
 elif mode == "replace-fail":
     os.replace = readonly
 sys.exit(mod.main(argv))
