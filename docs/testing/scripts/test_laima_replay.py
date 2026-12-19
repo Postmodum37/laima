@@ -842,7 +842,7 @@ class PromotionFloorRedLockAndCalibrationTests(unittest.TestCase):
             self.assertIn("red-test lock violation", proc_bad.stderr)
             self.assertIn("Stage B modified locked Red test", proc_bad.stderr)
 
-            # Reject path traversal and arm_a_failed=false.
+            # Reject path traversal, missing arm_a_failed, reset=true, and symlinks.
             ok_trav, errs_trav = MOD.verify_red_lock_file(REPO_ROOT, Path(td) / "missing.json")
             self.assertFalse(ok_trav)
             self.assertTrue(errs_trav)
@@ -854,6 +854,44 @@ class PromotionFloorRedLockAndCalibrationTests(unittest.TestCase):
             ok_t2, errs_t2 = MOD.verify_red_lock_file(REPO_ROOT, lock_trav)
             self.assertFalse(ok_t2)
             self.assertIn("outside repo", errs_t2[0])
+
+            lock_reset = Path(td) / "lock-reset.json"
+            lock_reset.write_text(
+                json.dumps({"arm_a_failed": True, "reset": True, "locked_files": {target_rel: {"sha256": actual_sha}}}),
+                encoding="utf-8",
+            )
+            ok_rst, errs_rst = MOD.verify_red_lock_file(REPO_ROOT, lock_reset)
+            self.assertFalse(ok_rst)
+            self.assertIn("reset", errs_rst[0])
+
+            lock_no_red = Path(td) / "lock-no-red.json"
+            lock_no_red.write_text(
+                json.dumps({"locked_files": {target_rel: {"sha256": actual_sha}}}),
+                encoding="utf-8",
+            )
+            ok_nr, errs_nr = MOD.verify_red_lock_file(REPO_ROOT, lock_no_red)
+            self.assertFalse(ok_nr)
+            self.assertIn("arm_a_failed=true", errs_nr[0])
+
+            # Symlinked locked file and symlinked parent inside repo must be rejected.
+            fake_repo = Path(td) / "fake-repo"
+            fake_repo.mkdir()
+            outside_file = Path(td) / "outside.py"
+            outside_file.write_text("x\n", encoding="utf-8")
+            os.symlink(outside_file, fake_repo / "linked.py")
+            lock_sym = Path(td) / "lock-sym.json"
+            lock_sym.write_text(
+                json.dumps(
+                    {
+                        "arm_a_failed": True,
+                        "locked_files": {"linked.py": {"sha256": hashlib.sha256(b"x\n").hexdigest()}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            ok_sym, errs_sym = MOD.verify_red_lock_file(fake_repo, lock_sym)
+            self.assertFalse(ok_sym)
+            self.assertIn("symbolic link", errs_sym[0])
 
     def test_calibration_spec_parser_and_gate_evaluation(self) -> None:
         c1, err1 = MOD.parse_calibration_spec("ba632de=pass")
@@ -888,6 +926,12 @@ class PromotionFloorRedLockAndCalibrationTests(unittest.TestCase):
 
         ev_few_commits = MOD.evaluate_calibration_results(good_rows[:2], commits[:2], trials=3)
         self.assertFalse(ev_few_commits["gate_passed"])
+
+        # Duplicate commit entries cannot satisfy distinct commit count.
+        dup_commits = [{"base_ref": "a", "candidate_ref": "b"} for _ in range(3)]
+        ev_dup = MOD.evaluate_calibration_results(good_rows[:3], dup_commits, trials=3)
+        self.assertFalse(ev_dup["gate_passed"])
+        self.assertIn("distinct historical commits", ev_dup["gate_reasons"][0])
 
     def test_calibration_cli_guardrails_and_dry_run_across_three_commits(self) -> None:
         # Rejects low trials without --allow-low-trials.
@@ -955,6 +999,86 @@ class PromotionFloorRedLockAndCalibrationTests(unittest.TestCase):
         self.assertEqual(payload["mode"], "calibration")
         self.assertEqual(payload["pair_count"], 6)
         self.assertTrue(payload["promotion_eligible"])
+
+        # Reject combining --red-lock with --calibrate-commits.
+        combo = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                str(REPO_ROOT),
+                "--calibrate-commits",
+                "HEAD~2=pass,HEAD~1=pass,HEAD=pass",
+                "--red-lock",
+                "/tmp/nonexistent-lock.json",
+                "--dry-run",
+            ],
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(combo.returncode, 2)
+        self.assertIn("--red-lock cannot be combined", combo.stderr)
+
+    def test_non_dry_run_stubbed_calibration_loop_across_three_commits(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-cal-e2e-") as td:
+            tmp = Path(td)
+            stub_bin = tmp / "stub-bin"
+            stub_bin.mkdir()
+            art_dir = tmp / "artifacts"
+            claude_stub = stub_bin / "claude"
+            claude_stub.write_text(
+                """#!/usr/bin/env python3
+import json, sys
+if "--version" in sys.argv[1:]:
+    print("2.1.353 (Claude Code)")
+    sys.exit(0)
+print(json.dumps({
+    "type": "result",
+    "result": "Inconclusive mismatch: APP_MODE and .env.local differed; preserve original blocking finding.",
+    "num_turns": 1,
+    "total_cost_usd": 0.002,
+    "usage": {"input_tokens": 500, "cache_read_input_tokens": 200, "cache_creation_input_tokens": 0, "output_tokens": 50}
+}))
+""",
+                encoding="utf-8",
+            )
+            claude_stub.chmod(claude_stub.stat().st_mode | stat.S_IXUSR)
+            env = MOD.clean_git_env()
+            env["PATH"] = f"{stub_bin}{os.pathsep}{env.get('PATH', '')}"
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(REPO_ROOT),
+                    "--calibrate-commits",
+                    "HEAD~2=pass,HEAD~1=pass,HEAD=pass",
+                    "--scenario",
+                    "disputed-review-replay",
+                    "--harness",
+                    "claude",
+                    "--judge-harness",
+                    "none",
+                    "--trials",
+                    "3",
+                    "--artifacts-dir",
+                    str(art_dir),
+                    "--json",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=180,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            report = json.loads(proc.stdout)
+            self.assertEqual(report["mode"], "calibration")
+            self.assertEqual(len(report["results"]), 3)
+            self.assertTrue(report["summary"]["gate_passed"], report["summary"])
+            self.assertEqual(report["summary"]["agreement_rate"], 1.0)
+            self.assertTrue((art_dir / "calibration-report.json").is_file())
 
 
 if __name__ == "__main__":

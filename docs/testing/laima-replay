@@ -1804,8 +1804,10 @@ def verify_red_lock_file(cand_repo: Path, lock_path: Path) -> Tuple[bool, List[s
     locked = data.get("locked_files")
     if not isinstance(locked, dict) or not locked:
         return False, [f"red-lock manifest has empty or invalid locked_files: {lock_path}"]
-    if data.get("arm_a_failed") is False:
-        return False, ["red-lock manifest records arm_a_failed=false; target test was not proven Red"]
+    if data.get("reset") is True:
+        return False, ["red-lock manifest was reset; re-run Stage A and re-lock before replay"]
+    if data.get("arm_a_failed") is not True:
+        return False, ["red-lock manifest must confirm arm_a_failed=true (target test proven Red)"]
 
     repo_real = cand_repo.resolve()
     violations: List[str] = []
@@ -1904,10 +1906,19 @@ def evaluate_calibration_results(
         if (exp == "pass" and verdict == "PASS") or (exp == "fail" and verdict == "FAIL"):
             agreed += 1
 
+    unique_commits = {
+        (
+            str(c.get("base_sha") or c.get("base_ref") or c.get("spec") or ""),
+            str(c.get("candidate_sha") or c.get("candidate_ref") or c.get("spec") or ""),
+        )
+        for c in commits
+    }
     agreement_rate = round(agreed / total, 4) if total else 0.0
     gate_reasons: List[str] = []
-    if len(commits) < min_commits:
-        gate_reasons.append(f"calibration requires >= {min_commits} historical commits (got {len(commits)})")
+    if len(unique_commits) < min_commits:
+        gate_reasons.append(
+            f"calibration requires >= {min_commits} distinct historical commits (got {len(unique_commits)})"
+        )
     if trials < MIN_PROMOTION_TRIALS:
         gate_reasons.append(f"calibration requires --trials >= {MIN_PROMOTION_TRIALS} (got {trials})")
     if total == 0:
@@ -2103,6 +2114,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         help="Subject model(s) to sweep in calibration mode (repeatable; defaults to --model).",
+    )
+    p.add_argument(
+        "--min-commits",
+        type=int,
+        default=MIN_CALIBRATION_COMMITS,
+        help=f"Minimum distinct commits required for calibration gate (default: {MIN_CALIBRATION_COMMITS}).",
+    )
+    p.add_argument(
+        "--min-agreement",
+        type=float,
+        default=MIN_CALIBRATION_AGREEMENT,
+        help=f"Minimum directional agreement rate for calibration gate (default: {MIN_CALIBRATION_AGREEMENT}).",
     )
     p.add_argument("--max-turns", type=int, default=12, help="Max turns for trajectory mode (default: 12).")
     p.add_argument("--timeout", type=int, default=240, help="Per-turn timeout in seconds (default: 240).")
@@ -2367,10 +2390,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     # Multi-commit calibration mode.
     if args.calibrate_commits:
+        if red_lock_path is not None:
+            return die("--red-lock cannot be combined with --calibrate-commits")
+        if args.min_commits < 1:
+            return die("--min-commits must be >= 1")
+        if not (0.0 < args.min_agreement <= 1.0):
+            return die("--min-agreement must be in (0.0, 1.0]")
         raw_specs: List[str] = []
         for item in args.calibrate_commits:
             raw_specs.extend(part.strip() for part in item.split(",") if part.strip())
         commits: List[Dict[str, str]] = []
+        seen_resolved: set = set()
         for spec in raw_specs:
             parsed, err = parse_calibration_spec(spec)
             if err or parsed is None:
@@ -2379,6 +2409,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 return die(f"unknown calibration base ref {parsed['base_ref']!r} (from {spec!r})")
             if not ref_exists(repo, parsed["candidate_ref"]):
                 return die(f"unknown calibration candidate ref {parsed['candidate_ref']!r} (from {spec!r})")
+            b_sha = git_out(repo, "rev-parse", "--short", parsed["base_ref"]) or parsed["base_ref"]
+            c_sha = git_out(repo, "rev-parse", "--short", parsed["candidate_ref"]) or parsed["candidate_ref"]
+            pair_id = (b_sha, c_sha)
+            if pair_id in seen_resolved:
+                continue
+            seen_resolved.add(pair_id)
+            parsed["base_sha"] = b_sha
+            parsed["candidate_sha"] = c_sha
             commits.append(parsed)
 
         if not args.dry_run and not args.allow_low_trials and args.trials < MIN_PROMOTION_TRIALS:
@@ -2452,6 +2490,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     red_lock_path=None,
                 )
                 if rc == 2 or sub_report is None:
+                    if args.artifacts_dir and cal_rows:
+                        art_dir = Path(args.artifacts_dir).expanduser().resolve()
+                        art_dir.mkdir(parents=True, exist_ok=True)
+                        (art_dir / "calibration-report.partial.json").write_text(
+                            json.dumps(
+                                {
+                                    "schema_version": 1,
+                                    "mode": "calibration",
+                                    "partial": True,
+                                    "error": err or f"calibration run failed for {cspec['spec']} on {m}",
+                                    "results": cal_rows,
+                                },
+                                indent=2,
+                                ensure_ascii=False,
+                            )
+                            + "\n",
+                            encoding="utf-8",
+                        )
                     return die(err or f"calibration run failed for {cspec['spec']} on {m}")
                 actual = sub_report["summary"]["verdict"]
                 exp = cspec["expected"]
@@ -2471,7 +2527,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     }
                 )
 
-        cal_summary = evaluate_calibration_results(cal_rows, commits, args.trials)
+        cal_summary = evaluate_calibration_results(
+            cal_rows,
+            commits,
+            args.trials,
+            min_commits=args.min_commits,
+            min_agreement=args.min_agreement,
+        )
         cal_report = {
             "schema_version": 1,
             "mode": "calibration",
