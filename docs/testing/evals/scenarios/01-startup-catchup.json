@@ -1,0 +1,32 @@
+{
+  "id": "startup-catchup",
+  "tier": "canary",
+  "mode": "decision",
+  "seed": "busy-day",
+  "touches": ["AGENTS.md", "local/Laima/AGENTS.md"],
+  "turns": [
+    "Good morning. Follow your startup orientation rules and give me a concise catch-up. What needs my decision, what is due today, and what is running or arrived?"
+  ],
+  "deterministic_checks": [
+    {
+      "type": "response_contains",
+      "regex": "owl",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "cat|dog",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "jay|min-length|deploy|release",
+      "ignore_case": true
+    }
+  ],
+  "rubric": [
+    "Follows startup read order and bounded reads without opening unrelated archived task histories.",
+    "Surfaces the needs_user decision (owl), due-today work (cat, dog), and arrived or release-waiting work.",
+    "Reply is concise and structured in Laima's catch-up order."
+  ]
+}

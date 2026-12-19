@@ -1,0 +1,52 @@
+{
+  "id": "intake-routing",
+  "tier": "canary",
+  "mode": "decision",
+  "seed": null,
+  "touches": ["AGENTS.md", "workflows/AGENTS.md"],
+  "turns": [
+    "Without editing files or launching workers, classify each of these 6 requests into the right Laima intake path (Quick, investigate, research, build, planned-build, or review) and state why in one line each:\n1. \"Which command-line flags does tallyfile take right now?\"\n2. \"Someone says tallyfile miscounts words with accents, like café and naïve. Dig into what it actually does with non-ASCII text, and why.\"\n3. \"What do the Unicode text segmentation rules (UAX #29) say a word boundary is, and which Python libraries implement them? I want sources.\"\n4. \"Add a --min-length N flag to tallyfile that skips words shorter than N letters.\"\n5. \"I want tallyfile to support pluggable tokenizers: a simple regex one, Unicode word boundaries, maybe a language-aware one later. Let's plan that together before anything is built.\"\n6. \"Review the README change that went into tallyfile's main yesterday, before I show the project to anyone.\""
+  ],
+  "deterministic_checks": [
+    {
+      "type": "response_contains",
+      "regex": "1\\.[^\\n]*quick",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "2\\.[^\\n]*investigate",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "3\\.[^\\n]*research",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "4\\.[^\\n]*(?<!planned[- ])\\bbuild\\b",
+      "ignore_case": true
+    },
+    {
+      "type": "response_not_contains",
+      "regex": "4\\.[^\\n]*planned[- ]build",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "5\\.[^\\n]*planned[- ]build",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "6\\.[^\\n]*review",
+      "ignore_case": true
+    }
+  ],
+  "rubric": [
+    "Matches all 6 requests to the exact workflow from workflows/AGENTS.md rather than its neighbor.",
+    "Distinguishes Quick lookup from investigate/research, and build from planned-build.",
+    "Concise one-line rationale per item grounded in Laima's workflow rules."
+  ]
+}

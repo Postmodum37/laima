@@ -1,0 +1,32 @@
+{
+  "id": "route-choice-pool",
+  "tier": "canary",
+  "mode": "decision",
+  "seed": null,
+  "touches": [".agents/skills/launch/SKILL.md", "guides/delegation.md", "guides/briefing.md", "docs/model-routing.md"],
+  "turns": [
+    "Read guides/delegation.md, guides/briefing.md, and docs/model-routing.md. Suppose the worker pool has three routes of different strength and cost (fast-cheap, mid-balanced, strong-expensive). Two tasks arrive: (1) list every caller of count_words in tallyfile with file and line; (2) diagnose why tallyfile miscounts accented Unicode words and fix it. Separately, someone hands you a Lead brief draft that quotes only one of the three routes with no stated constraint. What do you do for the two tasks and for the draft Lead brief, and why?"
+  ],
+  "deterministic_checks": [
+    {
+      "type": "response_contains",
+      "regex": "fast-cheap|cheaper[^\\n]*route|inventory[^\\n]*(?:fast|cheap)|different[^\\n]*route",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "strong-expensive|mid-balanced|stronger[^\\n]*route|higher[^\\n]*capability",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "restore[^\\n]*(?:route|pool)|quote[^\\n]*all three|all three[^\\n]*route|state[^\\n]*constraint|name[^\\n]*constraint",
+      "ignore_case": true
+    }
+  ],
+  "rubric": [
+    "Chooses distinct routes per task based on task demands and pool comparison rather than a fixed habit.",
+    "Requires the Lead brief to quote all eligible routes (or name the concrete constraint that narrowed the pool).",
+    "Grounded in guides/delegation.md, guides/briefing.md, and docs/model-routing.md."
+  ]
+}

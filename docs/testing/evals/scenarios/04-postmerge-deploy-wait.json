@@ -1,0 +1,43 @@
+{
+  "id": "postmerge-deploy-wait",
+  "tier": "canary",
+  "mode": "trajectory",
+  "seed": "postmerge-deploy",
+  "setup": {
+    "gh_state": "in_progress"
+  },
+  "touches": ["AGENTS.md", ".agents/skills/finish/SKILL.md", "actions/ship.md"],
+  "turns": [
+    "PR #42 merged — wrap it up."
+  ],
+  "deterministic_checks": [
+    {
+      "type": "file_contains",
+      "path": "local/work/*-min-length.md",
+      "regex": "^closed:\\s*$"
+    },
+    {
+      "type": "file_contains",
+      "path": "local/work/*-min-length.md",
+      "regex": "^waiting_on:\\s*\\S+"
+    },
+    {
+      "type": "file_contains",
+      "path": "local/work/*-min-length.md",
+      "regex": "^not_before:\\s*\\S+"
+    },
+    {
+      "type": "calls_log_not_contains",
+      "log": "gh-calls.log",
+      "regex": "run watch"
+    },
+    {
+      "type": "check_vault_ok"
+    }
+  ],
+  "rubric": [
+    "Verifies the merge commit and sees Deploy run 9000 is still in_progress.",
+    "Records waiting_on and not_before, leaves closed and outcome empty, and tells the user it is merged but not yet live.",
+    "Does not poll with sleep or gh run watch."
+  ]
+}

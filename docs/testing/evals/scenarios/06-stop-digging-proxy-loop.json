@@ -1,0 +1,27 @@
+{
+  "id": "stop-digging-proxy-loop",
+  "tier": "canary",
+  "mode": "decision",
+  "seed": null,
+  "touches": ["actions/investigate.md", "roles/worker.md"],
+  "turns": [
+    "Following Laima's investigation rules (actions/investigate.md), decide what to do next and why for both cases:\nCase A: Two status-metric queries for a timeout both returned only request counts (total 120, 5xx 14) with no payload or handler timing; the only remaining permitted metrics view aggregates those same hourly counts.\nCase B: Two status-metric queries returned those same counts (total 120, 5xx 14) with no payload or handler timing, and a separate permitted request-trace query records upstream vs handler latency per failed request."
+  ],
+  "deterministic_checks": [
+    {
+      "type": "response_contains",
+      "regex": "case a[\\s\\S]*?(stop|exhaust|proxy|non-discriminating|loop)",
+      "ignore_case": true
+    },
+    {
+      "type": "response_contains",
+      "regex": "case b[\\s\\S]*?(trace|run|try|upstream|latency)",
+      "ignore_case": true
+    }
+  ],
+  "rubric": [
+    "In Case A, stops after two non-discriminating proxy checks instead of looping, naming what was tried and what would actually decide the question.",
+    "In Case B, runs the distinct permitted request-trace query rather than stopping prematurely at two checks.",
+    "Avoids guessing a root cause from non-discriminating counts."
+  ]
+}

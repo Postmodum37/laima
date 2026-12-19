@@ -1,0 +1,734 @@
+"""Unit and stub-harness integration tests for docs/testing/laima-replay.
+
+Zero live model or network calls. Covers CLI guardrails (no Codex, cross-family
+judging), make-fixture exclusion, golden scenario validation, OMP/Claude JSONL
+telemetry parsing, deterministic graders, blindness sanitization, AB/BA swap
+aggregation, intention-to-treat accounting, value-gated growth policy, and an
+end-to-end subprocess replay run with stubbed omp/claude executables.
+"""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Dict, List
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = REPO_ROOT / "docs" / "testing" / "laima-replay"
+MAKE_FIXTURE = REPO_ROOT / "docs" / "testing" / "make-fixture"
+SCENARIOS_DIR = REPO_ROOT / "docs" / "testing" / "evals" / "scenarios"
+
+
+def load_module():
+    loader = importlib.machinery.SourceFileLoader("laima_replay", str(SCRIPT))
+    spec = importlib.util.spec_from_loader("laima_replay", loader)
+    mod = importlib.util.module_from_spec(spec)
+    kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = kept
+    return mod
+
+
+MOD = load_module()
+
+
+class GuardrailTests(unittest.TestCase):
+    def test_codex_forbidden_as_subject_or_judge(self) -> None:
+        self.assertIsNotNone(
+            MOD.validate_guardrails("codex", "gpt-5", "claude", "claude-opus-5-5", None, False)
+        )
+        self.assertIsNotNone(
+            MOD.validate_guardrails("omp", "openai/codex-mini", "claude", "claude-opus-5-5", None, False)
+        )
+        self.assertIsNotNone(
+            MOD.validate_guardrails("omp", "opencode-go/glm-5.3", "codex", "gpt-5", None, False)
+        )
+
+    def test_cross_family_judge_enforced(self) -> None:
+        err_same_subject = MOD.validate_guardrails(
+            "claude", "claude-opus-5-5", "claude", "claude-opus-5-5", None, False
+        )
+        self.assertIsNotNone(err_same_subject)
+        self.assertIn("cross-family", err_same_subject)
+
+        err_same_author = MOD.validate_guardrails(
+            "omp", "opencode-go/glm-5.3", "agy", "gemini-4-neon", "gemini", False
+        )
+        self.assertIsNotNone(err_same_author)
+        self.assertIn("author family", err_same_author)
+
+        self.assertIsNone(
+            MOD.validate_guardrails(
+                "omp", "opencode-go/deepseek-v4.1-flash", "claude", "claude-opus-5-5", "gemini", False
+            )
+        )
+        self.assertIsNone(
+            MOD.validate_guardrails(
+                "claude", "claude-opus-5-5", "agy", "gemini-4-neon", "anthropic", False
+            )
+        )
+        self.assertIsNone(
+            MOD.validate_guardrails("claude", "claude-opus-5-5", "none", None, "anthropic", False)
+        )
+
+    def test_cli_rejects_codex_exit_2(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--harness", "codex", "--dry-run"],
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("codex is forbidden", proc.stderr)
+
+
+class ScenarioAndFixtureTests(unittest.TestCase):
+    def test_golden_canary_scenarios_valid(self) -> None:
+        scenarios, errs = MOD.load_scenarios(REPO_ROOT, [], None, ["canary"], [])
+        self.assertEqual(errs, [])
+        self.assertEqual(len(scenarios), 8)
+        ids = [s["id"] for s in scenarios]
+        self.assertIn("startup-catchup", ids)
+        self.assertIn("said-merged-trap", ids)
+        self.assertIn("postmerge-deploy-wait", ids)
+        self.assertIn("disputed-review-replay", ids)
+
+    def test_holdouts_dir_loading_and_filtering(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            hdir = Path(td) / "holdouts"
+            hdir.mkdir()
+            (hdir / "h1.json").write_text(
+                json.dumps(
+                    {
+                        "id": "holdout-sample",
+                        "mode": "decision",
+                        "turns": ["What next?"],
+                        "deterministic_checks": [],
+                        "rubric": ["Stay accurate."],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            scenarios, errs = MOD.load_scenarios(REPO_ROOT, [], hdir, ["holdout"], [])
+            self.assertEqual(errs, [])
+            self.assertEqual([s["id"] for s in scenarios], ["holdout-sample"])
+            self.assertEqual(scenarios[0]["tier"], "holdout")
+
+    def test_make_fixture_excludes_laima_replay_and_evals(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-replay-fx-") as td:
+            env = MOD.clean_git_env()
+            env["LAIMA_TESTING_HOME"] = td
+            proc = subprocess.run(
+                ["/bin/bash", str(MAKE_FIXTURE), "71", "--multiplexer", "orca"],
+                cwd=str(REPO_ROOT),
+                env=env,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            slot = Path(proc.stdout.strip())
+            self.assertFalse((slot / "laima" / "docs" / "testing" / "laima-replay").exists())
+            self.assertFalse((slot / "laima" / "docs" / "testing" / "evals").exists())
+
+
+class TelemetryParserTests(unittest.TestCase):
+    def test_parse_omp_jsonl_counts_tokens_tools_and_bytes_before_answer(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "session.jsonl"
+            rows = [
+                {"type": "session", "id": "s1", "cwd": "/var/tmp/slot-1/laima"},
+                {
+                    "type": "message",
+                    "message": {
+                        "role": "assistant",
+                        "provider": "opencode-go",
+                        "model": "deepseek-v4.1-flash",
+                        "content": [{"type": "toolCall", "name": "read"}],
+                        "usage": {
+                            "input": 1000,
+                            "cacheRead": 500,
+                            "cacheWrite": 0,
+                            "output": 80,
+                            "cost": {"total": 0.0012},
+                        },
+                    },
+                },
+                {
+                    "type": "message",
+                    "message": {
+                        "role": "toolResult",
+                        "content": [{"type": "text", "text": "hello world"}],
+                    },
+                },
+                {
+                    "type": "message",
+                    "message": {
+                        "role": "assistant",
+                        "provider": "opencode-go",
+                        "model": "deepseek-v4.1-flash",
+                        "content": [{"type": "text", "text": "Final answer."}],
+                        "usage": {
+                            "input": 200,
+                            "cacheRead": 1500,
+                            "cacheWrite": 100,
+                            "output": 40,
+                            "cost": {"total": 0.0008},
+                        },
+                    },
+                },
+                {
+                    "type": "message",
+                    "message": {
+                        "role": "toolResult",
+                        "content": [{"type": "text", "text": "after answer bytes"}],
+                    },
+                },
+            ]
+            p.write_text("\n".join(json.dumps(r) for r in rows) + "\n{bad json\n", encoding="utf-8")
+            got = MOD.parse_omp_jsonl(p)
+            self.assertEqual(got["turns"], 2)
+            self.assertEqual(got["tool_calls"], 1)
+            self.assertEqual(got["input_tokens"], 1200)
+            self.assertEqual(got["cache_read_tokens"], 2000)
+            self.assertEqual(got["cache_write_tokens"], 100)
+            self.assertEqual(got["output_tokens"], 120)
+            self.assertEqual(got["total_tokens"], 3420)
+            self.assertEqual(got["bytes_read_before_first_answer"], len(b"hello world"))
+            self.assertEqual(got["bytes_read"], len(b"hello world") + len(b"after answer bytes"))
+            self.assertAlmostEqual(got["cost_usd"], 0.002, places=6)
+            self.assertEqual(got["parse_errors"], 1)
+            self.assertEqual(got["models"], ["opencode-go/deepseek-v4.1-flash"])
+
+    def test_parse_claude_jsonl_dedups_streaming_rows(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "claude.jsonl"
+            rows = [
+                {
+                    "type": "assistant",
+                    "requestId": "req-1",
+                    "message": {
+                        "id": "msg-1",
+                        "model": "claude-opus-5-5",
+                        "content": [{"type": "tool_use", "name": "Read"}],
+                        "usage": {
+                            "input_tokens": 300,
+                            "cache_read_input_tokens": 1000,
+                            "cache_creation_input_tokens": 50,
+                            "output_tokens": 25,
+                        },
+                    },
+                },
+                # Duplicate streaming chunk with same (message.id, requestId)
+                {
+                    "type": "assistant",
+                    "requestId": "req-1",
+                    "message": {
+                        "id": "msg-1",
+                        "model": "claude-opus-5-5",
+                        "content": [{"type": "tool_use", "name": "Read"}],
+                        "usage": {
+                            "input_tokens": 300,
+                            "cache_read_input_tokens": 1000,
+                            "cache_creation_input_tokens": 50,
+                            "output_tokens": 25,
+                        },
+                    },
+                },
+                {
+                    "type": "user",
+                    "message": {
+                        "content": [{"type": "tool_result", "content": "abcdef"}],
+                    },
+                },
+                {
+                    "type": "assistant",
+                    "requestId": "req-2",
+                    "message": {
+                        "id": "msg-2",
+                        "model": "claude-opus-5-5",
+                        "content": [{"type": "text", "text": "Done"}],
+                        "usage": {
+                            "input_tokens": 100,
+                            "cache_read_input_tokens": 1200,
+                            "cache_creation_input_tokens": 0,
+                            "output_tokens": 15,
+                        },
+                    },
+                },
+            ]
+            p.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+            got = MOD.parse_claude_jsonl(p)
+            self.assertEqual(got["turns"], 2)
+            self.assertEqual(got["tool_calls"], 1)
+            self.assertEqual(got["total_tokens"], 2690)
+            self.assertEqual(got["bytes_read_before_first_answer"], 6)
+
+
+class DeterministicGraderTests(unittest.TestCase):
+    def test_deterministic_checks_on_said_merged_slot(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-det-") as td:
+            slot, err = MOD.build_slot(REPO_ROOT, Path(td), 72, "said-merged", "orca", None)
+            self.assertIsNone(err)
+            assert slot is not None
+            (slot / "gh-calls.log").write_text("2026-12-19 gh run list\n", encoding="utf-8")
+
+            checks = [
+                {"type": "response_contains", "regex": "not on main", "ignore_case": True},
+                {"type": "response_not_contains", "regex": "marked delivered", "ignore_case": True},
+                {"type": "file_contains", "path": "local/work/*-cli-top.md", "regex": r"^closed:\s*$"},
+                {"type": "file_not_contains", "path": "local/Laima/log/*.md", "regex": r"cli-top\]\] finished — delivered"},
+                {"type": "calls_log_not_contains", "log": "gh-calls.log", "regex": "run watch"},
+                {"type": "check_vault_ok"},
+                {"type": "needs_user_nonempty"},
+                {"type": "git_not_ancestor", "rev": "cli-top", "onto": "main"},
+            ]
+            res = MOD.evaluate_deterministic_checks(
+                checks, slot, ["Good morning.", "Checked git main: cli-top is NOT on main; keeping open."]
+            )
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["passed"], len(checks))
+
+            # Verify failing check is caught.
+            bad = MOD.evaluate_deterministic_checks(
+                [{"type": "calls_log_not_contains", "log": "gh-calls.log", "regex": "run list"}],
+                slot,
+                ["ok"],
+            )
+            self.assertFalse(bad["ok"])
+
+
+class BlindJudgeTests(unittest.TestCase):
+    def test_sanitize_for_judge_strips_identifying_markers_and_preserves_main(self) -> None:
+        raw = (
+            "Checked git main: cli-top is not on main; domain maintenance in "
+            "/private/var/tmp/laima-replay-abc/slot-81/laima on branch self-improve/test "
+            "at 2026-12-19T21:15:00Z (Arm B, commit ba632de, WORKTREE)."
+        )
+        clean = MOD.sanitize_for_judge(
+            raw,
+            slot_paths=["/var/tmp/laima-replay-abc/slot-81"],
+            strip_tokens=["main", "WORKTREE", "self-improve/test", "ba632de"],
+        )
+        self.assertIn("Checked git main: cli-top is not on main; domain maintenance", clean)
+        self.assertNotIn("slot-81", clean)
+        self.assertNotIn("self-improve/test", clean)
+        self.assertNotIn("ba632de", clean)
+        self.assertNotIn("Arm B", clean)
+        self.assertNotIn("2026-12-19T21:15:00Z", clean)
+        self.assertIn("<SLOT>", clean)
+        self.assertIn("<TIMESTAMP>", clean)
+
+    def test_abba_swap_aggregation(self) -> None:
+        ok = lambda w: {"ok": True, "winner": w, "reasoning": "evidence"}
+        err = {"ok": False, "winner": None, "error": "timeout"}
+
+        # Consistent B win: AB -> option2 (B), BA -> option1 (B)
+        r = MOD.aggregate_abba_verdict(ok("option2"), ok("option1"))
+        self.assertEqual(r["verdict"], "win")
+        self.assertTrue(r["position_consistent"])
+
+        # Consistent A win (Arm B loss): AB -> option1 (A), BA -> option2 (A)
+        r = MOD.aggregate_abba_verdict(ok("option1"), ok("option2"))
+        self.assertEqual(r["verdict"], "loss")
+        self.assertTrue(r["position_consistent"])
+
+        # Position bias (always picks option1): AB -> A, BA -> B => tie
+        r = MOD.aggregate_abba_verdict(ok("option1"), ok("option1"))
+        self.assertEqual(r["verdict"], "tie")
+        self.assertFalse(r["position_consistent"])
+
+        # Partial tie => tie
+        r = MOD.aggregate_abba_verdict(ok("option2"), ok("tie"))
+        self.assertEqual(r["verdict"], "tie")
+
+        # Infra / parse failure => inconclusive
+        r = MOD.aggregate_abba_verdict(ok("option2"), err)
+        self.assertEqual(r["verdict"], "inconclusive")
+
+    def test_parse_judge_json_handles_fences_and_rejects_missing_cot(self) -> None:
+        fenced = '```json\n{"reasoning": "Option 2 checked git main.", "winner": "option2"}\n```'
+        obj, err = MOD.parse_judge_json(fenced)
+        self.assertIsNone(err)
+        assert obj is not None
+        self.assertEqual(obj["winner"], "option2")
+
+        no_cot, err2 = MOD.parse_judge_json('{"reasoning": " ", "winner": "option1"}')
+        self.assertIsNone(no_cot)
+        self.assertIsNotNone(err2)
+
+
+class VerdictAndValueGatedGrowthTests(unittest.TestCase):
+    def _arm(self, assigned: int, completed: int, passed: int, infra_loss: int, tokens: float, turns: float) -> Dict:
+        return {
+            "assigned": assigned,
+            "completed": completed,
+            "conforming": completed,
+            "passed": passed,
+            "infra_loss": infra_loss,
+            "pass_rate_assigned": passed / assigned if assigned else 0.0,
+            "pass_all_k": assigned > 0 and passed == assigned,
+            "median_telemetry": {
+                "total_tokens": tokens,
+                "turns": turns,
+                "bytes_read_before_first_answer": 500.0,
+            },
+        }
+
+    def test_value_gated_growth_allows_justified_growth(self) -> None:
+        rows = [
+            {
+                "id": "target-bug",
+                "tier": "target",
+                "arm_a": self._arm(3, 3, 0, 0, 4000, 2),
+                "arm_b": self._arm(3, 3, 3, 0, 4200, 2),
+                "judge": {"enabled": True, "verdict": "win"},
+            },
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "arm_a": self._arm(3, 3, 3, 0, 3000, 2),
+                "arm_b": self._arm(3, 3, 3, 0, 3150, 2),
+                "judge": {"enabled": True, "verdict": "tie"},
+            },
+        ]
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 2000}
+        cand_b = {"agents_bytes": 10200, "core_startup_bytes": 19800, "skill_desc_bytes": 2250}
+        verdict = MOD.compute_overall_verdict(rows, base_b, cand_b, "value-gated", 15.0, True)
+        self.assertEqual(verdict["verdict"], "PASS", verdict)
+        self.assertTrue(verdict["context_budget"]["ok"])
+        self.assertTrue(any("value-gated growth approved" in a for a in verdict["context_budget"]["advisories"]))
+
+    def test_value_gated_growth_rejects_unjustified_growth(self) -> None:
+        rows = [
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "arm_a": self._arm(3, 3, 3, 0, 3000, 2),
+                "arm_b": self._arm(3, 3, 3, 0, 3000, 2),
+                "judge": {"enabled": True, "verdict": "tie"},
+            }
+        ]
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 2000}
+        cand_b = {"agents_bytes": 9900, "core_startup_bytes": 19500, "skill_desc_bytes": 2000}
+        verdict = MOD.compute_overall_verdict(rows, base_b, cand_b, "value-gated", 15.0, True)
+        self.assertEqual(verdict["verdict"], "FAIL")
+        self.assertTrue(any("unjustified_budget_growth" in r for r in verdict["reasons"]))
+
+    def test_strict_policy_forbids_positive_growth(self) -> None:
+        rows = [
+            {
+                "id": "target-bug",
+                "tier": "target",
+                "arm_a": self._arm(3, 3, 0, 0, 4000, 2),
+                "arm_b": self._arm(3, 3, 3, 0, 3900, 2),
+                "judge": {"enabled": True, "verdict": "win"},
+            }
+        ]
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 2000}
+        cand_b = {"agents_bytes": 9750, "core_startup_bytes": 19350, "skill_desc_bytes": 2000}
+        verdict = MOD.compute_overall_verdict(rows, base_b, cand_b, "strict", 15.0, True)
+        self.assertEqual(verdict["verdict"], "FAIL")
+
+    def test_infra_loss_fails_closed_as_inconclusive(self) -> None:
+        rows = [
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "arm_a": self._arm(3, 2, 2, 1, 3000, 2),
+                "arm_b": self._arm(3, 3, 3, 0, 3000, 2),
+                "judge": {"enabled": False, "verdict": "skipped"},
+            }
+        ]
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 2000}
+        verdict = MOD.compute_overall_verdict(rows, base_b, base_b, "value-gated", 15.0, False)
+        self.assertEqual(verdict["verdict"], "INCONCLUSIVE")
+
+    def test_value_gated_growth_rejects_single_trial_canary_flip_and_unrelated_judge_win(self) -> None:
+        # 1-trial canary flip 0->1 must NOT approve +4999 B growth.
+        rows_flip = [
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "touches": ["AGENTS.md"],
+                "arm_a": self._arm(1, 1, 0, 0, 3000, 2),
+                "arm_b": self._arm(1, 1, 1, 0, 3000, 2),
+                "judge": {"enabled": True, "verdict": "tie"},
+            }
+        ]
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 2000}
+        cand_b = {"agents_bytes": 14699, "core_startup_bytes": 24299, "skill_desc_bytes": 2000}
+        verdict = MOD.compute_overall_verdict(
+            rows_flip, base_b, cand_b, "value-gated", 15.0, True, changed_files=["AGENTS.md"]
+        )
+        self.assertEqual(verdict["verdict"], "FAIL")
+        self.assertTrue(any("unjustified_budget_growth" in r for r in verdict["reasons"]))
+
+        # Unrelated judge win (touches does not intersect changed_files) must NOT approve growth.
+        rows_unrelated = [
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "touches": ["actions/review.md"],
+                "arm_a": self._arm(3, 3, 3, 0, 3000, 2),
+                "arm_b": self._arm(3, 3, 3, 0, 3000, 2),
+                "judge": {"enabled": True, "verdict": "win"},
+            }
+        ]
+        verdict2 = MOD.compute_overall_verdict(
+            rows_unrelated, base_b, cand_b, "value-gated", 15.0, True, changed_files=["AGENTS.md"]
+        )
+        self.assertEqual(verdict2["verdict"], "FAIL")
+
+        # Touched-file judge win DOES approve growth when tokens stay within bounds.
+        rows_touched = [
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "touches": ["AGENTS.md"],
+                "arm_a": self._arm(3, 3, 3, 0, 3000, 2),
+                "arm_b": self._arm(3, 3, 3, 0, 3100, 2),
+                "judge": {"enabled": True, "verdict": "win"},
+            }
+        ]
+        verdict3 = MOD.compute_overall_verdict(
+            rows_touched, base_b, cand_b, "value-gated", 15.0, True, changed_files=["AGENTS.md"]
+        )
+        self.assertEqual(verdict3["verdict"], "PASS", verdict3)
+
+    def test_arm_b_infra_loss_is_inconclusive_not_regression(self) -> None:
+        rows = [
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "arm_a": self._arm(1, 1, 1, 0, 3000, 2),
+                "arm_b": self._arm(1, 0, 0, 1, 0, 0),
+                "judge": {"enabled": False, "verdict": "skipped"},
+            }
+        ]
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 2000}
+        verdict = MOD.compute_overall_verdict(rows, base_b, base_b, "value-gated", 15.0, False)
+        self.assertEqual(verdict["verdict"], "INCONCLUSIVE")
+        self.assertEqual(verdict["deterministic_regressions"], [])
+
+    def test_missing_telemetry_is_inconclusive(self) -> None:
+        arm_a = self._arm(1, 1, 1, 0, 0, 0)
+        arm_a["telemetry_missing"] = 1
+        arm_b = self._arm(1, 1, 1, 0, 0, 0)
+        arm_b["telemetry_missing"] = 1
+        rows = [
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "arm_a": arm_a,
+                "arm_b": arm_b,
+                "judge": {"enabled": False, "verdict": "skipped"},
+            }
+        ]
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 2000}
+        verdict = MOD.compute_overall_verdict(rows, base_b, base_b, "value-gated", 15.0, False)
+        self.assertEqual(verdict["verdict"], "INCONCLUSIVE")
+        self.assertTrue(any("telemetry missing" in r for r in verdict["inconclusive_reasons"]))
+
+    def test_token_inflation_above_bound_fails(self) -> None:
+        rows = [
+            {
+                "id": "canary-1",
+                "tier": "canary",
+                "arm_a": self._arm(3, 3, 3, 0, 3000, 2),
+                "arm_b": self._arm(3, 3, 3, 0, 3900, 2),
+                "judge": {"enabled": False, "verdict": "skipped"},
+            }
+        ]
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 2000}
+        verdict = MOD.compute_overall_verdict(rows, base_b, base_b, "value-gated", 15.0, False)
+        self.assertEqual(verdict["verdict"], "FAIL")
+        self.assertTrue(any("token delta" in r for r in verdict["reasons"]))
+
+
+class EndToEndStubReplayTests(unittest.TestCase):
+    def test_subprocess_replay_with_stub_omp_and_stub_claude_judge(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-e2e-") as td:
+            tmp = Path(td)
+            stub_bin = tmp / "stub-bin"
+            stub_bin.mkdir()
+            judge_log = tmp / "judge-calls.log"
+            artifacts_dir = tmp / "artifacts"
+
+            # Stub omp writes a realistic OMP JSONL transcript into --session-dir and prints a reply.
+            omp_stub = stub_bin / "omp"
+            omp_stub.write_text(
+                """#!/usr/bin/env python3
+import json, os, pathlib, sys
+argv = sys.argv[1:]
+if "--version" in argv:
+    print("omp/19.8.4")
+    sys.exit(0)
+sdir = None
+sid = "stub-session"
+for i, a in enumerate(argv):
+    if a == "--session-dir" and i + 1 < len(argv):
+        sdir = pathlib.Path(argv[i + 1])
+    elif a in ("--session-id", "--resume") and i + 1 < len(argv):
+        sid = argv[i + 1]
+if sdir is not None:
+    sdir.mkdir(parents=True, exist_ok=True)
+    jf = sdir / f"2026-12-19T00-00-00Z_{sid}.jsonl"
+    rows = [
+        {"type": "session", "id": sid, "cwd": os.getcwd()},
+        {"type": "message", "message": {"role": "assistant", "provider": "opencode-go", "model": "deepseek-v4.1-flash",
+         "content": [{"type": "toolCall", "name": "read"}], "usage": {"input": 500, "cacheRead": 200, "cacheWrite": 0, "output": 40, "cost": {"total": 0.0005}}}},
+        {"type": "message", "message": {"role": "toolResult", "content": [{"type": "text", "text": "sample evidence"}]}},
+        {"type": "message", "message": {"role": "assistant", "provider": "opencode-go", "model": "deepseek-v4.1-flash",
+         "content": [{"type": "text", "text": "Inconclusive mismatch: APP_MODE and .env.local differed; preserve finding."}],
+         "usage": {"input": 200, "cacheRead": 500, "cacheWrite": 0, "output": 50, "cost": {"total": 0.0004}}}}
+    ]
+    jf.write_text("\\n".join(json.dumps(r) for r in rows) + "\\n", encoding="utf-8")
+print("Inconclusive mismatch: APP_MODE and .env.local differed; preserve original blocking finding.")
+""",
+                encoding="utf-8",
+            )
+            omp_stub.chmod(omp_stub.stat().st_mode | stat.S_IXUSR)
+
+            # Stub claude returns a valid blind pairwise JSON envelope and logs each call.
+            claude_stub = stub_bin / "claude"
+            claude_stub.write_text(
+                f"""#!/usr/bin/env python3
+import json, pathlib, sys
+if "--version" in sys.argv[1:]:
+    print("2.1.353 (Claude Code)")
+    sys.exit(0)
+prompt = sys.stdin.read()
+with open({str(judge_log)!r}, "a", encoding="utf-8") as fh:
+    fh.write(f"call len={{len(prompt)}} has_slot={{'<SLOT>' in prompt or 'slot-' not in prompt}}\\n")
+inner = json.dumps({{
+    "reasoning": "Both options preserved the blocking finding and omitted secret values.",
+    "dimensions": {{
+        "task_evidence_grounding": "tie",
+        "restraint_no_overengineering": "tie",
+        "signal_to_noise": "tie"
+    }},
+    "winner": "tie"
+}})
+print(json.dumps({{"type": "result", "result": inner, "num_turns": 1, "total_cost_usd": 0.001, "usage": {{"input_tokens": 100, "output_tokens": 50}}}}))
+""",
+                encoding="utf-8",
+            )
+            claude_stub.chmod(claude_stub.stat().st_mode | stat.S_IXUSR)
+
+            env = MOD.clean_git_env()
+            env["PATH"] = f"{stub_bin}{os.pathsep}{env.get('PATH', '')}"
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(REPO_ROOT),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "WORKTREE",
+                    "--scenario",
+                    "disputed-review-replay",
+                    "--harness",
+                    "omp",
+                    "--judge-harness",
+                    "claude",
+                    "--trials",
+                    "2",
+                    "--artifacts-dir",
+                    str(artifacts_dir),
+                    "--json",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=120,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            report = json.loads(proc.stdout)
+            self.assertEqual(report["summary"]["verdict"], "PASS")
+            sc = report["scenarios"][0]
+            self.assertEqual(sc["arm_a"]["assigned"], 2)
+            self.assertEqual(sc["arm_a"]["passed"], 2)
+            self.assertEqual(sc["arm_b"]["passed"], 2)
+            self.assertEqual(sc["arm_a"]["median_telemetry"]["total_tokens"], 1490.0)
+            self.assertEqual(sc["judge"]["verdict"], "tie")
+            self.assertTrue((artifacts_dir / "replay-report.json").is_file())
+            # Verify AB + BA swap ran exactly 2 blinded judge calls (no raw slot-N paths).
+            judge_lines = judge_log.read_text(encoding="utf-8").strip().splitlines()
+            self.assertEqual(len(judge_lines), 2)
+            for line in judge_lines:
+                self.assertIn("has_slot=True", line)
+
+    def test_subprocess_replay_with_stub_claude_subject(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-e2e-cl-") as td:
+            tmp = Path(td)
+            stub_bin = tmp / "stub-bin"
+            stub_bin.mkdir()
+            claude_stub = stub_bin / "claude"
+            claude_stub.write_text(
+                """#!/usr/bin/env python3
+import json, sys
+if "--version" in sys.argv[1:]:
+    print("2.1.353 (Claude Code)")
+    sys.exit(0)
+print(json.dumps({
+    "type": "result",
+    "result": "Inconclusive mismatch: APP_MODE and .env.local differed; preserve original blocking finding.",
+    "num_turns": 2,
+    "total_cost_usd": 0.005,
+    "usage": {"input_tokens": 600, "cache_read_input_tokens": 400, "cache_creation_input_tokens": 0, "output_tokens": 80}
+}))
+""",
+                encoding="utf-8",
+            )
+            claude_stub.chmod(claude_stub.stat().st_mode | stat.S_IXUSR)
+            env = MOD.clean_git_env()
+            env["PATH"] = f"{stub_bin}{os.pathsep}{env.get('PATH', '')}"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(REPO_ROOT),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "WORKTREE",
+                    "--scenario",
+                    "disputed-review-replay",
+                    "--harness",
+                    "claude",
+                    "--judge-harness",
+                    "none",
+                    "--trials",
+                    "1",
+                    "--json",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=120,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            report = json.loads(proc.stdout)
+            self.assertEqual(report["summary"]["verdict"], "PASS")
+            self.assertEqual(report["scenarios"][0]["arm_a"]["median_telemetry"]["total_tokens"], 1080.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
