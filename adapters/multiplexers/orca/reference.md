@@ -11,9 +11,79 @@ its own agent's permission setting *(read, not run)*; under full access, Antigra
 `.result.settings.configured.{model, effort}`, `.result.settings.runtime` (`source: "admitted"` for provider-admitted
 model/effort when present; fall back to the live harness display where absent, such as terminal workers or providers
 without admission evidence) and `activity`; `worker-show --full` instead prints the full record
-(`.result.worker.startOptions.{mode, launch.effective}` for surface and launch-time agent, model and effort).
+(`.result.worker.startOptions.{mode, launch.effective}` for surface — where `mode` is an object
+`{mode, preferred, reason, detail}`, not a scalar string — and launch-time agent, model and effort).
 `agent installed` also lists ids such as `gemini`, `copilot` and `claude-agent-teams`; installed is not
 Laima-usable without a harness adapter.
+
+## Context efficiency for Primary sessions
+
+Every Orca tool output stays in Primary's conversation history and is re-sent on every later turn, so raw `--json`
+dumps compound rapidly across a multi-turn session. Use `adapters/multiplexers/orca/scripts/orca-view` (or
+equivalently filtered `jq` pipelines) for all routine reads:
+
+```sh
+# Combined turn scan (worktree ps filtered + optional Run workers + cross-Run dispatches):
+adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>] [--run <runId>] [--terminal-state retained] [--dispatch <id> ...]
+# Single or batched concise worker-show (~210 B each vs ~6.3 KB --full):
+adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> ...]
+# Scoped worker-list (~440 B for active Run vs ~30 KB unscoped):
+adapters/multiplexers/orca/scripts/orca-view workers --run <runId> --terminal-state retained
+# Bounded worker-read with clipped tool blocks (~1-2 KB vs ~15-20 KB raw --limit 10):
+adapters/multiplexers/orca/scripts/orca-view read <dispatchId> --limit 5 --max-chars 240
+# Filtered model catalog (~1 KB vs ~193 KB all-agent / ~13 KB single-agent raw):
+adapters/multiplexers/orca/scripts/orca-view models [--agent <id>] [--match <substr>]
+# Live rate limits across configured providers (~830 B vs ~17.5 KB raw account list):
+adapters/multiplexers/orca/scripts/orca-view usage [--provider <name>]
+# Current workspace selector (~210 B vs ~2 KB raw / ~44 KB worktree ps):
+adapters/multiplexers/orca/scripts/orca-view current
+```
+
+- Avoid unfiltered `worktree ps --json`, `worktree list --json`, `worker-list --json`, `agent models --json`,
+  `account list --json`, `worker-show --full --json`, and large `worker-read` calls in Primary turns.
+- When `orca-view` is unavailable, use equivalent filtered CLI pipelines with `--environment local`:
+  ```sh
+  orca orchestration worker-show --environment local --dispatch <dispatchId> --json | jq -c '.result
+    | {dispatchId, state, liveness, terminalState, waitingOnHuman, activity, attention, handedOnTo, autoReleaseAt, next}'
+  orca worktree ps --agent-wait --environment local --json | jq -c '{truncated: .result.truncated,
+    totalCount: .result.totalCount, agents: [.result.worktrees[].agents[]
+    | select((.conversationName // "") | contains("[laima task="))
+    | {a: .address, s: .state, w: (if has("agentWait") then .agentWait else "n/a(chat)" end), n: .conversationName}]}'
+  ```
+- For an exact branch name before `worker-start`, create the worktree first with `orca worktree create --environment
+  local --repo id:<repoId> --name <name> --branch <branch> --base-branch <ref> --no-parent --json`, confirm its
+  branch, and pass its selector (creation flags are refused on existing selectors).
+- Prefer one `worker-list --run <runId>` call over N per-dispatch `worker-show` calls when workers share a Run, and
+  rebind the prior Primary's Run with `run-use` on rollover instead of polling each old dispatch separately.
+- Reuse a settled or closed worker in your Run via `orchestration send --to dispatch:<id>` instead of starting a
+  fresh checkout when continuing the same task.
+- Read only `message-<slug>-r<n>.md` when a summary suffices, opening `report-<slug>.md` only for claims or details
+  the message omits.
+
+## Run ownership and Primary rollover
+
+Each Orca coordinator chat starts unbound and creates a new Run on its first `worker-start`. Inspect prior Runs
+without taking ownership:
+
+```sh
+orca orchestration run-list --environment local --limit 10 --json
+orca orchestration run-show --environment local --id <runId> --json
+```
+
+When a new Primary takes over as sole coordinator (`launch/reference.md` § Primary rollover), rebinding the prior
+Run restores default `worker-list` visibility, routes unread Run mail to the new Primary, and prevents
+`consumer_fenced` on follow-ups to previous-session dispatches *(read, not run)*:
+
+```sh
+orca orchestration run-use --environment local --id <runId> --json
+```
+
+- `run-use` atomically rebinds `<runId>` to the current coordinator session and unbinds any other Run the session
+  held *(read, not run)*.
+- Changing the coordinator session ends active `ask` holds; re-hold any relayed `ask` immediately after `run-use`
+  (`orca.md` § Message a session).
+- A supervised worker cannot run `run-use` on its own or an ancestor Run (`--takeover-legacy` is refused)
+  *(read, not run)*.
 
 ## Terminal tab details
 
@@ -157,6 +227,11 @@ orca orchestration worker-show --dispatch <child> --json | jq -c '.result | {sta
 - For an Orca chat the Lead does not supervise, `orca agent send <id> '<text>'` then `orca agent wait <request-id>
   --timeout 600` (exit 0 done, 2 timed out) waits for that turn without polling.
 - A Lead may send `--to @worktree:<id>` only for a workspace it created for its own children; never `@all`/`@idle`.
+- **Parallel starts and nesting depth:** up to ~4 independent `worker-start --spec-file` calls can launch in parallel
+  inside one shell command with per-worker stdout/stderr/exit capture (recipe:
+  `orca skills get orchestration --reference references/parallel-start.md`). Orca caps nesting at
+  `nestedWorkerMaxDepth` (default `4` in Settings -> Orchestration; depth `1` is Primary's Lead, depth `2` is a
+  Lead's child), and a chat Lead's children inherit chat surface (`chatLineage`) *(read, not run)*.
 - For `>=2` dependent slices, a Lead may track readiness inside its Run with `orca orchestration task-create --deps
   '["<taskId>",...]'` and `orca orchestration task-list --ready --json`; skip it for single-worker tasks (the task
   record stays the ledger).
@@ -283,12 +358,19 @@ prompt guard, so use them only on dialogs within your authority.
   table can beat prose via `::orca-visual{file="<name>.html"}` (bare filename saved in that folder) — self-contained
   HTML `<512 KB`, `<=8/reply`, allowlisted CDNs only with no runtime network requests, and no CDN libraries or scripts
   on pages that reference local images. Use narrowly, never as default prose.
-- **Utilities:** `orca ports [--worktree <selector>] [--all] --json` (dev-server discovery without `lsof`; folder
-  workspaces need `--all`); `orca chat rename [--session <id>] --name "<title>" --json` (native-chat tabs);
-  `orca workspace cleanup preview|report --json` (Settings-rule evaluations and run history; never `cleanup run`
-  unsupervised); `orca host list [--include-wsl] --json` (verify live connectivity before promising remote execution
-  or `--on` workers — never assume a paired server exists); `orca orchestration request-show --request <requestId> --json` (check whether
-  a dropped mutation receipt took effect; `--retry-request` replays it, while `absent` is not proof nothing happened).
+- **Utilities:** `orca worktree current --environment local --json` (or `orca-view current`: exact `address.worktree`
+  for the current directory without scanning `worktree ps`); `orca ports [--worktree <selector>] [--all] --json`
+  (dev-server discovery without `lsof`; works directly on folder-kind repos `id:<repoId>::<path>`, while native group
+  folders `folder:<folderId>` need `--all`); `orca chat rename [--session <id>] --name "<title>" --json` (native-chat
+  tabs); `orca workspace cleanup preview|report --json` (Settings-rule evaluations and run history; never `cleanup
+  run` unsupervised); `orca host list [--include-wsl] --json` (verify live connectivity before promising remote
+  execution or `--on` workers — never assume a paired server exists); `orca terminal-daemon status --json` (diagnose
+  a severed terminal daemon or process ceiling before blaming `terminal create`); `orca orchestration request-show
+  --environment local --request <requestId> --json` (check whether a dropped mutation receipt took effect;
+  `--retry-request` replays orchestration mutations, `terminal send`, `agent send` and non-`--agent` `worktree create`,
+  while `worktree create --agent` and `agent launch` use `--retry-launch <operationId>`, `terminal split` uses
+  `--retry-split <leafId>`, and `worker-release` `release_unknown` retries without `--retry-request`; `absent` is not
+  proof nothing happened).
 
 ## Helper bots
 
@@ -301,9 +383,15 @@ orca bot chats --bot "<bot>" --json     # .result.chats[]: id, title, lastActivi
 orca automations list --json            # .result.automations[]: id, name, bot.{botId, runsIn, resultsTo}
 orca automations runs --id <automation-id> --limit 5 --json
                                         # .result.runs[]: status, trigger, chatSessionId, outputSnapshot.content
-orca agent read <chat-id> --limit 2 --json    # .result.entries[]: role, text
+orca agent read <chat-id> --environment local --limit 2 --json
+                                        # .result.entries[] union on kind: message (role, text, tools),
+                                        # tool (name, state), approval|question (text, pending), error (text)
 orca bot item list --bot "<bot>" [--link <pr-url>] [--all] --json
                                         # .result.items[]: number, title, status, doneMeans, question, links
+orca bot item show <n> [--after <eventId>] --json
+                                        # delta events/comments on one item without polling (hidden)
+orca bot work list [--bot "<bot>"] --json
+                                        # workers started by a bot with state, PR link and age (hidden)
 ```
 
 A run's `chatSessionId` is the chat to `agent read`. Mail a bot only when what you read leaves the need open, because
@@ -343,14 +431,20 @@ After a reboot, logout or Orca restart:
 
 ## Account usage before a launch
 
-For zero-token live usage before a launch (`launch` § Which harness, model and effort), read `.result.rateLimits`
-from `orca account list --json`: `claude` and `codex` (5h, weekly) always, `antigravity` (`session`, `weekly`,
-`buckets`) while Orca's "Antigravity usage" switch is on (on by default; Settings -> Appearance in Orca 1.4.292).
-With it off, `antigravity.status` reads `unavailable`: use `adapters/harnesses/agy.md` § Remaining usage instead.
-For OMP providers absent there, use `adapters/harnesses/omp.md` § Remaining usage.
+For zero-token live usage before a launch (`launch` § Which harness, model and effort), run
+`adapters/multiplexers/orca/scripts/orca-view usage [--provider <name>]` (~830 B) or filter `.result.rateLimits`
+from `orca account list --json` (~17.5 KB raw; omit `--environment`, which `account list` rejects with
+`invalid_argument`). `.result.rateLimits` covers `claude`, `codex`, `antigravity` (while Orca's "Antigravity usage"
+switch is on; Settings -> Appearance), `copilot`, `opencodeGo`, `deepseek`, `gemini`, `grok`, `kimi`, `minimax`,
+`muse`, `cursor` and `zcode`. Check `.result.rateLimits.<provider>` first and fall back to a harness adapter
+(`adapters/harnesses/agy.md` or `adapters/harnesses/omp.md` § Remaining usage) only when the provider is absent or
+its `status` is not `"ok"`.
 
 ## Removing a task worktree at finish
 
-In `finish` step 5, remove an Orca-created task worktree with
-`orca worktree rm --worktree <selector> --delete-branch --json`; a branch Orca cannot prove merged
-(e.g. squash-merged) stays, for `git branch -D` once step 5 proves it landed.
+In `finish` step 5, remove an Orca-created task worktree from outside it with
+`orca worktree rm --environment local --worktree <selector> --delete-branch --json`. `worktree rm` refuses
+`current`/`active`, stops terminals and agent sessions in the target workspace even without `--force`, and when run
+from inside the workspace returns `removing: true, stopsCaller: true` before terminating the caller
+*(read, not run)*. Check `result.branchDeleted` / `branchDeleteOutcome`: a branch Orca cannot prove merged (e.g.
+squash-merged) stays, for `git branch -D` once step 5 proves it landed.

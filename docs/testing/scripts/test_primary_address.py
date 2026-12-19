@@ -70,11 +70,15 @@ class Base(unittest.TestCase):
         (self.folder / "brief-lead.md").write_text("brief\n", encoding="utf-8")
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        for name in ("codex", "cmux", "orca"):
+        for name in ("codex", "cmux", "orca", "orca-dev", "orca-ide"):
             (self.bin / name).write_text(STUB, encoding="utf-8")
             (self.bin / name).chmod(0o755)
         self.log = self.tmp / "transport.log"
-        self.env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", FAKE_LOG=str(self.log))
+        # Strip ambient Orca CLI overrides so default tests hit the stub `orca` on PATH even inside an Orca chat.
+        clean_env = {k: v for k, v in os.environ.items()
+                     if k not in ("ORCA_CLI_COMMAND", "ORCA_DEV_REPO_ROOT", "ORCA_ENVIRONMENT", "ORCA_PAIRING_CODE")}
+        self.env = dict(clean_env, PATH=f"{self.bin}:{os.environ['PATH']}", FAKE_LOG=str(self.log),
+                        ORCA_TERMINAL_HANDLE="term_test")
 
     def run_pa(self, *args: str, env: Optional[dict] = None) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(SCRIPT), *args], text=True, capture_output=True,
@@ -316,12 +320,63 @@ class WakeTest(Base):
         env = dict(self.env, FAKE_ORCA_OUT='{"ok": true}')
         done = self.wake(msg, env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.transports(), f"orca [orchestration] [send] [--to] [orca_session_id:sess_9] [--subject] "
-                         f"[[report {TASK} lead]] [--body-file] [{msg.resolve()}] [--json]\n")
+        self.assertEqual(self.transports(), f"orca [orchestration] [send] [--environment] [local] [--to] "
+                         f"[orca_session_id:sess_9] [--subject] [[report {TASK} lead]] [--body-file] "
+                         f"[{msg.resolve()}] [--json]\n")
         for out in ('{"ok": false}', "not json"):
             failed = self.wake(msg, env=dict(self.env, FAKE_ORCA_OUT=out))
             self.assertEqual(failed.returncode, 1, out)
             self.assertIn("don't send again", failed.stderr)
+
+    def test_orca_cli_command_and_environment_local_pinning(self) -> None:
+        self.route_file().write_text("orca:chat:sess_9\n", encoding="ascii")
+        msg = self.publish(2)
+        custom_dir = self.tmp / "custom bin"
+        custom_dir.mkdir()
+        custom = custom_dir / "orca-explicit"
+        custom.write_text(
+            "#!/bin/sh\n"
+            "{ printf 'custom'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; printf '\\n'; } >> \"$FAKE_LOG\"\n"
+            "printf '{\"ok\": true}'\n",
+            encoding="utf-8",
+        )
+        custom.chmod(0o755)
+        env = dict(
+            self.env,
+            ORCA_CLI_COMMAND=str(custom),
+            ORCA_DEV_REPO_ROOT="/tmp/should-not-win",
+            ORCA_ENVIRONMENT="remote-host",
+            ORCA_PAIRING_CODE="pair-123",
+        )
+        done = self.wake(msg, env=env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(
+            self.transports(),
+            f"custom [orchestration] [send] [--environment] [local] [--to] [orca_session_id:sess_9] "
+            f"[--subject] [[report {TASK} lead]] [--body-file] [{msg.resolve()}] [--json]\n",
+        )
+
+    def test_orca_cli_resolution_rules(self) -> None:
+        import importlib.machinery
+        import importlib.util
+
+        loader = importlib.machinery.SourceFileLoader("primary_address_mod", str(SCRIPT))
+        spec = importlib.util.spec_from_loader("primary_address_mod", loader)
+        mod = importlib.util.module_from_spec(spec)
+        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            loader.exec_module(mod)
+        finally:
+            sys.dont_write_bytecode = kept
+
+        self.assertEqual(mod.orca_cli({"ORCA_CLI_COMMAND": "/opt/orca/bin/orca"}, "linux"), "/opt/orca/bin/orca")
+        self.assertEqual(mod.orca_cli({"ORCA_CLI_COMMAND": "   ", "ORCA_DEV_REPO_ROOT": "/dev/orca"}, "darwin"),
+                         "orca-dev")
+        self.assertEqual(mod.orca_cli({}, "linux"), "orca-ide")
+        self.assertEqual(mod.orca_cli({"ORCA_TERMINAL_HANDLE": "term_1"}, "linux"), "orca")
+        self.assertEqual(mod.orca_cli({"ORCA_STRUCTURED_SESSION": "1"}, "linux"), "orca")
+        self.assertEqual(mod.orca_cli({"TERM_PROGRAM": "Orca"}, "linux"), "orca")
+        self.assertEqual(mod.orca_cli({}, "darwin"), "orca")
 
     def test_orca_terminal_waits_for_the_screen_check(self) -> None:
         self.route_file().write_text("orca:term:term_7\n", encoding="ascii")

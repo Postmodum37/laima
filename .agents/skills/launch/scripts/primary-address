@@ -264,6 +264,21 @@ def published_message(vault: str, message: str) -> Tuple[Path, str, str, str, bo
     return path, task, match["slug"], body, closed
 
 
+def orca_cli(env: Optional[Dict[str, str]] = None, platform: Optional[str] = None) -> str:
+    """Resolve the Orca CLI per Orca's `orca-cli` skill: ORCA_CLI_COMMAND, ORCA_DEV_REPO_ROOT, Linux orca-ide."""
+    e = os.environ if env is None else env
+    plat = sys.platform if platform is None else platform
+    explicit = (e.get("ORCA_CLI_COMMAND") or "").strip()
+    if explicit:
+        return explicit
+    if (e.get("ORCA_DEV_REPO_ROOT") or "").strip():
+        return "orca-dev"
+    in_orca = bool(e.get("ORCA_TERMINAL_HANDLE") or e.get("ORCA_STRUCTURED_SESSION") or e.get("TERM_PROGRAM") == "Orca")
+    if plat.startswith("linux") and not in_orca:
+        return "orca-ide"
+    return "orca"
+
+
 def run(argv: List[str], stdin_path: Optional[Path] = None) -> subprocess.CompletedProcess:
     try:
         if stdin_path is None:
@@ -321,8 +336,8 @@ def cmd_wake(args) -> int:
         done = run(["cmux", "agent", "message", m["cmux"], "-"], stdin_path=path)
     else:
         target = f"orca_session_id:{m['chat']}" if m["chat"] else m["term"]
-        done = run(["orca", "orchestration", "send", "--to", target, "--subject", subject,
-                    "--body-file", str(path), "--json"])
+        done = run([orca_cli(), "orchestration", "send", "--environment", "local", "--to", target,
+                    "--subject", subject, "--body-file", str(path), "--json"])
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
     ok = done.returncode == 0

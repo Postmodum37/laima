@@ -61,10 +61,12 @@ kills the PTY synchronously (`ptyKilled: true`) and removes a single-pane tab im
 `orca agent launch --surface chat` opens a structured chat tab, which has no terminal handle and no `chat close` or
 `agent close` CLI command, and accepts no arbitrary harness flags (such as `--add-dir`, `--resume` or per-launch
 bypass overrides). Supervised chats started through `orca orchestration worker-start` do close via `orca orchestration
-worker-release --dispatch <dispatchId>`, with two custody rules: sending a follow-up to `dispatch:<old>` creates a new
-`dispatchId` that takes ownership (releasing the old id returns `ownership_transferred`), and `worker-release` on an
-externally created `--terminal` leaves that terminal open (`retained`, `reason: "user_requested"`). Use
-`orca terminal create` whenever you need custom harness arguments, an unregistered folder or direct tab/pane close.
+worker-release --environment local --dispatch <dispatchId>`, with two custody rules: sending a follow-up to
+`dispatch:<old>` (live, settled, or even already closed, which reopens it as `reopened`/`started_fresh` in your Run)
+creates a new `dispatchId` that takes ownership (releasing the old id returns `ownership_transferred`), and
+`worker-release` on an externally created `--terminal` leaves that terminal open (`retained`, `reason:
+"user_requested"`). Use `orca terminal create` whenever you need custom harness arguments, an unregistered folder or
+direct tab/pane close.
 
 ## A subagent inside your harness acts as you
 
@@ -74,12 +76,12 @@ mailbox *(read, not run)*.
 
 ## Managed agent status hooks
 
-Opening Orca installs status hooks for detected harnesses (`~/.claude/settings.json`, `~/.codex/hooks.json`,
-`~/.gemini/settings.json` for Gemini CLI, `~/.gemini/config/hooks.json` for Antigravity, `~/.copilot/hooks/orca.json`),
-and Orca's terminal shell integration defines `codex` and `claude` shell functions that pass Orca's environment and hook
-plugin into those harnesses. Each hook checks for `$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside
-Orca terminals. Inspect hooks with `orca agent hooks status --json` and remove them with `orca agent hooks off`
-*(removal read, not run)*.
+Opening Orca installs status hooks for detected harnesses (tracking 23 harnesses and managed SSH hosts, including
+`~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/settings.json` for Gemini CLI,
+`~/.gemini/config/hooks.json` for Antigravity, `~/.copilot/hooks/orca.json`), and Orca's terminal shell integration
+defines `codex` and `claude` shell functions that pass Orca's environment and hook plugin into those harnesses. Each
+hook checks for `$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. Inspect hooks
+with `orca agent hooks status --json` and remove them with `orca agent hooks off` *(removal read, not run)*.
 
 ## Bot automations with `--runs-in new` do not post into Home Chat
 
@@ -113,4 +115,6 @@ Orca mails the worker "Decide it yourself and say what you chose when you report
 a Run with no coordinator; hold added in 1.4.311, #68851). The hold ends on a reply, a coordinator change or the ask's
 own timeout. The hold note is ordinary mail: it wakes the worker, which may end its turn again and set off a "stopped
 without reporting" escalation. A worker told its question went unanswered decides only what its brief leaves to it and
-re-asks the rest with `orchestration ask --resume <message_id>`: silence grants no permission.
+sends a fresh non-blocking `orchestration ask --question '...' --json` for the rest, then ends its turn: silence
+grants no permission. Never use `orchestration ask --resume <message_id>` to re-ask — `--resume` forces synchronous
+`--wait` and blocks up to 10 minutes without re-waking the coordinator (it only resumes a timed-out `--wait` wait).

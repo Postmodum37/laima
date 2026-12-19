@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+"""Compact read-only Orca CLI views for Primary context efficiency.
+
+Resolves the Orca executable via ORCA_CLI_COMMAND (or ORCA_DEV_REPO_ROOT / Linux orca-ide),
+pins `--environment local` on local commands (omitted on `account list`, which rejects it),
+auto-expands truncated list responses, and emits compact single-line JSON.
+
+Usage:
+  orca-view sessions [--task <task-id>] [--run <run-id>] [--dispatch <id> ...]
+  orca-view worker   <dispatch-id> [<dispatch-id> ...]
+  orca-view workers  [--run <run-id>] [--terminal-state <state>] [--limit <n>] [--cursor <c>]
+  orca-view read     <dispatch-id> [--limit <n>] [--max-chars <n>] [--source auto|transcript] [--cursor <c>]
+  orca-view terminals [--task <task-id>] [--all]
+  orca-view models   [--agent <id>] [--match <substr>]
+  orca-view usage    [--provider <name>] [--all]
+  orca-view current
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from typing import Any, Dict, List, Optional, Tuple
+
+COMMAND_TIMEOUT = 30
+TAG_PREFIX = "[laima task="
+
+
+class OrcaError(Exception):
+    def __init__(self, code: int, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+def orca_cli(env: Optional[Dict[str, str]] = None, platform: Optional[str] = None) -> str:
+    """Resolve Orca CLI per Orca's `orca-cli` skill."""
+    e = os.environ if env is None else env
+    plat = sys.platform if platform is None else platform
+    explicit = (e.get("ORCA_CLI_COMMAND") or "").strip()
+    if explicit:
+        return explicit
+    if (e.get("ORCA_DEV_REPO_ROOT") or "").strip():
+        return "orca-dev"
+    in_orca = bool(e.get("ORCA_TERMINAL_HANDLE") or e.get("ORCA_STRUCTURED_SESSION") or e.get("TERM_PROGRAM") == "Orca")
+    if plat.startswith("linux") and not in_orca:
+        return "orca-ide"
+    return "orca"
+
+
+def run_orca(args: List[str], *, pin_local: bool = True) -> Dict[str, Any]:
+    """Run an Orca read command with `--json` and return its parsed `result` object."""
+    argv = [orca_cli(), *args]
+    if pin_local:
+        argv.extend(["--environment", "local"])
+    argv.append("--json")
+    try:
+        proc = subprocess.run(argv, text=True, capture_output=True, timeout=COMMAND_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise OrcaError(1, f"{argv[0]} timed out after {COMMAND_TIMEOUT}s")
+    except OSError as exc:
+        raise OrcaError(1, f"cannot run {argv[0]}: {exc.strerror}")
+    try:
+        payload = json.loads(proc.stdout)
+    except ValueError:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise OrcaError(proc.returncode or 1, f"non-JSON output from {' '.join(args)}: {detail[:240]}")
+    if proc.returncode != 0 or payload.get("ok") is not True:
+        err = payload.get("error")
+        if isinstance(err, dict):
+            msg = f"{err.get('code', 'error')}: {err.get('message', '')}".strip()
+        else:
+            msg = (proc.stderr or proc.stdout).strip()[:240]
+        raise OrcaError(proc.returncode or 1, msg)
+    return payload.get("result")
+
+
+def clip(text: Any, limit: int) -> str:
+    if text is None:
+        return ""
+    s = text if isinstance(text, str) else json.dumps(text, separators=(",", ":"), ensure_ascii=False)
+    s = re.sub(r"\s+", " ", s).strip()
+    if limit > 0 and len(s) > limit:
+        return s[: max(0, limit - 1)] + "…"
+    return s
+
+
+def matches_task(label: Optional[str], task_id: Optional[str]) -> bool:
+    name = label or ""
+    if not task_id:
+        return TAG_PREFIX in name
+    return bool(re.search(rf"\[laima task={re.escape(task_id)}(?: |\])", name))
+
+
+def compact_dict(d: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in d.items() if v is not None and v != "" and v != []}
+
+
+def project_worker_show(res: Dict[str, Any]) -> Dict[str, Any]:
+    row: Dict[str, Any] = {
+        "dispatchId": res.get("dispatchId"),
+        "state": res.get("state"),
+        "liveness": res.get("liveness"),
+        "terminalState": res.get("terminalState"),
+    }
+    for key in (
+        "waitingOnHuman",
+        "activity",
+        "attention",
+        "handedOnTo",
+        "autoReleaseAt",
+        "progress",
+        "progressAge",
+        "lastError",
+        "next",
+    ):
+        val = res.get(key)
+        if val is not None and val != "" and val != []:
+            row[key] = val
+    settings = res.get("settings")
+    if isinstance(settings, dict):
+        cfg = settings.get("configured")
+        rt = settings.get("runtime")
+        proj_set = compact_dict({"configured": cfg, "runtime": rt})
+        if proj_set:
+            row["settings"] = proj_set
+    return row
+
+
+def project_worker_list_row(w: Dict[str, Any]) -> Dict[str, Any]:
+    row: Dict[str, Any] = {
+        "dispatchId": w.get("dispatchId"),
+        "taskId": w.get("taskId"),
+        "state": w.get("state"),
+        "liveness": w.get("liveness"),
+        "terminalState": w.get("terminalState"),
+    }
+    for key in ("outcome", "agent", "stalled", "attention", "autoReleaseAt", "handedOnTo", "next"):
+        val = w.get(key)
+        if val is not None and val != "" and val != [] and val is not False:
+            row[key] = val
+    return row
+
+
+def fetch_worktree_ps() -> Dict[str, Any]:
+    res = run_orca(["worktree", "ps", "--agent-wait"])
+    if res.get("truncated") and isinstance(res.get("totalCount"), int) and res["totalCount"] > len(res.get("worktrees", [])):
+        res = run_orca(["worktree", "ps", "--agent-wait", "--limit", str(res["totalCount"])])
+    return res
+
+
+def cmd_sessions(args: argparse.Namespace) -> Dict[str, Any]:
+    ps = fetch_worktree_ps()
+    agents: List[Dict[str, Any]] = []
+    for wt in ps.get("worktrees") or []:
+        for ag in wt.get("agents") or []:
+            name = ag.get("conversationName") or ""
+            if not matches_task(name, args.task):
+                continue
+            wait = ag["agentWait"] if "agentWait" in ag else "n/a(chat)"
+            agents.append({"a": ag.get("address"), "s": ag.get("state"), "w": wait, "n": name})
+    out: Dict[str, Any] = {
+        "agents": agents,
+        "truncated": bool(ps.get("truncated")),
+        "totalCount": ps.get("totalCount", len(ps.get("worktrees") or [])),
+    }
+    if args.run:
+        wl_cli = ["orchestration", "worker-list", "--run", args.run]
+        if args.terminal_state:
+            wl_cli.extend(["--terminal-state", args.terminal_state])
+        wl = run_orca(wl_cli)
+        out["workers"] = [project_worker_list_row(w) for w in wl.get("workers") or []]
+        if wl.get("nextCursor"):
+            out["nextCursor"] = wl["nextCursor"]
+    if args.dispatch:
+        out["dispatches"] = [
+            project_worker_show(run_orca(["orchestration", "worker-show", "--dispatch", d]))
+            for d in args.dispatch
+        ]
+    return out
+
+
+def cmd_worker(args: argparse.Namespace) -> Any:
+    rows = [
+        project_worker_show(run_orca(["orchestration", "worker-show", "--dispatch", d]))
+        for d in args.dispatches
+    ]
+    return rows[0] if len(rows) == 1 else {"workers": rows}
+
+
+def cmd_workers(args: argparse.Namespace) -> Dict[str, Any]:
+    cli = ["orchestration", "worker-list"]
+    if args.run:
+        cli.extend(["--run", args.run])
+    if args.terminal_state:
+        cli.extend(["--terminal-state", args.terminal_state])
+    if args.limit is not None:
+        cli.extend(["--limit", str(args.limit)])
+    if args.cursor:
+        cli.extend(["--cursor", args.cursor])
+    res = run_orca(cli)
+    out: Dict[str, Any] = {
+        "workers": [project_worker_list_row(w) for w in res.get("workers") or []],
+        "scope": res.get("scope"),
+    }
+    if res.get("nextCursor"):
+        out["nextCursor"] = res["nextCursor"]
+    return out
+
+
+def compact_block(block: Dict[str, Any], max_chars: int) -> Dict[str, Any]:
+    btype = block.get("type") or block.get("kind") or "block"
+    item: Dict[str, Any] = {"type": btype}
+    for key in ("name", "state", "isError", "pending", "exitCode"):
+        val = block.get(key)
+        if val is not None and val is not False:
+            item[key] = val
+    for text_key in ("text", "output", "content", "input"):
+        if text_key in block and block[text_key] not in (None, "", {}, []):
+            item["text" if text_key in ("text", "content") else text_key] = clip(block[text_key], max_chars)
+            break
+    return item
+
+
+def cmd_read(args: argparse.Namespace) -> Dict[str, Any]:
+    cli = ["orchestration", "worker-read", "--dispatch", args.dispatch, "--limit", str(args.limit)]
+    if args.source:
+        cli.extend(["--source", args.source])
+    if args.cursor:
+        cli.extend(["--cursor", args.cursor])
+    res = run_orca(cli)
+    out: Dict[str, Any] = {
+        "dispatchId": res.get("dispatchId", args.dispatch),
+        "source": res.get("source"),
+        "status": res.get("status"),
+    }
+    if res.get("warnings"):
+        out["warnings"] = res["warnings"]
+    if res.get("cursor"):
+        out["cursor"] = res["cursor"]
+    transcript = res.get("transcript")
+    if isinstance(transcript, dict):
+        if transcript.get("limited") is not None:
+            out["limited"] = bool(transcript["limited"])
+        msgs: List[Dict[str, Any]] = []
+        for m in transcript.get("messages") or []:
+            row: Dict[str, Any] = {"role": m.get("role")}
+            if isinstance(m.get("blocks"), list):
+                row["blocks"] = [compact_block(b, args.max_chars) for b in m["blocks"] if isinstance(b, dict)]
+            elif m.get("text"):
+                row["text"] = clip(m["text"], args.max_chars)
+            msgs.append(row)
+        out["messages"] = msgs
+    terminal = res.get("terminal")
+    if isinstance(terminal, dict):
+        tail = terminal.get("tail") or terminal.get("lines") or []
+        out["tail"] = [clip(line, args.max_chars) for line in tail[-args.limit :]]
+    return out
+
+
+def layout_tab_titles(visual_layouts: Any) -> Dict[str, str]:
+    titles: Dict[str, str] = {}
+
+    def walk(node: Any) -> None:
+        if isinstance(node, list):
+            for child in node:
+                walk(child)
+            return
+        if not isinstance(node, dict):
+            return
+        if node.get("tabId") and node.get("title"):
+            titles[str(node["tabId"])] = str(node["title"])
+        for key in ("root", "tabs", "children", "panes"):
+            if key in node:
+                walk(node[key])
+
+    walk(visual_layouts)
+    return titles
+
+
+def cmd_terminals(args: argparse.Namespace) -> Dict[str, Any]:
+    res = run_orca(["terminal", "list", "--include-visual-layouts"])
+    if res.get("truncated") and isinstance(res.get("totalCount"), int) and res["totalCount"] > len(res.get("terminals") or []):
+        res = run_orca(["terminal", "list", "--include-visual-layouts", "--limit", str(res["totalCount"])])
+    tab_titles = layout_tab_titles(res.get("visualLayouts"))
+    rows: List[Dict[str, Any]] = []
+    for t in res.get("terminals") or []:
+        title = tab_titles.get(str(t.get("tabId") or "")) or t.get("title") or ""
+        if not args.all and not matches_task(title, args.task):
+            continue
+        rows.append(
+            {
+                "handle": t.get("handle"),
+                "title": title,
+                "worktreeId": t.get("worktreeId"),
+                "agentIdentity": t.get("agentIdentity", None),
+                "orphaned": bool(t.get("orphaned")),
+            }
+        )
+    return {
+        "terminals": rows,
+        "truncated": bool(res.get("truncated")),
+        "totalCount": res.get("totalCount", len(res.get("terminals") or [])),
+    }
+
+
+def extract_efforts(model: Dict[str, Any]) -> Tuple[List[str], Optional[str]]:
+    raw = model.get("efforts") or []
+    efforts: List[str] = []
+    default_effort = model.get("defaultEffort")
+    for item in raw:
+        if isinstance(item, str):
+            efforts.append(item)
+        elif isinstance(item, dict) and item.get("value"):
+            efforts.append(str(item["value"]))
+            if item.get("isDefault") and not default_effort:
+                default_effort = str(item["value"])
+    return efforts, default_effort
+
+
+def cmd_models(args: argparse.Namespace) -> Dict[str, Any]:
+    cli = ["agent", "models"]
+    if args.agent:
+        cli.extend(["--agent", args.agent])
+    res = run_orca(cli)
+    catalogs = res if isinstance(res, list) else [res]
+    needle = (args.match or "").lower()
+    rows: List[Dict[str, Any]] = []
+    for cat in catalogs:
+        if not isinstance(cat, dict):
+            continue
+        agent_id = cat.get("agent")
+        for m in cat.get("models") or []:
+            mid = str(m.get("id") or "")
+            label = str(m.get("label") or "")
+            if needle and needle not in mid.lower() and needle not in label.lower():
+                continue
+            efforts, default_effort = extract_efforts(m)
+            row: Dict[str, Any] = {"agent": agent_id, "id": mid}
+            if m.get("isDefault"):
+                row["default"] = True
+            if efforts:
+                row["efforts"] = efforts
+            if default_effort:
+                row["defaultEffort"] = default_effort
+            rows.append(row)
+    return {"models": rows, "count": len(rows)}
+
+
+def compact_window(w: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(w, dict):
+        return None
+    out: Dict[str, Any] = {}
+    if w.get("usedPercent") is not None:
+        out["used"] = w["usedPercent"]
+    if w.get("resetDescription"):
+        out["reset"] = w["resetDescription"]
+    elif w.get("resetsAt") is not None:
+        out["resetsAt"] = w["resetsAt"]
+    return out or None
+
+
+def cmd_usage(args: argparse.Namespace) -> Dict[str, Any]:
+    # Orca 1.4.314 rejects `--environment` on `account list`.
+    res = run_orca(["account", "list"], pin_local=False)
+    rl = res.get("rateLimits") if isinstance(res, dict) else {}
+    providers: Dict[str, Any] = {}
+    want = (args.provider or "").lower()
+    for key, val in sorted((rl or {}).items()):
+        if not isinstance(val, dict) or "status" not in val:
+            continue
+        if want and key.lower() != want and str(val.get("provider") or "").lower() != want:
+            continue
+        if not want and not args.all and val.get("status") != "ok":
+            continue
+        entry: Dict[str, Any] = {"status": val.get("status")}
+        for win in ("session", "weekly", "monthly"):
+            cw = compact_window(val.get(win))
+            if cw:
+                entry[win] = cw
+        buckets = val.get("buckets")
+        if isinstance(buckets, list) and buckets:
+            cb = []
+            for b in buckets:
+                if not isinstance(b, dict):
+                    continue
+                b_row = compact_dict(
+                    {
+                        "name": b.get("name") or b.get("id"),
+                        "used": b.get("usedPercent"),
+                        "reset": b.get("resetDescription"),
+                    }
+                )
+                if b_row:
+                    cb.append(b_row)
+            if cb:
+                entry["buckets"] = cb
+        if val.get("prepaidBalance") is not None:
+            entry["balance"] = val["prepaidBalance"]
+        if val.get("error"):
+            entry["error"] = clip(val["error"], 120)
+        providers[key] = entry
+    return {"providers": providers}
+
+
+def cmd_current(_args: argparse.Namespace) -> Dict[str, Any]:
+    res = run_orca(["worktree", "current"])
+    wt = res.get("worktree") if isinstance(res, dict) and isinstance(res.get("worktree"), dict) else res
+    addr = wt.get("address") if isinstance(wt, dict) else {}
+    return compact_dict(
+        {
+            "worktree": (addr or {}).get("worktree") or (f"id:{wt['id']}" if wt.get("id") else None),
+            "path": wt.get("path"),
+            "repoId": wt.get("repoId"),
+            "branch": wt.get("branch"),
+            "displayName": wt.get("displayName"),
+        }
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="orca-view", description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="command", required=True)
+
+    s = sub.add_parser("sessions", help="Compact live Laima agents plus optional Run workers and dispatches")
+    s.add_argument("--task", help="Filter to a single task id")
+    s.add_argument("--run", help="Also include compact worker-list for this run id")
+    s.add_argument("--terminal-state", help="Optional --terminal-state filter when --run is passed")
+    s.add_argument("--dispatch", action="append", default=[], help="Also include concise worker-show for dispatch id")
+
+    w = sub.add_parser("worker", help="Compact concise worker-show for one or more dispatches")
+    w.add_argument("dispatches", nargs="+", metavar="dispatch-id")
+
+    wl = sub.add_parser("workers", help="Compact worker-list with scope and nextCursor")
+    wl.add_argument("--run")
+    wl.add_argument("--terminal-state")
+    wl.add_argument("--limit", type=int)
+    wl.add_argument("--cursor")
+
+    r = sub.add_parser("read", help="Bounded worker-read with clipped block text")
+    r.add_argument("dispatch", metavar="dispatch-id")
+    r.add_argument("--limit", type=int, default=5)
+    r.add_argument("--max-chars", type=int, default=240)
+    r.add_argument("--source", choices=("auto", "transcript"))
+    r.add_argument("--cursor")
+
+    t = sub.add_parser("terminals", help="Compact terminal list with visual layout tab titles")
+    t.add_argument("--task", help="Filter to a single task id")
+    t.add_argument("--all", action="store_true", help="Include untagged terminals")
+
+    m = sub.add_parser("models", help="Compact agent models with flattened effort lists")
+    m.add_argument("--agent", help="Single agent id (omit for all installed agents)")
+    m.add_argument("--match", help="Case-insensitive substring filter on model id or label")
+
+    u = sub.add_parser("usage", help="Compact live rate-limit usage from account list")
+    u.add_argument("--provider", help="Single provider key or name (e.g. codex, claude, opencodeGo)")
+    u.add_argument("--all", action="store_true", help="Include unavailable providers")
+
+    sub.add_parser("current", help="Compact current worktree address")
+    return p
+
+
+def main(argv: List[str]) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    handlers = {
+        "sessions": cmd_sessions,
+        "worker": cmd_worker,
+        "workers": cmd_workers,
+        "read": cmd_read,
+        "terminals": cmd_terminals,
+        "models": cmd_models,
+        "usage": cmd_usage,
+        "current": cmd_current,
+    }
+    try:
+        out = handlers[args.command](args)
+    except OrcaError as exc:
+        print(f"orca-view: {exc}", file=sys.stderr)
+        return exc.code
+    print(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

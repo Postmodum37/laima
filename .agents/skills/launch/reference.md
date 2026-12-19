@@ -213,9 +213,13 @@ Only the sole coordinator (root § At the start of a session) writes the route; 
    head of a stem the record mentions but no launch line declares: an older assignment's or a Lead's child's.
    Settle it from the briefs and the Lead's report before acting; a child's stays the Lead's. In a closed folder
    `check-vault` reads heads the same way and warns `uncertain-handoff` for it. Exit 4 lists errors to settle first.
-   On Orca also read `orca orchestration worker-show --dispatch <id> --json` for each recorded dispatch, since a
-   new Run's `worker-list` misses the old Run's workers; a sender that mailed you after the change has not settled
-   its dispatch, so release it by `finish` step 4.
+   On Orca, once step 1 confirms sole ownership, rebind the prior Primary's Run with
+   `orca orchestration run-use --environment local --id <runId> --json` (discover `<runId>` from open task records or
+   `orca orchestration run-list --environment local --json`): this restores `worker-list` visibility, routes unread
+   Run mail to you, and prevents `consumer_fenced` on follow-ups (re-hold any relayed `ask` afterward, since a
+   coordinator change ends active holds). For dispatches in any other Run, read `orca orchestration worker-show
+   --environment local --dispatch <id> --json` (or `adapters/multiplexers/orca/scripts/orca-view worker <id>`). A
+   sender that mailed you after the change has not settled its dispatch, so release it by `finish` step 4.
 4. **Rearm** a wait route's background wait (§ Wake on a published message) for the `next` line of each sender
    still live. Retire the old Primary's waits once its session is gone.
 5. **Re-point literal senders.** A live sender with a literal route to the old Primary (an older brief, a staging
