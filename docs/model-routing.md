@@ -94,9 +94,12 @@ Check advisor independence and tool requirements separately in `roles/advisor.md
 Effort labels (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `persistent`) are not a uniform
 cross-provider scale. Three differences break 1:1 translation:
 
-- **Supported sets differ by model:** some models cap below `max`, reject `none`, map several labels onto one internal
-  bucket, or add separate modes (for current per-model sets and API defaults see the
-  [December 2026 model catalog](model-routing-2026-12.md#model-catalog)).
+- **Supported sets differ by model:** some models cap below `max`, reject `none` or intermediate levels (`medium`,
+  `xhigh`), map several labels onto one internal bucket, or add separate modes (for current per-model sets and API
+  defaults see the [December 2026 model catalog](model-routing-2026-12.md#model-catalog)). Check the exact endpoint:
+  a plan endpoint can alias an unsupported effort that the raw API rejects (for example `glm-5.3` accepts only
+  `low`/`high`/`max` on direct API and OpenCode Go, while Z.ai Coding Plan aliases `medium` to `high` and `xhigh` to
+  `max`).
 - **Omitted defaults differ:** omitting effort can run a model at `medium`, `high` or `max`, or inherit saved harness
   state. Pass the effort explicitly on every worker launch.
 - **Downgrade effects vary:** lowering effective effort can reduce cost, while capability drops gently on some families
@@ -132,15 +135,28 @@ Distinguish tier-derived caps from explicit user requests before selecting a rou
 
 - **Subscriptions vs. APIs:** subscription windows fail on burn rate, concurrency, spend caps and reset times (high
   verbosity still drains windows faster); pay-per-token APIs fail on cache writes/reads, long-context cliffs, peak
-  windows, tool fees and retry loops. A benchmark's dollars per task do not measure subscription headroom.
+  windows, tool fees and retry loops. A benchmark's dollars per task do not measure subscription headroom. On shared
+  multi-model subscriptions with per-model allowance denominators, compare actual list-rate burn divided by each
+  model's denominator rather than denominator size alone: a model with a larger nominal denominator still drains
+  shared allowance faster over long multi-turn sessions when its cache-read or output rate is much higher.
+- **Open-weight host fidelity:** the same open-weight model can vary sharply in accuracy, error rate and retention
+  across inference providers (for example quantization or serving-stack regressions on third-party routers). Verify
+  endpoint accuracy, data terms and cache behavior before switching away from a curated or first-party host on price
+  alone.
+- **Local open-weight models (VRAM fit and fail-closed locality):** local self-hosted models trade frontier reasoning
+  ceiling for zero marginal token cost and strict data locality. Architecture governs consumer-GPU fit: small-active
+  MoEs tolerate host-RAM layer spill far better than dense ~30B models, whose decode speed collapses once weights spill
+  off VRAM; verify live loaded-model identity, GPU contention and context headroom before dispatch. Never fall back
+  silently from a local-only data boundary onto a cloud route.
 - **Scoped spend-check exemptions:** if `local/Laima/setup.md` § Roles explicitly exempts one paid route from the
   manual spend check, [launch item 2](../.agents/skills/launch/SKILL.md#which-harness-model-and-effort) skips that
   check for that route alone. Provider caps still apply, and a different paid fallback requires its own budget check;
   the exemption does not travel with the task.
 - **Fallback order:** walk only the row's
-  [configured fallback order](../.agents/skills/launch/reference.md#fallback-when-a-pool-runs-short). When no eligible
-  entry qualifies, or a requirement conflicts, hold and ask under
-  [When a row does not hold](../.agents/skills/launch/reference.md#when-a-row-does-not-hold).
+  [configured fallback order](../.agents/skills/launch/reference.md#fallback-when-a-pool-runs-short). Keep
+  pool-shortfall fallbacks across independent billing or quota buckets rather than falling back to another model on the
+  same rate-limited subscription bucket. When no eligible entry qualifies, or a requirement conflicts, hold and ask
+  under [When a row does not hold](../.agents/skills/launch/reference.md#when-a-row-does-not-hold).
 
 ## Evaluating a change and keeping evidence fresh
 
