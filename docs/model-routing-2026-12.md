@@ -3,10 +3,11 @@
 Volatile cross-provider snapshot verified on `2026-12-16` against primary provider docs, Artificial Analysis (AA)
 provider/model tables, Arena leaderboards and OpenRouter rankings (Mistral 5 Flash Public Preview, released
 `2026-12-17`, verified `2026-12-18` with a separate local OMP synthetic pilot; Gemini Helium, released `2026-12-18`,
-verified the same day from public sources only, with no local test). Use the durable
-[routing guide](model-routing.md)
-for authority, effort-flag translation and fallback rules; `local/Laima/setup.md` owns availability, spend and
-assignments.
+verified the same day from public sources and rechecked `2026-12-19` on Antigravity terms and AA v5.1; Z.ai GLM-5.3,
+released `2026-08-14`, and Meta Muse Glimmer 1.5, released `2026-12-18`, verified `2026-12-19` against Z.ai/Meta/Unsloth
+docs, AA v5.1/provider tables, OpenRouter, HuggingFace and OpenCode Go API/docs). Use the durable
+[routing guide](model-routing.md) for authority, effort-flag translation and fallback rules; `local/Laima/setup.md` owns
+availability, spend and assignments.
 
 **Headline tradeoffs.** Mid-effort frontier tiers often beat blind `max`: `gpt-6.3-astra` at Medium matched
 `gpt-6.2-sol` Max in a quarter of the time, while `gpt-6.3-astra` High and `gemini-4-neon` High kept near-frontier
@@ -20,9 +21,9 @@ Jump to: [Model catalog](#model-catalog) · [Strengths, limitations and use case
 
 ## Model catalog
 
-Verified on `2026-12-16` from primary provider docs (Mistral 5 Flash and Gemini Helium added `2026-12-18`). Rates are
-Standard API USD per 1M tokens (input / output / cache read) before cliffs, cache-write charges, fast tiers or regional
-surcharges (§ Billing).
+Verified on `2026-12-16` from primary provider docs (Mistral 5 Flash and Gemini Helium added `2026-12-18`; Z.ai
+GLM-5.3 and Meta Muse Glimmer 1.5 added `2026-12-19`). Rates are Standard API USD per 1M tokens (input / output / cache
+read) before cliffs, cache-write charges, fast tiers or regional surcharges (§ Billing).
 
 | Provider | Model (`API ID`) | Context / Max out | Input modalities | Efforts (API default) | Standard $/1M (In/Out/Cache) |
 |---|---|---|---|---|---|
@@ -43,7 +44,14 @@ surcharges (§ Billing).
 | Meta | Muse Ember 1.1 (`muse-ember-1.1`) | 1M / 524K | Text, image, video, audio, PDF | `minimal`–`max` (`max`) | $0.07 / $0.35 / $0.002 |
 | Meta | Muse Spark 1.3 (`muse-spark-1.3`) | 1M | Text, image, video, audio, PDF | `minimal`–`max` (`high`) | $1.25 / $4.25 / $0.15 |
 | Meta | Muse Wonder 1.0 (`muse-wonder-1.0`) | 1M | Text, image, video, audio, PDF | `minimal`–`max` (`max`; `Wonder Full` is Muse Code Power/Max only, no API ID) | $4 / $20 / $0.20 |
+| Meta | Muse Glimmer 1.5 (`meta-models/Muse-Glimmer-1.5-30B`, Apache 2.0 open-weight) | 1M+ | Text, image, video | `low`, `medium`, `high`, `xhigh` (`xhigh`; local self-hosted or hosted via routers) | Local ($0.30 / $1.20 / $0.04 OpenRouter) |
 | Mistral | Mistral 5 Flash (`mistral-5-flash`, Public Preview, Ecosystem Open-Weight) | 1M / 256K | Text, image | `low`, `high` (default), `max` (mandatory reasoning; no `none`/`medium`/`xhigh`) | $0.21 / $0.60 / $0.025 |
+| Z.ai | GLM-5.3 (`glm-5.3`, open-weight, custom `glm-5.3` license) | 1M / 128K (131K OpenCode Go; up to 944K on some routers) | Text | `low`, `high`, `max` (`max`; forced reasoning; API rejects `disabled`/`medium`/`xhigh`; Coding Plan aliases `none`/`minimal`->`low`, `medium`->`high`, `xhigh`->`max`) | $1.40 / $4.40 / $0.26 |
+
+Note: `glm-5.3` (`2026-08-14`, `753B` FP8 MoE on the GLM-5.2 base with scaled RL post-training) is text-only.
+Sibling `glm-5.3-flash` (`$0.15/$0.50/$0.03`, open-weight, multimodal text/image/video) and successor `glm-5.4`
+(`$1.40/$4.40/$0.26`, proprietary Loop Transformer, multimodal text/image/PDF) share the `low`/`high`/`max`
+forced-reasoning set.
 
 Note: `gemini-4-argon` is deprecated and removed from Google AI Studio; since `2026-12-15`, API calls from existing
 projects route to `gemini-4-carbon` at Carbon rates.
@@ -80,17 +88,20 @@ and times live in § Comparison):
   - *Gemini 4 Hydrogen:* fast everyday multimodal coding and media inspection with flat 1M pricing. Limitations: Free
     tier trains Google products (keep private code on Paid tier). Gemini 3.8 Flash doubles on `2027-01-01` and rarely
     beats Hydrogen.
-  - *Gemini Helium (`2026-12-18`, provisional):* Hydrogen's successor at the same rates. On AA v5.1 it beats
-    Hydrogen at every shared effort and finishes sooner (§ Gemini Helium addendum). Google and Antigravity position
-    it as a scoped executor or parallel subagent under a Neon or Carbon planner. Provisional fit, pending
-    `local/Laima/setup.md` eligibility and a same-task trial: a [worker](../roles/worker.md) making scoped changes
-    or a [fast worker](../roles/fast-worker.md) at `high` (`medium` only where an objective check catches misses),
-    and long-document or media extraction. Raise to `xhigh` only on an observed `high` miss: on AA it costs `1.7x`
-    for `+5` points. Hold it off planning, hard debugging and security-boundary work (Neon High/xHigh and GPT-6.3
-    Astra High score `57`–`59` on AA v5.1), and off review of Gemini-authored work (same family). Limitations:
-    Google's capability claims are vendor-run; the independent rows are launch-day (AA) or pre-release (Arena);
-    no `eu` endpoint; the Free API tier trains Google products; no explicit caching; Antigravity caps context at
-    512K; `minimal` is API-only.
+  - *Gemini Helium (`2026-12-18`, terms and AA v5.1 rechecked `2026-12-19`):* Hydrogen's successor at the same rates.
+    On AA v5.1 it beats Hydrogen at every shared effort and finishes sooner (`253.5 tok/s`, `6.4 min` at `high`,
+    `AA-Omniscience 53.8%` accuracy / `84.2%` non-hallucination — § Gemini Helium addendum). Google and Antigravity
+    position it as a scoped executor or parallel subagent under a Neon or Carbon planner. Fits a
+    [worker](../roles/worker.md) making scoped changes, a [fast worker](../roles/fast-worker.md) (`high`, or `medium`
+    where an objective check catches misses), investigation and research (far stronger factual recall and
+    non-hallucination than budget peers `Muse Ember 1.1` `25.0%` recall and `DeepSeek-V4.1-Flash` `35.8%`
+    non-hallucination), long-document or media extraction, and cross-family [review](../roles/reviewer.md) of
+    non-Gemini work — subject to `local/Laima/setup.md` eligibility and a same-task trial. Raise to `xhigh` only on an
+    observed `high` miss: on AA it costs `1.7x` for `+5` points. Hold it off open planning, hard debugging and
+    security-boundary work (Neon High/xHigh and GPT-6.3 Astra High score `57`–`59` on AA v5.1), and off review of
+    Gemini-authored work (same family). Limitations: Google's capability claims are vendor-run; the independent rows
+    are launch-day (AA) or pre-release (Arena); no `eu` endpoint; the Free API tier trains Google products; no explicit
+    caching; Antigravity caps context at 512K and shares the same Gemini quota bucket as Neon; `minimal` is API-only.
 - **Bounded work, parallel sweeps, extraction and triage:**
   - *Muse Ember 1.1:* lowest verified task cost (`Terminal-Bench 4.1 54.0%`, `AutomationBench 71.6%`), flat 1M
     multimodal input, Standard no-training API mode and native `meta` provider in OMP 19.7. Fits bounded tests, lint,
@@ -114,6 +125,36 @@ and times live in § Comparison):
     tokens.
   - *Muse Spark 1.3 and Wonder 1.0:* Spark 1.3 is Meta's mid-tier multimodal agentic model; Wonder 1.0 is expensive on
     API relative to AA score (`Wonder Full` is Muse Code Power/Max only).
+  - *GLM-5.3 (`2026-12-19` addendum):* text-only `753B` open-weight MoE post-trained for long-horizon software
+    engineering and white-box vulnerability discovery (`AA-Omniscience 32.3%` accuracy / `61.1%` non-hallucination at
+    `max`; `AA-LCR 79.7%`; `0%` Z.ai API error rate). Shines as an independent cross-family
+    [reviewer](../roles/reviewer.md), structured code/security auditor or cross-family
+    [advisor](../roles/advisor.md) at `high` (raised `max`) alongside Google, Anthropic, Meta or DeepSeek authors —
+    where its non-hallucination balance beats `Muse Ember 1.1`'s weak recall (`25.0%`) and
+    `DeepSeek-V4.1-Flash-1214`'s low non-hallucination (`35.8%`). On a curated flat-rate subscription lane with EU/US
+    ZDR (such as OpenCode Go's `$200/mo` allowance denominator on the `$10` plan), it also fits routine/scoped
+    text-only builds, investigations and 1-wave fallback [lead](../roles/lead.md) duty when frontier pools are short.
+    Limitations: at direct list rates (`$1.40/$4.40/$0.26`), it costs `12.6x`–`20x` Ember (`130x` on cache read) and
+    `3.7x`–`4.7x` DeepSeek Flash peak while trailing both on AA coding (`Terminal-Bench 4.1 40.9%` vs `54.0%`/`53.0%`;
+    `FrontierCode 2.0 21.6%` vs `29.7%`/`28.4%`) and running `~2.5x` slower (`93.2 tok/s` vs `233`–`245 tok/s`). Its
+    `$0.26/M` cached-read rate also amplifies shared-subscription burn over long multi-turn loops (`22x`–`43x` higher
+    Go allowance burn per cached token than DeepSeek Flash). Hold it off multimodal/UI work (text-only), off `low`
+    effort for audits/reviews (non-hallucination falls `61.1% -> 36.8%`, `FrontierCode 2.0` falls `21.6% -> 12.7%`),
+    off frontier architecture or multi-wave orchestration where `Gemini 4 Neon`, `Claude Opus 5.5` or `GPT-6.3 Astra`
+    are available, and off unverified cheap third-party FP4 routers (§ GLM-5.3 addendum).
+- **Local self-hosted open-weight models (privacy-first and batch lanes):**
+  - *Muse Glimmer 1.5 (`2026-12-18`, verified `2026-12-19`):* Meta's `29.6B` dense Apache 2.0 model with a `~1.8B`
+    ViT-G/14 perception encoder (text, image, video, `1M+` native context, 3:1 local SWA-2048/global hybrid attention
+    with GQA 16:1, `low`/`medium`/`high`/`xhigh` defaulting to `xhigh`, paired `NVFP4`/`INT4` QAD weights and
+    `DFlash-2` speculative drafter). On same-day AA v5.1 (`xhigh`), it leads `Qwen4-35B-A3B (xhigh)` sharply across
+    coding and long-context evals (`AA v5.1 31` vs `24`, `Terminal-Bench 4.1 34.8%` vs `21.2%`, `FrontierCode 2.0
+    26.2%` vs `16.1%`, `MLCR-AA 23.3%` vs `5.6%`) while emitting `3.7x` fewer output tokens per task (`74.5k` vs
+    `279k`). Limitations: as a dense 30B model, decode speed collapses if weights spill into host RAM — on 16 GB GPUs,
+    only 2-bit/3-bit quants (`UD-Q2_K_XL` `12.44 GB`, `UD-Q3_K_XL` `14.12 GB`) fit comfortably inside VRAM alongside KV
+    cache (4-bit `UD-Q4_K_XL` `15.69 GB` / `NVFP4` `16.36 GB` need >16 GB VRAM — Unsloth: `17 GB+`, Meta: `24/32 GB`
+    target — or spill layers), whereas `Qwen4-35B-A3B` (~3B active MoE) degrades far more gracefully with RAM spill.
+    Still trails cloud budget/frontier tiers and has low `AA-Omniscience` accuracy (`20.9%` / `66.1%`
+    non-hallucination), so keep verification on tools and primary files (§ Local open-weight addendum).
 
 ## Comparison
 
@@ -247,10 +288,91 @@ Route availability, from public docs only (account access was not checked):
   available. OpenRouter lists a 65,536-token completion cap and a `medium` default effort; Google's default is
   `high`, so pass the effort explicitly.
 
+### GLM-5.3 addendum
+
+Verified `2026-12-19` against Z.ai official docs, AA provider/model tables (Intelligence Index v5.1 era), OpenCode Go
+live API/docs, OpenRouter endpoints and HuggingFace `zai-org/GLM-5.3`. AA v5.1 leaves `GLM-5.3`'s composite
+`Intelligence Index`, `costPerTask` and `timePerTask` blank (`n/a`) because AA has not run `AutomationBench-AA` or
+`GDP.pdf v1.1` on it, and AA publishes no `high` effort row for `GLM-5.3` (in AA's earlier `2026-12-10` v5.0.2
+snapshot, not comparable with v5.1, `GLM-5.3` scored `32` max / `23` low). All rows below are same-day `2026-12-19`
+AA v5.1 evaluation readings from AA provider tables:
+
+| Model and effort | AA v5.1 | TB 4.1 | FrontierCode 2.0 | AA-Briefcase | Omniscience (Acc / Non-Halluc) | Speed (tok/s) | TTFAT |
+|---|---:|---:|---:|---:|---|---:|---:|
+| GLM-5.3 (max, Z.ai) | n/a | 40.9% | 21.6% | 1493.5 | 32.3% / 61.1% | 93.2 | 38.3s |
+| GLM-5.3 (low, Z.ai) | n/a | 34.8% | 12.7% | 1187.7 | 31.9% / 36.8% | 87.3 | 5.3s |
+| GLM-5.3-Flash (max, Z.ai) | 26 | 32.8% | 17.2% | 1445.6 | 28.2% / 61.7% | 62.0 | 73.6s |
+| GLM-5.4 (max, Z.ai) | 37 | 46.5% | 28.2% | 1652.8 | 26.0% / 88.1% | 95.5 | 32.1s |
+| Muse Ember 1.1 (max, Meta) | 37 | 54.0% | 29.7% | 1568.3 | 25.0% / 75.8% | 244.9 | 13.4s |
+| DeepSeek V4.1 Flash 1214 (max, DS) | 38 | 53.0% | 28.4% | 1633.8 | 38.8% / 35.8% | 233.1 | 25.6s |
+| Gemini Helium (high, Google) | 50 | 58.1% | 37.1% | 1652.5 | 53.8% / 84.2% | 253.5 | 12.8s |
+| Gemini 4 Neon (high, Google) | 57 | 63.6% | 43.3% | 1626.8 | 59.4% / 86.1% | 121.2 | 26.9s |
+| Claude Opus 5.5 (high, Anthropic) | 48 | 56.1% | 35.9% | 1674.9 | 64.8% / 36.1% | 108.0 | 24.3s |
+
+- **Effort cliff (`low` vs `max`):** dropping `GLM-5.3` to `low` trims TTFAT (`38.3s -> 5.3s`) but cuts
+  `FrontierCode 2.0` (`21.6% -> 12.7%`), `AA-Briefcase` (`1493.5 -> 1187.7`) and `AA-Omniscience` non-hallucination
+  (`61.1% -> 36.8%`, net Omniscience `+6.0 -> -11.2`). Reserve `low` for trivial formatting or non-critical drafts;
+  run code reviews, audits and builds at `high` (and raise to `max` rather than nonexistent `xhigh`).
+- **Against coding/throughput peers:** `Muse Ember 1.1` and `DeepSeek V4.1 Flash 1214` beat `GLM-5.3 (max)` by
+  `12`–`13` pts on `Terminal-Bench 4.1` and `7`–`8` pts on `FrontierCode 2.0` at `2.5x`–`2.6x` output speed, and both
+  support vision while `GLM-5.3` is text-only. `GLM-5.3`'s advantage is cross-family review diversity, stronger
+  factual-vs-hallucination balance than either budget peer (`32.3% / 61.1%` vs Ember `25.0%` recall and DeepSeek
+  `35.8%` non-hallucination), and security/vulnerability audit post-training — plus curated EU/US ZDR availability on
+  OpenCode Go without a regional Global toggle.
+- **Against `GLM-5.4`:** `GLM-5.4 (max)` improves coding (`46.5%` TB 4.1, `28.2%` FC 2.0, `88.1%` non-hallucination)
+  and adds image/PDF input at the same direct API list price (`$1.40/$4.40/$0.26`), but on OpenCode Go `glm-5.4`
+  carries a `$15/mo` denominator versus `glm-5.3`'s `$200/mo` on the base Go plan — `13.3x` faster shared-allowance
+  burn per token (`6.7x` on Go Plus `$400/$60`; `10.25x` on Go Teams `$205/$20`).
+- **Vendor-reported only (Z.ai docs, not independently reproduced):** Z.ai Code Bench `34.5%` at `max` (~75K output
+  tokens/task, vs `23.4%` at ~96K for GLM-5.2) and `31.4%` at `high` (~50K output tokens/task, vs `29.5%` at ~120K for
+  Claude Opus 4.8); Terminal-Bench 3.0 `28.3`, DeepSWE v1.1 `66.9`, Agents' Last Exam `28.5`; CyberGym `84.5%`,
+  ExploitBench `54.4%`, ExploitGym `105` tasks in 2h / `130` in 6h. Treat as directional leads, not guide-comparable
+  with AA v5.1.
+- **Third-party serving-stack variance (AA `/models/glm-5-3/providers`, `2026-12-19`, 27 hosts):** endpoint accuracy
+  and reliability diverge sharply across hosts serving the same weights. High-fidelity hosts matching reference
+  weights with `0%` AA error rate include `Nebius (FP4)` (`99.3%`, `194 tok/s`), `Supernova (FP4)` (`99.2%`, `175
+  tok/s`), `Modal` (`99.1%`, `124 tok/s`), `Z.ai` (`98.5%`, `93 tok/s`), `Fireworks (FAST)` (`98.5%`, `219 tok/s`)
+  and `Fireworks` (`97.1%`, `137 tok/s`). Degraded or error-prone hosts include `Scaleway` (`67.2%`), `LithosAI (FP4
+  ULTRA CHAT)` (`73.3%`), `FriendliAI` (`76.6%`), `Wafer` (`95.4%`, `5.1%` errors) and `Parasail` (`99.1%`, `21.2%`
+  error rate). Do not switch to cheap unpinned OpenRouter FP4 endpoints on $/1M alone.
+- **OpenCode Go lane economics (`2026-12-19` live `/inference/go/v1/models` + docs):** OpenCode Go (`$10/mo`, `$40`
+  Go Plus, `$20/member` Go Teams) shares one allowance across paid models (`20%` per 5h, `50%` weekly Mon 00:00 UTC),
+  converting list spend via each model's `monthly_usage` denominator (`% burned = list $ / denominator`). `glm-5.3`
+  receives Go's highest denominator (`$200/mo` on the base Go plan -> `~45.5M` output-equiv or `~769M` cached-read
+  equiv per 100% monthly allowance, `0.05x` list; `$400` on Go Plus, `$205` on Go Teams) and exposes `tools.choice:
+  ["auto"]` only (no forced `required`/`function` tool choice on Go). However, because `glm-5.3`'s list cache-read
+  rate (`$0.26/M`) is `43x`–`87x` higher than `deepseek-v4.1-flash` (`$0.003/M` off-peak, `$0.006/M` peak on a
+  `$100/mo` base Go denominator), `glm-5.3` burns `22x`–`43x` more Go allowance per cached-read token and `1.8x`–`3.7x`
+  more per output token than DeepSeek Flash across plans. Keep `glm-5.3` on focused reviews, audits and scoped text
+  builds rather than >50-turn cache-heavy loops.
+
+### Local open-weight addendum (Muse Glimmer 1.5 vs. Qwen4-35B-A3B)
+
+Verified `2026-12-19` from Meta and Unsloth HuggingFace model cards, Unsloth hardware sizing docs, OpenRouter catalog
+and same-day AA v5.1 model pages (not comparable with v5.0.2 rows above):
+
+| Model and effort | Arch / License | AA v5.1 | TB 4.1 | FC 2.0 | AutoBench | MLCR-AA | Omniscience (Acc / Non-Halluc) | AA Out tok/task |
+|---|---|---:|---:|---:|---:|---:|---|---:|
+| Muse Glimmer 1.5 (xhigh) | 29.6B dense / Apache 2.0 | 31 | 34.8% | 26.2% | 54.7% | 23.3% | 20.9% / 66.1% | 74.5k |
+| Qwen4-35B-A3B (xhigh) | 35B/3B MoE / Apache 2.0 | 24 | 21.2% | 16.1% | 49.1% | 5.6% | 18.9% / 79.6% | 279k |
+
+- **Hardware fit on 16 GB vs. 24 GB+ GPUs:** `Muse Glimmer 1.5` uses 3:1 sliding-window (`2048`) / global attention
+  with 16:1 GQA (keeping KV cache compact) and ships Unsloth GGUFs at `12.44 GB` (`UD-Q2_K_XL`), `14.12 GB`
+  (`UD-Q3_K_XL`), `15.69 GB` (`UD-Q4_K_XL`), `16.36 GB` (`NVFP4`), plus optional `mmproj` (`1.66`–`3.85 GB`) and
+  `DFlash-2` drafter (`1.88`–`5.56 GB`). On 24 GB+ GPUs or 32 GB+ unified-memory systems, 4-bit `UD-Q4_K_XL` / `NVFP4`
+  fits all-GPU; on 16 GB GPUs, benchmark `UD-Q3_K_XL` and `UD-Q2_K_XL` locally before replacing a 3B-active MoE like
+  `Qwen4-35B-A3B` (which tolerates host-RAM spill for very long contexts). Multimodal `mmproj` requires a compatible
+  `llama.cpp` build (`PR #35153`).
+- **Vendor-reported only (Meta card, not reproduced locally):** DeepSWE v1.1 `74.1` (vs `63.0` Qwen4-35B-A3B), OSWorld
+  v2.1 `32.1` (vs `17.2`), Siren AgentDojo attack pass@5 `1.3%` (vs `6.5%`), NVFP4 `1.3%` vs INT4 `2.0%` average
+  quantization loss vs BF16, Unsloth RTX 5090 throughput `~170 tok/s`. Treat as directional until measured on target
+  hardware and quantization.
+
 ## Billing
 
 Pricing traps, multipliers, retention/training rules and scheduled changes as of `2026-12-16` (Mistral and Gemini
-Helium added `2026-12-18`; base $/1M rates are in § Model catalog):
+Helium added `2026-12-18`; Z.ai GLM-5.3, Antigravity terms and Meta Muse Glimmer 1.5 added `2026-12-19`; base $/1M
+rates are in § Model catalog):
 
 - **OpenAI:** above 272K input tokens, all four GPT-6 models double input/cache rates and multiply output by 1.5x for
   the whole request (`gpt-6.3-astra` Standard >272K output is `$60`, not Fast short-context `$80`). Cache writes are
@@ -274,11 +396,14 @@ Helium added `2026-12-18`; base $/1M rates are in § Model catalog):
   not). Caching is implicit only (4,096-token minimum, 95% read discount); explicit caching is unsupported, and the
   docs do not say whether the scheduled `2027-01-12` Gemini 4 cache-write charge covers Helium. Search grounding is
   free for 5,000 requests a month (shared across Gemini 3+), then `$14` per 1,000. Vertex serves `global` and `us`
-  only (no `eu` or DRZ); grounding has no data residency. Antigravity serves individual accounts under terms derived
-  from Google's Terms of Service, and its no-training statement covers only Gemini Team and Workspace pay-as-you-go
-  plans: training terms for individual Free, Plus, Pro and Ultra plans were not verified. OpenRouter says public
-  Google AI Studio and Vertex endpoints do not train on prompts sent with OpenRouter credentials, but AI Studio may
-  retain prompts and Vertex retention varies by endpoint. ZDR for Helium was not confirmed on either.
+  only (no `eu` or DRZ); grounding has no data residency. Under the Google Antigravity Additional Terms of Service and
+  FAQ (rechecked `2026-12-19`), individual consumer plans (Free, Plus, Pro and Ultra) allow Google and its staff to
+  collect, review and use Interactions to improve Google products and ML by default (warning against submitting
+  confidential information) unless **Telemetry** is toggled off in Settings; even with Telemetry off, Google still uses
+  data to provide the service, process feedback and keep Antigravity safe (not ZDR), whereas Team plans (Terms) and
+  Workspace pay-as-you-go (Plans page) disable training by default. OpenRouter says public Google AI Studio and Vertex
+  endpoints do not train on prompts sent with OpenRouter credentials, but AI Studio may retain prompts and Vertex
+  retention varies by endpoint. ZDR for Helium was not confirmed on either.
 - **DeepSeek:** peak rates apply Mon–Fri `01:00–04:00Z` and `06:00–10:00Z` except Chinese public holidays; all other
   hours are off-peak (`0.5x`: `$0.15/$0.60/$0.003`). Server-side web search/fetch tool fees were waived starting
   `2026-11-18` (returned context still bills as tokens).
@@ -295,6 +420,26 @@ Helium added `2026-12-18`; base $/1M rates are in § Model catalog):
   OpenRouter routes and off Public Preview until GA ZDR is verified. Weights use the *Mistral 5 Ecosystem Open-Weight
   License* (modified MIT; separate commercial license required for MaaS providers or entities exceeding `$1B` 12-month
   revenue).
+- **Z.ai (`GLM-5.3`, verified `2026-12-19`):** direct Standard API rates are `$1.40/$4.40/$0.26` per 1M tokens
+  (81.4% implicit cache-read discount; cache storage is listed as Limited-time Free; Z.ai built-in Web Search adds
+  `$0.01/use`). Reasoning is mandatory (`thinking.type: "disabled"` errors on API); API accepts only `low`, `high`
+  and `max` (default `max`), while Z.ai Coding Plan endpoints alias `none`/`minimal` to `low`, `medium` to `high` and
+  `xhigh` to `max` (Coding Plan also charges 50% points off-peak and on weekends). Interleaved thinking between tool
+  calls is on by default, and Preserved Thinking (`thinking.clear_thinking: false`) defaults on for Coding Plan but
+  off for standard API — callers enabling it must return unmodified `reasoning_content` blocks or risk quality and
+  cache-hit loss. Z.ai API Services are Business Services governed by the Z.ai API DPA (generally processed in
+  Singapore; API inputs/outputs are not used to train models except for abuse, safety or user-submitted
+  troubleshooting, and ZDR requires a separate written agreement). On OpenCode Go (`2026-12-19` live `/v1/models` and
+  docs), `opencode-go/glm-5.3` carries `zdr: true`, `0 days` retention, `training: false` and default `Europe & United
+  States` regions (`limited_regions: false`), avoiding DeepSeek's Global region setting and monthly ZDR renewal. On
+  OpenRouter (`53` endpoints, `$0.07`–`$2.10` input, FP4/NVFP4/FP8), quantization, completion caps, accuracy and data
+  terms vary widely — keep private code off unverified or `-contributor`/`:free` endpoints. Open weights
+  (`zai-org/GLM-5.3`, `753B` FP8 MoE) carry a custom `glm-5.3` license (not MIT/Apache).
+- **Local open-weight (`Muse Glimmer 1.5`, verified `2026-12-19`):** released under Apache 2.0 (plus Meta's Muse
+  Glimmer 1.5 Usage Policy) for zero-marginal-cost local self-hosting via `llama.cpp`, Unsloth Desktop or Meta's
+  `muse-inference`. Hosted OpenRouter API (`meta/muse-glimmer-1.5`, 1M ctx) lists `$0.30/$1.20/$0.04` per 1M tokens —
+  4.3x `muse-ember-1.1`'s direct input rate, so Glimmer 1.5's primary value is local self-hosting rather than paid
+  cloud API calls.
 
 ## Corrections
 
@@ -336,21 +481,27 @@ Material errors and disputed claims in the December 2026 summary PDF/CSV checked
 
 ## Limits
 
-This snapshot reflects primary sources published on `2026-12-16` (plus the `2026-12-18` Mistral 5 Flash addendum) and
-scheduled changes announced by those dates. It did not reproduce AA benchmarks locally, test provider refusals, verify
-individual account access or custom gateways, measure live invoices or compare accepted production outcomes across
-harnesses. The `2026-12-18` local OMP pilot used bounded synthetic fixtures that hit a `100%` accuracy ceiling across
-all five arms and routed Mistral through OpenRouter rather than Mistral's direct API, so it does not establish
-open-ended coding superiority, direct Mistral API latency, live OpenRouter invoice totals or which OpenRouter backend
-served individual requests. The Gemini Helium addendum is launch-day desk research: no local probe, CLI listing,
-account check or paid call was made. AA and Arena rows reflect launch-day or pre-release runs and can still move.
-Account-level availability in Antigravity and Cursor (Grok Build), the training terms of individual Antigravity
-plans, and quality on this vault's own tasks all remain unverified.
+This snapshot reflects primary sources published on `2026-12-16` (plus the `2026-12-18` Mistral 5 Flash and Gemini
+Helium addenda and `2026-12-19` Z.ai GLM-5.3, Antigravity terms and Muse Glimmer 1.5 updates) and scheduled changes
+announced by those dates. It did not reproduce AA benchmarks locally, test provider refusals, verify individual account
+access or custom gateways, measure live invoices or compare accepted production outcomes across harnesses. The
+`2026-12-18` local OMP pilot used bounded synthetic fixtures that hit a `100%` accuracy ceiling across all five arms
+and routed Mistral through OpenRouter rather than Mistral's direct API, so it does not establish open-ended coding
+superiority, direct Mistral API latency, live OpenRouter invoice totals or which OpenRouter backend served individual
+requests. The Gemini Helium addendum is desk research (`2026-12-18`, terms/AA rechecked `2026-12-19`): AA and Arena
+rows reflect launch-day or pre-release runs and can still move; account-level settings (such as verifying Telemetry is
+toggled off on individual Antigravity accounts) and quality on real workspace tasks remain to be verified per setup.
+For `GLM-5.3` (`2026-12-19`), AA publishes no `high` effort row and no AA v5.1 composite Intelligence Index,
+cost-per-task or time-per-task because `AutomationBench-AA` and `GDP.pdf v1.1` were not run on it; Z.ai's Code Bench
+and cyber scores are vendor-reported only; Z.ai's implicit cache TTL is undocumented; and OpenCode Go does not disclose
+which underlying serving host or quantization serves `opencode-go/glm-5.3`. For `Muse Glimmer 1.5` (`2026-12-19`),
+local quantized throughput, VRAM spill thresholds and harness tool-calling reliability on 16 GB consumer GPUs remain to
+be benchmarked on target hardware.
 
 ## Primary sources
 
-Consulted `2026-12-16` (Mistral 5 Flash, Gemini Helium and OpenRouter endpoints consulted `2026-12-18`). On AA, check
-effort tables — model pages can open on `Max`.
+Consulted `2026-12-16` (Mistral 5 Flash, Gemini Helium and OpenRouter endpoints consulted `2026-12-18`; Z.ai GLM-5.3
+and OpenCode Go consulted `2026-12-19`). On AA, check effort tables — model pages can open on `Max`.
 
 - **OpenAI:** pricing <https://developers.openai.com/api/docs/pricing>; prompt caching
   <https://developers.openai.com/api/docs/guides/prompt-caching>; reasoning
@@ -386,14 +537,15 @@ effort tables — model pages can open on `Max`.
   zero data retention <https://docs.mistral.ai/admin/monitor-comply/zero-data-retention>; announcement
   <https://mistral.ai/news/mistral-5>; license
   <https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/raw/main/LICENSE.md>
-- **Gemini Helium (`2026-12-18`):** announcement
+- **Gemini Helium (`2026-12-18`; terms rechecked `2026-12-19`):** announcement
   <https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/>; model card
   <https://deepmind.google/models/model-cards/gemini-helium/>; Gemini API model page and migration guide
   <https://aistudio.google.com/docs/models/gemini-helium> (redirected from `ai.google.dev`),
   <https://aistudio.google.com/docs/whats-new-gemini-helium.md>; Vertex guide
   <https://docs.cloud.google.com/gemini/platform/models/guides/gemini-helium>; Antigravity
   <https://antigravity.google/blog/gemini-helium-in-google-antigravity/>, <https://antigravity.google/docs/models/>,
-  <https://antigravity.google/docs/plans/>; Cursor / Grok Build
+  <https://antigravity.google/docs/plans/>, <https://antigravity.google/terms>,
+  <https://antigravity.google/docs/faq>; Cursor / Grok Build
   <https://docs.grok.com/build/agents-window/models-and-pricing> (redirected from <https://cursor.com/docs/models>);
   OpenRouter <https://openrouter.ai/google/gemini-helium>,
   <https://openrouter.ai/api/v1/models/google/gemini-helium/endpoints>,
@@ -402,6 +554,23 @@ effort tables — model pages can open on `Max`.
   mistral, methodology version history; Arena <https://arena.ai/leaderboard/agent>,
   <https://arena.ai/leaderboard/agent/models/gemini-4-helium-xhigh-u26j>,
   <https://arena.ai/leaderboard/code/webdev>
+- **Z.ai (`GLM-5.3`, `2026-12-19`):** model overview <https://docs.z.ai/guides/llm/glm-5.3>; `GLM-5.4` comparison
+  <https://docs.z.ai/guides/llm/glm-5.4>; pricing <https://docs.z.ai/guides/overview/pricing>; thinking mode
+  <https://docs.z.ai/guides/capabilities/thinking-mode>; deep thinking <https://docs.z.ai/guides/capabilities/thinking>;
+  context caching <https://docs.z.ai/guides/capabilities/cache>; privacy policy & API DPA
+  <https://docs.z.ai/legal-agreement/privacy-policy>; weights metadata
+  <https://huggingface.co/api/models/zai-org/GLM-5.3>; OpenCode Go docs <https://opencode.ai/docs/console/go/> and live
+  model catalog <https://opencode.ai/inference/go/v1/models>; OpenRouter endpoints
+  <https://openrouter.ai/api/v1/models/z-ai/glm-5.3/endpoints>; AA provider & host accuracy tables
+  <https://artificialanalysis.ai/providers/zai>, <https://artificialanalysis.ai/models/glm-5-3>,
+  <https://artificialanalysis.ai/models/glm-5-3/providers>
+- **Local open-weight (`Muse Glimmer 1.5` and `Qwen4-35B-A3B`, `2026-12-19`):** Meta model card
+  <https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B>; Unsloth GGUF repo
+  <https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF> and local run/sizing guide
+  <https://unsloth.ai/docs/models/muse-glimmer>; `llama.cpp` multimodal PR
+  <https://github.com/ggml-org/llama.cpp/pull/35153>; OpenRouter catalog <https://openrouter.ai/api/v1/models>; AA
+  model pages <https://artificialanalysis.ai/models/muse-glimmer-1-5> and
+  <https://artificialanalysis.ai/models/qwen4-35b-a3b>
 - **Benchmarks and rankings:** Artificial Analysis methodology
   <https://artificialanalysis.ai/methodology/intelligence-benchmarking>, AutomationBench-AA
   <https://artificialanalysis.ai/evaluations/automationbench-aa>, provider tables
