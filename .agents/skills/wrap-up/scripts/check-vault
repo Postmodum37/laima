@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 VALID_OUTCOMES = frozenset({"delivered", "answered", "dropped", "failed"})
+VALID_KNOWLEDGE_STATUS = frozenset({"active", "deprecated"})
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 NON_DELIVERY_WORKFLOWS = frozenset({"investigate", "research", "review", "answer"})
 # actions/ files that change nothing: a record whose actions: lists only these delivers no change.
 READ_ONLY_ACTIONS = frozenset({"explore", "investigate", "research", "review", "plan", "verify"})
@@ -1043,7 +1045,241 @@ def files_citing(path: Path, needles: Sequence[bytes]) -> Set[int]:
     return found
 
 
-def check_structure(vault: Path, findings: List[Finding], detail: Optional[str]) -> bool:
+def parse_knowledge_frontmatter(
+    lines: List[str],
+) -> Tuple[Optional[Dict[str, str]], List[str]]:
+    """Parse optional YAML frontmatter on a knowledge note without altering [[wikilinks]].
+
+    Returns (fields_or_None, parse_warnings). Files that do not start with "---"
+    return (None, []) for backward compatibility with frontmatter-less notes.
+    """
+    if not lines or not re.match(r"^---[ \t]*$", lines[0]):
+        return None, []
+
+    end_idx: Optional[int] = None
+    for idx in range(1, len(lines)):
+        if re.match(r"^---[ \t]*$", lines[idx]):
+            end_idx = idx
+            break
+    if end_idx is None:
+        return None, ["unclosed YAML frontmatter"]
+
+    fields: Dict[str, str] = {}
+    issues: List[str] = []
+    cur_key: Optional[str] = None
+    nested_lines: Dict[str, List[str]] = {}
+
+    for line in lines[1:end_idx]:
+        if not line.strip() or line.lstrip(" \t").startswith("#"):
+            continue
+        if line[0] in (" ", "\t"):
+            if cur_key is not None:
+                nested_lines.setdefault(cur_key, []).append(line.strip())
+            else:
+                issues.append(f'unexpected indented line in frontmatter: "{line.strip()[:60]}"')
+            continue
+
+        m = re.match(r"^([A-Za-z0-9_-]+):[ \t]*(.*)$", line)
+        if not m:
+            issues.append(f'malformed frontmatter line: "{line.strip()[:60]}"')
+            cur_key = None
+            continue
+
+        key, rest = m.group(1), m.group(2)
+        if key in fields:
+            issues.append(f'duplicate frontmatter key "{key}"')
+
+        val = rest.lstrip(" \t")
+        quoted = ""
+        qm = QUOTED_PREFIX_RE.match(val)
+        if qm:
+            quoted = qm.group(0)
+            val = val[len(quoted) :]
+            val = re.sub(r"[ \t]+#.*$", "", val)
+        else:
+            val = re.sub(r"[ \t]+#.*$", "", val)
+            val = re.sub(r"^#.*$", "", val)
+
+        val = (quoted + val).rstrip(" \t")
+        if len(val) >= 2 and (
+            (val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")
+        ):
+            val = val[1:-1]
+        if val in ("null", "Null", "NULL", "~"):
+            val = ""
+
+        fields[key] = val
+        cur_key = key
+
+    for k, sub in nested_lines.items():
+        if not fields.get(k):
+            fields[k] = " ".join(sub)
+    return fields, issues
+
+
+def _extract_verified_day(raw_val: str) -> Tuple[Optional[str], bool]:
+    """Accept YYYY-MM-DD, RFC 3339 date-time, or OKF mapping `{by: ..., at: YYYY-MM-DD}`."""
+    val = (raw_val or "").strip()
+    if not val:
+        return None, True
+    if ISO_DATE_RE.match(val):
+        return (val, True) if valid_day(val) else (None, False)
+    m_iso_dt = re.match(r"^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}", val)
+    if m_iso_dt:
+        day = m_iso_dt.group(1)
+        return (day, True) if valid_day(day) else (None, False)
+    m_at = re.search(r'\bat\s*:\s*["\']?(\d{4}-\d{2}-\d{2})(?:[T ]\d{2}:\d{2}[^"\',}\s]*)?["\']?', val)
+    if m_at:
+        day = m_at.group(1)
+        return (day, True) if valid_day(day) else (None, False)
+    return None, False
+
+
+def check_knowledge_notes(
+    vault: Path, today: str, findings: List[Finding]
+) -> Set[Path]:
+    """Validate optional freshness/verification/deprecation frontmatter on Laima/knowledge/*.md.
+
+    Emits non-blocking WARN findings (errors only on symlink/read failures) while preserving
+    [[wikilinks]] and Obsidian compatibility. Returns paths marked `status: deprecated`.
+    """
+    deprecated: Set[Path] = set()
+    knowledge_dir = vault / "Laima" / "knowledge"
+    if linked(vault, knowledge_dir, findings) or not knowledge_dir.is_dir():
+        return deprecated
+
+    index_targets: Set[str] = set()
+    index_md = vault / "Laima" / "index.md"
+    if not index_md.is_symlink() and not index_md.parent.is_symlink() and index_md.is_file():
+        try:
+            index_targets = set(link_targets(index_md.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            index_targets = set()
+
+    try:
+        entries = sorted(knowledge_dir.iterdir())
+    except OSError as exc:
+        findings.append(Finding("ERROR", knowledge_dir.relative_to(vault).as_posix(), "incomplete-scan", str(exc)))
+        return deprecated
+
+    for entry in entries:
+        if entry.name == "AGENTS.md" or not entry.name.casefold().endswith(".md"):
+            continue
+        if linked(vault, entry, findings) or not entry.is_file():
+            continue
+        rel = entry.relative_to(vault).as_posix()
+        try:
+            raw = entry.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
+            continue
+
+        lines = [ln.rstrip("\r") for ln in raw.splitlines()]
+        fields, parse_issues = parse_knowledge_frontmatter(lines)
+        for issue in parse_issues:
+            findings.append(Finding("WARN", rel, "knowledge-frontmatter", issue))
+        if fields is None:
+            continue
+
+        status_raw = fields.get("status", "").strip()
+        is_deprecated = False
+        if status_raw:
+            if status_raw.lower() not in VALID_KNOWLEDGE_STATUS:
+                findings.append(
+                    Finding(
+                        "WARN",
+                        rel,
+                        "knowledge-frontmatter",
+                        f'invalid status "{status_raw}" (expected active|deprecated)',
+                    )
+                )
+            else:
+                is_deprecated = status_raw.lower() == "deprecated"
+        if is_deprecated:
+            deprecated.add(entry)
+
+        updated_raw = fields.get("updated", "").strip()
+        updated_day: Optional[str] = None
+        if updated_raw:
+            if ISO_DATE_RE.match(updated_raw) and valid_day(updated_raw):
+                updated_day = updated_raw
+            else:
+                findings.append(
+                    Finding(
+                        "WARN",
+                        rel,
+                        "knowledge-frontmatter",
+                        f'invalid updated date "{updated_raw}" (expected YYYY-MM-DD)',
+                    )
+                )
+
+        stale_after = fields.get("stale_after", "").strip()
+        if stale_after:
+            if not (ISO_DATE_RE.match(stale_after) and valid_day(stale_after)):
+                findings.append(
+                    Finding(
+                        "WARN",
+                        rel,
+                        "knowledge-frontmatter",
+                        f'invalid stale_after date "{stale_after}" (expected YYYY-MM-DD)',
+                    )
+                )
+            elif not is_deprecated and today > stale_after:
+                findings.append(
+                    Finding(
+                        "WARN",
+                        rel,
+                        "stale-knowledge",
+                        f'stale_after "{stale_after}" passed (today {today}); review, refresh, or mark status: deprecated',
+                    )
+                )
+
+        verified_raw = fields.get("verified", "").strip()
+        if verified_raw:
+            vday, vok = _extract_verified_day(verified_raw)
+            if not vok:
+                findings.append(
+                    Finding(
+                        "WARN",
+                        rel,
+                        "knowledge-frontmatter",
+                        f'invalid verified date "{verified_raw}" (expected YYYY-MM-DD)',
+                    )
+                )
+            elif not is_deprecated and vday and updated_day and updated_day > vday:
+                findings.append(
+                    Finding(
+                        "WARN",
+                        rel,
+                        "unverified-knowledge",
+                        f'updated "{updated_day}" is newer than verified "{vday}"; re-verify note',
+                    )
+                )
+
+        if is_deprecated and index_targets:
+            stem_cf = entry.stem.casefold()
+            aliases = {stem_cf, f"knowledge/{stem_cf}", f"laima/knowledge/{stem_cf}"}
+            if index_targets & aliases:
+                sup = fields.get("superseded_by", "").strip()
+                extra = f" (superseded_by {sup})" if sup else ""
+                findings.append(
+                    Finding(
+                        "WARN",
+                        rel,
+                        "deprecated-in-index",
+                        f"deprecated note is still linked from Laima/index.md; drop the index link{extra}",
+                    )
+                )
+
+    return deprecated
+
+
+def check_structure(
+    vault: Path,
+    findings: List[Finding],
+    detail: Optional[str],
+    deprecated_notes: Optional[Set[Path]] = None,
+) -> bool:
     """Warn where the vault departs from its document homes. Reads names and links; moves nothing.
 
     One warning per class (per folder for nested instruction files) names every item; detail gives one
@@ -1209,9 +1445,13 @@ def check_structure(vault: Path, findings: List[Finding], detail: Optional[str])
             ))
 
     # Knowledge and design notes need an inbound link, or nothing leads to them.
+    # Notes explicitly marked `status: deprecated` are dropped from index.md intentionally.
+    dep_set = deprecated_notes or set()
     for folder in ("knowledge", "design"):
         home = vault / "Laima" / folder
         for path in sorted(p for p in markdown if p.parent == home and p.name not in INSTRUCTION_NAMES):
+            if folder == "knowledge" and path in dep_set:
+                continue
             if path not in linked:
                 items.append((
                     Finding("WARN", rel_of(path), "orphan-note",
@@ -1750,6 +1990,8 @@ def main(argv: List[str]) -> int:
             except (OSError, UnicodeError) as exc:
                 findings.append(Finding("ERROR", str(vault), "incomplete-scan", str(exc)))
 
+        deprecated_notes = check_knowledge_notes(vault, now[:10], findings)
+
         if roles_dir is not None:
             check_missing_role_rows(vault, roles_dir, findings)
 
@@ -1757,7 +1999,7 @@ def main(argv: List[str]) -> int:
             check_stale_task_dirs(vault, tasks_dir, findings)
 
         if args.structure:
-            structure_found = check_structure(vault, findings, args.detail)
+            structure_found = check_structure(vault, findings, args.detail, deprecated_notes)
 
     # The active-folder scan runs again under --reconcile; report each finding once.
     findings = list(dict.fromkeys(findings))
