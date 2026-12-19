@@ -728,6 +728,233 @@ print(json.dumps({
             report = json.loads(proc.stdout)
             self.assertEqual(report["summary"]["verdict"], "PASS")
             self.assertEqual(report["scenarios"][0]["arm_a"]["median_telemetry"]["total_tokens"], 1080.0)
+            self.assertFalse(report["summary"]["promotion_eligible"])
+
+
+class PromotionFloorRedLockAndCalibrationTests(unittest.TestCase):
+    def test_promotion_gate_enforces_min_three_trials(self) -> None:
+        low = subprocess.run(
+            [sys.executable, str(SCRIPT), "--repo", str(REPO_ROOT), "--trials", "1", "--promotion-gate", "--dry-run"],
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(low.returncode, 2)
+        self.assertIn("--promotion-gate requires --trials >= 3", low.stderr)
+
+        ok = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                str(REPO_ROOT),
+                "--base-ref",
+                "main",
+                "--candidate-ref",
+                "WORKTREE",
+                "--scenario",
+                "disputed-review-replay",
+                "--trials",
+                "3",
+                "--promotion-gate",
+                "--dry-run",
+                "--json",
+            ],
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        data = json.loads(ok.stdout)
+        self.assertTrue(data["promotion_eligible"])
+
+    def test_red_lock_passes_clean_and_aborts_on_stage_b_tampering(self) -> None:
+        import hashlib
+
+        target_rel = "docs/testing/evals/scenarios/07-disputed-review-replay.json"
+        actual_sha = hashlib.sha256((REPO_ROOT / target_rel).read_bytes()).hexdigest()
+
+        with tempfile.TemporaryDirectory() as td:
+            lock_ok = Path(td) / "lock-ok.json"
+            lock_ok.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "arm_a_failed": True,
+                        "locked_files": {target_rel: {"sha256": actual_sha}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            proc_ok = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(REPO_ROOT),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "WORKTREE",
+                    "--scenario",
+                    "disputed-review-replay",
+                    "--red-lock",
+                    str(lock_ok),
+                    "--dry-run",
+                    "--json",
+                ],
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stdout + proc_ok.stderr)
+            self.assertTrue(json.loads(proc_ok.stdout)["red_lock_verified"])
+
+            # Mutated SHA simulates Stage B weakening or altering the locked Red test.
+            lock_bad = Path(td) / "lock-bad.json"
+            lock_bad.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "arm_a_failed": True,
+                        "locked_files": {target_rel: {"sha256": "0" * 64}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            proc_bad = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(REPO_ROOT),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "WORKTREE",
+                    "--scenario",
+                    "disputed-review-replay",
+                    "--red-lock",
+                    str(lock_bad),
+                    "--dry-run",
+                ],
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(proc_bad.returncode, 2)
+            self.assertIn("red-test lock violation", proc_bad.stderr)
+            self.assertIn("Stage B modified locked Red test", proc_bad.stderr)
+
+            # Reject path traversal and arm_a_failed=false.
+            ok_trav, errs_trav = MOD.verify_red_lock_file(REPO_ROOT, Path(td) / "missing.json")
+            self.assertFalse(ok_trav)
+            self.assertTrue(errs_trav)
+            lock_trav = Path(td) / "lock-trav.json"
+            lock_trav.write_text(
+                json.dumps({"arm_a_failed": True, "locked_files": {"../etc/passwd": {"sha256": "a" * 64}}}),
+                encoding="utf-8",
+            )
+            ok_t2, errs_t2 = MOD.verify_red_lock_file(REPO_ROOT, lock_trav)
+            self.assertFalse(ok_t2)
+            self.assertIn("outside repo", errs_t2[0])
+
+    def test_calibration_spec_parser_and_gate_evaluation(self) -> None:
+        c1, err1 = MOD.parse_calibration_spec("ba632de=pass")
+        self.assertIsNone(err1)
+        self.assertEqual(c1["base_ref"], "ba632de~1")
+        self.assertEqual(c1["candidate_ref"], "ba632de")
+        self.assertEqual(c1["expected"], "pass")
+
+        c2, err2 = MOD.parse_calibration_spec("abc1234..def5678=fail")
+        self.assertIsNone(err2)
+        self.assertEqual(c2["base_ref"], "abc1234")
+        self.assertEqual(c2["candidate_ref"], "def5678")
+        self.assertEqual(c2["expected"], "fail")
+
+        _, err_bad = MOD.parse_calibration_spec("ba632de=maybe")
+        self.assertIsNotNone(err_bad)
+
+        commits = [{"spec": f"c{i}=pass"} for i in range(3)]
+        good_rows = [
+            {"expected": "pass", "verdict": "PASS"},
+            {"expected": "pass", "verdict": "PASS"},
+            {"expected": "pass", "verdict": "PASS"},
+            {"expected": "fail", "verdict": "FAIL"},
+            {"expected": "pass", "verdict": "FAIL"},
+        ]
+        ev_ok = MOD.evaluate_calibration_results(good_rows, commits, trials=3)
+        self.assertTrue(ev_ok["gate_passed"], ev_ok)
+        self.assertAlmostEqual(ev_ok["agreement_rate"], 0.8)
+
+        ev_low_trials = MOD.evaluate_calibration_results(good_rows, commits, trials=1)
+        self.assertFalse(ev_low_trials["gate_passed"])
+
+        ev_few_commits = MOD.evaluate_calibration_results(good_rows[:2], commits[:2], trials=3)
+        self.assertFalse(ev_few_commits["gate_passed"])
+
+    def test_calibration_cli_guardrails_and_dry_run_across_three_commits(self) -> None:
+        # Rejects low trials without --allow-low-trials.
+        low = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                str(REPO_ROOT),
+                "--calibrate-commits",
+                "HEAD~2=pass,HEAD~1=pass,HEAD=pass",
+                "--trials",
+                "1",
+            ],
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(low.returncode, 2)
+        self.assertIn("--calibrate-commits requires --trials >= 3", low.stderr)
+
+        # Rejects Codex inside --calibrate-models.
+        bad_mod = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                str(REPO_ROOT),
+                "--calibrate-commits",
+                "HEAD~2=pass,HEAD~1=pass,HEAD=pass",
+                "--calibrate-models",
+                "openai/codex-mini",
+                "--dry-run",
+            ],
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(bad_mod.returncode, 2)
+        self.assertIn("codex is forbidden", bad_mod.stderr)
+
+        # Valid 3-commit x 2-model dry-run succeeds.
+        dry = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--repo",
+                str(REPO_ROOT),
+                "--calibrate-commits",
+                "HEAD~2=pass,HEAD~1=pass,HEAD=pass",
+                "--calibrate-models",
+                "opencode-go/deepseek-v4.1-flash",
+                "--calibrate-models",
+                "opencode-go/glm-5.3",
+                "--scenario",
+                "disputed-review-replay",
+                "--trials",
+                "3",
+                "--dry-run",
+                "--json",
+            ],
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+        payload = json.loads(dry.stdout)
+        self.assertEqual(payload["mode"], "calibration")
+        self.assertEqual(payload["pair_count"], 6)
+        self.assertTrue(payload["promotion_eligible"])
 
 
 if __name__ == "__main__":

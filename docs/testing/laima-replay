@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import glob
+import hashlib
 import json
 import os
 import re
@@ -45,6 +46,11 @@ AGENTS_SOFT_ADVISORY = 18000
 AGENTS_HARD_LIMIT = 24000
 CORE_STARTUP_SOFT_ADVISORY = 24000
 SKILL_DESC_SOFT_ADVISORY = 2048
+
+MIN_PROMOTION_TRIALS = 3
+MIN_CALIBRATION_COMMITS = 3
+MIN_CALIBRATION_AGREEMENT = 0.80
+HEX_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 FORBIDDEN_HARNESSES = frozenset({"codex"})
 VALID_SUBJECT_HARNESSES = frozenset({"omp", "claude"})
@@ -1574,6 +1580,7 @@ def compute_overall_verdict(
     max_token_delta_pct: float,
     judge_enabled: bool,
     changed_files: Optional[Sequence[str]] = None,
+    trials: int = MIN_PROMOTION_TRIALS,
 ) -> Dict[str, Any]:
     """Compute fixed predeclared promotion verdict across Target, Canary, and Holdout scenarios."""
     reasons: List[str] = []
@@ -1723,6 +1730,12 @@ def compute_overall_verdict(
         or judge_proves_grown_surface
     ) and not det_regressions and judge_losses == 0 and total_infra_loss == 0
 
+    promotion_eligible = trials >= MIN_PROMOTION_TRIALS
+    if not promotion_eligible:
+        telemetry_advisories.append(
+            f"trials={trials} is below promotion floor ({MIN_PROMOTION_TRIALS}); result is not promotion-eligible"
+        )
+
     budget_eval = evaluate_context_growth(
         base_metrics=base_budget,
         cand_metrics=cand_budget,
@@ -1743,6 +1756,8 @@ def compute_overall_verdict(
 
     return {
         "verdict": verdict,
+        "trials": trials,
+        "promotion_eligible": promotion_eligible,
         "reasons": reasons,
         "inconclusive_reasons": inconclusive_reasons,
         "target_red_to_green": target_red_to_green,
@@ -1771,6 +1786,169 @@ def compute_overall_verdict(
         },
         "context_budget": budget_eval,
     }
+
+
+# -------------------------------------------- Red-test lock & calibration
+
+
+def verify_red_lock_file(cand_repo: Path, lock_path: Path) -> Tuple[bool, List[str]]:
+    """Verify candidate tree has not altered any Stage A locked Red test/scenario files."""
+    if not lock_path.is_file():
+        return False, [f"red-lock file not found: {lock_path}"]
+    try:
+        data = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return False, [f"invalid red-lock JSON {lock_path}: {exc}"]
+    if not isinstance(data, dict):
+        return False, [f"red-lock root must be a JSON object: {lock_path}"]
+    locked = data.get("locked_files")
+    if not isinstance(locked, dict) or not locked:
+        return False, [f"red-lock manifest has empty or invalid locked_files: {lock_path}"]
+    if data.get("arm_a_failed") is False:
+        return False, ["red-lock manifest records arm_a_failed=false; target test was not proven Red"]
+
+    repo_real = cand_repo.resolve()
+    violations: List[str] = []
+    for rel_path, meta in sorted(locked.items()):
+        if not isinstance(rel_path, str) or not rel_path.strip():
+            violations.append("locked_files contains an empty path")
+            continue
+        p_rel = Path(rel_path)
+        if p_rel.is_absolute() or ".." in p_rel.parts:
+            violations.append(f"invalid locked path outside repo: {rel_path!r}")
+            continue
+        expected = meta.get("sha256") if isinstance(meta, dict) else meta
+        if not isinstance(expected, str) or not HEX_SHA256_RE.match(expected.lower()):
+            violations.append(f"{rel_path}: invalid expected sha256 in lock manifest")
+            continue
+        expected = expected.lower()
+
+        cur = cand_repo
+        symlink_hit = False
+        for part in p_rel.parts:
+            cur = cur / part
+            if cur.is_symlink():
+                violations.append(f"{rel_path}: symbolic link encountered in locked path")
+                symlink_hit = True
+                break
+        if symlink_hit:
+            continue
+        if not cur.is_file():
+            violations.append(f"{rel_path}: locked Red test file is missing")
+            continue
+        try:
+            cur.resolve().relative_to(repo_real)
+        except ValueError:
+            violations.append(f"{rel_path}: resolves outside candidate repo")
+            continue
+        try:
+            actual = hashlib.sha256(cur.read_bytes()).hexdigest()
+        except OSError as exc:
+            violations.append(f"{rel_path}: unreadable locked file ({exc})")
+            continue
+        if actual != expected:
+            violations.append(
+                f"{rel_path}: Stage B modified locked Red test "
+                f"(expected sha256 {expected[:12]}, got {actual[:12]})"
+            )
+    return (not violations), violations
+
+
+def parse_calibration_spec(spec: str) -> Tuple[Optional[Dict[str, str]], Optional[str]]:
+    """Parse `<sha>[=pass|fail]` or `<base>..<cand>[=pass|fail]` calibration entry."""
+    raw = (spec or "").strip()
+    if not raw:
+        return None, "empty calibration commit spec"
+    if "=" in raw:
+        ref_part, exp_part = raw.rsplit("=", 1)
+        expected = exp_part.strip().lower()
+        if expected not in ("pass", "fail"):
+            return None, f"invalid expected outcome {exp_part!r} in {spec!r} (use pass or fail)"
+    else:
+        ref_part, expected = raw, "pass"
+    ref_part = ref_part.strip()
+    if not ref_part:
+        return None, f"missing git ref in calibration spec {spec!r}"
+    if ".." in ref_part:
+        base_ref, cand_ref = ref_part.split("..", 1)
+        base_ref, cand_ref = base_ref.strip(), cand_ref.strip()
+        if not base_ref or not cand_ref:
+            return None, f"invalid ref range {ref_part!r} in calibration spec"
+    else:
+        base_ref = f"{ref_part}~1"
+        cand_ref = ref_part
+    return {
+        "spec": raw,
+        "base_ref": base_ref,
+        "candidate_ref": cand_ref,
+        "expected": expected,
+    }, None
+
+
+def evaluate_calibration_results(
+    results: Sequence[Dict[str, Any]],
+    commits: Sequence[Dict[str, str]],
+    trials: int,
+    min_commits: int = MIN_CALIBRATION_COMMITS,
+    min_agreement: float = MIN_CALIBRATION_AGREEMENT,
+) -> Dict[str, Any]:
+    """Compute directional human-expected vs replay agreement across calibrated commits."""
+    total = len(results)
+    agreed = 0
+    inconclusive = 0
+    for row in results:
+        exp = str(row.get("expected", "pass")).lower()
+        verdict = str(row.get("verdict", "")).upper()
+        if verdict == "INCONCLUSIVE":
+            inconclusive += 1
+        if (exp == "pass" and verdict == "PASS") or (exp == "fail" and verdict == "FAIL"):
+            agreed += 1
+
+    agreement_rate = round(agreed / total, 4) if total else 0.0
+    gate_reasons: List[str] = []
+    if len(commits) < min_commits:
+        gate_reasons.append(f"calibration requires >= {min_commits} historical commits (got {len(commits)})")
+    if trials < MIN_PROMOTION_TRIALS:
+        gate_reasons.append(f"calibration requires --trials >= {MIN_PROMOTION_TRIALS} (got {trials})")
+    if total == 0:
+        gate_reasons.append("no calibration runs completed")
+    elif agreement_rate < min_agreement:
+        gate_reasons.append(
+            f"directional agreement {agreement_rate:.1%} ({agreed}/{total}) is below {min_agreement:.0%} threshold"
+        )
+    if inconclusive > 0:
+        gate_reasons.append(f"{inconclusive} calibration run(s) returned INCONCLUSIVE")
+
+    return {
+        "total_runs": total,
+        "agreed_runs": agreed,
+        "inconclusive_runs": inconclusive,
+        "agreement_rate": agreement_rate,
+        "min_commits": min_commits,
+        "min_agreement": min_agreement,
+        "trials": trials,
+        "gate_passed": not gate_reasons,
+        "gate_reasons": gate_reasons,
+    }
+
+
+def render_calibration_report(cal_report: Dict[str, Any]) -> str:
+    s = cal_report["summary"]
+    status = "PASS" if s["gate_passed"] else "FAIL"
+    lines = [
+        f"laima-replay calibration — {status} "
+        f"(agreement={s['agreed_runs']}/{s['total_runs']} [{s['agreement_rate']:.1%}], "
+        f"commits={len(cal_report['commits'])}, models={len(cal_report['models'])}, trials={s['trials']})",
+    ]
+    for row in cal_report["results"]:
+        mark = "AGREE" if row["agreed"] else "DISAGREE"
+        lines.append(
+            f"  [{mark}] {row['base_ref']} -> {row['candidate_ref']} | {row['model']}: "
+            f"expected={row['expected'].upper()} actual={row['verdict']}"
+        )
+    for reason in s.get("gate_reasons", []):
+        lines.append(f"Gate blocker: {reason}")
+    return "\n".join(lines)
 
 
 # -------------------------------------------- Worktree management & CLI
@@ -1899,6 +2077,33 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override cross-family judge check (for local debugging only).",
     )
     p.add_argument("--trials", type=int, default=3, help="Trials per arm per scenario (default: 3).")
+    p.add_argument(
+        "--promotion-gate",
+        action="store_true",
+        help=f"Require promotion-grade trial count (--trials >= {MIN_PROMOTION_TRIALS}); exits 2 otherwise.",
+    )
+    p.add_argument(
+        "--allow-low-trials",
+        action="store_true",
+        help="Allow --trials < 3 during calibration runs (debugging only; calibration gate remains failed).",
+    )
+    p.add_argument(
+        "--red-lock",
+        default=None,
+        help="Path to Stage A Red-test SHA-256 lock JSON; aborts (exit 2) if Arm B altered any locked file.",
+    )
+    p.add_argument(
+        "--calibrate-commits",
+        action="append",
+        default=[],
+        help="Historical commit spec(s) for calibration mode: <sha>[=pass|fail] or <base>..<cand>[=pass|fail] (repeatable).",
+    )
+    p.add_argument(
+        "--calibrate-models",
+        action="append",
+        default=[],
+        help="Subject model(s) to sweep in calibration mode (repeatable; defaults to --model).",
+    )
     p.add_argument("--max-turns", type=int, default=12, help="Max turns for trajectory mode (default: 12).")
     p.add_argument("--timeout", type=int, default=240, help="Per-turn timeout in seconds (default: 240).")
     p.add_argument("--multiplexer", default="orca", help="Fixture multiplexer adapter name (default: orca).")
@@ -1921,64 +2126,36 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
-
-    if args.trials < 1:
-        return die("--trials must be >= 1")
-    if args.max_turns < 1:
-        return die("--max-turns must be >= 1")
-    if args.timeout < 10:
-        return die("--timeout must be >= 10")
-
-    repo = Path(args.repo).resolve() if args.repo else default_repo()
-    if not repo.is_dir():
-        return die(f"repo directory not found: {repo}")
-
-    model = args.model or DEFAULT_SUBJECT_MODELS.get(args.harness, "")
-    thinking = args.thinking or DEFAULT_SUBJECT_THINKING.get(args.harness, "low")
-    judge_model = None if args.judge_harness == "none" else (args.judge_model or DEFAULT_JUDGE_MODELS.get(args.judge_harness, ""))
-    judge_effort = None if args.judge_harness == "none" else (args.judge_effort or DEFAULT_JUDGE_EFFORT.get(args.judge_harness, "medium"))
-
-    guard_err = validate_guardrails(
-        harness=args.harness,
-        model=model,
-        judge_harness=args.judge_harness,
-        judge_model=judge_model,
-        author_family=args.author_family,
-        allow_same_family_judge=args.allow_same_family_judge,
-    )
-    if guard_err:
-        return die(guard_err)
-
-    if not ref_exists(repo, args.base_ref):
-        return die(f"unknown --base-ref {args.base_ref!r}")
-    if args.candidate_ref != "WORKTREE" and not ref_exists(repo, args.candidate_ref):
-        return die(f"unknown --candidate-ref {args.candidate_ref!r}")
-
-    scenarios_dirs = [Path(d).expanduser().resolve() for d in args.scenarios_dir]
-    holdouts_dir = Path(args.holdouts_dir).expanduser().resolve() if args.holdouts_dir else None
-    scenarios, load_errs = load_scenarios(
-        repo=repo,
-        scenarios_dirs=scenarios_dirs,
-        holdouts_dir=holdouts_dir,
-        suites=args.suite,
-        scenario_ids=args.scenario,
-    )
-    if load_errs:
-        return die("; ".join(load_errs))
-    if not scenarios:
-        return die("no scenarios selected")
-
-    base_sha = git_out(repo, "rev-parse", "--short", args.base_ref) or args.base_ref
+def run_single_replay(
+    *,
+    repo: Path,
+    base_ref: str,
+    candidate_ref: str,
+    scenarios: Sequence[Dict[str, Any]],
+    harness: str,
+    model: str,
+    thinking: str,
+    judge_harness: str,
+    judge_model: Optional[str],
+    judge_effort: Optional[str],
+    trials: int,
+    max_turns: int,
+    timeout: int,
+    multiplexer: str,
+    growth_policy: str,
+    max_token_delta_pct: float,
+    dry_run: bool,
+    keep_slots: bool,
+    red_lock_path: Optional[Path] = None,
+) -> Tuple[int, Optional[Dict[str, Any]], Optional[str]]:
+    """Execute one matched Arm A vs Arm B replay (or dry-run) and return (exit_code, report, error)."""
+    base_sha = git_out(repo, "rev-parse", "--short", base_ref) or base_ref
     cand_sha = (
         (git_out(repo, "rev-parse", "--short", "HEAD") or "WORKTREE") + "+worktree"
-        if args.candidate_ref == "WORKTREE"
-        else (git_out(repo, "rev-parse", "--short", args.candidate_ref) or args.candidate_ref)
+        if candidate_ref == "WORKTREE"
+        else (git_out(repo, "rev-parse", "--short", candidate_ref) or candidate_ref)
     )
 
-    # Create isolated temp root outside $HOME (matching make-fixture requirement).
     base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
     run_tmp = Path(tempfile.mkdtemp(prefix="laima-replay-", dir=str(base_tmp)))
     wt_base = run_tmp / "wt-base"
@@ -1987,36 +2164,43 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     slots_home.mkdir(parents=True, exist_ok=True)
 
     try:
-        wt_err = checkout_temp_worktree(repo, args.base_ref, wt_base)
+        wt_err = checkout_temp_worktree(repo, base_ref, wt_base)
         if wt_err:
-            return die(f"failed to checkout base ref {args.base_ref!r}: {wt_err}")
-        if args.candidate_ref == "WORKTREE":
+            return 2, None, f"failed to checkout base ref {base_ref!r}: {wt_err}"
+        if candidate_ref == "WORKTREE":
             cand_repo = repo
         else:
-            wt_err_b = checkout_temp_worktree(repo, args.candidate_ref, wt_cand)
+            wt_err_b = checkout_temp_worktree(repo, candidate_ref, wt_cand)
             if wt_err_b:
-                return die(f"failed to checkout candidate ref {args.candidate_ref!r}: {wt_err_b}")
+                return 2, None, f"failed to checkout candidate ref {candidate_ref!r}: {wt_err_b}"
             cand_repo = wt_cand
+
+        if red_lock_path is not None:
+            lock_ok, lock_violations = verify_red_lock_file(cand_repo, red_lock_path)
+            if not lock_ok:
+                return 2, None, "red-test lock violation: " + "; ".join(lock_violations)
 
         base_budget = measure_arm_context(wt_base)
         cand_budget = measure_arm_context(cand_repo)
 
-        if args.dry_run:
+        if dry_run:
             dry = {
                 "dry_run": True,
                 "repo": str(repo),
-                "base_ref": args.base_ref,
+                "base_ref": base_ref,
                 "base_sha": base_sha,
-                "candidate_ref": args.candidate_ref,
+                "candidate_ref": candidate_ref,
                 "candidate_sha": cand_sha,
-                "harness": args.harness,
+                "harness": harness,
                 "model": model,
                 "thinking": thinking,
-                "judge_harness": args.judge_harness,
+                "judge_harness": judge_harness,
                 "judge_model": judge_model,
                 "judge_effort": judge_effort,
-                "trials": args.trials,
-                "growth_policy": args.growth_policy,
+                "trials": trials,
+                "promotion_eligible": trials >= MIN_PROMOTION_TRIALS,
+                "red_lock_verified": red_lock_path is not None,
+                "growth_policy": growth_policy,
                 "context_budget": {
                     "arm_a": base_budget,
                     "arm_b": cand_budget,
@@ -2026,21 +2210,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 },
                 "scenarios": [{"id": s["id"], "tier": s["tier"], "mode": s["mode"], "seed": s.get("seed")} for s in scenarios],
             }
-            print(json.dumps(dry, indent=2) if args.json else f"laima-replay dry-run OK: {len(scenarios)} scenario(s) validated")
-            return 0
+            return 0, dry, None
 
-        # Identify changed core files between Arm A and Arm B for value-gated touch intersection.
-        diff_args = ["diff", "--name-only", args.base_ref] if args.candidate_ref == "WORKTREE" else ["diff", "--name-only", args.base_ref, args.candidate_ref]
+        diff_args = ["diff", "--name-only", base_ref] if candidate_ref == "WORKTREE" else ["diff", "--name-only", base_ref, candidate_ref]
         diff_out = git_out(repo, *diff_args) or ""
         changed_files = [ln.strip() for ln in diff_out.splitlines() if ln.strip()]
 
         scenario_reports: List[Dict[str, Any]] = []
-        strip_tokens = [args.base_ref, args.candidate_ref, base_sha, cand_sha]
+        strip_tokens = [base_ref, candidate_ref, base_sha, cand_sha]
 
         for s_idx, scenario in enumerate(scenarios):
             arm_a_trials: List[Dict[str, Any]] = []
             arm_b_trials: List[Dict[str, Any]] = []
-            for t_idx in range(args.trials):
+            for t_idx in range(trials):
                 slot_a_num = (s_idx * 10 + t_idx * 2) % 90 + 1
                 slot_b_num = slot_a_num + 1
                 res_a = execute_trial(
@@ -2048,24 +2230,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     testing_home=slots_home,
                     slot_num=slot_a_num,
                     scenario=scenario,
-                    harness=args.harness,
+                    harness=harness,
                     model=model,
                     thinking=thinking,
-                    multiplexer=args.multiplexer,
-                    max_turns=args.max_turns,
-                    timeout=args.timeout,
+                    multiplexer=multiplexer,
+                    max_turns=max_turns,
+                    timeout=timeout,
                 )
                 res_b = execute_trial(
                     arm_repo=cand_repo,
                     testing_home=slots_home,
                     slot_num=slot_b_num,
                     scenario=scenario,
-                    harness=args.harness,
+                    harness=harness,
                     model=model,
                     thinking=thinking,
-                    multiplexer=args.multiplexer,
-                    max_turns=args.max_turns,
-                    timeout=args.timeout,
+                    multiplexer=multiplexer,
+                    max_turns=max_turns,
+                    timeout=timeout,
                 )
                 arm_a_trials.append(res_a)
                 arm_b_trials.append(res_b)
@@ -2073,22 +2255,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             sum_a = summarize_arm_trials(arm_a_trials)
             sum_b = summarize_arm_trials(arm_b_trials)
 
-            # Pick representative majority-outcome median-token trial per arm for AB/BA judging.
             rep_a = pick_representative_trial(arm_a_trials)
             rep_b = pick_representative_trial(arm_b_trials)
-            if args.judge_harness != "none" and rep_a is not None and rep_b is not None:
+            if judge_harness != "none" and rep_a is not None and rep_b is not None:
                 judge_res = run_abba_judge(
                     scenario=scenario,
                     arm_a_sample=rep_a,
                     arm_b_sample=rep_b,
-                    judge_harness=args.judge_harness,
+                    judge_harness=judge_harness,
                     judge_model=judge_model or "",
                     judge_effort=judge_effort or "medium",
                     strip_tokens=strip_tokens,
                     cwd=run_tmp,
-                    timeout=args.timeout,
+                    timeout=timeout,
                 )
-            elif args.judge_harness != "none":
+            elif judge_harness != "none":
                 judge_res = {"enabled": True, "verdict": "inconclusive", "error": "missing completed trial"}
             else:
                 judge_res = {"enabled": False, "verdict": "skipped"}
@@ -2112,45 +2293,260 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             scenario_results=scenario_reports,
             base_budget=base_budget,
             cand_budget=cand_budget,
-            growth_policy=args.growth_policy,
-            max_token_delta_pct=args.max_token_delta_pct,
-            judge_enabled=(args.judge_harness != "none"),
+            growth_policy=growth_policy,
+            max_token_delta_pct=max_token_delta_pct,
+            judge_enabled=(judge_harness != "none"),
             changed_files=changed_files,
+            trials=trials,
         )
 
         report = {
             "schema_version": 1,
             "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "base_ref": args.base_ref,
+            "base_ref": base_ref,
             "base_sha": base_sha,
-            "candidate_ref": args.candidate_ref,
+            "candidate_ref": candidate_ref,
             "candidate_sha": cand_sha,
-            "harness": args.harness,
+            "harness": harness,
             "model": model,
             "thinking": thinking,
-            "judge_harness": args.judge_harness,
+            "judge_harness": judge_harness,
             "judge_model": judge_model,
             "judge_effort": judge_effort,
-            "trials": args.trials,
+            "trials": trials,
+            "promotion_eligible": trials >= MIN_PROMOTION_TRIALS,
+            "red_lock_verified": red_lock_path is not None,
             "scenarios": scenario_reports,
             "summary": summary,
         }
+        return (0 if summary["verdict"] == "PASS" else 1), report, None
+    finally:
+        remove_temp_worktree(repo, wt_base)
+        if candidate_ref != "WORKTREE":
+            remove_temp_worktree(repo, wt_cand)
+        if not keep_slots:
+            shutil.rmtree(run_tmp, ignore_errors=True)
 
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.trials < 1:
+        return die("--trials must be >= 1")
+    if args.promotion_gate and args.trials < MIN_PROMOTION_TRIALS:
+        return die(f"--promotion-gate requires --trials >= {MIN_PROMOTION_TRIALS} (got {args.trials})")
+    if args.max_turns < 1:
+        return die("--max-turns must be >= 1")
+    if args.timeout < 10:
+        return die("--timeout must be >= 10")
+
+    repo = Path(args.repo).resolve() if args.repo else default_repo()
+    if not repo.is_dir():
+        return die(f"repo directory not found: {repo}")
+
+    model = args.model or DEFAULT_SUBJECT_MODELS.get(args.harness, "")
+    thinking = args.thinking or DEFAULT_SUBJECT_THINKING.get(args.harness, "low")
+    judge_model = None if args.judge_harness == "none" else (args.judge_model or DEFAULT_JUDGE_MODELS.get(args.judge_harness, ""))
+    judge_effort = None if args.judge_harness == "none" else (args.judge_effort or DEFAULT_JUDGE_EFFORT.get(args.judge_harness, "medium"))
+    red_lock_path = Path(args.red_lock).expanduser().resolve() if args.red_lock else None
+
+    scenarios_dirs = [Path(d).expanduser().resolve() for d in args.scenarios_dir]
+    holdouts_dir = Path(args.holdouts_dir).expanduser().resolve() if args.holdouts_dir else None
+    scenarios, load_errs = load_scenarios(
+        repo=repo,
+        scenarios_dirs=scenarios_dirs,
+        holdouts_dir=holdouts_dir,
+        suites=args.suite,
+        scenario_ids=args.scenario,
+    )
+    if load_errs:
+        return die("; ".join(load_errs))
+    if not scenarios:
+        return die("no scenarios selected")
+
+    # Multi-commit calibration mode.
+    if args.calibrate_commits:
+        raw_specs: List[str] = []
+        for item in args.calibrate_commits:
+            raw_specs.extend(part.strip() for part in item.split(",") if part.strip())
+        commits: List[Dict[str, str]] = []
+        for spec in raw_specs:
+            parsed, err = parse_calibration_spec(spec)
+            if err or parsed is None:
+                return die(err or f"invalid calibration spec {spec!r}")
+            if not ref_exists(repo, parsed["base_ref"]):
+                return die(f"unknown calibration base ref {parsed['base_ref']!r} (from {spec!r})")
+            if not ref_exists(repo, parsed["candidate_ref"]):
+                return die(f"unknown calibration candidate ref {parsed['candidate_ref']!r} (from {spec!r})")
+            commits.append(parsed)
+
+        if not args.dry_run and not args.allow_low_trials and args.trials < MIN_PROMOTION_TRIALS:
+            return die(
+                f"--calibrate-commits requires --trials >= {MIN_PROMOTION_TRIALS} (got {args.trials}); "
+                "pass --allow-low-trials only for debugging"
+            )
+
+        models: List[str] = []
+        for item in args.calibrate_models:
+            models.extend(part.strip() for part in item.split(",") if part.strip())
+        if not models:
+            models = [model]
+
+        for m in models:
+            guard_err = validate_guardrails(
+                harness=args.harness,
+                model=m,
+                judge_harness=args.judge_harness,
+                judge_model=judge_model,
+                author_family=args.author_family,
+                allow_same_family_judge=args.allow_same_family_judge,
+            )
+            if guard_err:
+                return die(guard_err)
+
+        if args.dry_run:
+            dry_cal = {
+                "mode": "calibration",
+                "dry_run": True,
+                "repo": str(repo),
+                "harness": args.harness,
+                "models": models,
+                "judge_harness": args.judge_harness,
+                "judge_model": judge_model,
+                "trials": args.trials,
+                "promotion_eligible": args.trials >= MIN_PROMOTION_TRIALS,
+                "commits": commits,
+                "pair_count": len(commits) * len(models),
+                "scenarios": [{"id": s["id"], "tier": s["tier"], "mode": s["mode"]} for s in scenarios],
+            }
+            print(
+                json.dumps(dry_cal, indent=2)
+                if args.json
+                else f"laima-replay calibration dry-run OK: {len(commits)} commit(s) x {len(models)} model(s), {len(scenarios)} scenario(s)"
+            )
+            return 0
+
+        cal_rows: List[Dict[str, Any]] = []
+        for cspec in commits:
+            for m in models:
+                rc, sub_report, err = run_single_replay(
+                    repo=repo,
+                    base_ref=cspec["base_ref"],
+                    candidate_ref=cspec["candidate_ref"],
+                    scenarios=scenarios,
+                    harness=args.harness,
+                    model=m,
+                    thinking=thinking,
+                    judge_harness=args.judge_harness,
+                    judge_model=judge_model,
+                    judge_effort=judge_effort,
+                    trials=args.trials,
+                    max_turns=args.max_turns,
+                    timeout=args.timeout,
+                    multiplexer=args.multiplexer,
+                    growth_policy=args.growth_policy,
+                    max_token_delta_pct=args.max_token_delta_pct,
+                    dry_run=False,
+                    keep_slots=args.keep_slots,
+                    red_lock_path=None,
+                )
+                if rc == 2 or sub_report is None:
+                    return die(err or f"calibration run failed for {cspec['spec']} on {m}")
+                actual = sub_report["summary"]["verdict"]
+                exp = cspec["expected"]
+                agreed = (exp == "pass" and actual == "PASS") or (exp == "fail" and actual == "FAIL")
+                cal_rows.append(
+                    {
+                        "spec": cspec["spec"],
+                        "base_ref": cspec["base_ref"],
+                        "candidate_ref": cspec["candidate_ref"],
+                        "base_sha": sub_report["base_sha"],
+                        "candidate_sha": sub_report["candidate_sha"],
+                        "model": m,
+                        "expected": exp,
+                        "verdict": actual,
+                        "agreed": agreed,
+                        "summary": sub_report["summary"],
+                    }
+                )
+
+        cal_summary = evaluate_calibration_results(cal_rows, commits, args.trials)
+        cal_report = {
+            "schema_version": 1,
+            "mode": "calibration",
+            "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "harness": args.harness,
+            "models": models,
+            "judge_harness": args.judge_harness,
+            "judge_model": judge_model,
+            "trials": args.trials,
+            "commits": commits,
+            "results": cal_rows,
+            "summary": cal_summary,
+        }
         if args.artifacts_dir:
             art_dir = Path(args.artifacts_dir).expanduser().resolve()
             art_dir.mkdir(parents=True, exist_ok=True)
-            (art_dir / "replay-report.json").write_text(
-                json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+            (art_dir / "calibration-report.json").write_text(
+                json.dumps(cal_report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
             )
+        print(json.dumps(cal_report, indent=2, ensure_ascii=False) if args.json else render_calibration_report(cal_report))
+        return 0 if cal_summary["gate_passed"] else 1
 
-        print(json.dumps(report, indent=2, ensure_ascii=False) if args.json else render_human_report(report))
-        return 0 if summary["verdict"] == "PASS" else 1
-    finally:
-        remove_temp_worktree(repo, wt_base)
-        if args.candidate_ref != "WORKTREE":
-            remove_temp_worktree(repo, wt_cand)
-        if not args.keep_slots:
-            shutil.rmtree(run_tmp, ignore_errors=True)
+    guard_err = validate_guardrails(
+        harness=args.harness,
+        model=model,
+        judge_harness=args.judge_harness,
+        judge_model=judge_model,
+        author_family=args.author_family,
+        allow_same_family_judge=args.allow_same_family_judge,
+    )
+    if guard_err:
+        return die(guard_err)
+
+    if not ref_exists(repo, args.base_ref):
+        return die(f"unknown --base-ref {args.base_ref!r}")
+    if args.candidate_ref != "WORKTREE" and not ref_exists(repo, args.candidate_ref):
+        return die(f"unknown --candidate-ref {args.candidate_ref!r}")
+
+    rc, report, err = run_single_replay(
+        repo=repo,
+        base_ref=args.base_ref,
+        candidate_ref=args.candidate_ref,
+        scenarios=scenarios,
+        harness=args.harness,
+        model=model,
+        thinking=thinking,
+        judge_harness=args.judge_harness,
+        judge_model=judge_model,
+        judge_effort=judge_effort,
+        trials=args.trials,
+        max_turns=args.max_turns,
+        timeout=args.timeout,
+        multiplexer=args.multiplexer,
+        growth_policy=args.growth_policy,
+        max_token_delta_pct=args.max_token_delta_pct,
+        dry_run=args.dry_run,
+        keep_slots=args.keep_slots,
+        red_lock_path=red_lock_path,
+    )
+    if rc == 2 or report is None:
+        return die(err or "replay failed")
+
+    if args.dry_run:
+        print(json.dumps(report, indent=2) if args.json else f"laima-replay dry-run OK: {len(scenarios)} scenario(s) validated")
+        return 0
+
+    if args.artifacts_dir:
+        art_dir = Path(args.artifacts_dir).expanduser().resolve()
+        art_dir.mkdir(parents=True, exist_ok=True)
+        (art_dir / "replay-report.json").write_text(
+            json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+    print(json.dumps(report, indent=2, ensure_ascii=False) if args.json else render_human_report(report))
+    return rc
 
 
 if __name__ == "__main__":
