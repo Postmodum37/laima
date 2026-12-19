@@ -162,6 +162,24 @@ class MeasureContextTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("cannot read", proc.stderr)
 
+    def test_overruns_prints_only_warnings_and_stays_silent_when_clean(self) -> None:
+        self.write(self.repo, "AGENTS.md", "x" * 500)
+        clean = self.run_measure("--overruns")
+        self.assertEqual(clean.returncode, 0, clean.stderr)
+        self.assertEqual(clean.stdout, "")
+
+        self.write(self.repo, "local/Laima/setup.md", "s" * 6050)
+        self.write(self.home, ".agents/skills/a/SKILL.md", "---\ndescription: " + "y" * 8050 + "\n---")
+        over = self.run_measure("--overruns")
+        self.assertEqual(over.returncode, 0, over.stderr)
+        lines = over.stdout.strip().splitlines()
+        self.assertEqual(len(lines), 2, over.stdout)
+        self.assertTrue(all(ln.startswith("WARNING ") for ln in lines), over.stdout)
+        self.assertIn("WARNING local/Laima/setup.md: 6050 > 6000 bytes", over.stdout)
+        self.assertIn("WARNING global descriptions: 8050 > 8000 bytes", over.stdout)
+        self.assertNotIn("Global instructions", over.stdout)
+        self.assertEqual(self.run_measure("--overruns", "--strict").returncode, 1)
+
     def test_missing_repo_dir_exits_2(self) -> None:
         cmd = [sys.executable, str(SCRIPT), "--repo", str(self.root / "nope"), "--home", str(self.home)]
         proc = subprocess.run(cmd, text=True, capture_output=True)

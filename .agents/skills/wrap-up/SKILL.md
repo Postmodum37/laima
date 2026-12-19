@@ -57,6 +57,8 @@ listed authorized conversations.
    clean through that day and no older log/archive changed. Omit `--since` for full audits, uncertain boundaries,
    unresolved findings on the latest `wrap-up` line, or older log/archive edits (`--since` skips older archives). Check
    `finish` step 5's cross-task brief references before removing a flagged dir.
+   Also run `.agents/skills/hygiene/scripts/measure-context --overruns` (non-blocking; budget debt is not a wrap-up
+   write or blocker) and carry any `WARNING` lines to step 10 pointing to `hygiene`.
    Verify every finding — including `log-coverage` on absent logs — never treating exit 0 as clean. Never rewrite
    history or infer delivery from a mismatch. Check sources and git history; compare uncertain `log-event --timeline`
    writes by event reference before repairing only a proven missing side; verify launch logs, session ids, owned worker
@@ -124,8 +126,8 @@ listed authorized conversations.
     (carrying missing substantive results, verified delivery/release outcomes or corrections owed under `finish` steps 4
     and 6 — incl. with no worker — not a link or headline alone, without repeating outcomes already covered by prior
     sent finals or triggered only by a duplicate notification), what comes due tomorrow, what runs on, step 4's IDs and
-    outcomes, any one-line consolidation summary or cold self-audit offer, new or persistent step 3 findings, and step 7
-    core status. Apply step 2's park check. Omit unfired parks (incl. counts/side notes) unless asked, and omit skipped
-    no-op steps. Then sign off.
+    outcomes, any one-line consolidation summary or cold self-audit offer, new or persistent step 3 findings and budget
+    overruns (pointing to `hygiene`), and step 7 core status. Apply step 2's park check. Omit unfired parks (incl.
+    counts/side notes) unless asked, and omit skipped no-op steps. Then sign off.
 
 Verified: 2026-12-19, Codex 0.179.0 (summary and decision scans). 2026-12-16, Codex 0.178.0 and OMP 19.7.0 (skill listing, check-core, CLI command/link tests); 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (synthetic decision lists). Not yet run: live judgment turns in docs/testing.md and cases.md.

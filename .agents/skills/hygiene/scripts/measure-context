@@ -2,7 +2,7 @@
 """Measure always-loaded context sizes for a hygiene audit baseline.
 
 Usage:
-  measure-context [--repo DIR] [--home DIR] [--json] [--strict]
+  measure-context [--repo DIR] [--home DIR] [--json] [--overruns] [--strict]
 
 Prints byte totals for the global instruction files, Laima's startup files
 (skipping any that are absent), and the skill catalog frontmatter
@@ -274,6 +274,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--repo", type=Path, default=None, help="Laima folder (default: script's repo)")
     parser.add_argument("--home", type=Path, default=None, help="home folder for global files (default: ~)")
     parser.add_argument("--json", action="store_true", help="emit one JSON object instead of text")
+    parser.add_argument(
+        "--overruns",
+        action="store_true",
+        help="print only over-budget WARNING lines (silent when within budget)",
+    )
     parser.add_argument("--strict", action="store_true", help="exit 1 for any budget overrun")
     args = parser.parse_args(argv)
 
@@ -301,6 +306,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "record_scan_complete": complete,
             "over_budget": warnings,
         }))
+    elif args.overruns:
+        for row in warnings:
+            print(f"WARNING {row['name']}: {row['bytes']} > {row['limit']} bytes")
     else:
         print_section("Global instructions", instructions, skip_missing=False)
         print()

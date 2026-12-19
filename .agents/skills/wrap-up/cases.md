@@ -76,3 +76,5 @@ Near misses, with what handles each:
   zero vault writes); returning coordinator with an unrelated actionable open task and no authorized list (asks for
   list, zero open-record scan or due-work action, zero vault writes); authorized conversation pair with an unlisted
   decoy untouched and zero unapproved edits; ordinary wrap-up and combined wrap-up + retrospective unchanged.
+- Step 3 running `measure-context --overruns` in a live wrap-up with startup or global-skill budget debt, carrying
+  the non-blocking warning to step 10 pointing to `hygiene` without triggering a wrap-up write or commit.
