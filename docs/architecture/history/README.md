@@ -1,12 +1,15 @@
-# Design history: early drawings
+# Design history and editable topology drawings
 
-Three Excalidraw drawings from the redesign that led to the current architecture. They are history: they show the
-options considered and why the design moved, not how Laima works now. For the current design see
-[the architecture index](../README.md); where they differ, the index and its owner files win.
+Excalidraw drawings from the redesign that led to the current architecture, plus the updated editable topology
+diagram. The first two drawings (`laima-flow`, `task-flows`) and the pre-preview v3 snapshot
+(`laima-flow-refined-v3`) are history: they show the options considered and why the design moved, not how Laima
+works now. `laima-flow-refined` is updated to include the conditional delegation preview check before launching
+sessions. For the current design see [the architecture index](../README.md); where any drawing differs from the
+index or its owner files, the owner files win.
 
 Each drawing is kept as an editable `.excalidraw` source and a static SVG preview. Open a source in any Excalidraw
 editor (the web app's "Open", or an editor plugin) to change it; the preview is a plain render for reading here and
-does not update itself. The first two are large: open the preview link to read them at full size. Below each preview
+does not update itself. The drawings are large: open the preview link to read them at full size. Below each preview
 is a text transcription with the same flow, for screen readers and search.
 
 Before they entered the core, the sources were cleaned: deleted elements, links into a private notes vault, editor-only
@@ -89,18 +92,31 @@ became mandatory and separate for every change instead of a branch taken on low 
 
 [Source](laima-flow-refined.excalidraw) · [Preview](laima-flow-refined.svg)
 
-![Refined orchestration topology](laima-flow-refined.svg)
+![Refined orchestration topology with conditional delegation preview](laima-flow-refined.svg)
 
-The drawing that bridged the sketches and the current design. Its own header marks it a proposed target, non-binding
-until the workflows aligned with it.
+The editable orchestration topology diagram, updated to place the conditional delegation preview check
+([`preview`](../../../.agents/skills/preview/SKILL.md)) centrally after the intake/workflow gate and before any
+session starts. Core stays conditional: preview runs when the user asks for one or when `local/Laima/user.md`
+§ Their rules asks for a preview, and skips when the user skips or names staffing themselves, when an approved
+preview already covers the dispatch, on Quick or `answer` (no session), or on `incident` (active harm). A Rough
+request asks its one focused clarifying question first and previews after the answer if the rule still applies.
 
 ```mermaid
 flowchart TD
-    P["Primary: router, sole vault writer, supervisor"] --> G{"Gate: workflow first, then topology per phase"}
-    G -->|1. active harm| TR[Harm-first triage]
-    G -->|2. read-only local answer| Q["Quick: no session, no edits, no record<br/>re-enter the gate after 2-3 min or on an edit"]
-    G -->|3. single-track step| D["Direct role session, Primary supervises<br/>investigator never auto-builds<br/>small build checks shaky assumptions first<br/>cold review in a fresh session"]
-    G -->|4. fan-out, integration, co-design| L["Phase Lead: filters routine child reports,<br/>forwards needs_user at once"]
+    P["Primary: router, sole vault writer, supervisor"] --> G{"Gate: intake and workflow"}
+    G -->|"Rough: missing choice"| R["Ask 1 focused question, stop"]
+    R -. answer .-> G
+    G -->|Quick or Answer, no session| Q["Quick / Answer: no session, no edits, no preview<br/>re-enter Gate after 2-3 min or on an edit"]
+    Q -. re-enter Gate .-> G
+    G -->|delegated task| PV{"Delegation preview?<br/>user asked or user.md rule"}
+    PV -->|"no / skipped / incident<br/>(note reason in receipt)"| DP["Dispatch owned step"]
+    PV -->|"yes: prepare dispatch,<br/>start nothing"| PC["Show preview, record verbatim + needs_user:<br/>Approve · Adjust · Solo* · Cancel<br/>(*only when Lead or parallel; review stays)"]
+    PC -->|adjust needs confirmation| PC
+    PC -->|cancel| CAN["Cancel: start nothing, drop or park"]
+    PC -->|approve, adjust+go, or solo| DP
+    DP -. material change before start<br/>or in Lead children .-> PC
+    DP -->|single-track step or Solo| D["Direct role session, Primary supervises<br/>investigator never auto-builds<br/>small build checks shaky assumptions first<br/>separate review in a fresh session"]
+    DP -->|fan-out, integration, co-design| L["Phase Lead: filters routine child reports,<br/>forwards needs_user at once,<br/>asks Primary before changing approved children"]
     L --> PA["Pattern A: parallel gatherers, Lead dedupes,<br/>keeps dissent and links, verifies, reports"]
     L --> PB["Pattern B: planner, Primary verifies and user approves,<br/>fresh builder, fresh independent review, authorized ship"]
     D --> H["Numbered handoff to Primary:<br/>message-*-rN.md head plus keyed report section"]
@@ -108,6 +124,15 @@ flowchart TD
     H --> P
 ```
 
-Guardrails it named: Primary owns approval and supervision; a Lead filters chatter, never visibility; one brief
-envelope and fresh review; self-indexing numbered handoffs. Most of it is now implemented; workflows took over the
-"workflow first, then topology per phase" gate.
+Guardrails named: Primary owns preview, approval and supervision; approval covers only the shown owned step within
+existing grants (outward steps still need their own grant, adjustments stay task-only unless promoted, Timeline and
+listing checks prevent double-launches, and material changes stop to re-preview); a Lead filters chatter, never
+visibility; one brief envelope and fresh independent review; self-indexing numbered handoffs.
+
+### Pre-preview v3 snapshot (`laima-flow-refined-v3`)
+
+[Source](laima-flow-refined-v3.excalidraw) · [Preview](laima-flow-refined-v3.svg)
+
+Preserved verbatim from before the `preview` skill was added. Its header marked it a proposed target, non-binding
+until the workflows aligned with it; it routed straight from the workflow/phase gate to Phase Lead, Direct Role or
+Quick without a delegation preview step.

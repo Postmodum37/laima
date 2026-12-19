@@ -19,6 +19,7 @@ page was last aligned, not a live check.
 | Element | Status | Owner |
 |-|-|-|
 | Quick vs Task intake | Implemented | [`AGENTS.md`](../../AGENTS.md) § Intake |
+| Delegation preview before launching sessions (on request or user rule) | Implemented | [`preview`](../../.agents/skills/preview/SKILL.md) |
 | Nine actions | Implemented | [`actions/`](../../actions/AGENTS.md) |
 | Five roles (`lead`, `worker`, `fast-worker`, `reviewer`, `advisor`) | Implemented | [`roles/`](../../roles/AGENTS.md) |
 | Judgment guides (briefing, delegation, verification, handoffs) | Implemented | [`guides/`](../../guides/AGENTS.md) |
@@ -42,7 +43,7 @@ flowchart LR
     A["actions/<br/>how a job is done,<br/>evidence it owes"]
     R["roles/<br/>session identity,<br/>authority, handback"]
     G["guides/<br/>briefing, delegation,<br/>verification, handoffs"]
-    S[".agents/skills/<br/>launch, finish, wrap-up ..."]
+    S[".agents/skills/<br/>preview, launch, finish, wrap-up ..."]
     AD["adapters/<br/>harness and multiplexer<br/>mechanics"]
     L["local/Laima/<br/>user workflows add under new names;<br/>guides, actions and roles add or layer;<br/>my-* skills add"]
     W -->|orders and staffs| A
@@ -65,24 +66,32 @@ flowchart LR
 
 ## Intake and topology
 
-Primary is the single desk: intake, the record, approvals and verified delivery. It picks a workflow first, then
-staffs each step: itself, one direct worker, or a Lead.
+Primary is the single desk: intake, the record, approvals and verified delivery. It picks a workflow first, runs
+the conditional delegation preview check before starting any session when the user or `local/Laima/user.md`
+§ Their rules asks for one, and then launches the owned step: itself, one direct worker, or a Lead.
 
 ```mermaid
 flowchart TD
     U([Request]) --> P{Primary: Intake}
-    P -->|missing choice changes goal,<br/>scope or permission| Q[/One focused question, stop/]
+    P -->|missing choice changes goal,<br/>scope or permission| Q[/"Rough: one focused question, stop"/]
+    Q -. answer arrives .-> P
     P -->|short read-only lookup| QK["Quick: Primary answers<br/>no record, no session"]
     P -->|anything else| T[Task: record opened,<br/>workflow chosen]
     QK -. grows past a few minutes,<br/>needs edits or review .-> T
     T --> H{Active harm?}
-    H -->|yes| INC[incident workflow:<br/>impact and relief first]
+    H -->|yes| INC["incident workflow:<br/>impact and relief first<br/>(skips preview)"]
     H -->|no| WF{Workflow by Use when}
     WF -->|answer from what Primary<br/>can read, worth a record| ANS[answer workflow:<br/>Primary, no session]
-    WF -->|any other workflow| ST{Staff each step}
+    WF -->|delegated workflow| PV{"Delegation preview?<br/>user asked or user.md rule<br/>(skip if user skipped/staffed<br/>or already approved)"}
+    PV -->|"yes: prepare dispatch,<br/>start nothing"| PVA[/"Show plan, record verbatim + needs_user.<br/>Approve · Adjust · Solo* · Cancel<br/>(*only when Lead or parallel; review stays)"/]
+    PVA -->|adjust needs confirmation| PVA
+    PVA -->|cancel| CAN(["Stop: drop or park task"])
+    PVA -->|"approve, adjust+go,<br/>or solo"| ST{"Staff and launch owned step"}
+    PV -->|"no / skipped:<br/>note reason in receipt"| ST
     INC --> ST
     ANS --> F
-    ST -->|single track| DW[Direct worker or fast-worker<br/>reports to Primary]
+    ST -. material change before start<br/>or in Lead children .-> PVA
+    ST -->|single track or Solo| DW[Direct worker or fast-worker<br/>reports to Primary]
     ST -->|integration, fan-out<br/>or co-design| LD[Lead<br/>children report to the Lead]
     ST -->|review| RV[Fresh separate reviewer]
     DW --> V[Primary verifies decisive evidence]
@@ -95,6 +104,8 @@ flowchart TD
 |-|-|-|
 | Quick lookups leave no record; anything with a decision worth keeping becomes a task | Records stay meaningful and the log free of noise | [`AGENTS.md`](../../AGENTS.md) § Intake |
 | Primary delegates execution, including code edits | The desk stays available while visible sessions work | [`AGENTS.md`](../../AGENTS.md) § Intake |
+| Delegation preview is conditional in core (on user request or a `local/Laima/user.md` § Their rules rule) and sits before any session starts; Rough asks its clarifying question first, while Quick, `answer`, `incident`, user skips/named staffing and already-approved dispatches skip it | Keeps short delegated requests transparent without adding latency where the user did not ask for a preview or delay causes harm | [`preview`](../../.agents/skills/preview/SKILL.md), [`launch`](../../.agents/skills/launch/SKILL.md) step 1 |
+| Preview offers Approve, Adjust (apply and go, or re-ask with the full revised preview; task-only unless promoted), Solo only when proposing a Lead or parallel sessions (separate review stays) and Cancel; approval starts only the shown owned step within existing grants, and any material change before start or in a Lead's children stops to re-preview | What the user saw is what starts once, outward steps keep their own grants, and silent plan drift is caught before launch | [`preview`](../../.agents/skills/preview/SKILL.md) steps 2–5 |
 | A Lead only for integration, fan-out or co-design | A Lead absorbs child noise but costs a session; single-track work needs none | [`guides/delegation.md`](../../guides/delegation.md) |
 | Decisions, blockers and verified outcomes always reach Primary | A Lead filters chatter, never visibility | [`roles/lead.md`](../../roles/lead.md) |
 
@@ -341,8 +352,8 @@ Where each kind of file lives in the core and the vault, who writes it and where
 
 ## History
 
-The early drawings that led here, with editable sources, previews and text transcriptions:
-[design history](history/README.md).
+The early drawings that led here, the preserved pre-preview v3 snapshot, and the updated editable topology diagram
+with previews and text transcriptions: [design history](history/README.md).
 
 ## Reference
 
