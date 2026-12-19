@@ -66,6 +66,31 @@ class OpenTasksTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return [ln for ln in proc.stdout.splitlines() if ln.strip()]
 
+    def test_summary_lists_open_sizes_and_real_parks_without_history(self) -> None:
+        task = "2020-01-01-one"
+        record = self.write_record(task, {"sessions": "\n  - agent:1", "needs_user": "choose"},
+                                   "## Timeline\n- old " + "x" * 8000 + "\n## Follow-ups\n- parked: after café" + "\nignored" * 60)
+        folder = self.work / task
+        folder.mkdir()
+        record.rename(folder / record.name)
+        record = folder / record.name
+        self.write_record("2020-01-02-two", {"closed": "2020-01-02"}, "hidden")
+        flat = self.write_record("2020-01-03-three", {"not_before": "2099-01-01"},
+                                 "## Follow-ups\n~~~\nparked: example\n~~~")
+        flat.write_bytes(flat.read_bytes().rstrip())
+        proc = self.run_open("--summary", str(self.work))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(len(proc.stdout.splitlines()), 2)
+        self.assertIn(f"{record.stat().st_size} B", proc.stdout)
+        self.assertIn(f"{flat.stat().st_size} B", proc.stdout)
+        self.assertIn("parked: after café", proc.stdout)
+        self.assertIn("sessions agent:1", proc.stdout)
+        self.assertNotIn("agent:1", self.run_open(str(self.work)).stdout)
+        self.assertNotIn("example", proc.stdout)
+        self.assertNotIn("old", proc.stdout)
+        self.assertNotIn("two", proc.stdout)
+        self.assertIn("later", proc.stdout)
+
     def test_empty_dir_message(self) -> None:
         proc = self.run_open(str(self.work))
         self.assertEqual(proc.returncode, 0, proc.stderr)

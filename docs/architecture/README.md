@@ -250,6 +250,7 @@ flowchart LR
 
 | Decision | Why | Owner |
 |-|-|-|
+| Primary orients from summaries, a log tail, live sessions and pending reports. Wrap-up reconciles every open task | Full histories crowd out current work. A silent exit or an old hold can precede the log tail, so delivery checks span the entire inventory | [Startup and compaction](../../AGENTS.md#at-the-start-of-a-session), [wrap-up](../../.agents/skills/wrap-up/SKILL.md) |
 | The record is `<id>/<id>.md`; the folder's own files link relatively | `[[id]]` links resolve before and after archiving; `plan.md` and `report-build.md` repeat across tasks | [`local/work/AGENTS.md`](../../local/work/AGENTS.md#the-task-folder) |
 | A session gets task-folder paths only when its route is cleared for vault data; otherwise it writes to staging | Hard wall 2 stays with the route, not the folder | [`launch`](../../.agents/skills/launch/SKILL.md) step 2 |
 | A session writes only the files its brief names; Primary writes the record | Assignment slugs keep parallel sessions apart without locks | [`local/work/AGENTS.md`](../../local/work/AGENTS.md#the-task-folder) |

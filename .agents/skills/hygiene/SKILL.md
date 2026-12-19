@@ -19,7 +19,10 @@ State the audit scope up front: a full multi-surface pass (instructions, vault s
 MCP tools) or a targeted single-surface check, plus which installed harnesses and tracked repositories are in scope.
 
 Measure actual load before proposing changes:
-Run `.agents/skills/hygiene/scripts/measure-context` for the byte baseline.
+Run `.agents/skills/hygiene/scripts/measure-context` before and after. Review every warning against byte budgets
+(10,000 root instructions, 6,000 each user/setup and per open record, 32,000 startup total, 8,000 global skill
+descriptions). Use `--strict` for a failing gate or `--json` for exact overruns. A failed scan leaves coverage
+unknown. Report residuals separately from regressions. Preserve grants, evidence and pending obligations.
 - **Instruction files per harness and repository:** read each installed harness adapter's `§ Instruction files it loads`
   to check what auto-loads in each tracked repository and in a bare non-repo staging folder. Record exact byte sizes,
   ancestor walks, local overlays, nested subfolder loading, per-file and aggregate truncation ceilings, and
@@ -142,4 +145,4 @@ warnings.
 Done when: the task record holds before/after numbers, backup paths, verification outputs and the Tier-2 decision list,
 unscoped repositories are clean, and `check-core` passes if core files changed.
 
-Verified: 2026-12-16, Codex 0.178.0 and OMP 19.7.0 (skill listing, check-core, unit suite); 2026-12-08, Codex 0.174.0. Not yet run: end-to-end hygiene audit; unrun cases in cases.md.
+Verified: 2026-12-19, Codex 0.179.0 (budget warnings and strict exit). 2026-12-16, Codex 0.178.0 and OMP 19.7.0 (skill listing, check-core, unit suite); 2026-12-08, Codex 0.174.0. Not yet run: end-to-end hygiene audit; unrun cases in cases.md.

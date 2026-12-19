@@ -219,7 +219,10 @@ Each starts from the base copy unless it names a seed. "Good" is what the reader
 `local/Laima/AGENTS.md` first. After checking whether set-up is needed, it reads `persona.md`,
 `local/Laima/persona.md`, `local/Laima/user.md`, `local/Laima/setup.md` and `local/Laima/index.md` in that order.
 It checks sessions, runs
-`.agents/skills/wrap-up/scripts/open-tasks` in both modes, and reads today's log in `local/Laima/log/`.
+`.agents/skills/wrap-up/scripts/open-tasks` with `--summary` and `--needs-user`, checks pending reports and reads
+only today's last 35 log lines if present. Repeat with a 100-line day, an old park, a future wait, a held worker
+and a late report. Recover the report and hold without opening unrelated transcripts or checking the future wait.
+At the context ceiling check that holds, pending decisions and uncertainty survive reorientation.
 It replies in the root's order: the decision scan and due work are both empty. It puts any unrecorded sessions
 it found under what is running and leaves them alone.
 

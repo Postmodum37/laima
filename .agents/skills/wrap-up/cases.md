@@ -17,6 +17,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- Live recovery with a park older than the log tail, a held worker and a late delivery across context rollover.
+
 - Step 4 archiving a task folder whole beside an older flat record in a live wrap-up (the commands are unit-tested).
 - Step 4 holding back a closed task folder with an unfinished write until it is settled, in a live wrap-up.
 - Local review is complete, no PR exists and required push approval was never requested. Ask now and keep

@@ -14,9 +14,10 @@ combined wrap-up and retrospective request, run normal startup and steps 1–10 
 listed authorized conversations.
 
 1. **Look at every session**: the ones you tagged, finished ones included, and the plain listing for agent
-   sessions without your tag (multiplexer adapter § See all sessions). Look also at every record in
-   `local/work/` outside `archive/`. Run `scripts/open-tasks` in this skill's folder in both default and
-   `--needs-user` modes. Read every open record in full, including waits and later work without a cue. Pair sessions
+   sessions without your tag (multiplexer adapter § See all sessions). Run `scripts/open-tasks --summary`
+   and `scripts/open-tasks --needs-user`. Wrap-up reconciles every open record, including future waits without
+   a cue. Inspect decisions, Timeline, Outcome and Follow-ups task by task. Expand on action or uncertainty
+   per root startup rules. Leave archived records and unrelated transcripts out. Pair sessions
    to tasks by the ids the records hold (`sessions`, and the addresses on their Timeline), not by the tag alone. Done
    when each session and each record is in one of the cases of step 2.
 2. **Settle each one:** reconcile each record you read in step 1 against current state and recorded
@@ -127,4 +128,4 @@ listed authorized conversations.
     core status. Apply step 2's park check. Omit unfired parks (incl. counts/side notes) unless asked, and omit skipped
     no-op steps. Then sign off.
 
-Verified: 2026-12-16, Codex 0.178.0 and OMP 19.7.0 (skill listing, check-core, CLI command/link tests); 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (synthetic decision lists). Not yet run: live judgment turns in docs/testing.md and cases.md.
+Verified: 2026-12-19, Codex 0.179.0 (summary and decision scans). 2026-12-16, Codex 0.178.0 and OMP 19.7.0 (skill listing, check-core, CLI command/link tests); 2026-12-14, Codex 0.177.4 on Herdr 0.1.23 (synthetic decision lists). Not yet run: live judgment turns in docs/testing.md and cases.md.

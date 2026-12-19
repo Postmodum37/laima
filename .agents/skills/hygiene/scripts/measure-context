@@ -2,7 +2,7 @@
 """Measure always-loaded context sizes for a hygiene audit baseline.
 
 Usage:
-  measure-context [--repo DIR] [--home DIR] [--json]
+  measure-context [--repo DIR] [--home DIR] [--json] [--strict]
 
 Prints byte totals for the global instruction files, Laima's startup files
 (skipping any that are absent), and the skill catalog frontmatter
@@ -11,7 +11,8 @@ a section total even when several paths point at it. Read-only. With
 --json, prints one JSON object with the same counts instead of the text.
 
 Exit codes:
-  0  measured
+  0  measured (warnings by default)
+  1  record scan failed or --strict budget exceeded
   2  invalid CLI usage or a --repo/--home directory that does not exist
 """
 
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -79,9 +81,8 @@ def compute_section(rows: Sequence[Tuple[str, Path]]) -> Dict:
     }
 
 
-def measure_section(title: str, rows: Sequence[Tuple[str, Path]], skip_missing: bool) -> None:
+def print_section(title: str, section: Dict, skip_missing: bool) -> None:
     print(title)
-    section = compute_section(rows)
     for entry in section["files"]:
         if entry["missing"]:
             if not skip_missing:
@@ -237,6 +238,34 @@ def catalog_dict(catalog: List[Tuple[str, int]]) -> Dict:
     }
 
 
+def open_records(repo: Path) -> Tuple[Dict[str, int], bool]:
+    work = repo / "local/work"
+    if not work.exists():
+        return {}, True
+    # Use this installation's scanner even when measuring a different checkout.
+    scanner = default_repo() / ".agents/skills/wrap-up/scripts/open-tasks"
+    proc = subprocess.run([str(scanner), "--bytes", str(work)], stdout=subprocess.PIPE, text=True)
+    records = {}
+    for line in proc.stdout.splitlines():
+        size, task = line.split("\t", 1)
+        records[task] = int(size)
+    return records, proc.returncode == 0
+
+
+def over_budget(startup: Dict, global_bytes: int, records: Dict[str, int]) -> List[Dict]:
+    files = startup["bytes_by_path"]
+    checks = [
+        ("AGENTS.md", files["AGENTS.md"], 10000),
+        ("local/Laima/setup.md", files["local/Laima/setup.md"], 6000),
+        ("local/Laima/user.md", files["local/Laima/user.md"], 6000),
+        ("startup", startup["total_bytes"], 32000),
+        ("global descriptions", global_bytes, 8000),
+    ]
+    checks.extend((f"record {task}", size, 6000) for task, size in records.items())
+    return [{"name": name, "bytes": size, "limit": limit}
+            for name, size, limit in checks if size is not None and size > limit]
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="measure-context",
@@ -245,6 +274,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--repo", type=Path, default=None, help="Laima folder (default: script's repo)")
     parser.add_argument("--home", type=Path, default=None, help="home folder for global files (default: ~)")
     parser.add_argument("--json", action="store_true", help="emit one JSON object instead of text")
+    parser.add_argument("--strict", action="store_true", help="exit 1 for any budget overrun")
     args = parser.parse_args(argv)
 
     repo = args.repo if args.repo is not None else default_repo()
@@ -253,38 +283,36 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if not path.is_dir():
             parser.error(f"{label} directory does not exist: {path}")
 
+    instructions = compute_section([(f"~/{rel}", home / rel) for rel in GLOBAL_FILES])
+    startup = compute_section([(rel, repo / rel) for rel in LAIMA_STARTUP])
+    catalogs = {
+        "global": scan_catalog(home / ".agents/skills"),
+        "laima": scan_catalog(repo / ".agents/skills"),
+    }
+    descriptions = {key: catalog_dict(rows) for key, rows in catalogs.items()}
+    records, complete = open_records(repo)
+    warnings = over_budget(startup, descriptions["global"]["total_bytes"], records)
     if args.json:
-        payload = {
-            "global_instructions": compute_section(
-                [(f"~/{rel}", home / rel) for rel in GLOBAL_FILES]
-            ),
-            "laima_startup": compute_section(
-                [(rel, repo / rel) for rel in LAIMA_STARTUP]
-            ),
-            "skill_descriptions": {
-                "global": catalog_dict(scan_catalog(home / ".agents" / "skills")),
-                "laima": catalog_dict(scan_catalog(repo / ".agents" / "skills")),
-            },
-        }
-        print(json.dumps(payload))
-        return 0
-
-    measure_section(
-        "Global instructions",
-        [(f"~/{rel}", home / rel) for rel in GLOBAL_FILES],
-        skip_missing=False,
-    )
-    print()
-    measure_section(
-        "Laima startup",
-        [(rel, repo / rel) for rel in LAIMA_STARTUP],
-        skip_missing=True,
-    )
-    print()
-    print("Skill descriptions")
-    print_catalog("global", scan_catalog(home / ".agents" / "skills"))
-    print_catalog("laima", scan_catalog(repo / ".agents" / "skills"))
-    return 0
+        print(json.dumps({
+            "global_instructions": instructions,
+            "laima_startup": startup,
+            "skill_descriptions": descriptions,
+            "open_records": records,
+            "record_scan_complete": complete,
+            "over_budget": warnings,
+        }))
+    else:
+        print_section("Global instructions", instructions, skip_missing=False)
+        print()
+        print_section("Laima startup", startup, skip_missing=True)
+        print()
+        print("Skill descriptions")
+        for key, rows in catalogs.items():
+            print_catalog(key, rows)
+        print(f"Open records: {len(records)}")
+        for row in warnings:
+            print(f"WARNING {row['name']}: {row['bytes']} > {row['limit']} bytes")
+    return int(not complete or (args.strict and bool(warnings)))
 
 
 if __name__ == "__main__":

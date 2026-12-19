@@ -2,23 +2,28 @@
 # Lists the open task records in local/work/ from their frontmatter, most pressing first. A record is
 # a flat <id>.md or the <id>.md inside a real task folder <id>/; the folder's other files are not records.
 # A task folder that is a symlink (dangling too) or lacks its record, and an id found in both layouts, are errors.
-# Usage: open-tasks [--needs-user] [DIR]. The flag lists active pending decisions (skipping
+# Usage: open-tasks [--needs-user|--summary|--bytes] [DIR]. --needs-user lists active pending decisions (skipping
 # future `not_before` and `parked:` records under `## Follow-ups`), due first then oldest asked.
-# Both modes identify records by filename, without .md.
+# --summary adds byte sizes, session references and park triggers. --bytes prints size TAB id for hygiene.
+# All modes identify records by filename, without .md.
 # A record is open while `closed` is empty. Nothing is stored: each state is worked out from
 # `not_before`, `due` and `waiting_on` against the clock. Runs from any folder. Outside quotes, a trailing
 # comment starts with two spaces and a `#`, so that a value such as "pull request #12" is kept whole.
 # In a date field one space before the `#` is enough. Quotes around a value are taken off, and `null`,
 # `~` and `""` read as empty. The default scan lists empty records and records with missing frontmatter as unreadable.
 # A scan or read error leaves available results on stdout, reports the error on stderr and exits nonzero.
+mode=default
+case ${1:-} in
+  --summary|--bytes) mode=${1#--}; shift ;;
+esac
 needs_user_only=0
-if [ "${1:-}" = "--needs-user" ]; then
+if [ "$mode" = default ] && [ "${1:-}" = "--needs-user" ]; then
   needs_user_only=1
   shift
   export LC_ALL=C
 fi
 if [ "$#" -gt 1 ]; then
-  printf '%s\n' 'Usage: open-tasks [--needs-user] [DIR]' >&2
+  printf '%s\n' 'Usage: open-tasks [--needs-user|--summary|--bytes] [DIR]' >&2
   exit 2
 fi
 dir=${1:-}
@@ -51,8 +56,24 @@ paths=$(
   exit "${rc:-0}"
 ) || status=$?
 now=$(date '+%Y-%m-%d %H:%M') || exit 1
+# wc counts bytes even for multibyte text and a missing final newline. Keep paths out of shell code.
+with_sizes() {
+  while IFS= read -r path; do
+    case "$path" in
+      ''|!*) printf '%s\n' "$path" ;;
+      *) if size=$(wc -c < "$dir/$path"); then
+           printf '%d\t%s\n' "$size" "$path"
+         else
+           printf '!%s\n' "$path"
+         fi ;;
+    esac
+  done
+}
+if [ "$mode" != default ]; then
+  paths=$(printf '%s\n' "$paths" | with_sizes) || exit 1
+fi
 records=$(printf '%s\n' "$paths" | OPEN_TASKS_DIR="$dir" \
-  awk -v needs_user_only="$needs_user_only" -v now="$now" -v today="${now%% *}" '
+  awk -v mode="$mode" -v needs_user_only="$needs_user_only" -v now="$now" -v today="${now%% *}" '
 function parse_datetime(val) {
   if (val ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]/) {
     return substr(val, 1, 16)
@@ -91,6 +112,10 @@ function fence_close(line, ch, n, s, m) {
 function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_key, ask_key, acts, steps) {
   if (f["closed"] != "") return
   sub(/\.md$/, "", name)
+  if (mode == "bytes") {
+    printf "0 %s\t%s\n", size, name
+    return
+  }
   nb = f["not_before"]; due = f["due"]; w = f["waiting_on"]
   if (needs_user_only) {
     if (f["needs_user"] == "" || parked || (nb != "" && nb > now)) return
@@ -116,6 +141,11 @@ function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_
   if (nb != "")  detail = detail "  not before " nb
   if (due != "") detail = detail "  due " due
   if (w != "")   detail = detail "  waiting on " w
+  if (mode == "summary") {
+    detail = detail "  " size " B"
+    if (f["sessions"] != "" && f["sessions"] != "[]") detail = detail "  sessions " f["sessions"]
+    if (parked) detail = detail "  " trigger
+  }
   # The workflow, then any actions: that differ from its steps, in brackets.
   acts = f["actions"]; sub(/^\[[ \t]*/, "", acts); sub(/[ \t]*\]$/, "", acts)
   steps = f["workflow"]
@@ -148,7 +178,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
     if (line ~ /^---[ \t]*$/) {
       if (++seen == 2) break
     } else if (list_key != "" && line ~ /^[ \t]+-[ \t]*[^ \t]/) {
-      # A block-list item of actions:, joined as the inline form would read.
+      # A block-list item of actions: or sessions:, joined as the inline form would read.
       item = line; sub(/^[ \t]+-[ \t]*/, "", item); sub(/[ \t]+$/, "", item)
       f[list_key] = (f[list_key] == "" ? item : f[list_key] ", " item)
     } else if (line ~ /^[a-z_]+:/) {
@@ -168,12 +198,13 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
       if (val ~ /^".*"$/ || val ~ /^\047.*\047$/) val = substr(val, 2, length(val) - 2)
       if (val == "null" || val == "Null" || val == "NULL" || val == "~") val = ""
       f[key] = val
-      list_key = (key == "actions" && val == "") ? "actions" : ""
+      list_key = ((key == "actions" || key == "sessions") && val == "") ? key : ""
     } else if (line !~ /^[ \t]*$/) {
       list_key = ""
     }
   }
-  if (needs_user_only && seen == 2 && result > 0 && f["closed"] == "" && f["needs_user"] != "" && (f["not_before"] == "" || f["not_before"] <= now)) {
+  if (seen == 2 && result > 0 && f["closed"] == "" && (mode == "summary" ||
+      (needs_user_only && f["needs_user"] != "" && (f["not_before"] == "" || f["not_before"] <= now)))) {
     in_followups = 0; in_fence = 0; in_comment = 0
     while ((result = (getline line < file)) > 0) {
       sub(/\r$/, "", line)
@@ -200,7 +231,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
       } else if (line ~ /^##?[ \t]+/) {
         in_followups = 0
       } else if (in_followups && line ~ /^([-*][ \t]+)?parked:/) {
-        parked = 1
+        trigger = line; parked = 1
         break
       }
     }
@@ -209,17 +240,25 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
     read_error(file)
   } else if (seen == 2) {
     list_record(f, name, parked)
+  } else if (mode == "bytes") {
+    read_error(file)
   } else if (!needs_user_only) {
     print "9 unreadable  " file (result == 0 && !seen ? "  (empty file)" : "  (no frontmatter block)")
   }
 }
 
-NF { read_record($0) }
+NF {
+  if (mode != "default" && $0 !~ /^!/) {
+    size = $1
+    sub(/^[0-9]+\t/, "")
+  }
+  read_record($0)
+}
 END { exit (failed ? 1 : 0) }
 ') || status=$?
 
 if [ -z "$records" ]; then
-  if [ "$status" = 0 ] && [ "$needs_user_only" = 0 ]; then
+  if [ "$status" = 0 ] && [ "$needs_user_only" = 0 ] && [ "$mode" != bytes ]; then
     printf 'no task records in %s\n' "$dir"
   fi
   exit "$status"

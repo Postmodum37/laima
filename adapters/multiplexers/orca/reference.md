@@ -19,12 +19,12 @@ Laima-usable without a harness adapter.
 ## Context efficiency for Primary sessions
 
 Every Orca tool output stays in Primary's conversation history and is re-sent on every later turn, so raw `--json`
-dumps compound rapidly across a multi-turn session. Use `adapters/multiplexers/orca/scripts/orca-view` (or
-equivalently filtered `jq` pipelines) for all routine reads:
+dumps compound rapidly across a multi-turn session. Use `adapters/multiplexers/orca/scripts/orca-view`
+for routine reads. Use filtered CLI output only for missing fields or unavailable views.
 
 ```sh
 # Combined turn scan (worktree ps filtered + optional Run workers + cross-Run dispatches):
-adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>] [--run <runId>] [--terminal-state retained] [--dispatch <id> ...]
+adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>|--all] [--run <runId>] [--terminal-state retained] [--dispatch <id> ...]
 # Single or batched concise worker-show (~210 B each vs ~6.3 KB --full):
 adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> ...]
 # Scoped worker-list (~440 B for active Run vs ~30 KB unscoped):
@@ -32,9 +32,9 @@ adapters/multiplexers/orca/scripts/orca-view workers --run <runId> --terminal-st
 # Bounded worker-read with clipped tool blocks (~1-2 KB vs ~15-20 KB raw --limit 10):
 adapters/multiplexers/orca/scripts/orca-view read <dispatchId> --limit 5 --max-chars 240
 # Filtered model catalog (~1 KB vs ~193 KB all-agent / ~13 KB single-agent raw):
-adapters/multiplexers/orca/scripts/orca-view models [--agent <id>] [--match <substr>]
+adapters/multiplexers/orca/scripts/orca-view models [--agent <id>] --match <substr>
 # Live rate limits across configured providers (~830 B vs ~17.5 KB raw account list):
-adapters/multiplexers/orca/scripts/orca-view usage [--provider <name>]
+adapters/multiplexers/orca/scripts/orca-view accounts [--provider <name>]
 # Current workspace selector (~210 B vs ~2 KB raw / ~44 KB worktree ps):
 adapters/multiplexers/orca/scripts/orca-view current
 ```
@@ -53,7 +53,7 @@ adapters/multiplexers/orca/scripts/orca-view current
 - For an exact branch name before `worker-start`, create the worktree first with `orca worktree create --environment
   local --repo id:<repoId> --name <name> --branch <branch> --base-branch <ref> --no-parent --json`, confirm its
   branch, and pass its selector (creation flags are refused on existing selectors).
-- Prefer one `worker-list --run <runId>` call over N per-dispatch `worker-show` calls when workers share a Run, and
+- Use `orca-view workers --run <runId>` for workers sharing a Run and
   rebind the prior Primary's Run with `run-use` on rollover instead of polling each old dispatch separately.
 - Reuse a settled or closed worker in your Run via `orchestration send --to dispatch:<id>` instead of starting a
   fresh checkout when continuing the same task.
@@ -212,7 +212,7 @@ orca orchestration worker-show --dispatch <child> --full --json | jq -c '.result
 orca orchestration brief --dispatch <child> --json
 # Release, then prove it
 orca orchestration worker-release --dispatch <child> --json
-orca orchestration worker-show --dispatch <child> --json | jq -c '.result | {state, liveness, terminalState}'
+adapters/multiplexers/orca/scripts/orca-view worker <child>
 ```
 
 - Record every child dispatch, failed starts included (`orca.md` § Start a task session), and answer a child's `ask`
@@ -291,7 +291,7 @@ watching). Before promising any custom event watch, check
 
 ### Adopting a user-started session
 
-Find the session's handle and current tab title in `orca terminal list --include-visual-layouts --json` and tag the
+Find the session's handle and current tab title in `orca-view terminals --all` and tag the
 tab with:
 
 ```sh
@@ -358,7 +358,7 @@ prompt guard, so use them only on dialogs within your authority.
   table can beat prose via `::orca-visual{file="<name>.html"}` (bare filename saved in that folder) — self-contained
   HTML `<512 KB`, `<=8/reply`, allowlisted CDNs only with no runtime network requests, and no CDN libraries or scripts
   on pages that reference local images. Use narrowly, never as default prose.
-- **Utilities:** `orca worktree current --environment local --json` (or `orca-view current`: exact `address.worktree`
+- **Utilities:** `orca-view current` (exact `address.worktree`
   for the current directory without scanning `worktree ps`); `orca ports [--worktree <selector>] [--all] --json`
   (dev-server discovery without `lsof`; works directly on folder-kind repos `id:<repoId>::<path>`, while native group
   folders `folder:<folderId>` need `--all`); `orca chat rename [--session <id>] --name "<title>" --json` (native-chat
@@ -420,8 +420,8 @@ saved terminals and agents only when activated.
 
 After a reboot, logout or Orca restart:
 1. Start again in an Orca terminal or native chat so your address is fresh.
-2. Inspect `orca orchestration worker-list --environment local --json`, `orca terminal list --include-visual-layouts
-   --json`, `orca agent list --json` and each open task record.
+2. Match `orca-view sessions --all`, `orca-view terminals --all` and `orca-view workers --run <runId>` against
+   `open-tasks --summary` and pending reports. Resolve gaps from the affected records before relaunching.
 3. For each step that still needs a session:
    - If its tab and agent came back, record the new handle, re-apply its tab-title tag if missing, and message it your
      new report address.
@@ -431,12 +431,13 @@ After a reboot, logout or Orca restart:
 
 ## Account usage before a launch
 
-For zero-token live usage before a launch (`launch` § Which harness, model and effort), run
-`adapters/multiplexers/orca/scripts/orca-view usage [--provider <name>]` (~830 B) or filter `.result.rateLimits`
-from `orca account list --json` (~17.5 KB raw; omit `--environment`, which `account list` rejects with
-`invalid_argument`). `.result.rateLimits` covers `claude`, `codex`, `antigravity` (while Orca's "Antigravity usage"
+For live quota before a launch (`launch` § Which harness, model and effort), run
+`adapters/multiplexers/orca/scripts/orca-view accounts --provider <name>` (alias `usage`). For all statuses use
+`accounts --all`. Only if unavailable filter `.result.rateLimits` from `orca account list --json`.
+Omit `--environment` on `account list` (`invalid_argument`).
+`.result.rateLimits` covers `claude`, `codex`, `antigravity` (while Orca's "Antigravity usage"
 switch is on; Settings -> Appearance), `copilot`, `opencodeGo`, `deepseek`, `gemini`, `grok`, `kimi`, `minimax`,
-`muse`, `cursor` and `zcode`. Check `.result.rateLimits.<provider>` first and fall back to a harness adapter
+`muse`, `cursor` and `zcode`. Check `.providers.<name>` first and fall back to a harness adapter
 (`adapters/harnesses/agy.md` or `adapters/harnesses/omp.md` § Remaining usage) only when the provider is absent or
 its `status` is not `"ok"`.
 

@@ -41,7 +41,7 @@ orca orchestration worker-start --environment local --worktree 'id:<repoId>::<pa
 ```
 
 - `--agent` (`orca agent installed --json`, usable only with a harness adapter), `--model` (`orca-view models
-  [--agent <id>] [--match <substr>]`; raw `orca agent models --json` returns all agents at ~193 KB) and `--effort`
+  [--agent <id>] --match <substr>`, nonblank filter required) and `--effort`
   (needs `--model`; check `.efforts` before terminal fallback) replace harness argv. Settings and surfaces:
   [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
 - A folder-kind repo (`repo add --kind folder` -> `id:<repoId>::<path>`) starts at its root, so the brief names the
@@ -94,11 +94,13 @@ Use `orca-view` so Primary never ingests raw 5–50 KB JSON dumps (raw `jq` equi
 
 ```sh
 # Combined turn scan (live tagged agents + optional Run workers + dispatches, ~200-600 B):
-adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>] [--run <runId>] [--dispatch <id> ...]
+adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>|--all] [--run <runId>] [--dispatch <id> ...]
 # Concise worker-show (~210 B: waitingOnHuman, activity, attention, handedOnTo, autoReleaseAt, next):
 adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> ...]
 ```
 
+- Use `sessions --all` for ownership, reboot or untagged sessions. Check `omittedAgents` and `truncated` before
+  inferring absence. Follow `nextCursor` with `orca-view workers --run <runId> --cursor <cursor>` and the same filters.
 - Concise `worker-show` also reports `progress`, `progressAge`, `lastError` and `settings`; `activity` surfaces
   `backgroundWait` and `modelWait` stalls *(read, not run)*.
 - `worker-list --environment local` without `--run` covers only your bound Run (`run-current`; unbound sessions list
@@ -122,15 +124,16 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> .
 | `orphaned: true` | Async `--tab` teardown or detached PTY; recheck after a couple of seconds |
 | Handle absent from `terminal list` | Closed, exited via `exec`, or sleeping (`agent list` may still list sleeping done agents *(read, not run)*) |
 
-For zero-token live usage before a launch, read [`orca/reference.md`](orca/reference.md#account-usage-before-a-launch).
+For launch headroom run `orca-view accounts --provider <name>`. On missing or non-ok status read
+[`orca/reference.md`](orca/reference.md#account-usage-before-a-launch).
 
 ## Waiting on the user
 
-On a trust, permission or question prompt, `orca worktree ps --agent-wait --environment local --json` reports `state:
-waiting` or `blocked` (check both). Terminal rows add `programStatus` and `agentWait` (`kind`, `message`), and concise
-`worker-show` projects terminal `observation.agentWait` into `waitingOnHuman` with three states: omitted (checked and
-clear), `"<reason> (via <source>)"` (proven wait), or `"unknown"` (unchecked — including all chat workers, where you
-check `worktree ps` row `state` and `worker-read`). A waiting worker is healthy, not failed. `terminal send --text …
+For trust, permission or questions check `orca-view sessions --all` fields `s` and `programState` for `waiting` or
+`blocked` and `w` for the wait reason. `orca-view worker <id>` projects terminal `observation.agentWait`
+into `waitingOnHuman` with three states: omitted (checked and clear), `"<reason> (via <source>)"` (proven wait),
+or `"unknown"` (unchecked — including all chat workers, where you
+check `orca-view sessions` and `orca-view read`). A waiting worker is healthy, not failed. `terminal send --text …
 --enter` refuses with `agent_prompt_blocked`, and `orchestration send` queues and holds its wake note. Apply root
 `AGENTS.md` § Authority; answering dialogs in authority:
 [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
@@ -167,7 +170,8 @@ In an Orca terminal, Orca wakes you with `Run orca orchestration check --termina
 local` and read both body and report file; return any user draft submitted ahead of the wake
 ([draft gotcha](orca/gotchas.md#an-orchestration-wake-submits-a-draft-at-a-terminal-prompt)). In native chat, mail
 delivers inline (already consumed); `orca orchestration check --environment local --json` consumes unread mail anytime.
-End your turn to receive reports; never foreground-wait. On a missing report, check `check --environment local --peek
+End the turn for reactive wake. No `sleep`, `wait` or status loops on reporting workers.
+On a missing report, check `check --environment local --peek
 --json`, the report file, and `orca-view read` or `--screen`. Non-reporting wait:
 [`orca/reference.md`](orca/reference.md#non-reporting-wait-history-paging-and-session-search). Lost-track recovery:
 `orca orchestration inbox --environment local --terminal run:<runId> --limit 50 --json` (concise uses `from`/`to`;
@@ -239,11 +243,12 @@ Run with the latest recorded `dispatchId` (including any `follow_up`/`reopened` 
 orca orchestration worker-release --environment local --dispatch <dispatchId> --json
 ```
 Closes launched chats/terminals, startup tabs, finished setup terminals and worker-created terminals without
-`--keep-open`, and archives the transcript. On `release_unknown` (exit `1`), inspect `worker-show` and retry
+`--keep-open`, and archives the transcript. On `release_unknown` (exit `1`), inspect `orca-view worker <id>` and retry
 `worker-release --environment local --dispatch <dispatchId> --json` **without** `--retry-request` (reusing it replays
 the cached unknown) *(read, not run)*. Stop an unsettled worker with `worker-stop --environment local --dispatch
-<dispatchId> --json` first (stays `retained` until released); on `stop_unknown` (exit `1`), inspect `worker-show`
-before touching any terminal *(read, not run)*. `worker-abandon --environment local --dispatch <dispatchId> --json` is
+<dispatchId> --json` first (stays `retained` until released); on `stop_unknown` (exit `1`), inspect
+`orca-view worker <id>` before touching any terminal *(read, not run)*.
+`worker-abandon --environment local --dispatch <dispatchId> --json` is
 for intentional abandonment only (fences without claiming stop). Never run `workspace cleanup run` unsupervised. An
 external `--terminal` stays open (`processAction: none`); close it below. Task worktree removal at `finish` step 5:
 [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-finish).

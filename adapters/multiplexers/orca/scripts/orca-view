@@ -6,13 +6,13 @@ pins `--environment local` on local commands (omitted on `account list`, which r
 auto-expands truncated list responses, and emits compact single-line JSON.
 
 Usage:
-  orca-view sessions [--task <task-id>] [--run <run-id>] [--dispatch <id> ...]
+  orca-view sessions [--task <task-id>|--all] [--run <run-id>] [--dispatch <id> ...]
   orca-view worker   <dispatch-id> [<dispatch-id> ...]
   orca-view workers  [--run <run-id>] [--terminal-state <state>] [--limit <n>] [--cursor <c>]
   orca-view read     <dispatch-id> [--limit <n>] [--max-chars <n>] [--source auto|transcript] [--cursor <c>]
   orca-view terminals [--task <task-id>] [--all]
-  orca-view models   [--agent <id>] [--match <substr>]
-  orca-view usage    [--provider <name>] [--all]
+  orca-view models   [--agent <id>] --match <substr>
+  orca-view accounts [--provider <name>] [--all]
   orca-view current
 """
 
@@ -155,15 +155,22 @@ def fetch_worktree_ps() -> Dict[str, Any]:
 def cmd_sessions(args: argparse.Namespace) -> Dict[str, Any]:
     ps = fetch_worktree_ps()
     agents: List[Dict[str, Any]] = []
+    omitted = 0
     for wt in ps.get("worktrees") or []:
         for ag in wt.get("agents") or []:
             name = ag.get("conversationName") or ""
-            if not matches_task(name, args.task):
+            if not args.all and not matches_task(name, args.task):
+                omitted += 1
                 continue
             wait = ag["agentWait"] if "agentWait" in ag else "n/a(chat)"
-            agents.append({"a": ag.get("address"), "s": ag.get("state"), "w": wait, "n": name})
+            row = {"a": ag.get("address"), "s": ag.get("state"), "w": wait, "n": name}
+            program = ag.get("programStatus")
+            if isinstance(program, dict) and program.get("state"):
+                row["programState"] = program["state"]
+            agents.append(row)
     out: Dict[str, Any] = {
         "agents": agents,
+        "omittedAgents": omitted,
         "truncated": bool(ps.get("truncated")),
         "totalCount": ps.get("totalCount", len(ps.get("worktrees") or [])),
     }
@@ -327,7 +334,7 @@ def cmd_models(args: argparse.Namespace) -> Dict[str, Any]:
         cli.extend(["--agent", args.agent])
     res = run_orca(cli)
     catalogs = res if isinstance(res, list) else [res]
-    needle = (args.match or "").lower()
+    needle = args.match.lower()
     rows: List[Dict[str, Any]] = []
     for cat in catalogs:
         if not isinstance(cat, dict):
@@ -336,7 +343,7 @@ def cmd_models(args: argparse.Namespace) -> Dict[str, Any]:
         for m in cat.get("models") or []:
             mid = str(m.get("id") or "")
             label = str(m.get("label") or "")
-            if needle and needle not in mid.lower() and needle not in label.lower():
+            if needle not in mid.lower() and needle not in label.lower():
                 continue
             efforts, default_effort = extract_efforts(m)
             row: Dict[str, Any] = {"agent": agent_id, "id": mid}
@@ -426,7 +433,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
 
     s = sub.add_parser("sessions", help="Compact live Laima agents plus optional Run workers and dispatches")
-    s.add_argument("--task", help="Filter to a single task id")
+    scope = s.add_mutually_exclusive_group()
+    scope.add_argument("--all", action="store_true", help="Include untagged sessions for ownership and recovery")
+    scope.add_argument("--task", help="Filter to a single task id")
     s.add_argument("--run", help="Also include compact worker-list for this run id")
     s.add_argument("--terminal-state", help="Optional --terminal-state filter when --run is passed")
     s.add_argument("--dispatch", action="append", default=[], help="Also include concise worker-show for dispatch id")
@@ -453,9 +462,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     m = sub.add_parser("models", help="Compact agent models with flattened effort lists")
     m.add_argument("--agent", help="Single agent id (omit for all installed agents)")
-    m.add_argument("--match", help="Case-insensitive substring filter on model id or label")
+    m.add_argument("--match", required=True, type=str.strip, help="Case-insensitive substring filter on model id or label")
 
-    u = sub.add_parser("usage", help="Compact live rate-limit usage from account list")
+    u = sub.add_parser("accounts", aliases=["usage"], help="Compact live rate-limit usage from account list")
     u.add_argument("--provider", help="Single provider key or name (e.g. codex, claude, opencodeGo)")
     u.add_argument("--all", action="store_true", help="Include unavailable providers")
 
@@ -466,6 +475,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: List[str]) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "models" and not args.match:
+        parser.error("--match must contain a model name or substring")
     handlers = {
         "sessions": cmd_sessions,
         "worker": cmd_worker,
@@ -474,6 +485,7 @@ def main(argv: List[str]) -> int:
         "terminals": cmd_terminals,
         "models": cmd_models,
         "usage": cmd_usage,
+        "accounts": cmd_usage,
         "current": cmd_current,
     }
     try:

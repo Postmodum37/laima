@@ -21,6 +21,8 @@ Near misses, with what handles each:
 
 ## Not yet run
 
+- End-to-end cleanup across all five budget categories with a private vault and global catalog.
+
 - Full multi-surface audit fanning out parallel read-only explorers (instructions/startup, skills/memories/hooks,
   MCP/tools) synthesized by an independent lead session.
 - Targeted single-surface audit (such as fixing a noisy hook error flood or silencing redundant repo MCP servers) in

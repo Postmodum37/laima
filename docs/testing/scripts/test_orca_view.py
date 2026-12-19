@@ -330,6 +330,16 @@ class OrcaViewTests(unittest.TestCase):
             self.assertIn("--environment", call)
             self.assertIn("local", call)
 
+    def test_session_inventory_exposes_omissions_and_can_include_untagged(self) -> None:
+        self.write_fixtures({"worktree ps --agent-wait --environment local --json": make_large_worktree_ps(2)})
+        tagged = json.loads(self.run_view("sessions").stdout)
+        self.assertEqual(tagged["omittedAgents"], 2)
+        self.assertEqual(tagged["agents"][1]["programState"], "blocked")
+        full = json.loads(self.run_view("sessions", "--all").stdout)
+        self.assertEqual(full["omittedAgents"], 0)
+        self.assertEqual(len(full["agents"]), 4)
+        self.assertNotIn("extraPayload", str(full))
+
     def test_worker_preserves_tristate_waiting_and_diagnostic_fields(self) -> None:
         self.write_fixtures(
             {
@@ -405,6 +415,21 @@ class OrcaViewTests(unittest.TestCase):
         self.assertEqual(row["handle"], "term_shell")
         self.assertEqual(row["title"], "Lead [laima task=2026-12-19-demo]")
         self.assertIsNone(row["agentIdentity"])
+
+    def test_models_requires_nonblank_filter_before_request(self) -> None:
+        for args in [(), ("--agent", "codex"), ("--match", "  ")]:
+            proc = self.run_view("models", *args)
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("--match", proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_accounts_uses_same_compact_provider_filter_as_usage(self) -> None:
+        self.write_fixtures({"account list --json": make_large_account_list()})
+        proc = self.run_view("accounts", "--provider", "codex")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(list(json.loads(proc.stdout)["providers"]), ["codex"])
+        self.assertNotIn("usageMetadata", proc.stdout)
+        self.assertEqual(proc.stdout, self.run_view("usage", "--provider", "codex").stdout)
 
     def test_usage_omits_environment_flag_for_account_list(self) -> None:
         self.write_fixtures({"account list --json": make_large_account_list()})
@@ -529,7 +554,7 @@ class OrcaViewTests(unittest.TestCase):
         self.assertEqual(wl_data["nextCursor"], "cur_2")
         self.assertTrue(wl_data["workers"][0]["stalled"])
 
-        ml = self.run_view("models", "--agent", "codex")
+        ml = self.run_view("models", "--agent", "codex", "--match", "Astra")
         self.assertEqual(ml.returncode, 0, ml.stderr)
         ml_data = json.loads(ml.stdout)
         self.assertEqual(ml_data["models"][0]["efforts"], ["low", "medium"])

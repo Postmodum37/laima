@@ -135,6 +135,33 @@ class MeasureContextTests(unittest.TestCase):
         global_line = next(line for line in proc.stdout.splitlines() if "global" in line)
         self.assertIn("1 files", global_line)
 
+    def test_budgets_warn_or_fail_and_skip_closed_records(self) -> None:
+        self.write(self.repo, "AGENTS.md", "a" * 10000)
+        self.write(self.repo, "local/Laima/setup.md", "a" * 6001)
+        self.write(self.repo, "local/Laima/user.md", "é" * 3001)
+        self.write(self.repo, "persona.md", "a" * 10000)
+        self.write(self.home, ".agents/skills/a/SKILL.md", "---\ndescription: " + "x" * 8001 + "\n---")
+        self.write(self.repo, "local/work/1/1.md", "---\nclosed: null\n---\n" + "a" * 6001)
+        self.write(self.repo, "local/work/2.md", "---\nclosed: 2020-01-01\n---\n" + "a" * 7000)
+        proc = self.run_measure()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("WARNING", proc.stdout)
+        strict = self.run_measure("--strict", "--json")
+        self.assertEqual(strict.returncode, 1, strict.stderr)
+        data = json.loads(strict.stdout)
+        self.assertEqual(data["open_records"], {"1": 6022})
+        self.assertEqual({row["name"] for row in data["over_budget"]}, {
+            "local/Laima/setup.md", "local/Laima/user.md", "startup", "global descriptions", "record 1"
+        })
+
+    def test_strict_at_limit_and_incomplete_scan(self) -> None:
+        self.write(self.repo, "AGENTS.md", "x" * 10000)
+        self.assertEqual(self.run_measure("--strict").returncode, 0)
+        self.write(self.repo, "local/work/1.md", "broken")
+        proc = self.run_measure("--strict")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("cannot read", proc.stderr)
+
     def test_missing_repo_dir_exits_2(self) -> None:
         cmd = [sys.executable, str(SCRIPT), "--repo", str(self.root / "nope"), "--home", str(self.home)]
         proc = subprocess.run(cmd, text=True, capture_output=True)

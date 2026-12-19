@@ -1,6 +1,16 @@
-# Wrap-up reference: opt-in retrospective
+# Wrap-up reference
 
 Cold-path procedure linked from [`.agents/skills/wrap-up/SKILL.md`](SKILL.md).
+
+## Session ownership
+
+If another session owns the vault or ownership is uncertain, inspect permitted evidence and discuss only.
+Leave reports, queues, dispatch, answers, writes and cleanup to the owner. Explicit delegation covers only
+the named action. Agree on report recipient and session retention or release before acting.
+
+Take over only on explicit user designation and proof the former writer stopped. Resolve uncertainty first.
+Reconcile tasks, live workers, holds and recipients, then follow
+[Primary rollover](../launch/reference.md#primary-rollover) before resuming work.
 
 ## Opt-in retrospective
 
