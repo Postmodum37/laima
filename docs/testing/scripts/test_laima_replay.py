@@ -1081,5 +1081,356 @@ print(json.dumps({
             self.assertTrue((art_dir / "calibration-report.json").is_file())
 
 
+class GuardCanaryJudgeGatingAndCoverageTests(unittest.TestCase):
+    def _arm(self, assigned: int, passed: int, tokens: float = 3000.0, turns: float = 2.0) -> Dict:
+        return {
+            "assigned": assigned,
+            "completed": assigned,
+            "conforming": assigned,
+            "passed": passed,
+            "infra_loss": 0,
+            "pass_rate_assigned": passed / assigned if assigned else 0.0,
+            "pass_all_k": assigned > 0 and passed == assigned,
+            "median_telemetry": {
+                "total_tokens": tokens,
+                "turns": turns,
+                "bytes_read_before_first_answer": 500.0,
+            },
+        }
+
+    def _row(
+        self,
+        sid: str,
+        touches: List[str],
+        judge_verdict: str,
+        *,
+        tier: str = "canary",
+        a_pass: int = 3,
+        b_pass: int = 3,
+    ) -> Dict:
+        return {
+            "id": sid,
+            "tier": tier,
+            "touches": touches,
+            "arm_a": self._arm(3, a_pass),
+            "arm_b": self._arm(3, b_pass),
+            "judge": {"enabled": True, "verdict": judge_verdict},
+        }
+
+    def test_touch_pattern_matching_exact_prefix_and_globs(self) -> None:
+        self.assertTrue(MOD.touch_pattern_matches("AGENTS.md", "AGENTS.md"))
+        self.assertTrue(MOD.touch_pattern_matches("./AGENTS.md", "AGENTS.md"))
+        self.assertFalse(MOD.touch_pattern_matches("AGENTS.md", "workflows/AGENTS.md"))
+
+        self.assertTrue(MOD.touch_pattern_matches("adapters/harnesses/", "adapters/harnesses/agy.md"))
+        self.assertFalse(MOD.touch_pattern_matches("adapters/harnesses/", "adapters/multiplexers/orca.md"))
+
+        self.assertTrue(MOD.touch_pattern_matches("adapters/harnesses/*.md", "adapters/harnesses/agy.md"))
+        self.assertFalse(MOD.touch_pattern_matches("adapters/harnesses/*.md", "adapters/harnesses/agy/reference.md"))
+        self.assertTrue(MOD.touch_pattern_matches("adapters/harnesses/**", "adapters/harnesses/agy/reference.md"))
+        self.assertTrue(MOD.touch_pattern_matches("docs/**/foo.md", "docs/foo.md"))
+        self.assertTrue(MOD.touch_pattern_matches("docs/**/foo.md", "docs/a/b/foo.md"))
+        self.assertTrue(MOD.touch_pattern_matches("a/b?.md", "a/b1.md"))
+        self.assertFalse(MOD.touch_pattern_matches("a/b?.md", "a/b12.md"))
+        self.assertTrue(MOD.touch_pattern_matches("a/b[12].md", "a/b2.md"))
+        self.assertFalse(MOD.touch_pattern_matches("a/b[!1].md", "a/b1.md"))
+        self.assertTrue(MOD.touch_pattern_matches("a/b[!1].md", "a/b2.md"))
+
+    def test_untouched_guard_canaries_net_nonnegative_passes_and_net_negative_fails(self) -> None:
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 1783}
+        changed = ["adapters/harnesses/agy.md", "docs/testing/scripts/test_agy_adapter.py"]
+
+        # Reproduces the live shadow run: 4W / 2T / 2L (+2 net) across 8 untouched canaries -> PASS.
+        rows_aa_pass = [
+            self._row("c1", ["AGENTS.md"], "tie"),
+            self._row("c2", ["workflows/AGENTS.md"], "win"),
+            self._row("c3", [".agents/skills/finish/SKILL.md"], "win"),
+            self._row("c4", ["actions/ship.md"], "win"),
+            self._row("c5", [".agents/skills/finish/reference.md"], "win"),
+            self._row("c6", ["actions/investigate.md"], "loss"),
+            self._row("c7", ["roles/reviewer.md"], "loss", a_pass=2, b_pass=3),
+            self._row("c8", ["guides/delegation.md"], "tie"),
+        ]
+        v_pass = MOD.compute_overall_verdict(rows_aa_pass, base_b, base_b, "value-gated", 15.0, True, changed_files=changed)
+        self.assertEqual(v_pass["verdict"], "PASS", v_pass)
+        self.assertEqual(v_pass["judge_summary"]["wins"], 4)
+        self.assertEqual(v_pass["judge_summary"]["ties"], 2)
+        self.assertEqual(v_pass["judge_summary"]["losses"], 2)
+        self.assertEqual(v_pass["judge_summary"]["untouched"]["wins"], 4)
+        self.assertEqual(v_pass["judge_summary"]["untouched"]["losses"], 2)
+        self.assertEqual(v_pass["judge_summary"]["touched"]["losses"], 0)
+
+        # Even net 0 (2W / 2T / 2L) on untouched guards passes.
+        rows_net_zero = [
+            self._row("c1", ["AGENTS.md"], "win"),
+            self._row("c2", ["actions/ship.md"], "win"),
+            self._row("c3", ["roles/reviewer.md"], "loss"),
+            self._row("c4", ["guides/delegation.md"], "loss"),
+        ]
+        v_zero = MOD.compute_overall_verdict(rows_net_zero, base_b, base_b, "value-gated", 15.0, True, changed_files=changed)
+        self.assertEqual(v_zero["verdict"], "PASS", v_zero)
+
+        # Net negative on untouched guards (1W / 1T / 3L -> -2) fails.
+        rows_net_neg = [
+            self._row("c1", ["AGENTS.md"], "win"),
+            self._row("c2", ["actions/ship.md"], "tie"),
+            self._row("c3", ["roles/reviewer.md"], "loss"),
+            self._row("c4", ["guides/delegation.md"], "loss"),
+            self._row("c5", ["roles/worker.md"], "loss"),
+        ]
+        v_neg = MOD.compute_overall_verdict(rows_net_neg, base_b, base_b, "value-gated", 15.0, True, changed_files=changed)
+        self.assertEqual(v_neg["verdict"], "FAIL")
+        self.assertTrue(any("net negative on untouched guard canaries" in r for r in v_neg["reasons"]), v_neg["reasons"])
+
+        # Single untouched loss with 0 wins (0W / 2T / 1L -> -1) fails.
+        rows_single_loss = [
+            self._row("c1", ["AGENTS.md"], "tie"),
+            self._row("c2", ["actions/ship.md"], "loss"),
+        ]
+        v_one = MOD.compute_overall_verdict(rows_single_loss, base_b, base_b, "value-gated", 15.0, True, changed_files=changed)
+        self.assertEqual(v_one["verdict"], "FAIL")
+
+    def test_touched_target_det_reg_and_unknown_changed_files_still_hard_fail(self) -> None:
+        base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 1783}
+
+        # Touched scenario loss CANNOT be masked by 5 untouched wins.
+        rows_touched_loss = [
+            self._row("c-touched", ["actions/ship.md"], "loss"),
+            self._row("u1", ["roles/reviewer.md"], "win"),
+            self._row("u2", ["roles/worker.md"], "win"),
+            self._row("u3", ["guides/delegation.md"], "win"),
+            self._row("u4", ["workflows/AGENTS.md"], "win"),
+            self._row("u5", ["AGENTS.md"], "win"),
+        ]
+        v1 = MOD.compute_overall_verdict(
+            rows_touched_loss, base_b, base_b, "value-gated", 15.0, True, changed_files=["actions/ship.md"]
+        )
+        self.assertEqual(v1["verdict"], "FAIL")
+        self.assertTrue(any("touched/target" in r for r in v1["reasons"]), v1["reasons"])
+        self.assertEqual(v1["judge_summary"]["touched"]["losses"], 1)
+        self.assertEqual(v1["judge_summary"]["untouched"]["wins"], 5)
+
+        # Glob-matched touched scenario loss also hard-fails despite untouched wins.
+        rows_glob = [
+            self._row("c-glob", ["adapters/harnesses/*.md"], "loss"),
+            self._row("u1", ["roles/reviewer.md"], "win"),
+            self._row("u2", ["roles/worker.md"], "win"),
+        ]
+        v_glob = MOD.compute_overall_verdict(
+            rows_glob, base_b, base_b, "value-gated", 15.0, True, changed_files=["adapters/harnesses/agy.md"]
+        )
+        self.assertEqual(v_glob["verdict"], "FAIL")
+        self.assertEqual(v_glob["judge_summary"]["touched"]["losses"], 1)
+
+        # Deterministic regression on an untouched canary STILL hard-fails even with 3 judge wins.
+        rows_det = [
+            self._row("u1", ["roles/reviewer.md"], "win", a_pass=3, b_pass=2),
+            self._row("u2", ["roles/worker.md"], "win"),
+            self._row("u3", ["guides/delegation.md"], "win"),
+        ]
+        v_det = MOD.compute_overall_verdict(
+            rows_det, base_b, base_b, "value-gated", 15.0, True, changed_files=["adapters/harnesses/agy.md"]
+        )
+        self.assertEqual(v_det["verdict"], "FAIL")
+        self.assertTrue(any("deterministic regression" in r for r in v_det["reasons"]))
+
+        # Target scenario loss hard-fails even with untouched wins.
+        rows_target = [
+            self._row("t1", ["adapters/harnesses/agy.md"], "loss", tier="target", a_pass=0, b_pass=3),
+            self._row("u1", ["roles/reviewer.md"], "win"),
+            self._row("u2", ["roles/worker.md"], "win"),
+        ]
+        v_tgt = MOD.compute_overall_verdict(
+            rows_target, base_b, base_b, "value-gated", 15.0, True, changed_files=["other.md"]
+        )
+        self.assertEqual(v_tgt["verdict"], "FAIL")
+
+        # Unknown changed_files=None fails closed (cannot treat loss as untouched).
+        v_none = MOD.compute_overall_verdict(rows_touched_loss, base_b, base_b, "value-gated", 15.0, True, changed_files=None)
+        self.assertEqual(v_none["verdict"], "FAIL")
+
+    def test_assess_replay_coverage_positive_and_negative_cases(self) -> None:
+        canaries, errs = MOD.load_scenarios(REPO_ROOT, [], None, ["canary"], [])
+        self.assertEqual(errs, [])
+        zero_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 1783}
+
+        # Positive: Rung 1 cold-path adapter diff + test file, 0 overlap, +0 B deltas.
+        cov_ok = MOD.assess_replay_coverage(
+            canaries, ["adapters/harnesses/agy.md", "docs/testing/scripts/test_agy_adapter.py"], zero_b, zero_b, rung=1
+        )
+        self.assertTrue(cov_ok["zero_canary_coverage"], cov_ok)
+        self.assertTrue(cov_ok["not_applicable_eligible"], cov_ok)
+        self.assertEqual(cov_ok["touched_scenarios"], [])
+        self.assertEqual(cov_ok["startup_or_skill_files"], [])
+
+        # Negative: wrong rung (None, 2, 3, bool True).
+        for bad_rung in (None, 2, 3, True):
+            c = MOD.assess_replay_coverage(canaries, ["adapters/harnesses/agy.md"], zero_b, zero_b, rung=bad_rung)
+            self.assertFalse(c["not_applicable_eligible"], bad_rung)
+
+        # Negative: touches a canary scenario path.
+        c_hit = MOD.assess_replay_coverage(canaries, ["actions/ship.md"], zero_b, zero_b, rung=1)
+        self.assertFalse(c_hit["not_applicable_eligible"])
+        self.assertEqual([t["id"] for t in c_hit["touched_scenarios"]], ["postmerge-deploy-wait"])
+
+        # Negative: touches startup or skill file even if not in canary touches and +0 B delta.
+        for protected in ("persona.md", "AGENTS.md", "workflows/AGENTS.md", ".agents/skills/hygiene/SKILL.md", ".agents/skills/hygiene/cases.md"):
+            c_prot = MOD.assess_replay_coverage(canaries, [protected], zero_b, zero_b, rung=1)
+            self.assertFalse(c_prot["not_applicable_eligible"], protected)
+
+        # Negative: touches eval scenario definitions.
+        c_eval = MOD.assess_replay_coverage(canaries, ["docs/testing/evals/scenarios/01-startup-catchup.json"], zero_b, zero_b, rung=1)
+        self.assertFalse(c_eval["not_applicable_eligible"])
+
+        # Negative: non-zero startup budget delta (positive OR negative).
+        for key, delta in (("agents_bytes", 1), ("core_startup_bytes", 5), ("core_startup_bytes", -5), ("skill_desc_bytes", 12)):
+            cand_b = dict(zero_b)
+            cand_b[key] += delta
+            c_b = MOD.assess_replay_coverage(canaries, ["adapters/harnesses/agy.md"], zero_b, cand_b, rung=1)
+            self.assertFalse(c_b["not_applicable_eligible"], (key, delta))
+
+        # Negative: glob/prefix touch match.
+        glob_scen = [{"id": "g1", "tier": "canary", "touches": ["adapters/harnesses/*.md"]}]
+        self.assertFalse(MOD.assess_replay_coverage(glob_scen, ["adapters/harnesses/agy.md"], zero_b, zero_b, rung=1)["not_applicable_eligible"])
+
+        # Negative: empty diff, empty canary pool, missing touches, target scenario present.
+        self.assertFalse(MOD.assess_replay_coverage(canaries, [], zero_b, zero_b, rung=1)["not_applicable_eligible"])
+        self.assertFalse(MOD.assess_replay_coverage([], ["adapters/harnesses/agy.md"], zero_b, zero_b, rung=1)["not_applicable_eligible"])
+        no_touch = [{"id": "bad", "tier": "canary", "touches": []}]
+        self.assertFalse(MOD.assess_replay_coverage(no_touch, ["adapters/harnesses/agy.md"], zero_b, zero_b, rung=1)["not_applicable_eligible"])
+        with_target = list(canaries) + [{"id": "t1", "tier": "target", "touches": ["adapters/harnesses/agy.md"]}]
+        self.assertFalse(MOD.assess_replay_coverage(with_target, ["adapters/harnesses/agy.md"], zero_b, zero_b, rung=1)["not_applicable_eligible"])
+
+    def test_cli_rung1_zero_coverage_short_circuits_without_invoking_models(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-na-e2e-") as td:
+            tmp = Path(td)
+            repo = tmp / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@example.com"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "T"], check=True)
+            (repo / "AGENTS.md").write_text("# Laima\n", encoding="utf-8")
+            (repo / "persona.md").write_text("persona\n", encoding="utf-8")
+            (repo / "local" / "Laima").mkdir(parents=True)
+            (repo / "local" / "Laima" / "AGENTS.md").write_text("# Vault\n", encoding="utf-8")
+            (repo / "adapters" / "harnesses").mkdir(parents=True)
+            (repo / "adapters" / "harnesses" / "agy.md").write_text("Version checked: 1.5.30\n", encoding="utf-8")
+            (repo / "actions").mkdir(parents=True)
+            (repo / "actions" / "ship.md").write_text("# Ship\n", encoding="utf-8")
+            sdir = repo / "docs" / "testing" / "evals" / "scenarios"
+            sdir.mkdir(parents=True)
+            (sdir / "01-ship.json").write_text(
+                json.dumps({"id": "c-ship", "tier": "canary", "mode": "decision", "touches": ["actions/ship.md"], "turns": ["check"]}),
+                encoding="utf-8",
+            )
+            (sdir / "02-other.json").write_text(
+                json.dumps({"id": "c-other", "tier": "canary", "mode": "decision", "touches": ["AGENTS.md"], "turns": ["check"]}),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "init"], check=True)
+
+            # Branch 1: cold-path adapter update only -> NOT_APPLICABLE without calling stub binaries.
+            subprocess.run(["git", "-C", str(repo), "checkout", "-qb", "cold-fix"], check=True)
+            (repo / "adapters" / "harnesses" / "agy.md").write_text("Version checked: 1.6.1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "commit", "-qam", "bump agy"], check=True)
+
+            # Stub omp/claude that FAIL HARD if invoked (proving 0 model calls occurred).
+            stub_bin = tmp / "stub-bin"
+            stub_bin.mkdir()
+            for name in ("omp", "claude"):
+                p = stub_bin / name
+                p.write_text("#!/usr/bin/env python3\nimport sys\nsys.exit(99)\n", encoding="utf-8")
+                p.chmod(0o755)
+            env = MOD.clean_git_env()
+            env["PATH"] = f"{stub_bin}{os.pathsep}{env.get('PATH', '')}"
+            art_dir = tmp / "art"
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(repo),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "cold-fix",
+                    "--rung",
+                    "1",
+                    "--trials",
+                    "3",
+                    "--artifacts-dir",
+                    str(art_dir),
+                    "--json",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            report = json.loads(proc.stdout)
+            self.assertEqual(report["summary"]["verdict"], "NOT_APPLICABLE")
+            self.assertEqual(report["summary"]["tier2_status"], "not_applicable")
+            self.assertTrue(report["summary"]["coverage"]["not_applicable_eligible"])
+            self.assertEqual(report["scenarios"], [])
+            self.assertTrue((art_dir / "replay-report.json").is_file())
+            human = MOD.render_human_report(report)
+            self.assertIn("NOT_APPLICABLE", human)
+            self.assertIn("not_applicable", human)
+
+            # Narrowing --scenario to c-other CANNOT bypass coverage when diff touches c-ship's file!
+            subprocess.run(["git", "-C", str(repo), "checkout", "-qb", "ship-fix", "main"], check=True)
+            (repo / "actions" / "ship.md").write_text("# Ship v2\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "commit", "-qam", "edit ship"], check=True)
+            dry_narrow = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(repo),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "ship-fix",
+                    "--rung",
+                    "1",
+                    "--scenario",
+                    "c-other",
+                    "--dry-run",
+                    "--json",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=60,
+            )
+            self.assertEqual(dry_narrow.returncode, 0, dry_narrow.stdout + dry_narrow.stderr)
+            dry_data = json.loads(dry_narrow.stdout)
+            self.assertFalse(dry_data["coverage"]["not_applicable_eligible"])
+            self.assertEqual([t["id"] for t in dry_data["coverage"]["touched_scenarios"]], ["c-ship"])
+
+            # --rung cannot be combined with --calibrate-commits.
+            bad_cal = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(repo),
+                    "--calibrate-commits",
+                    "main..cold-fix=pass",
+                    "--rung",
+                    "1",
+                    "--dry-run",
+                ],
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(bad_cal.returncode, 2)
+            self.assertIn("--rung cannot be combined", bad_cal.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

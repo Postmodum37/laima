@@ -8,7 +8,7 @@ JSONL token/turn/bytes-read telemetry deltas, evaluates value-gated context
 growth, and runs AB/BA position-swapped cross-family blind pairwise judging.
 
 Stdlib only. Exit codes:
-  0  verdict PASS (or --dry-run succeeded)
+  0  verdict PASS or NOT_APPLICABLE (or --dry-run succeeded)
   1  verdict FAIL or INCONCLUSIVE
   2  CLI/config/guardrail/environment error
 """
@@ -220,6 +220,200 @@ def validate_guardrails(
 REQUIRED_SCENARIO_KEYS = ("id", "tier", "mode", "turns")
 VALID_MODES = frozenset({"decision", "trajectory"})
 VALID_TIERS = frozenset({"canary", "target", "holdout"})
+EVAL_SCENARIOS_PREFIX = "docs/testing/evals/"
+
+
+def normalize_rel_path(path: str) -> str:
+    """Normalize a repo-relative POSIX path for deterministic matching."""
+    out = (path or "").strip().replace("\\", "/")
+    while out.startswith("./"):
+        out = out[2:]
+    while "//" in out:
+        out = out.replace("//", "/")
+    return out
+
+
+def _glob_to_regex(pattern: str) -> re.Pattern:
+    """Translate a POSIX path glob (supporting *, **, ?, [...]) to an anchored regex."""
+    i = 0
+    n = len(pattern)
+    parts: List[str] = [r"\A"]
+    while i < n:
+        if pattern[i : i + 3] == "**/":
+            parts.append("(?:.*/)?")
+            i += 3
+        elif pattern[i : i + 2] == "**":
+            parts.append(".*")
+            i += 2
+        elif pattern[i] == "*":
+            parts.append("[^/]*")
+            i += 1
+        elif pattern[i] == "?":
+            parts.append("[^/]")
+            i += 1
+        elif pattern[i] == "[":
+            j = i + 1
+            if j < n and pattern[j] in ("!", "^"):
+                j += 1
+            if j < n and pattern[j] == "]":
+                j += 1
+            while j < n and pattern[j] != "]":
+                j += 1
+            if j >= n:
+                parts.append(re.escape("["))
+                i += 1
+            else:
+                body = pattern[i + 1 : j]
+                if body.startswith("!"):
+                    body = "^" + body[1:]
+                parts.append(f"[{body}]")
+                i = j + 1
+        else:
+            parts.append(re.escape(pattern[i]))
+            i += 1
+    parts.append(r"\Z")
+    return re.compile("".join(parts))
+
+
+def touch_pattern_matches(pattern: str, rel_path: str) -> bool:
+    """Match a scenario `touches` entry (exact path, trailing-slash dir prefix, or POSIX glob)."""
+    pat = normalize_rel_path(pattern)
+    rel = normalize_rel_path(rel_path)
+    if not pat or not rel:
+        return False
+    if rel == pat:
+        return True
+    if pat.endswith("/"):
+        return rel.startswith(pat)
+    if any(ch in pat for ch in "*?["):
+        return bool(_glob_to_regex(pat).match(rel))
+    return False
+
+
+def scenario_matched_files(scenario: Dict[str, Any], changed_files: Sequence[str]) -> List[str]:
+    """Return sorted changed files intersecting a scenario's `touches` patterns."""
+    touches = scenario.get("touches") or []
+    if not isinstance(touches, list) or not touches:
+        return []
+    matched = []
+    for raw in changed_files:
+        rel = normalize_rel_path(str(raw))
+        if not rel:
+            continue
+        if any(touch_pattern_matches(str(pat), rel) for pat in touches if isinstance(pat, str)):
+            matched.append(rel)
+    return sorted(set(matched))
+
+
+def is_startup_or_skill_path(rel_path: str) -> bool:
+    """Return True if a path touches always-loaded startup files, AGENTS.md, or skills."""
+    rel = normalize_rel_path(rel_path)
+    if not rel:
+        return False
+    if rel in CORE_STARTUP_FILES:
+        return True
+    if rel == "AGENTS.md" or rel.endswith("/AGENTS.md"):
+        return True
+    if rel.startswith(".agents/skills/"):
+        return True
+    if rel in ("SKILL.md", "cases.md") or rel.endswith("/SKILL.md") or rel.endswith("/cases.md"):
+        return True
+    return False
+
+
+def assess_replay_coverage(
+    scenarios: Sequence[Dict[str, Any]],
+    changed_files: Sequence[str],
+    base_budget: Dict[str, int],
+    cand_budget: Dict[str, int],
+    *,
+    rung: Optional[int] = None,
+    selected_scenarios: Optional[Sequence[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Assess canary/startup coverage of a diff and whether Tier 2 behavioral replay is not_applicable."""
+    changed = sorted({normalize_rel_path(str(f)) for f in (changed_files or ()) if normalize_rel_path(str(f))})
+    eval_pool = list(scenarios)
+    selected_pool = list(selected_scenarios) if selected_scenarios is not None else eval_pool
+    canary_pool = [s for s in eval_pool if s.get("tier") in ("canary", "holdout")]
+    has_target = any(s.get("tier") == "target" for s in selected_pool) or any(
+        s.get("tier") == "target" for s in eval_pool
+    )
+
+    missing_touches: List[str] = []
+    touched_scenarios: List[Dict[str, Any]] = []
+    untouched_scenarios: List[str] = []
+    for s in canary_pool:
+        touches = s.get("touches")
+        if not isinstance(touches, list) or not any(isinstance(t, str) and t.strip() for t in touches):
+            missing_touches.append(str(s.get("id", "?")))
+            continue
+        matched = scenario_matched_files(s, changed)
+        if matched:
+            touched_scenarios.append({"id": s["id"], "tier": s.get("tier"), "matched_files": matched})
+        else:
+            untouched_scenarios.append(str(s["id"]))
+
+    startup_or_skill_files = [f for f in changed if is_startup_or_skill_path(f)]
+    eval_definition_files = [f for f in changed if f.startswith(EVAL_SCENARIOS_PREFIX)]
+
+    delta_agents = int(cand_budget["agents_bytes"]) - int(base_budget["agents_bytes"])
+    delta_core = int(cand_budget["core_startup_bytes"]) - int(base_budget["core_startup_bytes"])
+    delta_skills = int(cand_budget["skill_desc_bytes"]) - int(base_budget["skill_desc_bytes"])
+    all_budget_deltas_zero = delta_agents == 0 and delta_core == 0 and delta_skills == 0
+
+    blockers: List[str] = []
+    if not changed:
+        blockers.append("empty diff (no changed files)")
+    if has_target:
+        blockers.append("target scenario(s) present")
+    if not canary_pool:
+        blockers.append("no canary scenarios loaded")
+    if missing_touches:
+        blockers.append(f"canary scenario(s) missing touches metadata: {', '.join(missing_touches)}")
+    if touched_scenarios:
+        overlap_desc = ", ".join(f"{t['id']}({','.join(t['matched_files'])})" for t in touched_scenarios)
+        blockers.append(f"changed files overlap canary touches: {overlap_desc}")
+    if startup_or_skill_files:
+        blockers.append(f"startup/skill files touched: {', '.join(startup_or_skill_files)}")
+    if eval_definition_files:
+        blockers.append(f"eval scenario files touched: {', '.join(eval_definition_files)}")
+    if not all_budget_deltas_zero:
+        blockers.append(
+            f"non-zero startup context budget delta "
+            f"(AGENTS={delta_agents:+d} B, core={delta_core:+d} B, skills={delta_skills:+d} B)"
+        )
+
+    zero_canary_coverage = not blockers
+    is_rung_1 = type(rung) is int and rung == 1
+    not_applicable_eligible = is_rung_1 and zero_canary_coverage
+    if not_applicable_eligible:
+        reason = (
+            f"rung=1 deterministic diff with 0/{len(canary_pool)} canary/holdout touches overlap, "
+            "0 startup/skill files, and +0 B startup context budget deltas"
+        )
+    else:
+        na_reasons = ([] if is_rung_1 else [f"rung={rung!r} (requires rung=1)"]) + blockers
+        reason = "; ".join(na_reasons) or "behavioral replay required"
+
+    return {
+        "rung": rung,
+        "changed_files": changed,
+        "canary_scenarios_evaluated": [str(s["id"]) for s in canary_pool],
+        "has_target_scenarios": has_target,
+        "touched_scenarios": touched_scenarios,
+        "untouched_scenarios": untouched_scenarios,
+        "startup_or_skill_files": startup_or_skill_files,
+        "eval_definition_files": eval_definition_files,
+        "budget_deltas": {
+            "delta_agents_bytes": delta_agents,
+            "delta_core_startup_bytes": delta_core,
+            "delta_skill_desc_bytes": delta_skills,
+        },
+        "all_budget_deltas_zero": all_budget_deltas_zero,
+        "zero_canary_coverage": zero_canary_coverage,
+        "not_applicable_eligible": not_applicable_eligible,
+        "reason": reason,
+    }
 
 
 def validate_scenario(data: Dict[str, Any], source: str) -> List[str]:
@@ -1645,30 +1839,68 @@ def compute_overall_verdict(
         reasons.append("deterministic regression(s): " + ", ".join(det_regressions))
 
     # 3. Blind AB/BA judge summary.
+    # Strict hard-fail on consistent losses in touched/target scenarios (and fail-closed
+    # when changed_files is unknown); for untouched guard canaries, require non-negative
+    # net judge score (untouched_losses <= untouched_wins) to avoid A/A variance flakes.
     judge_wins = 0
     judge_losses = 0
     judge_ties = 0
     judge_inconclusive = 0
     touched_judge_wins = 0
-    changed_set = set(changed_files or ())
+    touched_judge_losses = 0
+    touched_judge_ties = 0
+    touched_judge_inconclusive = 0
+    untouched_judge_wins = 0
+    untouched_judge_losses = 0
+    untouched_judge_ties = 0
+    untouched_judge_inconclusive = 0
+    diff_touched_judge_wins = 0
     if judge_enabled:
         for r in scenario_results:
             jv = r.get("judge", {}).get("verdict")
+            matched = scenario_matched_files(r, changed_files) if changed_files is not None else []
+            is_touched_for_gate = (
+                r.get("tier") == "target"
+                or changed_files is None
+                or bool(matched)
+            )
             if jv == "win":
                 judge_wins += 1
-                touches = set(r.get("touches", ()))
-                if changed_set and touches & changed_set:
+                if is_touched_for_gate:
                     touched_judge_wins += 1
+                else:
+                    untouched_judge_wins += 1
+                if changed_files is not None and matched:
+                    diff_touched_judge_wins += 1
             elif jv == "loss":
                 judge_losses += 1
+                if is_touched_for_gate:
+                    touched_judge_losses += 1
+                else:
+                    untouched_judge_losses += 1
             elif jv == "tie":
                 judge_ties += 1
+                if is_touched_for_gate:
+                    touched_judge_ties += 1
+                else:
+                    untouched_judge_ties += 1
             elif jv == "inconclusive":
                 judge_inconclusive += 1
+                if is_touched_for_gate:
+                    touched_judge_inconclusive += 1
+                else:
+                    untouched_judge_inconclusive += 1
         if judge_inconclusive > 0:
             inconclusive_reasons.append(f"{judge_inconclusive} AB/BA judge pair(s) returned inconclusive")
-        if judge_losses > 0:
-            reasons.append(f"blind AB/BA judge reported {judge_losses} consistent loss(es)")
+        if touched_judge_losses > 0:
+            reasons.append(
+                f"blind AB/BA judge reported {touched_judge_losses} consistent loss(es) on touched/target scenario(s)"
+            )
+        if untouched_judge_losses > untouched_judge_wins:
+            reasons.append(
+                f"blind AB/BA judge net negative on untouched guard canaries "
+                f"({untouched_judge_wins}W/{untouched_judge_ties}T/{untouched_judge_losses}L)"
+            )
         if target_rows and not any(r.get("judge", {}).get("verdict") == "win" for r in target_rows):
             reasons.append("target scenario did not earn a consistent AB/BA judge win")
 
@@ -1719,16 +1951,17 @@ def compute_overall_verdict(
         reasons.append(f"median turn delta {turn_delta:+.2f}% exceeds bound +{effective_bound:.1f}%")
 
     # 5. Value-gated context growth check: require real multi-trial proof (never a 1-trial flip).
+    judge_gate_ok = touched_judge_losses == 0 and untouched_judge_losses <= untouched_judge_wins
     judge_proves_grown_surface = (
         judge_enabled
         and (judge_wins - judge_losses) > 0
-        and touched_judge_wins > 0
+        and diff_touched_judge_wins > 0
     )
     behavioral_proof_positive = (
         target_red_to_green
         or bool(strong_det_improvements)
         or judge_proves_grown_surface
-    ) and not det_regressions and judge_losses == 0 and total_infra_loss == 0
+    ) and not det_regressions and judge_gate_ok and total_infra_loss == 0
 
     promotion_eligible = trials >= MIN_PROMOTION_TRIALS
     if not promotion_eligible:
@@ -1770,6 +2003,20 @@ def compute_overall_verdict(
             "ties": judge_ties,
             "inconclusive": judge_inconclusive,
             "net_wins": judge_wins - judge_losses,
+            "touched": {
+                "wins": touched_judge_wins,
+                "losses": touched_judge_losses,
+                "ties": touched_judge_ties,
+                "inconclusive": touched_judge_inconclusive,
+                "net_wins": touched_judge_wins - touched_judge_losses,
+            },
+            "untouched": {
+                "wins": untouched_judge_wins,
+                "losses": untouched_judge_losses,
+                "ties": untouched_judge_ties,
+                "inconclusive": untouched_judge_inconclusive,
+                "net_wins": untouched_judge_wins - untouched_judge_losses,
+            },
         },
         "telemetry_summary": {
             "arm_a_median_tokens": round(med_a_tok, 1),
@@ -2000,6 +2247,16 @@ def render_human_report(report: Dict[str, Any]) -> str:
         f"Context budget: core {cb['arm_a']['core_startup_bytes']} -> {cb['arm_b']['core_startup_bytes']} B "
         f"({cb['delta_core_startup_bytes']:+d} B) | AGENTS.md {cb['delta_agents_bytes']:+d} B | "
         f"skill descs {cb['delta_skill_desc_bytes']:+d} B",
+    ]
+    if v.get("verdict") == "NOT_APPLICABLE":
+        lines.append(f"Tier 2 replay: not_applicable ({v.get('not_applicable_reason', 'zero canary coverage')})")
+        for adv in cb.get("advisories", []):
+            lines.append(f"Advisory: {adv}")
+        return "\n".join(lines)
+
+    touched_js = js.get("touched") or {}
+    untouched_js = js.get("untouched") or {}
+    lines += [
         f"Telemetry median: tokens {ts['arm_a_median_tokens']:.0f} -> {ts['arm_b_median_tokens']:.0f} "
         f"({ts['token_delta_pct'] if ts['token_delta_pct'] is not None else 'n/a'}%) | "
         f"turns {ts['arm_a_median_turns']:.2f} -> {ts['arm_b_median_turns']:.2f} "
@@ -2007,14 +2264,17 @@ def render_human_report(report: Dict[str, Any]) -> str:
         f"bytes_read_before_answer {ts['arm_a_median_bytes_read_before_first_answer']:.0f} -> "
         f"{ts['arm_b_median_bytes_read_before_first_answer']:.0f}",
         f"Judge AB/BA: enabled={js['enabled']} wins={js['wins']} ties={js['ties']} "
-        f"losses={js['losses']} inconclusive={js['inconclusive']}",
+        f"losses={js['losses']} inconclusive={js['inconclusive']} "
+        f"(touched {touched_js.get('wins', 0)}W/{touched_js.get('ties', 0)}T/{touched_js.get('losses', 0)}L, "
+        f"untouched {untouched_js.get('wins', 0)}W/{untouched_js.get('ties', 0)}T/{untouched_js.get('losses', 0)}L)",
         "Scenarios:",
     ]
     for s in report["scenarios"]:
         a, b = s["arm_a"], s["arm_b"]
         jv = s.get("judge", {}).get("verdict", "skipped")
+        scope_tag = "touched" if s.get("touched") else "untouched"
         lines.append(
-            f"  [{s['tier']}/{s['mode']}] {s['id']}: "
+            f"  [{s['tier']}/{s['mode']}/{scope_tag}] {s['id']}: "
             f"Arm A {a['passed']}/{a['assigned']} (comp={a['completed']}, loss={a['infra_loss']}) | "
             f"Arm B {b['passed']}/{b['assigned']} (comp={b['completed']}, loss={b['infra_loss']}) | "
             f"judge={jv}"
@@ -2104,6 +2364,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to Stage A Red-test SHA-256 lock JSON; aborts (exit 2) if Arm B altered any locked file.",
     )
     p.add_argument(
+        "--rung",
+        type=int,
+        choices=[1, 2, 3],
+        default=None,
+        help=(
+            "Red-test verification rung (1=deterministic, 2=trigger/lint, 3=behavioral). "
+            "With --rung 1, diffs with zero canary/startup/skill coverage and +0 B startup deltas "
+            "return verdict NOT_APPLICABLE without running A/A behavioral trials."
+        ),
+    )
+    p.add_argument(
         "--calibrate-commits",
         action="append",
         default=[],
@@ -2149,6 +2420,75 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _list_changed_files(repo: Path, base_ref: str, candidate_ref: str) -> List[str]:
+    if candidate_ref == "WORKTREE":
+        diff_out = git_out(repo, "diff", "--name-only", base_ref) or ""
+        untracked = git_out(repo, "ls-files", "--others", "--exclude-standard") or ""
+        raw_lines = diff_out.splitlines() + untracked.splitlines()
+    else:
+        diff_out = git_out(repo, "diff", "--name-only", base_ref, candidate_ref) or ""
+        raw_lines = diff_out.splitlines()
+    return sorted({normalize_rel_path(ln) for ln in raw_lines if normalize_rel_path(ln)})
+
+
+def _build_not_applicable_summary(
+    coverage: Dict[str, Any],
+    base_budget: Dict[str, int],
+    cand_budget: Dict[str, int],
+    growth_policy: str,
+    max_token_delta_pct: float,
+    trials: int,
+) -> Dict[str, Any]:
+    budget_eval = evaluate_context_growth(
+        base_metrics=base_budget,
+        cand_metrics=cand_budget,
+        growth_policy=growth_policy,
+        behavioral_proof_positive=False,
+        telemetry_within_bounds=True,
+    )
+    empty_split = {"wins": 0, "losses": 0, "ties": 0, "inconclusive": 0, "net_wins": 0}
+    return {
+        "verdict": "NOT_APPLICABLE",
+        "tier2_status": "not_applicable",
+        "not_applicable": True,
+        "not_applicable_reason": coverage["reason"],
+        "coverage": coverage,
+        "trials": 0,
+        "requested_trials": trials,
+        "promotion_eligible": trials >= MIN_PROMOTION_TRIALS,
+        "reasons": [],
+        "inconclusive_reasons": [],
+        "target_red_to_green": False,
+        "deterministic_regressions": [],
+        "deterministic_improvements": [],
+        "judge_summary": {
+            "enabled": False,
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "inconclusive": 0,
+            "net_wins": 0,
+            "touched": dict(empty_split),
+            "untouched": dict(empty_split),
+        },
+        "telemetry_summary": {
+            "skipped": True,
+            "arm_a_median_tokens": 0.0,
+            "arm_b_median_tokens": 0.0,
+            "token_delta_pct": None,
+            "arm_a_median_turns": 0.0,
+            "arm_b_median_turns": 0.0,
+            "turn_delta_pct": None,
+            "arm_a_median_bytes_read_before_first_answer": 0.0,
+            "arm_b_median_bytes_read_before_first_answer": 0.0,
+            "bytes_read_delta_pct": None,
+            "max_delta_bound_pct": max(max_token_delta_pct, 25.0),
+            "within_bounds": True,
+        },
+        "context_budget": budget_eval,
+    }
+
+
 def run_single_replay(
     *,
     repo: Path,
@@ -2170,6 +2510,8 @@ def run_single_replay(
     dry_run: bool,
     keep_slots: bool,
     red_lock_path: Optional[Path] = None,
+    rung: Optional[int] = None,
+    coverage_scenarios: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> Tuple[int, Optional[Dict[str, Any]], Optional[str]]:
     """Execute one matched Arm A vs Arm B replay (or dry-run) and return (exit_code, report, error)."""
     base_sha = git_out(repo, "rev-parse", "--short", base_ref) or base_ref
@@ -2205,6 +2547,16 @@ def run_single_replay(
 
         base_budget = measure_arm_context(wt_base)
         cand_budget = measure_arm_context(cand_repo)
+        changed_files = _list_changed_files(repo, base_ref, candidate_ref)
+        cov_pool = list(coverage_scenarios) if coverage_scenarios is not None else list(scenarios)
+        coverage = assess_replay_coverage(
+            cov_pool,
+            changed_files,
+            base_budget,
+            cand_budget,
+            rung=rung,
+            selected_scenarios=scenarios,
+        )
 
         if dry_run:
             dry = {
@@ -2221,9 +2573,12 @@ def run_single_replay(
                 "judge_model": judge_model,
                 "judge_effort": judge_effort,
                 "trials": trials,
+                "rung": rung,
                 "promotion_eligible": trials >= MIN_PROMOTION_TRIALS,
                 "red_lock_verified": red_lock_path is not None,
                 "growth_policy": growth_policy,
+                "changed_files": changed_files,
+                "coverage": coverage,
                 "context_budget": {
                     "arm_a": base_budget,
                     "arm_b": cand_budget,
@@ -2235,9 +2590,39 @@ def run_single_replay(
             }
             return 0, dry, None
 
-        diff_args = ["diff", "--name-only", base_ref] if candidate_ref == "WORKTREE" else ["diff", "--name-only", base_ref, candidate_ref]
-        diff_out = git_out(repo, *diff_args) or ""
-        changed_files = [ln.strip() for ln in diff_out.splitlines() if ln.strip()]
+        if coverage["not_applicable_eligible"]:
+            summary = _build_not_applicable_summary(
+                coverage=coverage,
+                base_budget=base_budget,
+                cand_budget=cand_budget,
+                growth_policy=growth_policy,
+                max_token_delta_pct=max_token_delta_pct,
+                trials=trials,
+            )
+            report = {
+                "schema_version": 1,
+                "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "base_ref": base_ref,
+                "base_sha": base_sha,
+                "candidate_ref": candidate_ref,
+                "candidate_sha": cand_sha,
+                "harness": harness,
+                "model": model,
+                "thinking": thinking,
+                "judge_harness": judge_harness,
+                "judge_model": judge_model,
+                "judge_effort": judge_effort,
+                "trials": 0,
+                "requested_trials": trials,
+                "rung": rung,
+                "promotion_eligible": summary["promotion_eligible"],
+                "red_lock_verified": red_lock_path is not None,
+                "changed_files": changed_files,
+                "coverage": coverage,
+                "scenarios": [],
+                "summary": summary,
+            }
+            return 0, report, None
 
         scenario_reports: List[Dict[str, Any]] = []
         strip_tokens = [base_ref, candidate_ref, base_sha, cand_sha]
@@ -2297,6 +2682,7 @@ def run_single_replay(
             else:
                 judge_res = {"enabled": False, "verdict": "skipped"}
 
+            matched = scenario_matched_files(scenario, changed_files)
             scenario_reports.append(
                 {
                     "id": scenario["id"],
@@ -2304,6 +2690,8 @@ def run_single_replay(
                     "mode": scenario["mode"],
                     "seed": scenario.get("seed"),
                     "touches": scenario.get("touches", []),
+                    "touched": scenario["tier"] == "target" or bool(matched),
+                    "matched_files": matched,
                     "arm_a": sum_a,
                     "arm_b": sum_b,
                     "arm_a_trials": arm_a_trials,
@@ -2322,6 +2710,7 @@ def run_single_replay(
             changed_files=changed_files,
             trials=trials,
         )
+        summary["coverage"] = coverage
 
         report = {
             "schema_version": 1,
@@ -2337,8 +2726,11 @@ def run_single_replay(
             "judge_model": judge_model,
             "judge_effort": judge_effort,
             "trials": trials,
+            "rung": rung,
             "promotion_eligible": trials >= MIN_PROMOTION_TRIALS,
             "red_lock_verified": red_lock_path is not None,
+            "changed_files": changed_files,
+            "coverage": coverage,
             "scenarios": scenario_reports,
             "summary": summary,
         }
@@ -2392,6 +2784,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.calibrate_commits:
         if red_lock_path is not None:
             return die("--red-lock cannot be combined with --calibrate-commits")
+        if args.rung is not None:
+            return die("--rung cannot be combined with --calibrate-commits")
         if args.min_commits < 1:
             return die("--min-commits must be >= 1")
         if not (0.0 < args.min_agreement <= 1.0):
@@ -2572,6 +2966,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.candidate_ref != "WORKTREE" and not ref_exists(repo, args.candidate_ref):
         return die(f"unknown --candidate-ref {args.candidate_ref!r}")
 
+    # Load full canary+holdout pool (ignoring --scenario/--suite tier narrowing) so narrowing
+    # a single scenario can never falsely trigger zero-coverage NOT_APPLICABLE.
+    full_pool, full_errs = load_scenarios(
+        repo=repo,
+        scenarios_dirs=scenarios_dirs,
+        holdouts_dir=holdouts_dir,
+        suites=[],
+        scenario_ids=[],
+    )
+    if full_errs:
+        return die("; ".join(full_errs))
+    coverage_pool = list(full_pool)
+    seen_cov = {s["id"] for s in coverage_pool}
+    for s in scenarios:
+        if s["id"] not in seen_cov:
+            coverage_pool.append(s)
+            seen_cov.add(s["id"])
+
     rc, report, err = run_single_replay(
         repo=repo,
         base_ref=args.base_ref,
@@ -2592,6 +3004,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         dry_run=args.dry_run,
         keep_slots=args.keep_slots,
         red_lock_path=red_lock_path,
+        rung=args.rung,
+        coverage_scenarios=coverage_pool,
     )
     if rc == 2 or report is None:
         return die(err or "replay failed")

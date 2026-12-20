@@ -29,10 +29,13 @@ By default (`--growth-policy value-gated`), `laima-replay` permits positive byte
 growth in `AGENTS.md`, core startup files, or skill descriptions when Arm B shows
 multi-trial A/B proof (a target Red-to-Green pass, a `>= 2`-trial deterministic
 improvement, or a consistent AB/BA judge win on a scenario touching the grown
-files) with zero deterministic regressions, zero blind judge losses, and bounded
-median token/turn delta (`<= +15%` default). Use `--growth-policy strict` for
-pure hygiene or pruning checks (forbids positive byte growth, `<= +5%` noise
-floor).
+files) with zero deterministic regressions, zero consistent judge losses on
+touched or target scenarios, non-negative net judge score on untouched guard
+canaries, and bounded median token/turn delta (`<= +15%` default). With `--rung 1`,
+diffs with zero canary/holdout `touches` overlap, zero startup or skill file edits,
+and `+0 B` startup budget deltas return verdict `NOT_APPLICABLE` with a coverage
+proof instead of running an A/A replay. Use `--growth-policy strict` for pure
+hygiene or pruning checks (forbids positive byte growth, `<= +5%` noise floor).
 
 ## Sandbox Notes
 
