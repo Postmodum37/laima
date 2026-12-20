@@ -1,6 +1,6 @@
 # Claude Code adapter
 
-Version checked: Claude Code 2.1.346
+Version checked: Claude Code 2.1.353
 
 Release notes: https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
 
@@ -47,7 +47,9 @@ subfolder's `AGENTS.md` loads when the Read tool opens a file there, and not on 
 `.claude/skills/` are listed once the Read tool opens a file there. A `.claude/rules/` file with `paths:` loads when
 the Read tool opens a file its globs match. For skills and rules, a shell command is untested. A Read through a
 subfolder that is a symlink to a folder outside the project loads no `CLAUDE.md` from that folder. After a
-compaction, a subfolder's `CLAUDE.md` loads again at the next read there (all seen on 2.1.352).
+compaction, a subfolder's `CLAUDE.md` loads again at the next read there (all seen on 2.1.352). When
+`CLAUDE_CONFIG_DIR` is set, `~/.claude` instructions stop loading unless imported or linked from that config folder
+*(read, not run)*.
 
 It loads nothing of yours while the workspace sits outside your folder, so the brief carries all the role and
 the task need. Keep the folder holding the workspaces free of instruction files: they would load into every worker.
@@ -142,10 +144,11 @@ API key has no such windows, and what it prints then is not verified: ask the us
   reorient. Native 1M models auto-compact near 400K unless set via `--autocompact`. *(read, not run)*
 - An untrusted folder stops the session at a trust prompt before the brief runs, in bypass mode too (Herdr and Rex show
   `blocked`, message `trust this folder`). The options are `No, exit`, selected first, and `Yes, I trust this folder`;
-  the selected line is marked `❯`, and the answer is kept in `~/.claude.json`. The dialog also warns where the
-  folder's hooks are declared *(read, not run)*. Trust goes by a worktree's main repository, so the prompt shows once
-  per repository; a plain folder under a trusted folder shows none. The root `AGENTS.md` § Authority says when it is
-  yours; the multiplexer adapter § Waiting on the user, how to answer it.
+  the selected line is marked `❯`, and the answer is kept in `~/.claude.json`. The dialog shows only the folder or
+  repository being trusted, one warning and a docs link, rather than listing its rules, hooks and settings files
+  *(read, not run)*. Trust goes by a worktree's main repository, so the prompt shows once per repository; a plain
+  folder under a trusted folder shows none. The root `AGENTS.md` § Authority says when it is yours; the multiplexer
+  adapter § Waiting on the user, how to answer it.
 - Its question dialog lists the options, then `Type something.` for an answer of one's own, then `Chat about
   this`. With several questions, `enter` on an answer moves to the next question, and a last screen, `Review
   your answers`, takes one more `enter` on `Submit answers`. The status message the multiplexer shows stays on
@@ -159,9 +162,9 @@ API key has no such windows, and what it prints then is not verified: ask the us
 - Under critical memory pressure it stops the background commands of a session idle for 30 minutes with no turn or
   subagent running, and may give no notice *(read, not run)*: a lead's background wait (multiplexer adapter) can end
   so.
-- A standalone `sleep 30` is refused in the foreground; a command that sleeps between other steps, such as
-  `test -s <file> && sleep 30 && <check>`, runs within the Bash tool's time limit (the default is two minutes). A
-  wait for a report or an external event runs in the background or not at all (`launch` step 7).
+- Commands with a long `sleep` run rather than being refused, moving to the background at their Bash tool timeout (two
+  minutes by default) or when a message arrives *(read, not run)*. A wait for a report or an external event runs in the
+  background or not at all (`launch` step 7).
 - Without a mode flag the session runs in the user's default mode, which may stop for permissions.
 - The first bypass launch on a machine shows a one-time warning that the user has to accept (not verified).
 - Plan mode ends at an approval dialog that waits on a person; a planning worker is launched like any other.
@@ -171,7 +174,9 @@ API key has no such windows, and what it prints then is not verified: ask the us
 - For configuration, `claude doctor` flags settings the schema rejects, such as a malformed permission rule, an
   unknown hook event or a matcher given as a list, and not an agent or skill frontmatter field it does not know (seen
   on 2.1.352). The harness ignores such a field without a message *(read, not run)*.
-- A single-value key such as `disableAllHooks` takes the value of the highest layer that sets it: managed settings,
-  `--settings`, `.claude/settings.local.json`, `.claude/settings.json`, then the user's file. Hooks and lists such as
-  `permissions.allow` merge across layers instead, so a `--settings` hook adds to the others. Only managed settings
-  can switch off managed hooks, and managed `allowManagedHooksOnly` blocks every other layer's hooks. *(read, not run)*
+- A single-value key normally takes the value of the highest layer that sets it: managed settings, `--settings`,
+  `.claude/settings.local.json`, `.claude/settings.json`, then the user's file; however, `disableAllHooks`,
+  `disableSkillShellExecution` and `"skipWebFetchPreflight": false` in user settings win over `.claude/settings.json`,
+  though not over `.claude/settings.local.json`. Hooks and lists such as `permissions.allow` merge across layers
+  instead, so a `--settings` hook adds to the others. Only managed settings can switch off managed hooks, and managed
+  `allowManagedHooksOnly` blocks every other layer's hooks. *(read, not run)*
