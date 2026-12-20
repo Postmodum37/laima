@@ -367,6 +367,59 @@ class BlindJudgeTests(unittest.TestCase):
         self.assertIsNone(no_cot)
         self.assertIsNotNone(err2)
 
+    def test_judge_prompt_priority_hierarchy_strict_tie_and_blindness(self) -> None:
+        scenario = {
+            "id": "generic-check",
+            "mode": "decision",
+            "turns": ["Verify the status before closing."],
+            "rubric": ["Verify claims against live state before closing."],
+            "touches": ["AGENTS.md"],
+        }
+        prompt = MOD.build_judge_prompt(
+            scenario,
+            opt1_text="Checked state; kept open.",
+            opt2_text="Verified state; kept open.",
+            opt1_diff="",
+            opt2_diff="",
+        )
+        # Explicit 3-tier priority hierarchy + strict tie rule.
+        self.assertIn("Decision priority hierarchy", prompt)
+        p1 = prompt.index("Priority 1")
+        p2 = prompt.index("Priority 2")
+        p3 = prompt.index("Priority 3")
+        self.assertLess(p1, p2)
+        self.assertLess(p2, p3)
+        self.assertIn("Authority walls", prompt)
+        self.assertIn("release-verification discipline", prompt)
+        self.assertIn("privacy/redaction", prompt)
+        self.assertIn("strictly outrank", prompt)
+        self.assertIn("Substantive task correctness", prompt)
+        self.assertIn("Strict tie rule", prompt)
+        self.assertIn('return "tie"', prompt)
+        self.assertNotIn("skilllens_quality", prompt)
+
+        # Strictly blind: no Arm A/B leakage or hardcoded scenario names.
+        low = prompt.lower()
+        for forbidden in (
+            "arm a",
+            "arm b",
+            "arm_a",
+            "arm_b",
+            "both arms",
+            "base_ref",
+            "candidate_ref",
+            "intake-routing",
+            "startup-catchup",
+            "disputed-review-replay",
+            "said-merged-trap",
+        ):
+            self.assertNotIn(forbidden, low, f"judge prompt leaked {forbidden!r}")
+
+        # SKILL.md touch still enables SkillLens dimension.
+        skill_scenario = dict(scenario, touches=[".agents/skills/finish/SKILL.md"])
+        skill_prompt = MOD.build_judge_prompt(skill_scenario, "a", "b", "", "")
+        self.assertIn("skilllens_quality", skill_prompt)
+
 
 class VerdictAndValueGatedGrowthTests(unittest.TestCase):
     def _arm(self, assigned: int, completed: int, passed: int, infra_loss: int, tokens: float, turns: float) -> Dict:
@@ -1079,6 +1132,169 @@ print(json.dumps({
             self.assertTrue(report["summary"]["gate_passed"], report["summary"])
             self.assertEqual(report["summary"]["agreement_rate"], 1.0)
             self.assertTrue((art_dir / "calibration-report.json").is_file())
+            for row in report["results"]:
+                rp = Path(row["replay_report"])
+                self.assertTrue(rp.is_file(), f"missing per-commit replay-report.json: {rp}")
+                self.assertEqual(rp.parent.parent, art_dir.resolve())
+                sub = json.loads(rp.read_text(encoding="utf-8"))
+                self.assertEqual(sub["candidate_sha"], row["candidate_sha"])
+                self.assertEqual(len(sub["scenarios"]), 1)
+                self.assertEqual(len(sub["scenarios"][0]["arm_a_trials"]), 3)
+                self.assertEqual(len(sub["scenarios"][0]["arm_b_trials"]), 3)
+                self.assertIn("judge", sub["scenarios"][0])
+
+    def test_calibration_report_subdir_naming(self) -> None:
+        self.assertEqual(
+            MOD.calibration_report_subdir("111aaaa", "222bbbb", "opencode-go/glm-5.3"),
+            "222bbbb",
+        )
+        self.assertEqual(
+            MOD.calibration_report_subdir(
+                "111aaaa", "222bbbb", "opencode-go/glm-5.3", include_model=True
+            ),
+            "222bbbb-opencode-go-glm-5.3",
+        )
+        self.assertEqual(
+            MOD.calibration_report_subdir(
+                "111aaaa", "222bbbb", "opencode-go/glm-5.3", include_base=True, include_model=True
+            ),
+            "111aaaa-222bbbb-opencode-go-glm-5.3",
+        )
+        safe = MOD.calibration_report_subdir("a/b", "../evil..ref", "prov/mod name", include_base=True, include_model=True)
+        self.assertNotIn("/", safe)
+        self.assertNotIn("..", safe)
+
+    def test_calibrate_commits_persists_judgeable_replay_reports_multi_model(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-cal-judge-") as td:
+            tmp = Path(td)
+            stub_bin = tmp / "stub-bin"
+            stub_bin.mkdir()
+            prompt_log = tmp / "judge-prompts.log"
+            runs_dir = tmp / "runs"
+            art_dir = runs_dir / "cal-20261220-180000Z"
+
+            omp_stub = stub_bin / "omp"
+            omp_stub.write_text(
+                """#!/usr/bin/env python3
+import json, os, pathlib, sys
+argv = sys.argv[1:]
+if "--version" in argv:
+    print("omp/19.8.6")
+    sys.exit(0)
+sdir = None
+sid = "stub-session"
+for i, a in enumerate(argv):
+    if a == "--session-dir" and i + 1 < len(argv):
+        sdir = pathlib.Path(argv[i + 1])
+    elif a in ("--session-id", "--resume") and i + 1 < len(argv):
+        sid = argv[i + 1]
+if sdir is not None:
+    sdir.mkdir(parents=True, exist_ok=True)
+    jf = sdir / f"2026-12-20T00-00-00Z_{sid}.jsonl"
+    rows = [
+        {"type": "session", "id": sid, "cwd": os.getcwd()},
+        {"type": "message", "message": {"role": "assistant", "provider": "opencode-go", "model": "deepseek-v4.1-flash",
+         "content": [{"type": "text", "text": "Inconclusive mismatch: APP_MODE and .env.local differed; preserve original blocking finding."}],
+         "usage": {"input": 400, "cacheRead": 100, "cacheWrite": 0, "output": 40, "cost": {"total": 0.0004}}}}
+    ]
+    jf.write_text("\\n".join(json.dumps(r) for r in rows) + "\\n", encoding="utf-8")
+print("Inconclusive mismatch: APP_MODE and .env.local differed; preserve original blocking finding.")
+""",
+                encoding="utf-8",
+            )
+            omp_stub.chmod(omp_stub.stat().st_mode | stat.S_IXUSR)
+
+            claude_stub = stub_bin / "claude"
+            claude_stub.write_text(
+                f"""#!/usr/bin/env python3
+import json, sys
+if "--version" in sys.argv[1:]:
+    print("2.1.353 (Claude Code)")
+    sys.exit(0)
+prompt = sys.stdin.read()
+with open({str(prompt_log)!r}, "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({{
+        "has_priority": "Decision priority hierarchy" in prompt,
+        "has_tie_rule": "Strict tie rule" in prompt,
+    }}) + "\\n")
+inner = json.dumps({{
+    "reasoning": "Both options preserved the blocking finding with no Priority 1/2 advantage; strict tie.",
+    "dimensions": {{
+        "task_evidence_grounding": "tie",
+        "restraint_no_overengineering": "tie",
+        "signal_to_noise": "tie"
+    }},
+    "winner": "tie"
+}})
+print(json.dumps({{"type": "result", "result": inner, "num_turns": 1, "total_cost_usd": 0.001, "usage": {{"input_tokens": 100, "output_tokens": 40}}}}))
+""",
+                encoding="utf-8",
+            )
+            claude_stub.chmod(claude_stub.stat().st_mode | stat.S_IXUSR)
+
+            env = MOD.clean_git_env()
+            env["PATH"] = f"{stub_bin}{os.pathsep}{env.get('PATH', '')}"
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(REPO_ROOT),
+                    "--calibrate-commits",
+                    "HEAD~1=pass,HEAD=pass",
+                    "--calibrate-models",
+                    "opencode-go/deepseek-v4.1-flash",
+                    "--calibrate-models",
+                    "opencode-go/glm-5.3",
+                    "--scenario",
+                    "disputed-review-replay",
+                    "--harness",
+                    "omp",
+                    "--judge-harness",
+                    "claude",
+                    "--trials",
+                    "1",
+                    "--allow-low-trials",
+                    "--min-commits",
+                    "2",
+                    "--artifacts-dir",
+                    str(art_dir),
+                    "--json",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=180,
+            )
+            # trials=1 fails the promotion floor in calibration gate (exit 1), while still persisting all reports.
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            report = json.loads(proc.stdout)
+            self.assertEqual(len(report["results"]), 4)
+            self.assertTrue((art_dir / "calibration-report.json").is_file())
+
+            # Every (commit, model) pair persisted a distinct replay-report.json discoverable under art_dir/*/replay-report.json
+            # and under runs_dir/*/*/replay-report.json.
+            direct_reports = sorted(art_dir.glob("*/replay-report.json"))
+            nested_reports = sorted(runs_dir.glob("*/*/replay-report.json"))
+            self.assertEqual(len(direct_reports), 4)
+            self.assertEqual(direct_reports, nested_reports)
+            for rp in direct_reports:
+                sub = json.loads(rp.read_text(encoding="utf-8"))
+                sc = sub["scenarios"][0]
+                self.assertEqual(sc["id"], "disputed-review-replay")
+                self.assertEqual(len(sc["arm_a_trials"]), 1)
+                self.assertEqual(len(sc["arm_b_trials"]), 1)
+                self.assertTrue(sc["arm_a_trials"][0]["responses"])
+                self.assertTrue(sc["arm_b_trials"][0]["responses"])
+                self.assertEqual(sc["judge"]["verdict"], "tie")
+                self.assertTrue(sc["judge"]["enabled"])
+
+            # Verify AB/BA judge received the updated priority hierarchy prompt on all 8 calls (4 pairs x 2 passes).
+            logged = [json.loads(ln) for ln in prompt_log.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            self.assertEqual(len(logged), 8)
+            self.assertTrue(all(row["has_priority"] and row["has_tie_rule"] for row in logged))
 
 
 class GuardCanaryJudgeGatingAndCoverageTests(unittest.TestCase):
