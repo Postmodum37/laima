@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.314
+Version checked: Orca 1.4.315
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -41,17 +41,19 @@ orca orchestration worker-start --environment local --worktree 'id:<repoId>::<pa
 ```
 
 - `--agent` (`orca agent installed --json`, usable only with a harness adapter), `--model` (`orca-view models
-  [--agent <id>] --match <substr>`, nonblank filter required) and `--effort`
-  (needs `--model`; check `.efforts` before terminal fallback) replace harness argv. Settings and surfaces:
+  [--agent <id>] --match <substr>`, nonblank filter required) and `--effort` (needs `--model`; check `.efforts` — for
+  Antigravity `xhigh`, pass a leveled `--model` id without `--effort`) replace harness argv. Settings and surfaces:
   [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
 - A folder-kind repo (`repo add --kind folder` -> `id:<repoId>::<path>`) starts at its root, so the brief names the
   task subfolder (`folder:<repoId>` is refused `selector_not_found`; native group folders use `folder:<folderId>`).
   Use `orca-view current` (`orca worktree current --environment local --json`) for the current folder's selector.
 - `worker-start` pre-checks neither CLI nor model: missing CLI times out (`agent_readiness`), and a bad model can
-  return `ready` then escalate a failed first turn. Recover with `worker-start --environment local --retry-of
-  <dispatchId> --task <taskId>` (repeat `--on` on paired servers; three failed starts in one chain trip
-  `circuit_broken`, `worker_done --outcome failed` does not count). Record every failed `dispatchId`: an abandoned
-  `--keep-open` start stays `retained` until `worker-stop` and `worker-release`.
+  return `ready` then escalate a failed first turn. When a start fails with `failedStage`, do not rerun it; recover
+  with `worker-start --environment local --retry-of <dispatchId> --task <taskId>` (repeat `--on` on paired servers;
+  three failed starts in one chain trip `circuit_broken`, `worker_done --outcome failed` does not count). Without a
+  `failedStage` (such as `runtime_unavailable`), follow only what the CLI prints, including a rerun it asks for.
+  Record every failed `dispatchId`: an abandoned `--keep-open` start stays `retained` until `worker-stop` and
+  `worker-release`.
 - Creation flags are refused on existing selectors (for an exact branch, see
   [`orca/reference.md`](orca/reference.md#context-efficiency-for-primary-sessions)). `--keep-open` (or
   `worker-keep-open --environment local --dispatch <id>`) cancels ~2m auto-release (`autoReleaseAt` appears in

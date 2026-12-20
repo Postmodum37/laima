@@ -16,6 +16,15 @@ without admission evidence) and `activity`; `worker-show --full` instead prints 
 `agent installed` also lists ids such as `gemini`, `copilot` and `claude-agent-teams`; installed is not
 Laima-usable without a harness adapter.
 
+For Antigravity `xhigh` via `worker-start`, upstream `#45701` rejects `--model <family> --effort xhigh`
+(`invalid_argument`: the static launch catalog only allows `low | medium | high`) even though `orca-view models` and
+`orca agent models` list `xhigh` in `.efforts`. While `#45701` remains open, prefer a one-call structured start with
+the leveled id and no `--effort` (e.g. `worker-start --agent antigravity --model gemini-4-neon-xhigh`) over
+`terminal create` + `worker-start --terminal`; it sets configured `{model, effort}` and works from Lead seats too.
+Caveats: follow-up turns that inherit launch preferences may drop the split effort *(read, not run)*, `--on` federated
+starts validate on the caller *(read, not run)*, and provider-side effective effort is unverified (only configured
+settings were observed).
+
 ## Context efficiency for Primary sessions
 
 Every Orca tool output stays in Primary's conversation history and is re-sent on every later turn, so raw `--json`
@@ -123,7 +132,9 @@ To add Orca orchestration supervision (`worker_done`, `worker-read`, `dispatch:<
 
 Only a coordinator seat can attach: from a supervised worker (a Lead), `worker-start --terminal` is refused
 (`invalid_argument`: a worker starts helpers in a new agent on this host; no effects). `--model` and `--effort` cannot
-combine with `--terminal`, so the effort rides in the terminal's harness argv.
+combine with `--terminal`, so the effort rides in the terminal's harness argv. `--terminal` also accepts a copied
+chat-tab ID (resolved to `orca_session_id:<id>`) or a terminal tab UUID (resolved to its handle); split tabs fail
+before any RPC and list handle choices *(read, not run)*.
 
 Note that `worker-release` leaves externally attached `--terminal` tabs open (`state: "retained", reason:
 "user_requested"`), so close the terminal tab afterwards per `orca.md` § Close a session.
@@ -411,6 +422,16 @@ one to post to a chat service (root `AGENTS.md` § Authority):
   orca orchestration reply --id <message-id> --body-file '<file>' --json
   ```
   Answer this way rather than with `--type status`, which never wakes a bot.
+
+To re-route an existing bot headlessly (`bot create` remains `--offer`-only):
+
+```sh
+orca bot set --bot <name> [--agent <agent>] [--model <id|default>] [--effort <level|default>] --json
+```
+
+Switching `--agent` clears the old agent's model and options; `--model` clears an incompatible saved effort, and
+`default` resets that field. The host validates before saving; changes apply to future chats and automations, and to
+synced open chats on their next turn *(read, not run)*.
 
 ## After a reboot
 

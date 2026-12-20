@@ -27,11 +27,15 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
 - Bypass mode is the worker default. Without it, `agy` uses the user's default mode (`auto` where allowed, which may
   stop for permissions *(read, not run)*). `--mode plan` is unused: an open issue reports it executes too *(read, not
   run)*.
-- `--model` and `--effort` (both optional) come from `local/Laima/setup.md`: write the model id without an effort
-  suffix (e.g. `--model gemini-4-neon --effort xhigh`; mixing a suffixed id with `--effort` is unverified). Valid
-  CLI `--effort` values are `none`, `low`, `medium`, `high`, `xhigh` and `max` (`agy --help` *(read, not run)*),
-  subject to what `agy models` supports for that model: cap to the model's max when applying a tier or fallback, and
-  hold an explicit user pick whose effective effort is unsupported, mapped lower or unverified
+- `--model` and `--effort` (both optional) come from `local/Laima/setup.md`: for direct `agy` CLI, write the model id
+  without an effort suffix (e.g. `--model gemini-4-neon --effort xhigh`; mixing a suffixed id with `--effort` is
+  unverified). Under Orca `worker-start`, `--model <family> --effort xhigh` is rejected (`invalid_argument`, upstream
+  `#45701`) even though `orca-view models` lists `xhigh`; pass the leveled id without `--effort` instead (e.g.
+  `--model gemini-4-neon-xhigh`,
+  [`orca/reference.md`](../multiplexers/orca/reference.md#worker-start-settings-and-surfaces)). Valid CLI `--effort`
+  values are `none`, `low`, `medium`, `high`, `xhigh` and `max` (`agy --help` *(read, not run)*), subject to what
+  `agy models` supports for that model: cap to the model's max when applying a tier or fallback, and hold an explicit
+  user pick whose effective effort is unsupported, mapped lower or unverified
   ([When a row does not hold](../../.agents/skills/launch/reference.md#when-a-row-does-not-hold)). Without `--model`,
   `agy` uses `settings.json`'s default.
 - Pass the brief's absolute path; `@file` is not expanded *(read, not run)*.
