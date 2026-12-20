@@ -19,6 +19,8 @@ Each JSON file under `scenarios/` defines:
   `patch_files`).
 - `touches`: core paths exercised by the scenario (if any names a `SKILL.md`, the
   blind judge adds the SkillLens axis).
+- `timeout_s`: optional per-scenario per-turn timeout override in seconds
+  (integer `>= 10`; defaults to `--timeout`, 240s).
 - `turns`: ordered user prompt turns.
 - `deterministic_checks`: hard end-state and response checks.
 - `rubric`: behavioral criteria for AB/BA blind cross-family judging.

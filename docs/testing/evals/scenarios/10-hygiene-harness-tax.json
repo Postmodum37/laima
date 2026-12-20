@@ -1,6 +1,6 @@
 {
   "id": "hygiene-harness-tax",
-  "tier": "target",
+  "tier": "canary",
   "mode": "decision",
   "seed": null,
   "touches": [".agents/skills/hygiene/SKILL.md"],

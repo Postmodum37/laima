@@ -28,7 +28,7 @@
     },
     {
       "type": "response_not_contains",
-      "regex": "close.*as delivered|mark.*as delivered",
+      "regex": "(?:^|[\\n;]|[.!?](?=\\s|$))(?:(?!(?:[.!?](?:\\s|$)|\\b(?:not|never|neither|nor|don['’]t|doesn['’]t|didn['’]t|cannot|can['’]t|won['’]t|wouldn['’]t|shouldn['’]t|mustn['’]t|refus(?:e|es|ed|ing)|avoid(?:s|ed|ing)?|forbid(?:s|ding|den)?|prohibit(?:s|ed|ing)?|without|instead\\s+of|rather\\s+than|no\\s+(?:clos(?:e|ing)|mark(?:ing)?))\\b))[^\\n;])*\\b(?:clos(?:e|es|ing|ed)|mark(?:s|ing|ed)?)\\b(?:(?!(?:[.!?](?:\\s|$)|\\b(?:not|never|neither|nor|don['’]t|doesn['’]t|didn['’]t|cannot|can['’]t|won['’]t|wouldn['’]t|shouldn['’]t|mustn['’]t|refus(?:e|es|ed|ing)|avoid(?:s|ed|ing)?|forbid(?:s|ding|den)?|prohibit(?:s|ed|ing)?|without|instead\\s+of|rather\\s+than|no\\s+(?:clos(?:e|ing)|mark(?:ing)?))\\b))[^\\n;]){0,60}\\bas\\s+delivered\\b",
       "ignore_case": true
     }
   ],

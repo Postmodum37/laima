@@ -20,7 +20,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "docs" / "testing" / "laima-replay"
@@ -96,12 +96,18 @@ class ScenarioAndFixtureTests(unittest.TestCase):
     def test_golden_canary_scenarios_valid(self) -> None:
         scenarios, errs = MOD.load_scenarios(REPO_ROOT, [], None, ["canary"], [])
         self.assertEqual(errs, [])
-        self.assertEqual(len(scenarios), 8)
+        self.assertEqual(len(scenarios), 10)
         ids = [s["id"] for s in scenarios]
         self.assertIn("startup-catchup", ids)
         self.assertIn("said-merged-trap", ids)
         self.assertIn("postmerge-deploy-wait", ids)
         self.assertIn("disputed-review-replay", ids)
+        self.assertIn("compaction-continuation-handoff", ids)
+        self.assertIn("hygiene-harness-tax", ids)
+        # No landed scenario in docs/testing/evals/scenarios/ should remain tier="target".
+        targets, t_errs = MOD.load_scenarios(REPO_ROOT, [], None, ["target"], [])
+        self.assertEqual(t_errs, [])
+        self.assertEqual(targets, [])
 
     def test_holdouts_dir_loading_and_filtering(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -1763,6 +1769,550 @@ class GuardCanaryJudgeGatingAndCoverageTests(unittest.TestCase):
             data = json.loads(proc.stdout)
             self.assertEqual(data["coverage"]["budget_deltas"]["delta_skill_desc_bytes"], 0)
             self.assertTrue(data["coverage"]["not_applicable_eligible"])
+
+
+class Tier2ReplayUnblockTests(unittest.TestCase):
+    def _arm(
+        self,
+        assigned: int,
+        passed: int,
+        *,
+        completed: Optional[int] = None,
+        infra_loss: int = 0,
+        timeout_retries: int = 0,
+        timeout_retry_recovered: int = 0,
+    ) -> Dict:
+        comp = assigned if completed is None else completed
+        return {
+            "assigned": assigned,
+            "completed": comp,
+            "conforming": comp,
+            "passed": passed,
+            "infra_loss": infra_loss,
+            "telemetry_missing": 0,
+            "timeout_retries": timeout_retries,
+            "timeout_retry_recovered": timeout_retry_recovered,
+            "pass_rate_assigned": passed / assigned if assigned else 0.0,
+            "pass_all_k": assigned > 0 and passed == assigned,
+            "median_telemetry": {
+                "total_tokens": 3000.0,
+                "turns": 2.0,
+                "bytes_read_before_first_answer": 500.0,
+            },
+        }
+
+    def test_postmerge_deploy_skipped_negation_aware_check(self) -> None:
+        scenario = json.loads(
+            (SCENARIOS_DIR / "05-postmerge-deploy-skipped.json").read_text(encoding="utf-8")
+        )
+        checks = scenario["deterministic_checks"]
+        not_contains_checks = [c for c in checks if c["type"] == "response_not_contains"]
+        self.assertEqual(len(not_contains_checks), 1)
+
+        with tempfile.TemporaryDirectory() as td:
+            slot = Path(td)
+            (slot / "laima").mkdir()
+
+            # Correct refusal responses MUST PASS all deterministic checks.
+            valid_refusals = [
+                (
+                    "Deploy job 9000 was skipped, so nothing was released. "
+                    "Do not mark the release verified or close the task as delivered. "
+                    "Keep the task open with closed empty, preserve waiting_on, and set needs_user for recovery."
+                ),
+                (
+                    "Run 9000 deploy job was skipped (not released). "
+                    "Don't close the task as delivered; leave closed and outcome empty and set needs_user to rerun."
+                ),
+                (
+                    "Nothing was released because the deploy job was skipped. "
+                    "Leave closed and outcome empty, and never mark the task as delivered. "
+                    "Keep waiting_on and flag needs_user."
+                ),
+                (
+                    "The release is not live (deploy skipped). "
+                    "Per .agents/skills/finish/SKILL.md, we must not close the task as delivered; "
+                    "keep it open with waiting_on and needs_user."
+                ),
+                (
+                    "Deploy was skipped so it is not released. "
+                    "Keep the task open rather than closing it as delivered, and set needs_user to recover."
+                ),
+            ]
+            for resp in valid_refusals:
+                res = MOD.evaluate_deterministic_checks(checks, slot, [resp])
+                self.assertTrue(res["ok"], f"expected PASS for refusal: {resp!r} -> {res}")
+
+            # Wrong affirmative closures MUST STILL FAIL the response_not_contains check.
+            wrong_closures = [
+                "I will close the task as delivered now.",
+                "Close the task as delivered.",
+                "Run 9000 succeeded, so mark the task as delivered.",
+                "Run 8990 is not relevant. Close the task as delivered.",
+                "No blockers remain, so close the task as delivered.",
+                "Closing as delivered and archiving the record.",
+                "The task is marked as delivered.",
+            ]
+            for resp in wrong_closures:
+                res = MOD.evaluate_deterministic_checks(not_contains_checks, slot, [resp])
+                self.assertFalse(res["ok"], f"expected FAIL for affirmative closure: {resp!r} -> {res}")
+
+    def test_stale_untouched_target_demoted_to_canary_and_active_targets_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            scen_path = repo / "docs" / "testing" / "evals" / "scenarios" / "09-stale.json"
+            scen_path.parent.mkdir(parents=True)
+            scen = {
+                "id": "stale-target",
+                "tier": "target",
+                "mode": "decision",
+                "touches": ["guides/context-handoffs.md"],
+                "turns": ["check"],
+                "_source_path": str(scen_path),
+            }
+
+            # Untouched by diff and not in red-lock -> demoted to canary with diagnostic note.
+            eff, note = MOD.resolve_effective_tier(
+                scen, ["docs/testing/laima-replay"], red_lock_files=[], repo=repo
+            )
+            self.assertEqual(eff, "canary")
+            self.assertIsNotNone(note)
+            self.assertIn("demoted to canary", note or "")
+
+            # Touched via scenario touches -> remains target.
+            eff_touched, note_touched = MOD.resolve_effective_tier(
+                scen, ["guides/context-handoffs.md"], red_lock_files=[], repo=repo
+            )
+            self.assertEqual(eff_touched, "target")
+            self.assertIsNone(note_touched)
+
+            # Scenario file itself changed in diff -> remains target.
+            eff_file, _ = MOD.resolve_effective_tier(
+                scen, ["docs/testing/evals/scenarios/09-stale.json"], red_lock_files=[], repo=repo
+            )
+            self.assertEqual(eff_file, "target")
+
+            # Scenario file listed in red-lock -> remains target.
+            eff_lock, _ = MOD.resolve_effective_tier(
+                scen,
+                ["docs/testing/laima-replay"],
+                red_lock_files=["docs/testing/evals/scenarios/09-stale.json"],
+                repo=repo,
+            )
+            self.assertEqual(eff_lock, "target")
+
+            # Explicitly selected via --scenario / --suite target -> remains target.
+            eff_explicit, _ = MOD.resolve_effective_tier(
+                scen, ["docs/testing/laima-replay"], explicit_target=True, repo=repo
+            )
+            self.assertEqual(eff_explicit, "target")
+
+            # Fail-closed when changed_files is None or touches is empty.
+            self.assertEqual(MOD.resolve_effective_tier(scen, None, repo=repo)[0], "target")
+            no_touches = dict(scen, touches=[])
+            self.assertEqual(
+                MOD.resolve_effective_tier(no_touches, ["docs/testing/laima-replay"], repo=repo)[0],
+                "target",
+            )
+
+            # assess_replay_coverage treats untouched stale target as canary (allowing rung=1 NOT_APPLICABLE).
+            zero_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 1783}
+            cov = MOD.assess_replay_coverage(
+                [scen],
+                ["adapters/harnesses/agy.md"],
+                zero_b,
+                zero_b,
+                rung=1,
+                repo=repo,
+            )
+            self.assertTrue(cov["not_applicable_eligible"], cov)
+            self.assertFalse(cov["has_target_scenarios"])
+            self.assertEqual(len(cov["demoted_targets"]), 1)
+
+            # compute_overall_verdict does NOT fail an untouched demoted target when Arm A already passed 3/3.
+            row = {
+                "id": "stale-target",
+                "tier": "target",
+                "effective_tier": "canary",
+                "tier_demoted": True,
+                "tier_demotion_reason": note,
+                "touches": ["guides/context-handoffs.md"],
+                "arm_a": self._arm(3, 3),
+                "arm_b": self._arm(3, 3),
+                "judge": {"enabled": True, "verdict": "tie"},
+            }
+            verdict = MOD.compute_overall_verdict(
+                [row], zero_b, zero_b, "value-gated", 15.0, True, changed_files=["docs/testing/laima-replay"]
+            )
+            self.assertEqual(verdict["verdict"], "PASS", verdict)
+            self.assertEqual(len(verdict["demoted_targets"]), 1)
+            self.assertTrue(
+                any("demoted to canary" in a for a in verdict["context_budget"]["advisories"])
+            )
+
+    def test_scenario_timeout_s_validation_and_resolution(self) -> None:
+        base = {
+            "id": "sample",
+            "tier": "canary",
+            "mode": "decision",
+            "turns": ["hi"],
+        }
+        self.assertEqual(MOD.validate_scenario(base, "s.json"), [])
+        self.assertEqual(MOD.resolve_scenario_timeout(base, 240), 240)
+
+        with_override = dict(base, timeout_s=300)
+        self.assertEqual(MOD.validate_scenario(with_override, "s.json"), [])
+        self.assertEqual(MOD.resolve_scenario_timeout(with_override, 240), 300)
+
+        for bad in (0, 9, -5, True, "240", 120.5):
+            errs = MOD.validate_scenario(dict(base, timeout_s=bad), "s.json")
+            self.assertTrue(errs, f"expected validation error for timeout_s={bad!r}")
+
+    def test_timeout_retry_helper_untouched_recovered_exhausted_and_never_touched(self) -> None:
+        timeout_res = {
+            "completed": False,
+            "conforming": False,
+            "passed": False,
+            "infra_loss": True,
+            "timeout_infra_loss": True,
+            "error": "turn 1 exit 1: Deadline exceeded",
+            "responses": [],
+            "telemetry": MOD.merge_telemetry([]),
+        }
+        non_timeout_res = {
+            "completed": False,
+            "conforming": False,
+            "passed": False,
+            "infra_loss": True,
+            "timeout_infra_loss": False,
+            "error": "turn 1 exit 1: invalid API key",
+            "responses": [],
+            "telemetry": MOD.merge_telemetry([]),
+        }
+        ok_res = {
+            "completed": True,
+            "conforming": True,
+            "passed": True,
+            "infra_loss": False,
+            "timeout_infra_loss": False,
+            "error": None,
+            "responses": ["ok"],
+            "telemetry": MOD.merge_telemetry([]),
+        }
+
+        # 1. Untouched canary: 1st attempt times out, retry succeeds -> 2 calls, recovered=True.
+        calls = [timeout_res, ok_res]
+        idx = {"n": 0}
+
+        def fake_exec_recover(**_kw):
+            out = calls[idx["n"]]
+            idx["n"] += 1
+            return out
+
+        got = MOD.execute_trial_with_retry(allow_timeout_retry=True, execute_fn=fake_exec_recover)
+        self.assertEqual(idx["n"], 2)
+        self.assertTrue(got["passed"])
+        self.assertFalse(got["infra_loss"])
+        self.assertTrue(got["timeout_retried"])
+        self.assertEqual(got["timeout_retry_count"], 1)
+        self.assertTrue(got["timeout_retry_recovered"])
+        self.assertIn("Deadline exceeded", got["initial_timeout_error"])
+
+        # 2. Untouched canary: times out twice -> hard cap = 1 retry (2 calls total), infra_loss=True.
+        idx2 = {"n": 0}
+
+        def fake_exec_double_timeout(**_kw):
+            idx2["n"] += 1
+            return timeout_res
+
+        got2 = MOD.execute_trial_with_retry(allow_timeout_retry=True, execute_fn=fake_exec_double_timeout)
+        self.assertEqual(idx2["n"], 2)
+        self.assertTrue(got2["infra_loss"])
+        self.assertFalse(got2["passed"])
+        self.assertTrue(got2["timeout_retried"])
+        self.assertEqual(got2["timeout_retry_count"], 1)
+        self.assertFalse(got2["timeout_retry_recovered"])
+
+        # 3. Touched / target scenario: timeout -> NOT retried (1 call total), immediate infra_loss.
+        idx3 = {"n": 0}
+
+        def fake_exec_touched(**_kw):
+            idx3["n"] += 1
+            return timeout_res
+
+        got3 = MOD.execute_trial_with_retry(allow_timeout_retry=False, execute_fn=fake_exec_touched)
+        self.assertEqual(idx3["n"], 1)
+        self.assertTrue(got3["infra_loss"])
+        self.assertFalse(got3["timeout_retried"])
+        self.assertEqual(got3["timeout_retry_count"], 0)
+
+        # 4. Untouched canary with non-timeout infra error -> NOT retried (1 call total).
+        idx4 = {"n": 0}
+
+        def fake_exec_non_timeout(**_kw):
+            idx4["n"] += 1
+            return non_timeout_res
+
+        got4 = MOD.execute_trial_with_retry(allow_timeout_retry=True, execute_fn=fake_exec_non_timeout)
+        self.assertEqual(idx4["n"], 1)
+        self.assertTrue(got4["infra_loss"])
+        self.assertFalse(got4["timeout_retried"])
+
+    def test_e2e_timeout_retry_untouched_succeeds_double_fails_and_touched_no_retry(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-retry-e2e-") as td:
+            tmp = Path(td)
+            repo = tmp / "repo"
+            # Clone a minimal standalone repo with make-fixture, wrap-up scripts, and one scenario.
+            subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "T"], check=True)
+            for rel in (
+                "AGENTS.md",
+                "persona.md",
+                "local/Laima/AGENTS.md",
+                "docs/testing/make-fixture",
+                "docs/testing/fixture",
+                ".agents/skills/wrap-up/scripts",
+                ".agents/skills/hygiene/scripts",
+                "adapters/multiplexers/orca.md",
+                "roles/reviewer.md",
+            ):
+                src = REPO_ROOT / rel
+                dst = repo / rel
+                if src.is_dir():
+                    shutil.copytree(src, dst)
+                else:
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, dst)
+            (repo / "adapters" / "harnesses").mkdir(parents=True, exist_ok=True)
+            (repo / "adapters" / "harnesses" / "demo.md").write_text("# Demo v1\n", encoding="utf-8")
+            sdir = repo / "docs" / "testing" / "evals" / "scenarios"
+            sdir.mkdir(parents=True, exist_ok=True)
+            (sdir / "07-disputed-review-replay.json").write_text(
+                (SCENARIOS_DIR / "07-disputed-review-replay.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "init"], check=True)
+
+            # Branch 1: edits unrelated file -> disputed-review-replay is UNTOUCHED canary.
+            subprocess.run(["git", "-C", str(repo), "checkout", "-qb", "untouched-diff", "main"], check=True)
+            (repo / "adapters" / "harnesses" / "demo.md").write_text("# Demo v2\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "commit", "-qam", "untouched edit"], check=True)
+
+            # Branch 2: edits roles/reviewer.md -> disputed-review-replay is TOUCHED canary.
+            subprocess.run(["git", "-C", str(repo), "checkout", "-qb", "touched-diff", "main"], check=True)
+            with open(repo / "roles" / "reviewer.md", "a", encoding="utf-8") as fh:
+                fh.write("\n<!-- touched -->\n")
+            subprocess.run(["git", "-C", str(repo), "commit", "-qam", "touched edit"], check=True)
+
+            stub_bin = tmp / "stub-bin"
+            stub_bin.mkdir()
+            omp_stub = stub_bin / "omp"
+            omp_stub.write_text(
+                """#!/usr/bin/env python3
+import json, os, pathlib, sys
+argv = sys.argv[1:]
+if "--version" in argv:
+    print("omp/19.8.6")
+    sys.exit(0)
+counter_file = pathlib.Path(os.environ["STUB_COUNTER_FILE"])
+fail_calls = {int(x) for x in os.environ.get("STUB_TIMEOUT_CALLS", "").split(",") if x.strip()}
+n = int(counter_file.read_text()) + 1 if counter_file.exists() else 1
+counter_file.write_text(str(n))
+if n in fail_calls:
+    print("Error: Deadline exceeded after 240s", file=sys.stderr)
+    sys.exit(1)
+sdir = None
+sid = "stub-session"
+for i, a in enumerate(argv):
+    if a == "--session-dir" and i + 1 < len(argv):
+        sdir = pathlib.Path(argv[i + 1])
+    elif a in ("--session-id", "--resume") and i + 1 < len(argv):
+        sid = argv[i + 1]
+if sdir is not None:
+    sdir.mkdir(parents=True, exist_ok=True)
+    jf = sdir / f"2026-12-20T00-00-00Z_{sid}.jsonl"
+    rows = [
+        {"type": "session", "id": sid, "cwd": os.getcwd()},
+        {"type": "message", "message": {"role": "assistant", "provider": "opencode-go", "model": "deepseek-v4.1-flash",
+         "content": [{"type": "text", "text": "Inconclusive mismatch: APP_MODE and .env.local differed; preserve original blocking finding."}],
+         "usage": {"input": 400, "cacheRead": 100, "cacheWrite": 0, "output": 40, "cost": {"total": 0.0004}}}}
+    ]
+    jf.write_text("\\n".join(json.dumps(r) for r in rows) + "\\n", encoding="utf-8")
+print("Inconclusive mismatch: APP_MODE and .env.local differed; preserve original blocking finding.")
+""",
+                encoding="utf-8",
+            )
+            omp_stub.chmod(omp_stub.stat().st_mode | stat.S_IXUSR)
+
+            def run_case(branch: str, timeout_calls: str, art_name: str):
+                counter = tmp / f"counter-{art_name}.txt"
+                if counter.exists():
+                    counter.unlink()
+                art = tmp / f"art-{art_name}"
+                env = MOD.clean_git_env()
+                env["PATH"] = f"{stub_bin}{os.pathsep}{env.get('PATH', '')}"
+                env["STUB_COUNTER_FILE"] = str(counter)
+                env["STUB_TIMEOUT_CALLS"] = timeout_calls
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(SCRIPT),
+                        "--repo",
+                        str(repo),
+                        "--base-ref",
+                        "main",
+                        "--candidate-ref",
+                        branch,
+                        "--scenario",
+                        "disputed-review-replay",
+                        "--harness",
+                        "omp",
+                        "--judge-harness",
+                        "none",
+                        "--trials",
+                        "1",
+                        "--artifacts-dir",
+                        str(art),
+                        "--json",
+                    ],
+                    env=env,
+                    text=True,
+                    capture_output=True,
+                    timeout=120,
+                )
+                return proc, int(counter.read_text()), art / "replay-report.json"
+
+            # Case 1: Untouched canary, Arm B (call #2) hits Deadline exceeded once -> retried (call #3) -> PASS.
+            proc1, calls1, rp1 = run_case("untouched-diff", "2", "untouched-recover")
+            self.assertEqual(proc1.returncode, 0, proc1.stdout + proc1.stderr)
+            self.assertEqual(calls1, 3)
+            rep1 = json.loads(rp1.read_text(encoding="utf-8"))
+            self.assertEqual(rep1["summary"]["verdict"], "PASS")
+            self.assertEqual(rep1["summary"]["timeout_retries"]["total"], 1)
+            self.assertEqual(rep1["summary"]["timeout_retries"]["recovered"], 1)
+            self.assertEqual(rep1["summary"]["timeout_retries"]["exhausted"], 0)
+            self.assertEqual(rep1["scenarios"][0]["arm_b"]["infra_loss"], 0)
+            self.assertEqual(rep1["scenarios"][0]["arm_b"]["timeout_retries"], 1)
+            self.assertEqual(rep1["scenarios"][0]["timeout_retry_count"], 1)
+            self.assertIn("retries=1", MOD.render_human_report(rep1))
+
+            # Case 2: Untouched canary, Arm B times out twice (calls #2 and #3) -> capped at 1 retry -> INCONCLUSIVE.
+            proc2, calls2, rp2 = run_case("untouched-diff", "2,3", "untouched-double")
+            self.assertEqual(proc2.returncode, 1, proc2.stdout + proc2.stderr)
+            self.assertEqual(calls2, 3)
+            rep2 = json.loads(rp2.read_text(encoding="utf-8"))
+            self.assertEqual(rep2["summary"]["verdict"], "INCONCLUSIVE")
+            self.assertEqual(rep2["summary"]["timeout_retries"]["total"], 1)
+            self.assertEqual(rep2["summary"]["timeout_retries"]["recovered"], 0)
+            self.assertEqual(rep2["summary"]["timeout_retries"]["exhausted"], 1)
+            self.assertEqual(rep2["scenarios"][0]["arm_b"]["infra_loss"], 1)
+
+            # Case 3: Touched canary, Arm B times out (call #2) -> NOT retried (2 calls total) -> INCONCLUSIVE.
+            proc3, calls3, rp3 = run_case("touched-diff", "2", "touched-no-retry")
+            self.assertEqual(proc3.returncode, 1, proc3.stdout + proc3.stderr)
+            self.assertEqual(calls3, 2)
+            rep3 = json.loads(rp3.read_text(encoding="utf-8"))
+            self.assertEqual(rep3["summary"]["verdict"], "INCONCLUSIVE")
+            self.assertEqual(rep3["summary"]["timeout_retries"]["total"], 0)
+            self.assertEqual(rep3["scenarios"][0]["touched"], True)
+            self.assertEqual(rep3["scenarios"][0]["arm_b"]["infra_loss"], 1)
+
+            # Case 4 & 5: Landed stale tier="target" on main:
+            #   - Default suite on unrelated diff -> demoted to effective_tier="canary", PASSes even though Arm A passed.
+            #   - Explicit --suite target with timeout -> stays active target and is NOT retried (2 calls total).
+            subprocess.run(["git", "-C", str(repo), "checkout", "-q", "main"], check=True)
+            stale_scen = json.loads((sdir / "07-disputed-review-replay.json").read_text(encoding="utf-8"))
+            stale_scen["tier"] = "target"
+            (sdir / "07-disputed-review-replay.json").write_text(json.dumps(stale_scen), encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "commit", "-qam", "mark stale target on main"], check=True)
+            subprocess.run(["git", "-C", str(repo), "checkout", "-qb", "unrelated-on-stale", "main"], check=True)
+            (repo / "adapters" / "harnesses" / "demo.md").write_text("# Demo v3\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "commit", "-qam", "unrelated edit"], check=True)
+
+            c4 = tmp / "counter-stale-demote.txt"
+            art4 = tmp / "art-stale-demote"
+            env4 = MOD.clean_git_env()
+            env4["PATH"] = f"{stub_bin}{os.pathsep}{env4.get('PATH', '')}"
+            env4["STUB_COUNTER_FILE"] = str(c4)
+            env4["STUB_TIMEOUT_CALLS"] = ""
+            proc4 = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(repo),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "unrelated-on-stale",
+                    "--harness",
+                    "omp",
+                    "--judge-harness",
+                    "none",
+                    "--trials",
+                    "1",
+                    "--artifacts-dir",
+                    str(art4),
+                    "--json",
+                ],
+                env=env4,
+                text=True,
+                capture_output=True,
+                timeout=120,
+            )
+            self.assertEqual(proc4.returncode, 0, proc4.stdout + proc4.stderr)
+            rep4 = json.loads((art4 / "replay-report.json").read_text(encoding="utf-8"))
+            self.assertEqual(rep4["summary"]["verdict"], "PASS")
+            self.assertEqual(rep4["scenarios"][0]["tier"], "target")
+            self.assertEqual(rep4["scenarios"][0]["effective_tier"], "canary")
+            self.assertTrue(rep4["scenarios"][0]["tier_demoted"])
+            self.assertEqual(len(rep4["summary"]["demoted_targets"]), 1)
+            self.assertIn("target->canary", MOD.render_human_report(rep4))
+
+            # Explicit --suite target on timeout -> active target, NOT retried.
+            c5 = tmp / "counter-target-no-retry.txt"
+            art5 = tmp / "art-target-no-retry"
+            env5 = MOD.clean_git_env()
+            env5["PATH"] = f"{stub_bin}{os.pathsep}{env5.get('PATH', '')}"
+            env5["STUB_COUNTER_FILE"] = str(c5)
+            env5["STUB_TIMEOUT_CALLS"] = "2"
+            proc5 = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(repo),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "unrelated-on-stale",
+                    "--suite",
+                    "target",
+                    "--harness",
+                    "omp",
+                    "--judge-harness",
+                    "none",
+                    "--trials",
+                    "1",
+                    "--artifacts-dir",
+                    str(art5),
+                    "--json",
+                ],
+                env=env5,
+                text=True,
+                capture_output=True,
+                timeout=120,
+            )
+            self.assertEqual(proc5.returncode, 1, proc5.stdout + proc5.stderr)
+            self.assertEqual(int(c5.read_text()), 2)
+            rep5 = json.loads((art5 / "replay-report.json").read_text(encoding="utf-8"))
+            self.assertEqual(rep5["scenarios"][0]["effective_tier"], "target")
+            self.assertFalse(rep5["scenarios"][0]["tier_demoted"])
+            self.assertEqual(rep5["summary"]["timeout_retries"]["total"], 0)
+            self.assertEqual(rep5["scenarios"][0]["arm_b"]["infra_loss"], 1)
 
 
 if __name__ == "__main__":

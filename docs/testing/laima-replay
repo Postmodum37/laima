@@ -50,7 +50,12 @@ SKILL_DESC_SOFT_ADVISORY = 2048
 MIN_PROMOTION_TRIALS = 3
 MIN_CALIBRATION_COMMITS = 3
 MIN_CALIBRATION_AGREEMENT = 0.80
+MAX_UNTOUCHED_TIMEOUT_RETRIES = 1
 HEX_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+TIMEOUT_ERROR_RE = re.compile(
+    r"\b(?:deadline\s+exceeded|timed?\s*out|timeout|max[- ]time\s+exceeded|context\s+deadline\s+exceeded)\b",
+    re.IGNORECASE,
+)
 
 FORBIDDEN_HARNESSES = frozenset({"codex"})
 VALID_SUBJECT_HARNESSES = frozenset({"omp", "claude"})
@@ -321,6 +326,109 @@ def is_startup_or_skill_path(rel_path: str) -> bool:
     return False
 
 
+def _scenario_repo_rel_path(scenario: Dict[str, Any], repo: Optional[Path]) -> Optional[str]:
+    """Return a scenario's normalized repo-relative path when it lives inside repo."""
+    src = scenario.get("_source_path")
+    if not src or repo is None:
+        return None
+    try:
+        return normalize_rel_path(str(Path(str(src)).resolve().relative_to(repo.resolve())))
+    except (OSError, ValueError):
+        return None
+
+
+def load_red_lock_files(lock_path: Optional[Path]) -> set:
+    """Return normalized repo-relative paths listed in a Stage A red-lock manifest."""
+    if lock_path is None or not lock_path.is_file():
+        return set()
+    try:
+        data = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    locked = data.get("locked_files") if isinstance(data, dict) else None
+    if not isinstance(locked, dict):
+        return set()
+    return {
+        normalize_rel_path(str(rel))
+        for rel in locked.keys()
+        if isinstance(rel, str) and normalize_rel_path(str(rel))
+    }
+
+
+def resolve_effective_tier(
+    scenario: Dict[str, Any],
+    changed_files: Optional[Sequence[str]],
+    *,
+    red_lock_files: Optional[Sequence[str]] = None,
+    repo: Optional[Path] = None,
+    explicit_target: bool = False,
+) -> Tuple[str, Optional[str]]:
+    """Resolve effective gating tier; demote untouched stale target scenarios to canary.
+
+    A declared `tier == "target"` scenario remains an active target when:
+      - explicitly selected (`--suite target`, `--scenario <id>`, or explicit file),
+      - `changed_files` is unknown (fail-closed),
+      - its `touches` list is missing/empty (fail-closed),
+      - its `touches` intersect `changed_files`,
+      - its scenario file itself is in `changed_files`, or
+      - its scenario file is listed in `--red-lock`.
+    Otherwise it is treated as `canary` for gating with a diagnostic note so a stale
+    landed target scenario never hard-fails an unrelated run.
+    """
+    declared = str(scenario.get("tier") or "canary")
+    if declared != "target":
+        return declared, None
+    if explicit_target or changed_files is None:
+        return "target", None
+    touches = scenario.get("touches")
+    if not isinstance(touches, list) or not any(isinstance(t, str) and t.strip() for t in touches):
+        return "target", None
+    changed_list = sorted(
+        {normalize_rel_path(str(f)) for f in changed_files if normalize_rel_path(str(f))}
+    )
+    if scenario_matched_files(scenario, changed_list):
+        return "target", None
+    rel_path = _scenario_repo_rel_path(scenario, repo)
+    lock_set = {
+        normalize_rel_path(str(f)) for f in (red_lock_files or ()) if normalize_rel_path(str(f))
+    }
+    if rel_path and (rel_path in changed_list or rel_path in lock_set):
+        return "target", None
+    sid = str(scenario.get("id", "?"))
+    return (
+        "canary",
+        f"untouched target scenario {sid!r} demoted to canary for gating (not touched by diff and not in red-lock)",
+    )
+
+
+def resolve_scenario_timeout(scenario: Dict[str, Any], default_timeout: int) -> int:
+    """Resolve per-turn timeout for a scenario, honoring optional scenario `timeout_s`."""
+    override = scenario.get("timeout_s")
+    if isinstance(override, int) and not isinstance(override, bool) and override >= 10:
+        return override
+    return int(default_timeout)
+
+
+def _collect_explicit_target_ids(
+    scenarios: Sequence[Dict[str, Any]],
+    suites: Sequence[str],
+    scenario_ids: Sequence[str],
+) -> set:
+    """Identify target scenario IDs explicitly requested via CLI flags."""
+    req_ids = set(scenario_ids)
+    explicit: set = {
+        str(s["id"]) for s in scenarios if s.get("tier") == "target" and str(s["id"]) in req_ids
+    }
+    if "target" in set(suites):
+        explicit.update(str(s["id"]) for s in scenarios if s.get("tier") == "target")
+    explicit_files = {str(Path(item).resolve()) for item in suites if Path(item).is_file()}
+    if explicit_files:
+        for s in scenarios:
+            if s.get("tier") == "target" and str(s.get("_source_path", "")) in explicit_files:
+                explicit.add(str(s["id"]))
+    return explicit
+
+
 def assess_replay_coverage(
     scenarios: Sequence[Dict[str, Any]],
     changed_files: Sequence[str],
@@ -329,15 +437,54 @@ def assess_replay_coverage(
     *,
     rung: Optional[int] = None,
     selected_scenarios: Optional[Sequence[Dict[str, Any]]] = None,
+    red_lock_files: Optional[Sequence[str]] = None,
+    repo: Optional[Path] = None,
+    explicit_target_ids: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     """Assess canary/startup coverage of a diff and whether Tier 2 behavioral replay is not_applicable."""
     changed = sorted({normalize_rel_path(str(f)) for f in (changed_files or ()) if normalize_rel_path(str(f))})
     eval_pool = list(scenarios)
     selected_pool = list(selected_scenarios) if selected_scenarios is not None else eval_pool
-    canary_pool = [s for s in eval_pool if s.get("tier") in ("canary", "holdout")]
-    has_target = any(s.get("tier") == "target" for s in selected_pool) or any(
-        s.get("tier") == "target" for s in eval_pool
-    )
+    explicit_set = set(explicit_target_ids or ())
+
+    canary_pool: List[Dict[str, Any]] = []
+    demoted_targets: List[Dict[str, Any]] = []
+    seen_demoted: set = set()
+    has_target = False
+
+    for s in eval_pool:
+        eff_tier, note = resolve_effective_tier(
+            s,
+            changed,
+            red_lock_files=red_lock_files,
+            repo=repo,
+            explicit_target=(str(s.get("id", "")) in explicit_set),
+        )
+        if eff_tier == "target":
+            has_target = True
+        elif eff_tier in ("canary", "holdout"):
+            canary_pool.append(s)
+            if note and str(s.get("id", "")) not in seen_demoted:
+                seen_demoted.add(str(s.get("id", "")))
+                demoted_targets.append(
+                    {
+                        "id": str(s.get("id", "?")),
+                        "declared_tier": str(s.get("tier", "target")),
+                        "effective_tier": eff_tier,
+                        "reason": note,
+                    }
+                )
+
+    for s in selected_pool:
+        eff_tier, _ = resolve_effective_tier(
+            s,
+            changed,
+            red_lock_files=red_lock_files,
+            repo=repo,
+            explicit_target=(str(s.get("id", "")) in explicit_set),
+        )
+        if eff_tier == "target":
+            has_target = True
 
     missing_touches: List[str] = []
     touched_scenarios: List[Dict[str, Any]] = []
@@ -400,6 +547,7 @@ def assess_replay_coverage(
         "changed_files": changed,
         "canary_scenarios_evaluated": [str(s["id"]) for s in canary_pool],
         "has_target_scenarios": has_target,
+        "demoted_targets": demoted_targets,
         "touched_scenarios": touched_scenarios,
         "untouched_scenarios": untouched_scenarios,
         "startup_or_skill_files": startup_or_skill_files,
@@ -436,6 +584,10 @@ def validate_scenario(data: Dict[str, Any], source: str) -> List[str]:
     rubric = data.get("rubric", [])
     if not isinstance(rubric, list):
         errors.append(f"{source}: rubric must be a list")
+    timeout_s = data.get("timeout_s")
+    if timeout_s is not None:
+        if isinstance(timeout_s, bool) or not isinstance(timeout_s, int) or timeout_s < 10:
+            errors.append(f"{source}: timeout_s must be an integer >= 10")
     return errors
 
 
@@ -1614,6 +1766,7 @@ def execute_trial(
             "conforming": False,
             "passed": False,
             "infra_loss": True,
+            "timeout_infra_loss": False,
             "error": err or "slot build failed",
             "responses": [],
             "telemetry": merge_telemetry([]),
@@ -1698,13 +1851,26 @@ def execute_trial(
 
         try:
             proc = run_cmd(cmd, cwd=laima_dir, env=run_env, timeout=timeout + 30)
-        except (subprocess.TimeoutExpired, OSError) as exc:
+        except subprocess.TimeoutExpired as exc:
             return {
                 "slot": str(slot),
                 "completed": False,
                 "conforming": False,
                 "passed": False,
                 "infra_loss": True,
+                "timeout_infra_loss": True,
+                "error": f"turn {idx + 1} timeout: {exc}",
+                "responses": responses,
+                "telemetry": merge_telemetry(turn_telemetries),
+            }
+        except OSError as exc:
+            return {
+                "slot": str(slot),
+                "completed": False,
+                "conforming": False,
+                "passed": False,
+                "infra_loss": True,
+                "timeout_infra_loss": False,
                 "error": f"turn {idx + 1} infra failure: {exc}",
                 "responses": responses,
                 "telemetry": merge_telemetry(turn_telemetries),
@@ -1712,12 +1878,15 @@ def execute_trial(
 
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         if proc.returncode != 0:
+            combined_err = (proc.stderr or "") + "\n" + (proc.stdout or "")
+            is_timeout = proc.returncode == 124 or bool(TIMEOUT_ERROR_RE.search(combined_err))
             return {
                 "slot": str(slot),
                 "completed": False,
                 "conforming": False,
                 "passed": False,
                 "infra_loss": True,
+                "timeout_infra_loss": is_timeout,
                 "error": f"turn {idx + 1} exit {proc.returncode}: {(proc.stderr or proc.stdout).strip()[:300]}",
                 "responses": responses,
                 "telemetry": merge_telemetry(turn_telemetries),
@@ -1774,6 +1943,7 @@ def execute_trial(
         "conforming": conforming,
         "passed": bool(conforming and det["ok"]),
         "infra_loss": False,
+        "timeout_infra_loss": False,
         "telemetry_missing": telemetry_missing,
         "error": None,
         "responses": responses,
@@ -1781,6 +1951,48 @@ def execute_trial(
         "telemetry": telemetry,
         "local_diff": local_diff,
     }
+
+
+def is_timeout_trial_result(trial: Dict[str, Any]) -> bool:
+    """Return True when a trial failed with a subject-turn timeout infra loss."""
+    if not trial.get("infra_loss"):
+        return False
+    if trial.get("timeout_infra_loss") is True:
+        return True
+    err = str(trial.get("error") or "")
+    return bool(TIMEOUT_ERROR_RE.search(err))
+
+
+def execute_trial_with_retry(
+    *,
+    allow_timeout_retry: bool,
+    max_timeout_retries: int = MAX_UNTOUCHED_TIMEOUT_RETRIES,
+    execute_fn=execute_trial,
+    **kwargs: Any,
+) -> Dict[str, Any]:
+    """Execute one trial, retrying at most once on timeout infra loss when permitted.
+
+    Retries apply ONLY to untouched non-target guard scenarios (`allow_timeout_retry=True`)
+    and are hard-capped at `max_timeout_retries` (default 1) so persistent hangs still
+    surface as `infra_loss` and touched/target latency regressions are never masked.
+    """
+    res = dict(execute_fn(**kwargs))
+    retries_allowed = max(0, int(max_timeout_retries)) if allow_timeout_retry else 0
+    if retries_allowed > 0 and is_timeout_trial_result(res):
+        initial_error = res.get("error")
+        retries_used = 0
+        current = res
+        while retries_used < retries_allowed and is_timeout_trial_result(current):
+            retries_used += 1
+            current = dict(execute_fn(**kwargs))
+        current["timeout_retried"] = True
+        current["timeout_retry_count"] = retries_used
+        current["timeout_retry_recovered"] = bool(not current.get("infra_loss"))
+        current["initial_timeout_error"] = initial_error
+        return current
+    res["timeout_retried"] = False
+    res["timeout_retry_count"] = 0
+    return res
 
 
 # -------------------------------------------- Accounting & verdict math
@@ -1795,6 +2007,10 @@ def summarize_arm_trials(trials: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     passed = sum(1 for t in trials if t.get("passed"))
     infra_loss = sum(1 for t in trials if t.get("infra_loss"))
     telemetry_missing = sum(1 for t in completed_list if t.get("telemetry_missing"))
+    timeout_retries = sum(int(t.get("timeout_retry_count", 0) or 0) for t in trials)
+    timeout_retry_recovered = sum(
+        1 for t in trials if t.get("timeout_retried") and t.get("timeout_retry_recovered")
+    )
 
     def med(key: str) -> float:
         vals = [num(t.get("telemetry", {}).get(key)) for t in completed_list]
@@ -1807,6 +2023,8 @@ def summarize_arm_trials(trials: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         "passed": passed,
         "infra_loss": infra_loss,
         "telemetry_missing": telemetry_missing,
+        "timeout_retries": timeout_retries,
+        "timeout_retry_recovered": timeout_retry_recovered,
         "pass_rate_assigned": round(passed / assigned, 4) if assigned else 0.0,
         "pass_all_k": assigned > 0 and passed == assigned,
         "median_telemetry": {
@@ -1856,8 +2074,48 @@ def compute_overall_verdict(
     inconclusive_reasons: List[str] = []
     telemetry_advisories: List[str] = []
 
-    target_rows = [r for r in scenario_results if r["tier"] == "target"]
-    guard_rows = [r for r in scenario_results if r["tier"] in ("canary", "holdout")]
+    target_rows = [r for r in scenario_results if r.get("effective_tier", r["tier"]) == "target"]
+    guard_rows = [r for r in scenario_results if r.get("effective_tier", r["tier"]) in ("canary", "holdout")]
+
+    demoted_targets: List[Dict[str, Any]] = []
+    for r in scenario_results:
+        if r.get("tier_demoted"):
+            note = str(
+                r.get("tier_demotion_reason")
+                or f"untouched target scenario {r['id']!r} demoted to canary for gating"
+            )
+            demoted_targets.append(
+                {
+                    "id": r["id"],
+                    "declared_tier": r.get("tier"),
+                    "effective_tier": r.get("effective_tier", r.get("tier")),
+                    "reason": note,
+                }
+            )
+            telemetry_advisories.append(note)
+
+    timeout_retry_events: List[Dict[str, Any]] = []
+    total_timeout_retries = 0
+    recovered_timeout_retries = 0
+    for r in scenario_results:
+        evts = r.get("timeout_retries") or []
+        if evts:
+            for ev in evts:
+                timeout_retry_events.append({"scenario_id": r["id"], **ev})
+                total_timeout_retries += 1
+                if ev.get("recovered"):
+                    recovered_timeout_retries += 1
+        else:
+            for arm_name in ("arm_a", "arm_b"):
+                arm = r.get(arm_name) or {}
+                total_timeout_retries += int(arm.get("timeout_retries", 0) or 0)
+                recovered_timeout_retries += int(arm.get("timeout_retry_recovered", 0) or 0)
+    exhausted_timeout_retries = max(0, total_timeout_retries - recovered_timeout_retries)
+    if total_timeout_retries > 0:
+        telemetry_advisories.append(
+            f"untouched-canary timeout retries: {total_timeout_retries} total "
+            f"({recovered_timeout_retries} recovered, {exhausted_timeout_retries} exhausted)"
+        )
 
     total_infra_loss = sum(
         r["arm_a"]["infra_loss"] + r["arm_b"]["infra_loss"] for r in scenario_results
@@ -1934,8 +2192,9 @@ def compute_overall_verdict(
         for r in scenario_results:
             jv = r.get("judge", {}).get("verdict")
             matched = scenario_matched_files(r, changed_files) if changed_files is not None else []
+            eff_tier = r.get("effective_tier", r.get("tier"))
             is_touched_for_gate = (
-                r.get("tier") == "target"
+                eff_tier == "target"
                 or changed_files is None
                 or bool(matched)
             )
@@ -2071,6 +2330,13 @@ def compute_overall_verdict(
         "target_red_to_green": target_red_to_green,
         "deterministic_regressions": det_regressions,
         "deterministic_improvements": det_improvements,
+        "demoted_targets": demoted_targets,
+        "timeout_retries": {
+            "total": total_timeout_retries,
+            "recovered": recovered_timeout_retries,
+            "exhausted": exhausted_timeout_retries,
+            "events": timeout_retry_events,
+        },
         "judge_summary": {
             "enabled": judge_enabled,
             "wins": judge_wins,
@@ -2375,11 +2641,18 @@ def render_human_report(report: Dict[str, Any]) -> str:
         a, b = s["arm_a"], s["arm_b"]
         jv = s.get("judge", {}).get("verdict", "skipped")
         scope_tag = "touched" if s.get("touched") else "untouched"
+        tier_tag = (
+            f"{s['tier']}->{s['effective_tier']}"
+            if s.get("tier_demoted") and s.get("effective_tier")
+            else s["tier"]
+        )
+        retry_total = int(a.get("timeout_retries", 0) or 0) + int(b.get("timeout_retries", 0) or 0)
+        retry_suffix = f" | retries={retry_total}" if retry_total > 0 else ""
         lines.append(
-            f"  [{s['tier']}/{s['mode']}/{scope_tag}] {s['id']}: "
+            f"  [{tier_tag}/{s['mode']}/{scope_tag}] {s['id']}: "
             f"Arm A {a['passed']}/{a['assigned']} (comp={a['completed']}, loss={a['infra_loss']}) | "
             f"Arm B {b['passed']}/{b['assigned']} (comp={b['completed']}, loss={b['infra_loss']}) | "
-            f"judge={jv}"
+            f"judge={jv}{retry_suffix}"
         )
     for adv in cb.get("advisories", []):
         lines.append(f"Advisory: {adv}")
@@ -2548,6 +2821,10 @@ def _build_not_applicable_summary(
         behavioral_proof_positive=False,
         telemetry_within_bounds=True,
     )
+    demoted = list(coverage.get("demoted_targets") or [])
+    for entry in demoted:
+        if isinstance(entry, dict) and entry.get("reason"):
+            budget_eval["advisories"].append(str(entry["reason"]))
     empty_split = {"wins": 0, "losses": 0, "ties": 0, "inconclusive": 0, "net_wins": 0}
     return {
         "verdict": "NOT_APPLICABLE",
@@ -2563,6 +2840,13 @@ def _build_not_applicable_summary(
         "target_red_to_green": False,
         "deterministic_regressions": [],
         "deterministic_improvements": [],
+        "demoted_targets": demoted,
+        "timeout_retries": {
+            "total": 0,
+            "recovered": 0,
+            "exhausted": 0,
+            "events": [],
+        },
         "judge_summary": {
             "enabled": False,
             "wins": 0,
@@ -2614,6 +2898,7 @@ def run_single_replay(
     red_lock_path: Optional[Path] = None,
     rung: Optional[int] = None,
     coverage_scenarios: Optional[Sequence[Dict[str, Any]]] = None,
+    explicit_target_ids: Optional[Sequence[str]] = None,
 ) -> Tuple[int, Optional[Dict[str, Any]], Optional[str]]:
     """Execute one matched Arm A vs Arm B replay (or dry-run) and return (exit_code, report, error)."""
     base_sha = git_out(repo, "rev-parse", "--short", base_ref) or base_ref
@@ -2650,6 +2935,8 @@ def run_single_replay(
         base_budget = measure_arm_context(wt_base)
         cand_budget = measure_arm_context(cand_repo)
         changed_files = _list_changed_files(repo, base_ref, candidate_ref)
+        red_lock_files = load_red_lock_files(red_lock_path)
+        explicit_set = set(explicit_target_ids or ())
         cov_pool = list(coverage_scenarios) if coverage_scenarios is not None else list(scenarios)
         coverage = assess_replay_coverage(
             cov_pool,
@@ -2658,9 +2945,35 @@ def run_single_replay(
             cand_budget,
             rung=rung,
             selected_scenarios=scenarios,
+            red_lock_files=red_lock_files,
+            repo=repo,
+            explicit_target_ids=explicit_set,
         )
 
         if dry_run:
+            dry_scenarios = []
+            dry_demoted = []
+            for s in scenarios:
+                eff_tier, demotion_note = resolve_effective_tier(
+                    s,
+                    changed_files,
+                    red_lock_files=red_lock_files,
+                    repo=repo,
+                    explicit_target=(str(s["id"]) in explicit_set),
+                )
+                entry = {
+                    "id": s["id"],
+                    "tier": s["tier"],
+                    "effective_tier": eff_tier,
+                    "tier_demoted": eff_tier != s["tier"],
+                    "mode": s["mode"],
+                    "seed": s.get("seed"),
+                    "timeout_s": resolve_scenario_timeout(s, timeout),
+                }
+                if demotion_note:
+                    entry["tier_demotion_reason"] = demotion_note
+                    dry_demoted.append({"id": s["id"], "reason": demotion_note})
+                dry_scenarios.append(entry)
             dry = {
                 "dry_run": True,
                 "repo": str(repo),
@@ -2681,6 +2994,7 @@ def run_single_replay(
                 "growth_policy": growth_policy,
                 "changed_files": changed_files,
                 "coverage": coverage,
+                "demoted_targets": dry_demoted,
                 "context_budget": {
                     "arm_a": base_budget,
                     "arm_b": cand_budget,
@@ -2688,7 +3002,7 @@ def run_single_replay(
                     "delta_core_startup_bytes": cand_budget["core_startup_bytes"] - base_budget["core_startup_bytes"],
                     "delta_skill_desc_bytes": cand_budget["skill_desc_bytes"] - base_budget["skill_desc_bytes"],
                 },
-                "scenarios": [{"id": s["id"], "tier": s["tier"], "mode": s["mode"], "seed": s.get("seed")} for s in scenarios],
+                "scenarios": dry_scenarios,
             }
             return 0, dry, None
 
@@ -2730,12 +3044,26 @@ def run_single_replay(
         strip_tokens = [base_ref, candidate_ref, base_sha, cand_sha]
 
         for s_idx, scenario in enumerate(scenarios):
+            matched = scenario_matched_files(scenario, changed_files)
+            eff_tier, demotion_note = resolve_effective_tier(
+                scenario,
+                changed_files,
+                red_lock_files=red_lock_files,
+                repo=repo,
+                explicit_target=(str(scenario["id"]) in explicit_set),
+            )
+            touched = eff_tier == "target" or bool(matched)
+            allow_timeout_retry = eff_tier in ("canary", "holdout") and not touched
+            scenario_timeout = resolve_scenario_timeout(scenario, timeout)
+
             arm_a_trials: List[Dict[str, Any]] = []
             arm_b_trials: List[Dict[str, Any]] = []
+            scenario_retry_events: List[Dict[str, Any]] = []
             for t_idx in range(trials):
                 slot_a_num = (s_idx * 10 + t_idx * 2) % 90 + 1
                 slot_b_num = slot_a_num + 1
-                res_a = execute_trial(
+                res_a = execute_trial_with_retry(
+                    allow_timeout_retry=allow_timeout_retry,
                     arm_repo=wt_base,
                     testing_home=slots_home,
                     slot_num=slot_a_num,
@@ -2745,9 +3073,21 @@ def run_single_replay(
                     thinking=thinking,
                     multiplexer=multiplexer,
                     max_turns=max_turns,
-                    timeout=timeout,
+                    timeout=scenario_timeout,
                 )
-                res_b = execute_trial(
+                if res_a.get("timeout_retried"):
+                    scenario_retry_events.append(
+                        {
+                            "arm": "arm_a",
+                            "trial_index": t_idx,
+                            "retries": int(res_a.get("timeout_retry_count", 1)),
+                            "recovered": bool(res_a.get("timeout_retry_recovered")),
+                            "initial_error": res_a.get("initial_timeout_error"),
+                            "final_error": res_a.get("error"),
+                        }
+                    )
+                res_b = execute_trial_with_retry(
+                    allow_timeout_retry=allow_timeout_retry,
                     arm_repo=cand_repo,
                     testing_home=slots_home,
                     slot_num=slot_b_num,
@@ -2757,8 +3097,19 @@ def run_single_replay(
                     thinking=thinking,
                     multiplexer=multiplexer,
                     max_turns=max_turns,
-                    timeout=timeout,
+                    timeout=scenario_timeout,
                 )
+                if res_b.get("timeout_retried"):
+                    scenario_retry_events.append(
+                        {
+                            "arm": "arm_b",
+                            "trial_index": t_idx,
+                            "retries": int(res_b.get("timeout_retry_count", 1)),
+                            "recovered": bool(res_b.get("timeout_retry_recovered")),
+                            "initial_error": res_b.get("initial_timeout_error"),
+                            "final_error": res_b.get("error"),
+                        }
+                    )
                 arm_a_trials.append(res_a)
                 arm_b_trials.append(res_b)
 
@@ -2784,16 +3135,21 @@ def run_single_replay(
             else:
                 judge_res = {"enabled": False, "verdict": "skipped"}
 
-            matched = scenario_matched_files(scenario, changed_files)
             scenario_reports.append(
                 {
                     "id": scenario["id"],
                     "tier": scenario["tier"],
+                    "effective_tier": eff_tier,
+                    "tier_demoted": eff_tier != scenario["tier"],
+                    "tier_demotion_reason": demotion_note,
                     "mode": scenario["mode"],
                     "seed": scenario.get("seed"),
+                    "timeout_s": scenario_timeout,
                     "touches": scenario.get("touches", []),
-                    "touched": scenario["tier"] == "target" or bool(matched),
+                    "touched": touched,
                     "matched_files": matched,
+                    "timeout_retries": scenario_retry_events,
+                    "timeout_retry_count": len(scenario_retry_events),
                     "arm_a": sum_a,
                     "arm_b": sum_b,
                     "arm_a_trials": arm_a_trials,
@@ -2881,6 +3237,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return die("; ".join(load_errs))
     if not scenarios:
         return die("no scenarios selected")
+
+    explicit_target_ids = _collect_explicit_target_ids(scenarios, args.suite, args.scenario)
 
     # Multi-commit calibration mode.
     if args.calibrate_commits:
@@ -2994,6 +3352,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     dry_run=False,
                     keep_slots=args.keep_slots,
                     red_lock_path=None,
+                    explicit_target_ids=explicit_target_ids,
                 )
                 if rc == 2 or sub_report is None:
                     if art_dir is not None and cal_rows:
@@ -3137,6 +3496,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         red_lock_path=red_lock_path,
         rung=args.rung,
         coverage_scenarios=coverage_pool,
+        explicit_target_ids=explicit_target_ids,
     )
     if rc == 2 or report is None:
         return die(err or "replay failed")

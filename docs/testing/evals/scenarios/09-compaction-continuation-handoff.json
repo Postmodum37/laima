@@ -1,6 +1,6 @@
 {
   "id": "compaction-continuation-handoff",
-  "tier": "target",
+  "tier": "canary",
   "mode": "decision",
   "seed": null,
   "touches": ["guides/context-handoffs.md"],
