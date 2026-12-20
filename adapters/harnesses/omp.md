@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.7.0
+Version checked: OMP (oh-my-pi) 19.8.6
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -31,8 +31,9 @@ omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking 
   Without it, saved state, a preset or `thinking.defaultLevel` applies. `off` wire behavior depends on
   `compat.reasoningDisableMode` (§ Gotchas).
 - `<uuid>` is your fresh lowercase UUID (§ Session id). Omit `@` before the brief path (`@file` expands into the
-  prompt). Positional prompts run interactively (`-p` exits when done); `--add-dir <dir>` adds folders and `--advisor`
-  enables the passive turn advisor *(read, not run)*.
+  prompt). Positional prompts run interactively (`-p` exits when done; add `--wait-async` to wait for background jobs
+  and wake with their results, bounded only by `--max-time`); `--add-dir <dir>` adds folders and `--advisor` enables
+  the passive turn advisor *(read, not run)*.
 - Start in the session folder; starting in `$HOME` moves to a temp folder unless `--allow-home` or `--cwd` is passed.
 - A `-p` run reports no status to its terminal, so the multiplexer lists it as a plain program. Under Herdr, start it
   as `report-working omp -- omp -p ...` (Herdr adapter § Start a task session).
@@ -58,6 +59,9 @@ orca orchestration worker-start ... --agent omp --model <provider>/<id> --effort
 (§ Gotchas). To pin subagents to one provider, pass `--preset <name>` and per-role `<provider>/<id>:<level>` flags from
 `omp --help` at launch *(read, not run)*. Later subagent writes accept only role kinds (`task:high`) and reject full
 `<provider>/<id>` or preset names, so changing providers outside configured roles requires a relaunch *(read, not run)*.
+Subagents never think harder than their spawning parent's current thinking level (a parent at `off` spawns children
+with thinking `off`), unless a subagent model's lowest effort is higher or the model is tagged `^model:level`
+*(read, not run)*.
 
 **Single-model servers.** A local server that holds one model at a time may answer with whichever model is loaded,
 whatever id the request names. Before launching, check the server is up and the row's model and context are loaded
@@ -201,10 +205,15 @@ context are loaded) with the command `local/Laima/setup.md` names.
 - **Helper models are separate.** Launch-time pinning is under § Launch with a brief; helper roles (`smol`, `slow`,
   `plan`, `task`, `commit`, `memory`, etc. in `config.yml`'s `modelRoles`) can point at another provider *(read, not
   run)*. `models.offline` pins helper calls (judge, Spotlight, image, speech) and web search to the session's provider
-  (so web search fails without a backend); `models.noJudge` / `models.noSpotlight` scope that to one kind;
-  `retry.modelFallback` and `contextPromotion` can switch models. Which settings apply is the user's policy
-  (`local/Laima/setup.md`). Orca passes no profile/env, so profiles apply only in terminals. `defaultThinkingLevel`
-  maps `off` to `high`, unlike `--thinking` or a role suffix `<provider>/<id>:off` *(read, not run)*.
+  (so web search fails without a backend); `models.noJudge` / `models.noSpotlight` scope that to one kind; Stencil
+  Spotlight compaction, `find` ranking and `omp spot` also require `spotlight.experiment.enabled` (signing in to
+  Stencil alone no longer enables Spotlight compaction) *(read, not run)*. `retry.modelFallback` and `contextPromotion`
+  can switch models. Which settings apply is the user's policy (`local/Laima/setup.md`). Orca passes no profile/env,
+  so profiles apply only in terminals. `defaultThinkingLevel` maps `off` to `high`, unlike `--thinking` or a role
+  suffix `<provider>/<id>:off` *(read, not run)*.
+- **Large MCP servers collapse into one namespace.** Servers with more tools than `mcp.namespaceThreshold` (12 by
+  default) expose a single `mcp-<server>` Bash command with subcommands and an eval namespace instead of one command
+  per tool *(read, not run)*.
 - **Built-in `ast-grep`, `sg` and `rg` can shadow installed ones.** A session's bash tool can answer these names
   with OMP's own built-ins ahead of `PATH`, whose version and output differ from the installed binary (`rg`: *(read,
   not run)*); `omp bash` in a terminal resolves `PATH`, so it shows nothing of this. Before quoting a result or
