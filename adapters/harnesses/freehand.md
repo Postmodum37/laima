@@ -1,6 +1,6 @@
 # FreeHand adapter
 
-Version checked: FreeHand 0.1.5
+Version checked: FreeHand 0.1.6
 
 Release notes: https://github.com/microsoft/FreeHand/releases
 
@@ -33,11 +33,12 @@ freehand --provider openai-responses --model <id> --effort <level> \
   routing nor confinement (§ Gotchas). After the first call, confirm from the session's own files instead:
   `config.json` provider/base/`auth: auto` and `.state/meta.json` resolved `auth: chatgpt`. Never explicit
   `auth: chatgpt` beside a custom base *(read, not run)*.
-- **Provider and custom base.** `--provider <provider>` (values in `freehand --help`). With `--api-base`, always
-  pass `--api-key-env <VAR>` naming a dedicated key for that host: without it, FreeHand sends the provider's
-  default key (`OPENAI_API_KEY` for `openai-chat`/`openai-responses`, `ANTHROPIC_API_KEY` for `anthropic`) to
-  that address *(read, not run)*. Routes are distinct; never substitute silently. `freehand check [--provider …
-  --api-base … --api-key-env … --model …]` runs a tiny provider check.
+- **Provider and custom base.** `--provider <provider>` (values in `freehand --help`). With a custom `--api-base`,
+  FreeHand no longer falls back to the provider's default key (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY`): pass
+  `--api-key-env <VAR>` (or `"api_key_env"` in `config.json`) explicitly for that host, and configure the final
+  endpoint URL because model and authentication requests do not follow HTTP redirects *(read, not run)*. Routes
+  are distinct; never substitute silently. `freehand check [--provider … --api-base … --api-key-env … --model …]`
+  runs a tiny provider check.
 - `--effort <level>` (values in `freehand --help`). A new launch refuses an effort the model does not offer (exit
   2, before any call); otherwise FreeHand fits or transforms it per provider and host *(read, not run)*. Pass it
   every time, and save the original launch flags in the task record for resume.
@@ -173,10 +174,10 @@ pool *(read, not run)*; when a window runs short, stop and ask rather than launc
 
 ## Gotchas
 
-- **ChatGPT credential routing.** Explicit `auth: chatgpt` returns the plan credential before the 0.1.5
-  official-base check, which attaches it to the configured Responses base: never pair it with a custom
-  `--api-base` *(read, not run)*. No token was sent to a custom endpoint to prove this; the stock route needs
-  none. `auth: auto` is not a guarantee either — the preflight in § Launch with a brief is the operator's check.
+- **ChatGPT credential routing.** Explicit `auth: chatgpt` returns the plan credential before the official-base
+  check, which attaches it to the configured Responses base: never pair it with a custom `--api-base` *(read, not
+  run)*. No token was sent to a custom endpoint to prove this; the stock route needs none. `auth: auto` is not a
+  guarantee either — the preflight in § Launch with a brief is the operator's check.
 - **Environment.** Unless the global config (`${FREEHAND_HOME:-~/.freehand}/config.json`) sets
   `"shell_environment_policy": {"ignore_default_excludes": false}`, commands inherit everything, keys included.
   The scrub drops bash variables matching `*KEY*`/`*SECRET*`/`*TOKEN*` (case-insensitive), leaving e.g.
@@ -192,9 +193,11 @@ pool *(read, not run)*; when a window runs short, stop and ask rather than launc
   scope with filesystem and server-side controls.
 - **Limits are per session.** `max_turns`/`max_cost_usd` in global config do not reach new sessions; interactive
   sessions start uncapped, headless at 1,000 turns. Edit a session's `config.json` while idle to cap it *(read, not
-  run)*; `max_cost_usd` is an estimate gate, ineffective at an unknown price. Retries are unbounded by default;
-  `false` plus `retry_budget_s` bounds waits **per model call**, not wall time, so unattended runs need a separate
-  task deadline *(read, not run)*.
+  run)*; `max_cost_usd` stops before the next call when past spending is unknown (and `0` prevents the first call),
+  so an unpriced model needs `pricing_per_token` in a new session *(read, not run)*. Anthropic sessions send paid
+  `max_tokens: 0` cache refreshes every 240 s during long commands by default; set `cache_keepalive_s` to `0` to turn
+  them off *(read, not run)*. Retries are unbounded by default; `false` plus `retry_budget_s` bounds waits
+  **per model call**, not wall time, so unattended runs need a separate task deadline *(read, not run)*.
 - **Quitting.** Ctrl-D at an empty idle prompt (or `/quit`) exits and prints the resume line. While a turn runs,
   Esc/Ctrl-C stops it and Ctrl-D needs a second press *(read, not run)*. At finish: report filed and collected,
   idle screen seen (§ Launch with a brief), then `orca terminal send --terminal <handle> --text $'\x04' --json`,
@@ -202,6 +205,6 @@ pool *(read, not run)*; when a window runs short, stop and ask rather than launc
   alone never proves success.
 - **Every new session titles itself** after its first exchange, with one small extra call to its model, unless
   `"session_titles": "off"` *(read, not run)*.
-- In a terminal-launched session, MCP servers come only from `freehand mcp add` (global); the model reaches them
-  through `freehand mcp tools` and `freehand mcp call` in bash, with no tool schemas in context until it asks
-  *(read, not run)*.
+- In a terminal-launched session, MCP servers come only from `freehand mcp add` (global); HTTP MCP servers must use
+  their final URL because redirects are not followed, and the model reaches them through `freehand mcp tools` and
+  `freehand mcp call` in bash with no tool schemas in context until it asks *(read, not run)*.
