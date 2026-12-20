@@ -1,6 +1,6 @@
 # Antigravity CLI adapter
 
-Version checked: Antigravity CLI (agy) 1.5.30
+Version checked: Antigravity CLI (agy) 1.6.1
 
 Release notes: `agy changelog`, which runs ahead of the online page (https://antigravity.google/docs/changelog)
 
@@ -21,9 +21,9 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
   `AGENTS.md` § Authority authorizes trusting that folder (a staging folder you created, a registered project folder or
   its worktree), pass `--settings '{"trustedWorkspaces":["<exact-folder>"]}'` (using the resolved real path, e.g.
   `pwd -P`) so `agy` trusts it for that session only, starts `-i` immediately with zero trust prompt, and never
-  pollutes `~/.gemini/antigravity-cli/settings.json`. Otherwise omit `-i` and its prompt: a first turn with `-i` runs
-  behind an unanswered trust prompt — answer it (`AGENTS.md` § Authority), wait until `idle`, then send
-  `Read <brief-file> and carry it out.` (multiplexer adapter § Message a session).
+  pollutes `~/.gemini/antigravity-cli/settings.json`. Otherwise `-i` waits for the trust prompt and exits without
+  running the prompt if declined *(read, not run)*; to send the brief only after trust clears and `idle`, omit `-i` and
+  send `Read <brief-file> and carry it out.` (multiplexer adapter § Message a session).
 - Bypass mode is the worker default. Without it, `agy` uses the user's default mode (`auto` where allowed, which may
   stop for permissions *(read, not run)*). `--mode plan` is unused: an open issue reports it executes too *(read, not
   run)*.
@@ -37,7 +37,8 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
   `agy models` supports for that model: cap to the model's max when applying a tier or fallback, and hold an explicit
   user pick whose effective effort is unsupported, mapped lower or unverified
   ([When a row does not hold](../../.agents/skills/launch/reference.md#when-a-row-does-not-hold)). Without `--model`,
-  `agy` uses `settings.json`'s default.
+  `agy` uses `settings.json`'s default; without `--effort`, `--model` uses the family's saved or server-configured
+  default effort *(read, not run)*.
 - Pass the brief's absolute path; `@file` is not expanded *(read, not run)*.
 - Read the folder's current id before launching (§ Session id) and launch only one `agy` session at a time per folder
   until the new id is recorded.
@@ -111,10 +112,14 @@ Under cmux with cmux's agy hooks off, prefix `CMUX_ANTIGRAVITY_HOOKS_DISABLED=1`
   `/btw` keeps lookups out of history; `/context` shows token load (see § Instruction files it loads). *(read, not run)*
 - **Trust prompt (`Do you trust the contents of this project?`):** opens in any folder absent from `trustedWorkspaces`
   in `~/.gemini/antigravity-cli/settings.json` (even in bypass mode; trusted ancestors do not count). `Yes, I trust
-  this folder` is selected first, then `No, exit`; answering yes adds the folder permanently. Because `-i` runs behind
-  it, omit `-i` in untrusted folders (§ Launch with a brief). Rex/Herdr report `blocked` (`Trust this folder?`), Orca
-  reports `state: waiting` (`agentWait.reason: "agent-trust-workspace"`), cmux per its adapter § See all sessions.
-  Apply `AGENTS.md` § Authority and multiplexer adapter § Waiting on the user.
+  this folder` is selected first, then `No, exit`; answering yes adds the folder permanently. `-i` waits for trust
+  before running its prompt and exits without running it if declined *(read, not run)* (§ Launch with a brief).
+  Rex/Herdr report `blocked` (`Trust this folder?`), Orca reports `state: waiting`
+  (`agentWait.reason: "agent-trust-workspace"`), cmux per its adapter § See all sessions. Apply `AGENTS.md` § Authority
+  and multiplexer adapter § Waiting on the user.
+- **Agent Plugins 1.1.0 `hooks.json`:** `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop` and `UserPromptSubmit`
+  hooks from spec-format plugin `hooks.json` files run in local sessions (not `--remote-agent`) and are not listed in
+  `/hooks` *(read, not run)*.
 - **Privacy:** the start screen prints the signed-in account's address and plan; omit them from records.
 - **Bypass footer:** under `--dangerously-skip-permissions`, footer and prompt still show `auto`, while nothing stops
   for permissions under Rex, Herdr, cmux or Orca.
