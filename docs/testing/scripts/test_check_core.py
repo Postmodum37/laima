@@ -708,6 +708,104 @@ class CheckCoreTests(unittest.TestCase):
                     self.assertEqual(r_null.returncode, 1, msg=r_null.stdout + r_null.stderr)
                     self.assertIn("skill-description", r_null.stdout)
 
+    def test_merge_commits_skipped_in_commit_lint_for_explicit_and_default_range(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            base_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+            # Branch 1: valid core commit.
+            _git(repo, "checkout", "-q", "-b", "feat/merge-a")
+            (repo / "roles" / "alpha.md").write_text("# Alpha\n\nShort line.\n", encoding="utf-8")
+            _commit(
+                repo,
+                "roles: Add alpha role\n\nAdds alpha.\n\nChecks: unittest.\n",
+            )
+
+            # Main advances independently so merge creates a 2-parent merge commit.
+            _git(repo, "checkout", "-q", "main")
+            (repo / "roles" / "beta.md").write_text("# Beta\n\nShort line.\n", encoding="utf-8")
+            _commit(
+                repo,
+                "roles: Add beta role\n\nAdds beta.\n\nChecks: unittest.\n",
+            )
+            _git(
+                repo,
+                "merge",
+                "--no-ff",
+                "-q",
+                "-m",
+                "Merge pull request #42 from example/feat-merge-a",
+                "feat/merge-a",
+            )
+
+            # Explicit range with a GitHub-style merge commit must pass (0 errors, 2 non-merge commits).
+            res_explicit = _run_check(repo, "--range", f"{base_sha}..HEAD")
+            self.assertEqual(res_explicit.returncode, 0, msg=res_explicit.stdout + res_explicit.stderr)
+            self.assertIn("COMMITS 2", res_explicit.stdout)
+            self.assertNotIn("subject-area", res_explicit.stdout)
+            self.assertNotIn("checks-missing", res_explicit.stdout)
+
+            # Default range (main..HEAD) ending in a merge commit must also skip merge commit lint.
+            _git(repo, "checkout", "-q", "-b", "feat/merge-b")
+            (repo / "roles" / "gamma.md").write_text("# Gamma\n\nShort line.\n", encoding="utf-8")
+            _commit(
+                repo,
+                "roles: Add gamma role\n\nAdds gamma.\n\nChecks: unittest.\n",
+            )
+            _git(repo, "checkout", "-q", "main")
+            (repo / "roles" / "delta.md").write_text("# Delta\n\nShort line.\n", encoding="utf-8")
+            _commit(
+                repo,
+                "roles: Add delta role\n\nAdds delta.\n\nChecks: unittest.\n",
+            )
+            _git(repo, "checkout", "-q", "feat/merge-b")
+            _git(
+                repo,
+                "merge",
+                "--no-ff",
+                "-q",
+                "-m",
+                "Merge commit 'deadbeef' into feat/merge-b",
+                "main",
+            )
+            res_default = _run_check(repo)
+            self.assertEqual(res_default.returncode, 0, msg=res_default.stdout + res_default.stderr)
+            self.assertIn("COMMITS 1", res_default.stdout)
+
+            # Prose-wrap violations introduced in a merge commit itself are still caught via range tip.
+            _git(repo, "checkout", "-q", "-b", "feat/merge-wrap", "main")
+            (repo / "roles" / "conflict.md").write_text("# Conflict\n\nBranch line.\n", encoding="utf-8")
+            _commit(
+                repo,
+                "roles: Add conflict file on branch\n\nBranch version.\n\nChecks: unittest.\n",
+            )
+            _git(repo, "checkout", "-q", "main")
+            (repo / "roles" / "conflict.md").write_text("# Conflict\n\nMain line.\n", encoding="utf-8")
+            _commit(
+                repo,
+                "roles: Add conflict file on main\n\nMain version.\n\nChecks: unittest.\n",
+            )
+            _git(repo, "checkout", "-q", "feat/merge-wrap")
+            merge_proc = subprocess.run(
+                ["git", "-C", str(repo), "merge", "--no-commit", "--no-ff", "main"],
+                env=_git_env(),
+                text=True,
+                capture_output=True,
+            )
+            self.assertNotEqual(merge_proc.returncode, 0)
+            (repo / "roles" / "conflict.md").write_text(
+                "# Conflict\n\n" + ("word " * 26).strip() + "\n",
+                encoding="utf-8",
+            )
+            _git(repo, "add", "roles/conflict.md")
+            _git(repo, "commit", "-q", "-m", "Merge branch 'main' into feat/merge-wrap")
+
+            res_wrap = _run_check(repo, "--range", "main..HEAD")
+            self.assertEqual(res_wrap.returncode, 1, msg=res_wrap.stdout + res_wrap.stderr)
+            self.assertIn("prose-wrap", res_wrap.stdout)
+            self.assertNotIn("subject-area", res_wrap.stdout)
+
     def test_subdirectory_repo_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)

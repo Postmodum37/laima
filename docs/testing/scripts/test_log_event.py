@@ -855,6 +855,93 @@ class LogEventTests(unittest.TestCase):
                 )
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
+    def test_positional_param_expansion_guard_rejects_stripped_decimals_and_allows_prose(
+        self,
+    ) -> None:
+        bad_samples = (
+            ".00/hr",
+            "rate .00/hr",
+            "billed (.20/hr)",
+            "cost ~.50",
+            "paid .50, confirmed",
+            "total (.75)",
+            "spent .25",
+        )
+        for sample in bad_samples:
+            with self.subTest(field="detail", sample=sample):
+                self.assert_rejected(2, TASK, "opened", sample, message="shell $1-$9 expansion")
+            with self.subTest(field="evidence", sample=sample):
+                self.assert_rejected(
+                    2, TASK, "opened", "ok", "--evidence", sample, message="shell $1-$9 expansion"
+                )
+            with self.subTest(field="timeline", sample=sample):
+                self.assert_rejected(
+                    2, TASK, "opened", "ok", "--timeline", sample, message="shell $1-$9 expansion"
+                )
+
+        # --detail-file bypasses shell expansion and accepts literal values.
+        detail_file = self.vault / "rate.txt"
+        detail_file.write_text("rate .00/hr literal\n", encoding="utf-8")
+        res_file = self.run_log(TASK, "opened", "--detail-file", str(detail_file))
+        self.assertEqual(res_file.returncode, 0, res_file.stderr)
+        self.assertIn("rate .00/hr literal", res_file.stdout)
+
+        good_samples = (
+            "v0.5 released",
+            "score 0.75 passed",
+            "edited .md files",
+            "updated .local/bin helper",
+            "checked .env config",
+            "range a..b and ..",
+            "latency .5s improved",
+            "rate $3.00/hr",
+            "billed ($1.20/hr)",
+            "checked file.1 and /tmp/.123",
+        )
+        for i, sample in enumerate(good_samples):
+            with self.subTest(sample=sample):
+                res = self.run_log(
+                    TASK,
+                    "opened",
+                    sample,
+                    "--evidence",
+                    sample,
+                    "--timeline",
+                    sample,
+                    clock_now=f"2026-12-03 18:{20 + i:02d}",
+                )
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_timeline_rejects_work_record_paths_and_allows_event_text(self) -> None:
+        bad_paths = (
+            f"local/work/{TASK}.md",
+            f"local/work/{TASK}/{TASK}.md",
+            f"work/{TASK}.md",
+            f"work/{TASK}/{TASK}.md",
+            f"./local/work/{TASK}.md",
+        )
+        for path_str in bad_paths:
+            with self.subTest(timeline=path_str):
+                self.assert_rejected(
+                    2,
+                    TASK,
+                    "opened",
+                    "ok",
+                    "--timeline",
+                    path_str,
+                    message="--timeline takes event text, not a record path",
+                )
+
+        # Event text that merely mentions a record path is still valid.
+        res = self.run_log(
+            TASK,
+            "opened",
+            "ok",
+            "--timeline",
+            f"updated local/work/{TASK}.md with review verdict",
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
     def test_detail_file_reads_shell_sensitive_strings_and_validates(self) -> None:
         detail_file = self.vault / "detail.txt"
         detail_file.write_text("delivered: saved ~$0.50 ($0) using `zsh`\r\n", encoding="utf-8")

@@ -20,11 +20,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
+
+GIT_REDIRECT_VARS = frozenset(
+    {
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    }
+)
 
 GLOBAL_FILES = (
     ".codex/AGENTS.md",
@@ -194,16 +206,72 @@ def parse_description(text: str) -> str:
     return fields.get("description", "")
 
 
-def scan_catalog(skills_dir: Path) -> List[Tuple[str, int]]:
-    """Return (skill name, description bytes) per SKILL.md, sorted by name."""
+def clean_git_env() -> Dict[str, str]:
+    return {k: v for k, v in os.environ.items() if k not in GIT_REDIRECT_VARS}
+
+
+def git_tracked_skills(repo: Path) -> Optional[List[Path]]:
+    """Return tracked .agents/skills/*/SKILL.md paths if repo is a git worktree root, else None."""
+    env = clean_git_env()
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+    except OSError:
+        return None
+    if top.returncode != 0:
+        return None
+    try:
+        if Path(top.stdout.strip()).resolve() != repo.resolve():
+            return None
+    except OSError:
+        return None
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), "ls-files", "-z", "--", ".agents/skills"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    paths: List[Path] = []
+    for raw in proc.stdout.split(b"\x00"):
+        if not raw:
+            continue
+        rel = raw.decode("utf-8", errors="surrogateescape")
+        parts = Path(rel).parts
+        if (
+            len(parts) == 4
+            and parts[0] == ".agents"
+            and parts[1] == "skills"
+            and parts[3] == "SKILL.md"
+            and not parts[2].startswith(".")
+        ):
+            paths.append(repo / rel)
+    return sorted(paths, key=lambda p: p.parent.name)
+
+
+def scan_skill_files(
+    skill_files: Sequence[Path],
+    exclude_resolved: Optional[Set[Path]] = None,
+) -> Tuple[List[Tuple[str, int]], Set[Path]]:
+    """Return ([(skill name, description bytes), ...], seen_resolved) for given SKILL.md paths."""
     results: List[Tuple[str, int]] = []
-    if not skills_dir.is_dir():
-        return results
-    seen = set()
-    for skill_md in sorted(skills_dir.glob("*/SKILL.md"), key=lambda p: p.parent.name):
+    seen: Set[Path] = set(exclude_resolved) if exclude_resolved else set()
+    for skill_md in sorted(skill_files, key=lambda p: p.parent.name):
         if not skill_md.is_file():
             continue
-        resolved = skill_md.resolve()
+        try:
+            resolved = skill_md.resolve()
+        except OSError:
+            continue
         if resolved in seen:
             continue
         seen.add(resolved)
@@ -213,7 +281,44 @@ def scan_catalog(skills_dir: Path) -> List[Tuple[str, int]]:
             continue
         desc = parse_description(text)
         results.append((skill_md.parent.name, len(desc.encode("utf-8"))))
-    return results
+    return results, seen
+
+
+def scan_catalog(skills_dir: Path) -> List[Tuple[str, int]]:
+    """Return (skill name, description bytes) per SKILL.md, sorted by name."""
+    if not skills_dir.is_dir():
+        return []
+    candidates = [
+        p for p in skills_dir.glob("*/SKILL.md") if not p.parent.name.startswith(".")
+    ]
+    rows, _seen = scan_skill_files(candidates)
+    return rows
+
+
+def scan_laima_catalogs(repo: Path) -> Tuple[List[Tuple[str, int]], List[Tuple[str, int]]]:
+    """Return (core_skills, local_skills) under repo/.agents/skills.
+
+    In a git repo, core skills come from tracked .agents/skills/*/SKILL.md files
+    so untracked/gitignored local skills (e.g. my-*) never skew core budgets.
+    Outside git, my-* directories are reported as local and the rest as core.
+    """
+    skills_dir = repo / ".agents/skills"
+    if not skills_dir.is_dir():
+        return [], []
+    all_candidates = [
+        p for p in skills_dir.glob("*/SKILL.md") if not p.parent.name.startswith(".")
+    ]
+    tracked = git_tracked_skills(repo)
+    if tracked is not None:
+        core_paths = [p for p in tracked if not p.parent.name.startswith("my-")]
+        core_names = {p.parent.name for p in core_paths}
+        local_paths = [p for p in all_candidates if p.parent.name not in core_names]
+    else:
+        core_paths = [p for p in all_candidates if not p.parent.name.startswith("my-")]
+        local_paths = [p for p in all_candidates if p.parent.name.startswith("my-")]
+    core_rows, core_seen = scan_skill_files(core_paths)
+    local_rows, _all_seen = scan_skill_files(local_paths, exclude_resolved=core_seen)
+    return core_rows, local_rows
 
 
 def largest(catalog: List[Tuple[str, int]]) -> str:
@@ -290,11 +395,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     instructions = compute_section([(f"~/{rel}", home / rel) for rel in GLOBAL_FILES])
     startup = compute_section([(rel, repo / rel) for rel in LAIMA_STARTUP])
+    laima_core, laima_local = scan_laima_catalogs(repo)
     catalogs = {
         "global": scan_catalog(home / ".agents/skills"),
-        "laima": scan_catalog(repo / ".agents/skills"),
+        "laima": laima_core,
     }
     descriptions = {key: catalog_dict(rows) for key, rows in catalogs.items()}
+    descriptions["local"] = catalog_dict(laima_local)
     records, complete = open_records(repo)
     warnings = over_budget(startup, descriptions["global"]["total_bytes"], records)
     if args.json:
@@ -317,6 +424,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("Skill descriptions")
         for key, rows in catalogs.items():
             print_catalog(key, rows)
+        if laima_local:
+            print_catalog("local", laima_local)
         print(f"Open records: {len(records)}")
         for row in warnings:
             print(f"WARNING {row['name']}: {row['bytes']} > {row['limit']} bytes")

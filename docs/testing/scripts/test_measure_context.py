@@ -379,6 +379,106 @@ class MeasureContextTests(unittest.TestCase):
         data = json.loads(proc.stdout)
         self.assertEqual(data["skill_descriptions"]["laima"]["skills"]["sample"], 876)
 
+    def test_git_repo_excludes_untracked_and_gitignored_my_skills_from_core(self) -> None:
+        git_env = {
+            **os.environ,
+            "GIT_AUTHOR_NAME": "Sam Example",
+            "GIT_AUTHOR_EMAIL": "sam@example.invalid",
+            "GIT_COMMITTER_NAME": "Sam Example",
+            "GIT_COMMITTER_EMAIL": "sam@example.invalid",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+        for key in (
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_COMMON_DIR",
+            "GIT_INDEX_FILE",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        ):
+            git_env.pop(key, None)
+
+        def git(*args: str) -> None:
+            subprocess.run(
+                ["git", "-C", str(self.repo), *args],
+                env=git_env,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+        git("init", "-q", "-b", "main")
+        self.write(self.repo, ".gitignore", "/local/**\n/.agents/skills/my-*\n")
+        self.write(
+            self.repo,
+            ".agents/skills/core-one/SKILL.md",
+            "---\nname: core-one\ndescription: Core skill\n---\nBody\n",
+        )
+        git("add", ".gitignore", ".agents/skills/core-one/SKILL.md")
+        git("commit", "-q", "-m", "core: add core-one")
+
+        # Add a gitignored my-* symlink (mirroring local/Laima/skills/my-*) and untracked dirs.
+        local_target = self.repo / "local/Laima/skills/my-peer-lessons"
+        self.write(
+            self.repo,
+            "local/Laima/skills/my-peer-lessons/SKILL.md",
+            "---\nname: my-peer-lessons\ndescription: " + ("x" * 221) + "\n---\nBody\n",
+        )
+        try:
+            (self.repo / ".agents/skills/my-peer-lessons").symlink_to(
+                local_target, target_is_directory=True
+            )
+        except OSError as exc:
+            self.skipTest(f"symlinks unavailable: {exc}")
+        self.write(
+            self.repo,
+            ".agents/skills/my-local-dir/SKILL.md",
+            "---\nname: my-local-dir\ndescription: " + ("y" * 50) + "\n---\nBody\n",
+        )
+        self.write(
+            self.repo,
+            ".agents/skills/scratch-untracked/SKILL.md",
+            "---\nname: scratch-untracked\ndescription: " + ("z" * 30) + "\n---\nBody\n",
+        )
+
+        proc = self.run_measure("--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        skills = data["skill_descriptions"]
+        self.assertEqual(skills["laima"]["skills"], {"core-one": 10})
+        self.assertEqual(skills["laima"]["total_bytes"], 10)
+        self.assertEqual(skills["laima"]["count"], 1)
+        self.assertEqual(
+            skills["local"]["skills"],
+            {"my-local-dir": 50, "my-peer-lessons": 221, "scratch-untracked": 30},
+        )
+        self.assertEqual(skills["local"]["total_bytes"], 301)
+
+        text = self.run_measure()
+        self.assertEqual(text.returncode, 0, text.stderr)
+        laima_line = next(ln for ln in text.stdout.splitlines() if ln.strip().startswith("laima "))
+        local_line = next(ln for ln in text.stdout.splitlines() if ln.strip().startswith("local "))
+        self.assertIn("1 files  10 bytes", laima_line)
+        self.assertIn("3 files  301 bytes", local_line)
+
+    def test_non_git_fallback_excludes_my_skills_from_core(self) -> None:
+        self.write(
+            self.repo,
+            ".agents/skills/core-one/SKILL.md",
+            "---\nname: core-one\ndescription: Core\n---\nBody\n",
+        )
+        self.write(
+            self.repo,
+            ".agents/skills/my-custom/SKILL.md",
+            "---\nname: my-custom\ndescription: " + ("m" * 20) + "\n---\nBody\n",
+        )
+        proc = self.run_measure("--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["skill_descriptions"]["laima"]["skills"], {"core-one": 4})
+        self.assertEqual(data["skill_descriptions"]["local"]["skills"], {"my-custom": 20})
+
 
 if __name__ == "__main__":
     unittest.main()

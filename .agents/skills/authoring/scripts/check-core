@@ -1000,8 +1000,12 @@ def check_core_files_leaks_and_wrap(
         return
 
     # 3a. Commit-range diff checked against the range tip's own snapshot blob.
-    if commit_range is not None and commits:
-        tip = commits[-1]
+    if commit_range is not None:
+        tip_proc = run_git(repo, ["rev-list", "-n", "1", commit_range])
+        tip = tip_proc.stdout.strip() if tip_proc.returncode == 0 else ""
+    else:
+        tip = ""
+    if commit_range is not None and tip:
         tip_short = tip[:7]
         diff_scope = (
             [commit_range]
@@ -1068,7 +1072,7 @@ def resolve_commit_range(
 ) -> Tuple[Optional[str], Optional[List[str]], Optional[str]]:
     """Return (revspec, commit_shas, error_message)."""
     if explicit_range is not None:
-        proc = run_git(repo, ["rev-list", "--reverse", explicit_range])
+        proc = run_git(repo, ["rev-list", "--reverse", "--no-merges", explicit_range])
         if proc.returncode != 0:
             return None, None, f'invalid --range "{explicit_range}": {proc.stderr.strip()}'
         shas = [s for s in proc.stdout.splitlines() if s]
@@ -1092,7 +1096,7 @@ def resolve_commit_range(
         else:
             return None, None, None
 
-    proc = run_git(repo, ["rev-list", "--reverse", revspec])
+    proc = run_git(repo, ["rev-list", "--reverse", "--no-merges", revspec])
     if proc.returncode != 0:
         return None, None, f'failed to list commits for "{revspec}": {proc.stderr.strip()}'
     shas = [s for s in proc.stdout.splitlines() if s]

@@ -132,12 +132,11 @@ For launch headroom run `orca-view accounts --provider <name>`. On missing or no
 ## Waiting on the user
 
 For trust, permission or questions check `orca-view sessions --all` fields `s` and `programState` for `waiting` or
-`blocked` and `w` for the wait reason. `orca-view worker <id>` projects terminal `observation.agentWait`
-into `waitingOnHuman` with three states: omitted (checked and clear), `"<reason> (via <source>)"` (proven wait),
-or `"unknown"` (unchecked — including all chat workers, where you
-check `orca-view sessions` and `orca-view read`). A waiting worker is healthy, not failed. `terminal send --text …
---enter` refuses with `agent_prompt_blocked`, and `orchestration send` queues and holds its wake note. Apply root
-`AGENTS.md` § Authority; answering dialogs in authority:
+`blocked` and `w` for the wait reason. `orca-view worker <id>` projects terminal `observation.agentWait` into
+`waitingOnHuman`: omitted (clear), `"<reason> (via <source>)"` (proven wait), or `"unknown"` (unchecked, including all
+chat workers — check `orca-view sessions` and `orca-view read`). A waiting worker is healthy, not failed. `terminal
+send --text … --enter` refuses with `agent_prompt_blocked`, and `orchestration send` queues and holds its wake note.
+Apply root `AGENTS.md` § Authority; answering dialogs in authority:
 [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
 
 ## How you learn a session finished
@@ -246,13 +245,12 @@ orca orchestration worker-release --environment local --dispatch <dispatchId> --
 ```
 Closes launched chats/terminals, startup tabs, finished setup terminals and worker-created terminals without
 `--keep-open`, and archives the transcript. On `release_unknown` (exit `1`), inspect `orca-view worker <id>` and retry
-`worker-release --environment local --dispatch <dispatchId> --json` **without** `--retry-request` (reusing it replays
-the cached unknown) *(read, not run)*. Stop an unsettled worker with `worker-stop --environment local --dispatch
-<dispatchId> --json` first (stays `retained` until released); on `stop_unknown` (exit `1`), inspect
-`orca-view worker <id>` before touching any terminal *(read, not run)*.
-`worker-abandon --environment local --dispatch <dispatchId> --json` is
-for intentional abandonment only (fences without claiming stop). Never run `workspace cleanup run` unsupervised. An
-external `--terminal` stays open (`processAction: none`); close it below. Task worktree removal at `finish` step 5:
+`worker-release` without `--retry-request` (reusing it replays the cached unknown) *(read, not run)*. Stop an unsettled
+worker with `worker-stop --environment local --dispatch <dispatchId> --json` first (stays `retained` until released);
+on `stop_unknown` (exit `1`), inspect `orca-view worker <id>` before touching any terminal *(read, not run)*.
+`worker-abandon --environment local --dispatch <dispatchId> --json` is for intentional abandonment (fences without
+claiming stop). Never run `workspace cleanup run` unsupervised. An external `--terminal` stays open (`processAction:
+none`); close it below. Task worktree removal at `finish` step 5:
 [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-finish).
 
 ### Terminal tab (`terminal create`)

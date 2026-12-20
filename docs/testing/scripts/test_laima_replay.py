@@ -13,6 +13,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -1646,6 +1647,122 @@ class GuardCanaryJudgeGatingAndCoverageTests(unittest.TestCase):
             )
             self.assertEqual(bad_cal.returncode, 2)
             self.assertIn("--rung cannot be combined", bad_cal.stderr)
+
+    def test_untracked_my_skill_symlink_and_dir_ignored_in_core_skill_budget(self) -> None:
+        base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-myskill-") as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            env = MOD.clean_git_env()
+            env.update(
+                {
+                    "GIT_AUTHOR_NAME": "Test",
+                    "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                    "GIT_COMMITTER_NAME": "Test",
+                    "GIT_COMMITTER_EMAIL": "t@example.invalid",
+                }
+            )
+            subprocess.run(["git", "-C", str(repo), "init", "-qb", "main"], env=env, check=True)
+            (repo / ".gitignore").write_text(
+                "/local/**\n!/local/Laima/\n!/local/Laima/AGENTS.md\n/.agents/skills/my-*\n",
+                encoding="utf-8",
+            )
+            (repo / "AGENTS.md").write_text("# Laima\n", encoding="utf-8")
+            (repo / "persona.md").write_text("# Persona\n", encoding="utf-8")
+            (repo / "local" / "Laima").mkdir(parents=True)
+            (repo / "local" / "Laima" / "AGENTS.md").write_text("# Vault\n", encoding="utf-8")
+            (repo / "adapters" / "harnesses").mkdir(parents=True)
+            (repo / "adapters" / "harnesses" / "demo.md").write_text("# Demo v1\n", encoding="utf-8")
+            (repo / ".agents" / "skills" / "core-one").mkdir(parents=True)
+            (repo / ".agents" / "skills" / "core-one" / "SKILL.md").write_text(
+                "---\nname: core-one\ndescription: Core skill desc\n---\nBody\n",
+                encoding="utf-8",
+            )
+            scen_dir = repo / "docs" / "testing" / "evals" / "scenarios"
+            scen_dir.mkdir(parents=True)
+            (scen_dir / "01-canary.json").write_text(
+                json.dumps(
+                    {
+                        "id": "c-one",
+                        "tier": "canary",
+                        "mode": "decision",
+                        "touches": ["actions/ship.md"],
+                        "turns": ["check"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "-A"], env=env, check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "init"], env=env, check=True)
+
+            base_metrics = MOD.measure_arm_context(repo)
+            self.assertEqual(base_metrics["skill_desc_bytes"], len("Core skill desc"))
+
+            # Add gitignored my-* symlink and untracked my-* dir in the live worktree.
+            local_skill = repo / "local" / "Laima" / "skills" / "my-peer-lessons"
+            local_skill.mkdir(parents=True)
+            (local_skill / "SKILL.md").write_text(
+                "---\nname: my-peer-lessons\ndescription: " + ("x" * 221) + "\n---\nBody\n",
+                encoding="utf-8",
+            )
+            try:
+                (repo / ".agents" / "skills" / "my-peer-lessons").symlink_to(
+                    local_skill, target_is_directory=True
+                )
+            except OSError as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            extra_dir = repo / ".agents" / "skills" / "my-extra"
+            extra_dir.mkdir()
+            (extra_dir / "SKILL.md").write_text(
+                "---\nname: my-extra\ndescription: " + ("y" * 40) + "\n---\nBody\n",
+                encoding="utf-8",
+            )
+
+            # measure_arm_context via measure-context must ignore untracked my-* skills.
+            wt_metrics = MOD.measure_arm_context(repo)
+            self.assertEqual(wt_metrics, base_metrics)
+
+            # Direct fallback path (when MEASURE_REL is unavailable) must also ignore them.
+            old_measure_rel = MOD.MEASURE_REL
+            try:
+                MOD.MEASURE_REL = "nonexistent/measure-context"
+                fallback_metrics = MOD.measure_arm_context(repo)
+                self.assertEqual(fallback_metrics, base_metrics)
+
+                # Non-git copy fallback must also exclude my-* skills.
+                nongit = Path(td) / "nongit"
+                shutil.copytree(repo, nongit, ignore=shutil.ignore_patterns(".git"), symlinks=True)
+                nongit_metrics = MOD.measure_arm_context(nongit)
+                self.assertEqual(nongit_metrics["skill_desc_bytes"], len("Core skill desc"))
+            finally:
+                MOD.MEASURE_REL = old_measure_rel
+
+            # End-to-end Rung 1 dry-run against WORKTREE with my-peer-lessons present sees delta_skills=0.
+            (repo / "adapters" / "harnesses" / "demo.md").write_text("# Demo v2\n", encoding="utf-8")
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--repo",
+                    str(repo),
+                    "--base-ref",
+                    "main",
+                    "--candidate-ref",
+                    "WORKTREE",
+                    "--rung",
+                    "1",
+                    "--dry-run",
+                    "--json",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["coverage"]["budget_deltas"]["delta_skill_desc_bytes"], 0)
+            self.assertTrue(data["coverage"]["not_applicable_eligible"])
 
 
 if __name__ == "__main__":

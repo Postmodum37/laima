@@ -873,11 +873,66 @@ def _frontmatter_description_bytes(skill_md: Path) -> int:
     return 0
 
 
+def _tracked_core_skill_files(repo_dir: Path) -> Optional[List[Path]]:
+    """Return tracked .agents/skills/*/SKILL.md paths when repo_dir is a git root, else None."""
+    env = clean_git_env()
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(repo_dir), "rev-parse", "--show-toplevel"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if top.returncode != 0:
+        return None
+    try:
+        if Path(top.stdout.strip()).resolve() != repo_dir.resolve():
+            return None
+    except OSError:
+        return None
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_dir), "ls-files", "-z", "--", ".agents/skills"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    paths: List[Path] = []
+    for raw in proc.stdout.split(b"\x00"):
+        if not raw:
+            continue
+        rel = raw.decode("utf-8", errors="surrogateescape")
+        parts = Path(rel).parts
+        if (
+            len(parts) == 4
+            and parts[0] == ".agents"
+            and parts[1] == "skills"
+            and parts[3] == "SKILL.md"
+            and not parts[2].startswith((".", "my-"))
+        ):
+            paths.append(repo_dir / rel)
+    return sorted(paths, key=lambda p: p.parent.name)
+
+
 def measure_arm_context(repo_dir: Path) -> Dict[str, int]:
     """Measure core startup bytes, AGENTS.md bytes, and skill description bytes for an arm."""
-    script = repo_dir / MEASURE_REL
+    runner_script = Path(__file__).resolve().parents[2] / MEASURE_REL
+    script = runner_script if runner_script.is_file() else (repo_dir / MEASURE_REL)
     if script.is_file():
-        proc = run_cmd([sys.executable, str(script), "--repo", str(repo_dir), "--json"], timeout=60)
+        proc = run_cmd(
+            [sys.executable, str(script), "--repo", str(repo_dir), "--json"],
+            env=clean_git_env(),
+            timeout=60,
+        )
         if proc.returncode == 0:
             try:
                 data = json.loads(proc.stdout)
@@ -901,13 +956,28 @@ def measure_arm_context(repo_dir: Path) -> Dict[str, int]:
         if (repo_dir / rel).is_file()
     )
     skill_b = 0
-    skills_root = repo_dir / ".agents" / "skills"
-    if skills_root.is_dir():
-        for entry in sorted(skills_root.iterdir()):
-            if entry.is_dir() and not entry.name.startswith("."):
-                sfile = entry / "SKILL.md"
-                if sfile.is_file():
-                    skill_b += _frontmatter_description_bytes(sfile)
+    tracked = _tracked_core_skill_files(repo_dir)
+    if tracked is not None:
+        candidates = tracked
+    else:
+        skills_root = repo_dir / ".agents" / "skills"
+        candidates = []
+        if skills_root.is_dir():
+            for entry in sorted(skills_root.iterdir()):
+                if entry.is_dir() and not entry.name.startswith((".", "my-")):
+                    candidates.append(entry / "SKILL.md")
+    seen_skills = set()
+    for sfile in candidates:
+        if not sfile.is_file():
+            continue
+        try:
+            resolved = sfile.resolve()
+        except OSError:
+            continue
+        if resolved in seen_skills:
+            continue
+        seen_skills.add(resolved)
+        skill_b += _frontmatter_description_bytes(resolved)
     return {
         "agents_bytes": agents_b,
         "core_startup_bytes": core_b,
