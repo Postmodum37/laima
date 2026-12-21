@@ -42,7 +42,20 @@ def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
+_TEMPLATE_REPO: Optional[Path] = None
+
+
 def _init_core_repo(repo: Path) -> None:
+    # Built once per process (git init+add+commit), then copied per test: the
+    # copy's history and files are byte-identical, its .git included.
+    global _TEMPLATE_REPO
+    if _TEMPLATE_REPO is None:
+        _TEMPLATE_REPO = Path(tempfile.mkdtemp(prefix="check-core-template-"))
+        _build_core_repo(_TEMPLATE_REPO)
+    shutil.copytree(_TEMPLATE_REPO, repo, symlinks=True, dirs_exist_ok=True)
+
+
+def _build_core_repo(repo: Path) -> None:
     _git(repo, "init", "-q", "-b", "main")
     (repo / ".gitignore").write_text(
         "/local/**\n"

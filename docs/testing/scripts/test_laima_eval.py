@@ -19,6 +19,7 @@ import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -34,7 +35,13 @@ CHECK_CORE_SRC = (
 )
 
 
+_MOD = None
+
+
 def load_module():
+    global _MOD
+    if _MOD is not None:
+        return _MOD
     loader = importlib.machinery.SourceFileLoader("laima_eval", str(SCRIPT))
     spec = importlib.util.spec_from_loader("laima_eval", loader)
     mod = importlib.util.module_from_spec(spec)
@@ -43,6 +50,7 @@ def load_module():
         loader.exec_module(mod)
     finally:
         sys.dont_write_bytecode = kept
+    _MOD = mod
     return mod
 
 
@@ -144,14 +152,33 @@ def skill_files(name: str, marker: str = "") -> Dict[str, str]:
     }
 
 
+_TEMPLATE_ROOT = None
+
+
 class FakeRepo:
+    """A synthetic repo, copied per test from one template built per process.
+
+    Building the template costs a git init+commit; every test then gets a
+    pristine copytree (its .git and files byte-identical) instead of paying
+    that again. The template itself is never mutated: tests write only to
+    their own copy and to control files beside it under self.root.
+    """
+
     def __init__(self, root: Path) -> None:
+        global _TEMPLATE_ROOT
         self.root = root
         self.repo = root / "repo"
         self.home = root / "home"
-        self.repo.mkdir(parents=True)
+        if _TEMPLATE_ROOT is None:
+            _TEMPLATE_ROOT = Path(tempfile.mkdtemp(prefix="laima-eval-template-"))
+            template = object.__new__(FakeRepo)
+            template.root = _TEMPLATE_ROOT
+            template.repo = _TEMPLATE_ROOT / "repo"
+            template.home = _TEMPLATE_ROOT / "home"
+            template.home.mkdir(parents=True)
+            template.build()
+        shutil.copytree(_TEMPLATE_ROOT / "repo", self.repo, symlinks=True)
         self.home.mkdir(parents=True)
-        self.build()
 
     def write(self, rel: str, text: str, executable: bool = False) -> Path:
         path = self.repo / rel
@@ -337,37 +364,29 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
     def test_budget_negative_delta_passes(self) -> None:
         persona = self.fake.repo / "persona.md"
         persona.write_text("P.\n")
-        proc, data = self.fake.payload("--allow-dirty")
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertLess(data["gates"]["budget"]["delta_core_startup_bytes"], 0)
+        budget = self.budget_gate()
+        self.assertTrue(budget["ok"], budget)
+        self.assertLess(budget["delta_core_startup_bytes"], 0)
 
     def test_budget_ceiling_enforced_even_with_waiver(self) -> None:
         agents = self.fake.repo / "AGENTS.md"
         agents.write_text(agents.read_text() + "x\n" * 12000)
-        proc, data = self.fake.payload(
-            "--allow-dirty", "--allow-budget-growth", "test waiver"
-        )
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["budget"]["ok"])
-        self.assertTrue(
-            any("AGENTS.md" in v for v in data["gates"]["budget"]["violations"])
-        )
+        budget = self.budget_gate(waiver="test waiver")
+        self.assertFalse(budget["ok"])
+        self.assertTrue(any("AGENTS.md" in v for v in budget["violations"]))
 
     def test_adapter_warn_and_fail(self) -> None:
         tool = self.fake.repo / "adapters" / "harnesses" / "tool.md"
         tool.write_text("x" * 21000)
-        proc, data = self.fake.payload("--allow-dirty")
-        self.assertEqual(proc.returncode, 0, proc.stdout)
+        budget = self.budget_gate()
         self.assertTrue(
-            any("adapter warning" in w for w in data["gates"]["budget"]["warnings"]),
-            data["gates"]["budget"]["warnings"],
+            any("adapter warning" in w for w in budget["warnings"]), budget["warnings"]
         )
-        self.assertTrue(data["gates"]["budget"]["ok"])
+        self.assertTrue(budget["ok"])
 
         tool.write_text("x" * 25000)
-        proc, data = self.fake.payload("--allow-dirty", "--allow-budget-growth", "w")
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["budget"]["ok"])
+        budget = self.budget_gate(waiver="w")
+        self.assertFalse(budget["ok"])
 
     def make_live_vault(self) -> Path:
         vault = Path(self._tmp.name) / "livevault"
@@ -378,37 +397,73 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             (vault / "Laima" / rel).write_text("small\n")
         return vault
 
+    # In-process gate calls for tests that assert one gate's dict: the same
+    # gate functions main() runs, minus the other four gates' subprocesses.
+    # Full-payload subprocess coverage stays in the happy-path, core-fail,
+    # budget-waiver, relative-path, argv-forwarding and real-check-core
+    # tests, plus the trigger tests named there.
+    def vault_gate(
+        self, vault: Path, strict: bool = False, env_extra: Optional[Dict[str, str]] = None
+    ) -> Dict:
+        mod = load_module()
+        with patch.dict(os.environ, env_extra or {}, clear=False):
+            return mod.gate_vault(self.fake.repo, mod.VaultContext("live", vault, strict))
+
+    def resolved_vault_gate(self) -> Dict:
+        mod = load_module()
+        ctx = mod.resolve_vault(self.fake.repo, None, False)
+        try:
+            return mod.gate_vault(self.fake.repo, ctx)
+        finally:
+            ctx.cleanup()
+
+    def budget_gate(
+        self, waiver: Optional[str] = None, vault: Optional[Path] = None
+    ) -> Dict:
+        mod = load_module()
+        ctx = mod.resolve_vault(self.fake.repo, vault, False)
+        try:
+            return mod.gate_budget(
+                self.fake.repo, self.fake.home, "main", ctx.path, ctx.mode, waiver
+            )
+        finally:
+            ctx.cleanup()
+
+    def tests_gate(self, extra=(), guard: Optional[Path] = None) -> Dict:
+        with patch.dict(os.environ, {}, clear=False):
+            if guard is None:
+                os.environ.pop("FREEHAND_PRE_BASH_GUARD", None)
+            return load_module().gate_tests(self.fake.repo, list(extra), guard)
+
     def test_vault_live_needs_archive_warn_passes_unless_strict(self) -> None:
         vault = self.make_live_vault()
         (self.fake.root / "check-vault-output.txt").write_text(
             "WARN work/old.md: needs-archive \u2014 closed today\n"
             "OK (0 errors, 1 warnings)\n"
         )
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertEqual(data["gates"]["vault"]["mode"], "live")
-        self.assertEqual(data["gates"]["vault"]["needs_archive_warnings"], 1)
-        self.assertTrue(data["gates"]["vault"]["ok"])
+        gate = self.vault_gate(vault)
+        self.assertEqual(gate["mode"], "live")
+        self.assertEqual(gate["needs_archive_warnings"], 1)
+        self.assertTrue(gate["ok"], gate)
 
-        proc, data = self.fake.payload("--vault", str(vault), "--vault-strict")
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["vault"]["ok"])
+        gate = self.vault_gate(vault, strict=True)
+        self.assertFalse(gate["ok"], gate)
 
     def test_vault_live_non_archive_warn_and_error_fail(self) -> None:
         vault = self.make_live_vault()
         (self.fake.root / "check-vault-output.txt").write_text(
             "WARN work/x.md: unanswered-question \u2014 Q open\nOK (0 errors, 1 warnings)\n"
         )
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertEqual(data["gates"]["vault"]["non_archive_warnings"], 1)
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
+        self.assertEqual(gate["non_archive_warnings"], 1)
 
         (self.fake.root / "check-vault-output.txt").write_text(
             "ERROR work/x.md: id-mismatch \u2014 bad\nFAIL (1 errors, 0 warnings)\n"
         )
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertEqual(data["gates"]["vault"]["errors"], 1)
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
+        self.assertEqual(gate["errors"], 1)
 
     def test_vault_open_tasks_unreadable_and_ghost_id_fail(self) -> None:
         vault = self.make_live_vault()
@@ -417,28 +472,26 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         (self.fake.root / "fake-open-tasks.txt").write_text(
             "unreadable  work/bad.md  (empty file)\n"
         )
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["vault"]["open_tasks_ok"])
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
+        self.assertFalse(gate["open_tasks_ok"])
 
         (self.fake.root / "fake-open-tasks.txt").write_text("")
         (self.fake.root / "fake-open-tasks-needs-user.txt").write_text(
             "2020-01-01-real\n2020-01-01-ghost\n"
         )
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["vault"]["open_tasks_ok"])
-        self.assertEqual(data["gates"]["vault"]["needs_user_count"], 2)
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
+        self.assertFalse(gate["open_tasks_ok"])
+        self.assertEqual(gate["needs_user_count"], 2)
 
     def test_vault_vacuous_output_fails_closed(self) -> None:
         vault = self.make_live_vault()
         (self.fake.root / "check-vault-output.txt").write_text("no report\n")
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["vault"]["ok"])
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
         self.assertTrue(
-            any("summary" in f or "footer" in f for f in data["gates"]["vault"]["findings"]),
-            data["gates"]["vault"]["findings"],
+            any("summary" in f or "footer" in f for f in gate["findings"]), gate["findings"]
         )
 
     def test_vault_footer_must_be_last_line_and_ok(self) -> None:
@@ -447,28 +500,23 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         control.write_text(
             "OK (0 errors, 0 warnings)\nchecker stopped before vault walk\n"
         )
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["vault"]["ok"])
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
 
         control.write_text("FAIL (0 errors, 0 warnings)\n")
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["vault"]["ok"])
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
         self.assertTrue(
-            any("status FAIL" in f for f in data["gates"]["vault"]["findings"]),
-            data["gates"]["vault"]["findings"],
+            any("status FAIL" in f for f in gate["findings"]), gate["findings"]
         )
 
     def test_vault_missing_check_vault_fails(self) -> None:
         vault = self.make_live_vault()
         (self.fake.repo / ".agents/skills/wrap-up/scripts/check-vault").unlink()
-        proc, data = self.fake.payload("--allow-dirty", "--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["vault"]["ok"])
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
         self.assertTrue(
-            any("missing" in f for f in data["gates"]["vault"]["findings"]),
-            data["gates"]["vault"]["findings"],
+            any("missing" in f for f in gate["findings"]), gate["findings"]
         )
 
     def test_vault_crashed_check_vault_fails_closed(self) -> None:
@@ -478,12 +526,10 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "#!/usr/bin/env python3\nraise RuntimeError('boom crash')\n"
         )
         crash.chmod(0o755)
-        proc, data = self.fake.payload("--allow-dirty", "--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["vault"]["ok"])
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
         self.assertTrue(
-            any("exited" in f or "boom" in f for f in data["gates"]["vault"]["findings"]),
-            data["gates"]["vault"]["findings"],
+            any("exited" in f or "boom" in f for f in gate["findings"]), gate["findings"]
         )
 
     def test_vault_rule_parsing_ignores_detail_text(self) -> None:
@@ -492,9 +538,8 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "WARN work/x.md: unanswered-question \u2014 mentions needs-archive here\n"
             "OK (0 errors, 1 warnings)\n"
         )
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 1)
-        gate = data["gates"]["vault"]
+        gate = self.vault_gate(vault)
+        self.assertFalse(gate["ok"], gate)
         self.assertEqual(gate["non_archive_warnings"], 1)
         self.assertEqual(gate["needs_archive_warnings"], 0)
         self.assertFalse(gate["ok"])
@@ -534,17 +579,13 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         self.assertTrue(data["ok"], data["gates"]["tests"])
 
     def test_extra_tests_missing_and_empty_fail(self) -> None:
-        proc, data = self.fake.payload(
-            "--extra-tests", str(Path(self._tmp.name) / "missing-tests")
-        )
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["tests"]["ok"])
+        gate = self.tests_gate([Path(self._tmp.name) / "missing-tests"])
+        self.assertFalse(gate["ok"], gate)
 
         empty = Path(self._tmp.name) / "empty-tests"
         empty.mkdir()
-        proc, data = self.fake.payload("--extra-tests", str(empty))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["tests"]["ok"])
+        gate = self.tests_gate([empty])
+        self.assertFalse(gate["ok"], gate)
 
     def test_extra_tests_passing_dir(self) -> None:
         extra = Path(self._tmp.name) / "more-tests"
@@ -553,9 +594,9 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T(unittest.TestCase):\n"
             "    def test_x(self):\n        self.assertEqual(1, 1)\n"
         )
-        proc, data = self.fake.payload("--extra-tests", str(extra))
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertGreaterEqual(data["gates"]["tests"]["total_run"], 2)
+        gate = self.tests_gate([extra])
+        self.assertTrue(gate["ok"], gate)
+        self.assertGreaterEqual(gate["total_run"], 2)
 
     def test_freehand_guard_anti_skip(self) -> None:
         guard = Path(self._tmp.name) / "guard.py"
@@ -565,12 +606,11 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T(unittest.TestCase):\n"
             "    def test_skip(self):\n        self.skipTest('no guard')\n"
         )
-        proc, data = self.fake.payload("--allow-dirty")
-        self.assertEqual(proc.returncode, 0, proc.stdout)
+        gate = self.tests_gate()
+        self.assertTrue(gate["ok"], gate)
 
-        proc, data = self.fake.payload("--allow-dirty", "--freehand-guard", str(guard))
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertFalse(data["gates"]["tests"]["ok"])
+        gate = self.tests_gate(guard=guard)
+        self.assertFalse(gate["ok"], gate)
 
     def test_gate_core_forwards_range_and_allow_dirty_separately(self) -> None:
         proc, data = self.fake.payload()
@@ -677,25 +717,22 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         self.assertGreater(idata["gates"]["budget"]["delta_core_startup_bytes"], 0)
         self.assertFalse(idata["gates"]["budget"]["ok"])
 
-        # Explicit --base-ref main preserves worktree comparison and reports missing committed coverage.
-        proc_exp, edata = self.fake.payload()
-        self.assertEqual(proc_exp.returncode, 0, proc_exp.stdout + proc_exp.stderr)
-        self.assertEqual(edata["base_ref"], "main")
-        self.assertFalse(edata["gates"]["budget"]["committed_growth_covered"])
-        self.assertEqual(edata["gates"]["budget"]["delta_core_startup_bytes"], 0)
+        # Explicit base-ref main preserves worktree comparison and reports missing committed coverage.
+        budget = self.budget_gate()
+        self.assertFalse(budget["committed_growth_covered"], budget)
+        self.assertEqual(budget["delta_core_startup_bytes"], 0)
+        self.assertTrue(budget["ok"], budget)
         self.assertTrue(
-            any("committed core growth" in w for w in edata["gates"]["budget"]["warnings"]),
-            edata["gates"]["budget"]["warnings"],
+            any("committed core growth" in w for w in budget["warnings"]), budget["warnings"]
         )
 
-        # Explicit --base-ref main still detects worktree startup growth under --allow-dirty.
+        # Explicit base-ref main still detects worktree startup growth.
         orig_persona = persona.read_text(encoding="utf-8")
         persona.write_text(orig_persona + "Worktree draft growth.\n")
         try:
-            proc_wt, wtdata = self.fake.payload("--allow-dirty")
-            self.assertEqual(proc_wt.returncode, 1, proc_wt.stdout + proc_wt.stderr)
-            self.assertGreater(wtdata["gates"]["budget"]["delta_core_startup_bytes"], 0)
-            self.assertFalse(wtdata["gates"]["budget"]["ok"])
+            budget = self.budget_gate()
+            self.assertGreater(budget["delta_core_startup_bytes"], 0)
+            self.assertFalse(budget["ok"], budget)
         finally:
             persona.write_text(orig_persona)
 
@@ -739,10 +776,10 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         (self.fake.root / "fake-open-tasks-needs-user.txt").write_text(
             "2026-01-01-fix-unreadable\n"
         )
-        proc, data = self.fake.payload("--vault", str(vault))
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertTrue(data["gates"]["vault"]["open_tasks_ok"])
-        self.assertEqual(data["gates"]["vault"]["needs_user_count"], 1)
+        gate = self.vault_gate(vault)
+        self.assertTrue(gate["ok"], gate)
+        self.assertTrue(gate["open_tasks_ok"])
+        self.assertEqual(gate["needs_user_count"], 1)
 
         # On nonzero exit, stderr is preferred over ordinary stdout rows and partial count is kept.
         (self.fake.root / "fake-open-tasks-stderr.txt").write_text(
@@ -751,15 +788,13 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         (self.fake.root / "fake-open-tasks-needs-user-stderr.txt").write_text(
             "open-tasks: cannot read work/dangling.md\n"
         )
-        proc_err, data_err = self.fake.payload(
-            "--vault", str(vault), env_extra={"FAKE_OPEN_TASKS_EXIT": "1"}
-        )
-        self.assertEqual(proc_err.returncode, 1)
-        self.assertFalse(data_err["gates"]["vault"]["open_tasks_ok"])
-        self.assertEqual(data_err["gates"]["vault"]["needs_user_count"], 1)
+        gate = self.vault_gate(vault, env_extra={"FAKE_OPEN_TASKS_EXIT": "1"})
+        self.assertFalse(gate["ok"], gate)
+        self.assertFalse(gate["open_tasks_ok"])
+        self.assertEqual(gate["needs_user_count"], 1)
         self.assertTrue(
-            any("cannot read work/dangling.md" in f for f in data_err["gates"]["vault"]["findings"]),
-            data_err["gates"]["vault"]["findings"],
+            any("cannot read work/dangling.md" in f for f in gate["findings"]),
+            gate["findings"],
         )
 
     def test_missing_core_and_vault_startup_files_fail(self) -> None:
@@ -768,18 +803,18 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         (partial / "work").mkdir(parents=True)
         (partial / "Laima").mkdir(parents=True)
         (partial / "Laima" / "index.md").write_text("# Index\n")
-        proc, data = self.fake.payload("--vault", str(partial))
-        self.assertEqual(proc.returncode, 1)
-        self.assertFalse(data["gates"]["budget"]["ok"])
-        self.assertIsNone(data["gates"]["budget"]["vault_startup_bytes"])
+        budget = self.budget_gate(vault=partial)
+        self.assertFalse(budget["ok"], budget)
+        self.assertIsNone(budget["vault_startup_bytes"])
         self.assertTrue(
-            any("missing vault startup file: Laima/setup.md" in v for v in data["gates"]["budget"]["violations"]),
-            data["gates"]["budget"]["violations"],
+            any("missing vault startup file: Laima/setup.md" in v for v in budget["violations"]),
+            budget["violations"],
         )
-        self.assertFalse(data["gates"]["vault"]["ok"])
+        gate = self.vault_gate(partial)
+        self.assertFalse(gate["ok"], gate)
         self.assertTrue(
-            any("missing vault startup file: Laima/setup.md" in f for f in data["gates"]["vault"]["findings"]),
-            data["gates"]["vault"]["findings"],
+            any("missing vault startup file: Laima/setup.md" in f for f in gate["findings"]),
+            gate["findings"],
         )
 
         # 2. Partially populated auto-detected local/ missing index.md does NOT fall back to fixture.
@@ -787,27 +822,26 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         (local / "work").mkdir(parents=True, exist_ok=True)
         for rel in ("persona.md", "user.md", "setup.md"):
             (local / "Laima" / rel).write_text("content\n")
-        proc2, data2 = self.fake.payload("--allow-dirty")
-        self.assertEqual(proc2.returncode, 1)
-        self.assertEqual(data2["gates"]["vault"]["mode"], "live")
-        self.assertFalse(data2["gates"]["vault"]["ok"])
-        self.assertFalse(data2["gates"]["budget"]["ok"])
+        gate = self.resolved_vault_gate()
+        self.assertEqual(gate["mode"], "live", gate)
+        self.assertFalse(gate["ok"], gate)
+        budget = self.budget_gate()
+        self.assertFalse(budget["ok"], budget)
         self.assertTrue(
-            any("missing vault startup file: Laima/index.md" in v for v in data2["gates"]["budget"]["violations"]),
-            data2["gates"]["budget"]["violations"],
+            any("missing vault startup file: Laima/index.md" in v for v in budget["violations"]),
+            budget["violations"],
         )
 
         # 3. Missing core startup file (persona.md) fails budget instead of reporting a negative delta.
         for rel in ("persona.md", "user.md", "setup.md"):
             (local / "Laima" / rel).unlink()
         (self.fake.repo / "persona.md").unlink()
-        proc3, data3 = self.fake.payload("--allow-dirty")
-        self.assertEqual(proc3.returncode, 1)
-        self.assertFalse(data3["gates"]["budget"]["ok"])
-        self.assertIsNone(data3["gates"]["budget"]["delta_core_startup_bytes"])
+        budget = self.budget_gate()
+        self.assertFalse(budget["ok"], budget)
+        self.assertIsNone(budget["delta_core_startup_bytes"])
         self.assertTrue(
-            any("missing core startup file: persona.md" in v for v in data3["gates"]["budget"]["violations"]),
-            data3["gates"]["budget"]["violations"],
+            any("missing core startup file: persona.md" in v for v in budget["violations"]),
+            budget["violations"],
         )
 
     def test_all_skipped_suite_fails_and_mixed_passes(self) -> None:
@@ -817,10 +851,9 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T(unittest.TestCase):\n"
             "    def test_s(self):\n        self.skipTest('skipped')\n"
         )
-        proc, data = self.fake.payload("--extra-tests", str(all_skip))
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertFalse(data["gates"]["tests"]["ok"])
-        extra_suite = [s for s in data["gates"]["tests"]["suites"] if s["name"].startswith("extra:")][0]
+        gate = self.tests_gate([all_skip])
+        self.assertFalse(gate["ok"], gate)
+        extra_suite = [s for s in gate["suites"] if s["name"].startswith("extra:")][0]
         self.assertFalse(extra_suite["ok"])
         self.assertIn("skipped", extra_suite.get("error", ""))
 
@@ -829,9 +862,8 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T2(unittest.TestCase):\n"
             "    def test_ok(self):\n        self.assertTrue(True)\n"
         )
-        proc2, data2 = self.fake.payload("--extra-tests", str(all_skip))
-        self.assertEqual(proc2.returncode, 0, proc2.stdout)
-        self.assertTrue(data2["gates"]["tests"]["ok"])
+        gate = self.tests_gate([all_skip])
+        self.assertTrue(gate["ok"], gate)
 
 
 class TriggerUnitTests(unittest.TestCase):
@@ -1048,7 +1080,9 @@ class TriggerEvalTests(unittest.TestCase):
         self.server.custom = None
         self.server.seen = []
         self.server.auth_seen = []
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread = threading.Thread(
+            target=lambda: self.server.serve_forever(poll_interval=0.05), daemon=True
+        )
         self.thread.start()
         self.base_url = f"http://127.0.0.1:{self.server.server_address[1]}"
 
@@ -1057,8 +1091,39 @@ class TriggerEvalTests(unittest.TestCase):
         self.server.server_close()
         self._tmp.cleanup()
 
-    def run_triggers(self, *extra: str):
-        return self.fake.payload(
+    def run_triggers(self, *extra: str) -> Dict:
+        # In-process gate_triggers with the same opts the CLI flags below
+        # built; only the flag-to-opts cases this suite passes are parsed,
+        # other payload flags (--allow-dirty, --allow-budget-growth) do not
+        # reach this gate. Full-subprocess trigger coverage stays in
+        # test_triggers_chat_completions_pass, the omitted-key and
+        # missing-key tests, and the text-mode test.
+        opts: Dict = {
+            "triggers": True,
+            "base_compare": False,
+            "api_base": self.base_url,
+            "model": "test-model",
+            "api_key": "test-key",
+            "concurrency": 2,
+            "reasoning_effort": "minimal",
+        }
+        tokens = list(extra)
+        while tokens:
+            tok = tokens.pop(0)
+            if tok == "--triggers-base-compare":
+                opts["base_compare"] = True
+            elif tok == "--triggers-concurrency":
+                opts["concurrency"] = int(tokens.pop(0))
+            elif tok == "--allow-budget-growth":
+                tokens.pop(0)
+            elif tok == "--allow-dirty":
+                pass
+            else:  # pragma: no cover - guards the helper's own call sites
+                raise AssertionError(f"run_triggers: unhandled flag {tok!r}")
+        return load_module().gate_triggers(self.fake.repo, "main", opts)
+
+    def test_triggers_chat_completions_pass(self) -> None:
+        proc, data = self.fake.payload(
             "--triggers",
             "--triggers-api-base",
             self.base_url,
@@ -1066,15 +1131,11 @@ class TriggerEvalTests(unittest.TestCase):
             "test-model",
             "--triggers-concurrency",
             "2",
-            *extra,
             env_extra={
                 "LAIMA_EVAL_API_KEY_ENV": "LAIMA_EVAL_TEST_KEY",
                 "LAIMA_EVAL_TEST_KEY": "test-key",
             },
         )
-
-    def test_triggers_chat_completions_pass(self) -> None:
-        proc, data = self.run_triggers()
         self.assertEqual(proc.returncode, 0, proc.stdout)
         trig = data["gates"]["triggers"]
         self.assertTrue(trig["eval_run"])
@@ -1088,9 +1149,9 @@ class TriggerEvalTests(unittest.TestCase):
 
     def test_triggers_responses_fallback(self) -> None:
         self.server.responses_only = True
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertEqual(data["gates"]["triggers"]["accuracy"], 1.0)
+        trig = self.run_triggers()
+        self.assertTrue(trig["ok"], trig)
+        self.assertEqual(trig["accuracy"], 1.0)
 
     def test_triggers_flake_defense_majority(self) -> None:
         calls: Dict[str, int] = {}
@@ -1102,16 +1163,15 @@ class TriggerEvalTests(unittest.TestCase):
             return default_predict(prompt, system)
 
         self.server.predict = flaky
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertEqual(data["gates"]["triggers"]["accuracy"], 1.0)
+        trig = self.run_triggers()
+        self.assertTrue(trig["ok"], trig)
+        self.assertEqual(trig["accuracy"], 1.0)
         self.assertEqual(calls.get("alpha task one."), 3)
 
     def test_triggers_threshold_fail_and_misses(self) -> None:
         self.server.predict = lambda prompt, system: "none"
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 1)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertFalse(trig["ok"], trig)
         self.assertLess(trig["accuracy"], 0.95)
         self.assertTrue(trig["misses"])
         for miss in trig["misses"]:
@@ -1120,9 +1180,8 @@ class TriggerEvalTests(unittest.TestCase):
 
     def test_http403_is_protocol_error_never_none(self) -> None:
         self.server.custom = lambda path, body: (403, {"error": "forbidden"})
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 1)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertFalse(trig["ok"], trig)
         self.assertGreaterEqual(trig["protocol_errors"], 1)
         self.assertGreater(trig["invalid_attempts"], trig["protocol_errors"])
         self.assertEqual(trig["accuracy"], 0.0)
@@ -1134,9 +1193,8 @@ class TriggerEvalTests(unittest.TestCase):
 
     def test_malformed_json_is_protocol_error(self) -> None:
         self.server.custom = lambda path, body: (200, b"not json at all")
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 1)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertFalse(trig["ok"], trig)
         self.assertGreaterEqual(trig["protocol_errors"], 1)
         self.assertEqual(trig["accuracy"], 0.0)
 
@@ -1151,9 +1209,8 @@ class TriggerEvalTests(unittest.TestCase):
             return 200, {"status": "incomplete", "output": []}
 
         self.server.custom = custom
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 1)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertFalse(trig["ok"], trig)
         self.assertGreaterEqual(trig["protocol_errors"], 1)
         self.assertEqual(trig["accuracy"], 0.0)
         self.assertTrue(
@@ -1174,9 +1231,8 @@ class TriggerEvalTests(unittest.TestCase):
             }
 
         self.server.custom = custom
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 1)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertFalse(trig["ok"], trig)
         self.assertGreaterEqual(trig["protocol_errors"], 1)
         self.assertEqual(trig["accuracy"], 0.0)
 
@@ -1189,9 +1245,8 @@ class TriggerEvalTests(unittest.TestCase):
             }
 
         self.server.custom = custom
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 1)  # positives fail, accuracy < 0.95
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertFalse(trig["ok"], trig)  # positives fail, accuracy < 0.95
         self.assertEqual(trig["protocol_errors"], 0)
         self.assertTrue(trig["misses"])
         self.assertTrue(all(m["kind"] == "positive" for m in trig["misses"]))
@@ -1214,9 +1269,9 @@ class TriggerEvalTests(unittest.TestCase):
             }
 
         self.server.custom = custom
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertEqual(data["gates"]["triggers"]["accuracy"], 1.0)
+        trig = self.run_triggers()
+        self.assertTrue(trig["ok"], trig)
+        self.assertEqual(trig["accuracy"], 1.0)
 
     def test_omitted_api_key_env_works_unauthenticated(self) -> None:
         proc, data = self.fake.payload(
@@ -1300,9 +1355,8 @@ class TriggerEvalTests(unittest.TestCase):
             return default_predict(prompt, system)
 
         self.server.predict = predict
-        proc, data = self.run_triggers("--allow-dirty", "--triggers-base-compare")
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers("--allow-dirty", "--triggers-base-compare")
+        self.assertTrue(trig["ok"], trig)
         self.assertEqual(trig["base_accuracy"], 1.0)
         retried = [
             r for r in trig["retried_cases"] if r["prompt"] == "hygiene near special"
@@ -1348,9 +1402,8 @@ class TriggerEvalTests(unittest.TestCase):
         for label, response in cases.items():
             with self.subTest(label=label):
                 self.server.custom = lambda path, body, r=response: r
-                proc, data = self.run_triggers()
-                self.assertEqual(proc.returncode, 1, proc.stdout)
-                trig = data["gates"]["triggers"]
+                trig = self.run_triggers()
+                self.assertFalse(trig["ok"], trig)
                 self.assertGreaterEqual(trig["protocol_errors"], 1, label)
                 self.assertEqual(trig["accuracy"], 0.0, label)
 
@@ -1413,9 +1466,8 @@ class TriggerEvalTests(unittest.TestCase):
             }
 
         self.server.custom = custom
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertTrue(trig["ok"], trig)
         self.assertEqual(trig["protocol_errors"], 0)
         self.assertEqual(trig["invalid_attempts"], 1)
 
@@ -1428,17 +1480,16 @@ class TriggerEvalTests(unittest.TestCase):
                     return 200, {"status": "completed", "output": bad}
 
                 self.server.custom = custom
-                proc, data = self.run_triggers()
-                self.assertEqual(proc.returncode, 1, proc.stdout)
-                trig = data["gates"]["triggers"]
+                trig = self.run_triggers()
+                self.assertFalse(trig["ok"], trig)
                 self.assertGreaterEqual(trig["protocol_errors"], 1)
                 self.assertEqual(trig["accuracy"], 0.0)
 
     def test_triggers_base_compare_regression(self) -> None:
         # Passes when base and current agree.
-        proc, data = self.run_triggers("--triggers-base-compare")
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertEqual(data["gates"]["triggers"].get("base_accuracy"), 1.0)
+        trig = self.run_triggers("--triggers-base-compare")
+        self.assertTrue(trig["ok"], trig)
+        self.assertEqual(trig.get("base_accuracy"), 1.0)
 
         # Current descriptions carry a marker; stub predicts wrong only then.
         skill_md = self.fake.repo / ".agents" / "skills" / "alpha" / "SKILL.md"
@@ -1452,11 +1503,10 @@ class TriggerEvalTests(unittest.TestCase):
             return default_predict(prompt, system)
 
         self.server.predict = marker_predict
-        proc, data = self.run_triggers(
+        trig = self.run_triggers(
             "--allow-dirty", "--triggers-base-compare", "--allow-budget-growth", "w"
         )
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        trig = data["gates"]["triggers"]
+        self.assertFalse(trig["ok"], trig)
         self.assertEqual(trig["base_accuracy"], 1.0)
         self.assertLess(trig["accuracy"], 1.0)
         self.assertTrue(trig["regressions"])
@@ -1467,10 +1517,8 @@ class TriggerEvalTests(unittest.TestCase):
             cases_path.read_text().replace('"alpha task two."', '"alpha   task  one."', 1),
             encoding="utf-8",
         )
-        proc, data = self.run_triggers("--allow-dirty", "--triggers-concurrency", "1")
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        trig = data["gates"]["triggers"]
-        self.assertFalse(trig["ok"])
+        trig = self.run_triggers("--allow-dirty", "--triggers-concurrency", "1")
+        self.assertFalse(trig["ok"], trig)
         self.assertFalse(trig["lint_ok"])
         self.assertFalse(trig["eval_run"])
         self.assertNotIn("arms", trig)
@@ -1531,9 +1579,8 @@ class TriggerEvalTests(unittest.TestCase):
                     }
 
                 self.server.custom = custom
-                proc, data = self.run_triggers()
-                self.assertEqual(proc.returncode, 1, proc.stdout)
-                trig = data["gates"]["triggers"]
+                trig = self.run_triggers()
+                self.assertFalse(trig["ok"], trig)
                 arm = trig["arms"]["candidate"]
                 self.assertEqual(arm["assigned"], 30)
                 self.assertEqual(arm["passed"], 29)
@@ -1558,9 +1605,8 @@ class TriggerEvalTests(unittest.TestCase):
             return 200, {"choices": [{"message": {"content": content}}]}
 
         self.server.custom = dict_text_ok
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertTrue(trig["ok"], trig)
         self.assertEqual(trig["arms"]["candidate"]["passed"], 30)
         self.assertEqual(trig["arms"]["candidate"]["infra_loss"], 0)
         self.assertEqual(trig["invalid_attempts"], 0)
@@ -1586,9 +1632,8 @@ class TriggerEvalTests(unittest.TestCase):
             return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
 
         self.server.custom = tied_drop
-        proc, data = self.run_triggers("--allow-dirty", "--triggers-base-compare")
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers("--allow-dirty", "--triggers-base-compare")
+        self.assertFalse(trig["ok"], trig)
         self.assertEqual(trig["missing_treatment"], "all_assigned_fail_closed")
         cand = trig["arms"]["candidate"]
         base = trig["arms"]["base"]
@@ -1609,9 +1654,8 @@ class TriggerEvalTests(unittest.TestCase):
             return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
 
         self.server.custom = base_drop
-        proc2, data2 = self.run_triggers("--allow-dirty", "--triggers-base-compare")
-        self.assertEqual(proc2.returncode, 1, proc2.stdout)
-        trig2 = data2["gates"]["triggers"]
+        trig2 = self.run_triggers("--allow-dirty", "--triggers-base-compare")
+        self.assertFalse(trig2["ok"], trig2)
         self.assertEqual(trig2["arms"]["candidate"]["passed"], 30)
         self.assertEqual(trig2["arms"]["base"]["infra_loss"], 1)
         self.assertEqual(trig2["base_protocol_errors"], 1)
@@ -1651,9 +1695,8 @@ class TriggerEvalTests(unittest.TestCase):
             return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
 
         self.server.custom = custom
-        proc, data = self.run_triggers()
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        trig = data["gates"]["triggers"]
+        trig = self.run_triggers()
+        self.assertFalse(trig["ok"], trig)
         arm = trig["arms"]["candidate"]
         self.assertEqual(
             arm,
@@ -1724,6 +1767,50 @@ class TriggerEvalTests(unittest.TestCase):
         routine_proc, routine_data = self.fake.payload()
         self.assertEqual(routine_proc.returncode, 0, routine_proc.stdout)
         self.assertNotIn("arms", routine_data["gates"]["triggers"])
+
+
+class RunSuiteTimeoutTests(unittest.TestCase):
+    """A suite that outlives its timeout fails its gate in structured form."""
+
+    SLOW_SUITE = (
+        "import time, unittest\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_slow(self):\n"
+        "        time.sleep(30)\n"
+    )
+
+    def test_run_suite_timeout_is_structured_failure(self) -> None:
+        mod = load_module()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            suite_dir = root / "suite"
+            suite_dir.mkdir()
+            (suite_dir / "test_slow.py").write_text(self.SLOW_SUITE, encoding="utf-8")
+            res = mod.run_suite("slow", suite_dir, root, timeout=1)
+            self.assertFalse(res["ok"], res)
+            self.assertEqual(res["error"], "timeout after 1s")
+            self.assertIn("output_tail", res)
+
+    def test_gate_tests_timeout_is_structured_failed_gate(self) -> None:
+        mod = load_module()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            core_scripts = repo / "docs" / "testing" / "scripts"
+            core_scripts.mkdir(parents=True)
+            (core_scripts / "test_ok.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n"
+                "    def test_ok(self):\n        self.assertTrue(True)\n",
+                encoding="utf-8",
+            )
+            extra = root / "extra"
+            extra.mkdir()
+            (extra / "test_slow.py").write_text(self.SLOW_SUITE, encoding="utf-8")
+            gate = mod.gate_tests(repo, [extra], None, timeout=2)
+            self.assertFalse(gate["ok"], gate)
+            extra_suite = [s for s in gate["suites"] if s["name"].startswith("extra:")][0]
+            self.assertFalse(extra_suite["ok"], extra_suite)
+            self.assertEqual(extra_suite["error"], "timeout after 2s")
 
 
 class NoBytecodeRegressionTests(unittest.TestCase):

@@ -59,10 +59,16 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 # The core, without docs/testing and the skills' trigger cases and evals (the companion skills' beside their adapters
 # too): a test session should not read how it is being tested.
 (cd "$CORE" && git ls-files -z --cached --others --exclude-standard | tr '\0' '\n' |
-  grep -v -E '^docs/testing(\.md$|/)|^(\.agents/skills|adapters/multiplexers)/[^/]+/(cases\.md$|evals/)') |
-  (cd "$CORE" && while IFS= read -r f; do
-     [ -e "$f" ] || [ -L "$f" ] || continue
-     mkdir -p "$LAIMA/$(dirname "$f")"; cp -P "$f" "$LAIMA/$f"; done)
+  grep -v -E '^docs/testing(\.md$|/)|^(\.agents/skills|adapters/multiplexers)/[^/]+/(cases\.md$|evals/)') > "$SLOT/.files.tmp"
+# One tar pipe instead of a mkdir+cp fork per file; symlinks stay symlinks,
+# as cp -P left them. The existence filter (builtin test only) keeps the
+# old skip for a path deleted between ls-files and the copy.
+(cd "$CORE" && while IFS= read -r f; do
+   [ -e "$f" ] || [ -L "$f" ] || continue
+   printf '%s\n' "$f"
+ done < "$SLOT/.files.tmp" > "$SLOT/.files-list.tmp") &&
+  (cd "$CORE" && tar -cf - -T "$SLOT/.files-list.tmp") | tar -xf - -C "$LAIMA"
+rm -f "$SLOT/.files.tmp" "$SLOT/.files-list.tmp"
 
 # The toy project: two commits on main, the second from yesterday's finished task.
 mkdir -p "$TOYDIR"

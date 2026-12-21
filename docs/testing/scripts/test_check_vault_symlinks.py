@@ -8,7 +8,10 @@ scan covers the entry says so and fails.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -16,6 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -25,18 +29,25 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 CANARY = "CANARY-7f3a"
 FOLDER = "2026-12-03-folder"
 
-# Runs check-vault in this interpreter with every open and folder listing written to a log.
-TRACER = """
-import os, runpy, sys
-log = open(sys.argv[1], "a", encoding="utf-8")
-def hook(event, args):
-    if event in ("open", "os.listdir", "os.scandir") and args and isinstance(args[0], (str, bytes, os.PathLike)):
-        log.write(event + "\\t" + os.path.join(os.getcwd(), os.fsdecode(args[0])) + "\\n")  # ".." kept as given
-        log.flush()
-sys.addaudithook(hook)
-sys.argv = sys.argv[2:]
-runpy.run_path(sys.argv[0], run_name="__main__")
-"""
+# Runs check-vault in this interpreter (runpy, fresh globals per run) with
+# every open and folder listing written to a log. The audit hook is
+# installed once per process; it records only while a traced() run holds
+# the log cell, and ignores everything else. The logged path keeps ".."
+# as given, joined onto the current directory.
+_AUDIT_LOG: List = [None]
+_AUDIT_INSTALLED = False
+
+
+def _audit_hook(event, args) -> None:
+    fh = _AUDIT_LOG[0]
+    if fh is None or event not in ("open", "os.listdir", "os.scandir"):
+        return
+    try:
+        if args and isinstance(args[0], (str, bytes, os.PathLike)):
+            fh.write(event + "\t" + os.path.join(os.getcwd(), os.fsdecode(args[0])) + "\n")
+            fh.flush()
+    except Exception:
+        pass
 
 MODES: Dict[str, Tuple[str, ...]] = {
     "plain": (),
@@ -100,11 +111,37 @@ def link_out(vault: Path, outside: Path, rel: str) -> None:
 
 def traced(root: Path, script: Path, *args: str, cwd: Optional[Path] = None) -> Tuple[subprocess.CompletedProcess, List[str]]:
     """A script's result and the paths it opened or listed that resolve into the folder outside the vault."""
+    global _AUDIT_INSTALLED
     log = root / "audit.log"
     log.write_text("", encoding="utf-8")
-    cmd = [sys.executable, "-B", "-c", TRACER, str(log), str(script), *args]
-    env = dict(os.environ, LAIMA_CLOCK_NOW=FIXED_NOW)
-    done = subprocess.run(cmd, env=env, text=True, capture_output=True, cwd=cwd)
+    if not _AUDIT_INSTALLED:
+        sys.addaudithook(_audit_hook)
+        _AUDIT_INSTALLED = True
+    out, err = io.StringIO(), io.StringIO()
+    old_argv, old_cwd = sys.argv, os.getcwd()
+    fh = log.open("a", encoding="utf-8")  # cell still None: this open is not logged
+    rc = 0
+    try:
+        sys.argv = [str(script), *args]
+        if cwd is not None:
+            os.chdir(cwd)
+        with patch.dict(os.environ, {"LAIMA_CLOCK_NOW": FIXED_NOW}):
+            _AUDIT_LOG[0] = fh
+            try:
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    runpy.run_path(str(script), run_name="__main__")
+            except SystemExit as exc:
+                rc = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+                if isinstance(exc.code, str):
+                    err.write(exc.code + "\n")
+            finally:
+                _AUDIT_LOG[0] = None
+    finally:
+        _AUDIT_LOG[0] = None
+        fh.close()
+        sys.argv = old_argv
+        os.chdir(old_cwd)
+    done = subprocess.CompletedProcess([str(script), *args], rc, out.getvalue(), err.getvalue())
     outside = os.path.realpath(root / "outside")
     touched = []
     for line in log.read_text(encoding="utf-8").splitlines():
