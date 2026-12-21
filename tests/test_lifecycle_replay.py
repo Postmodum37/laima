@@ -214,7 +214,7 @@ class TaskLifeReplay(unittest.TestCase):
         self.assertEqual(v.listed("--needs-user"), 0)
         self.assertEqual(v.listed(), 1)
 
-        # Wait on reviewer until tomorrow: listed in open-tasks, not in --needs-user.
+        # Wait on reviewer until tomorrow with nothing left to ask: listed in open-tasks, not in --needs-user.
         v.edit_record("waiting_on:\n", "waiting_on: reviewer\n")
         v.edit_record("not_before:\n", f"not_before: {TOMORROW}\n")
         self.assertEqual(v.listed(), 1)

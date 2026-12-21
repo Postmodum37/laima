@@ -25,7 +25,7 @@ Prefer `adapters/multiplexers/orca/scripts/orca-view` over raw `--json` dumps (r
 history):
 
 ```sh
-adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>|--all] [--run <runId>] [--terminal-state retained] [--dispatch <id> ...]
+adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>|--all] [--run <runId> [--terminal-state retained]] [--dispatch <id> ...]
 adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> ...]
 adapters/multiplexers/orca/scripts/orca-view workers --run <runId> --terminal-state retained
 adapters/multiplexers/orca/scripts/orca-view read <dispatchId> --limit 5 --max-chars 240
@@ -296,11 +296,11 @@ only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
 
 ## Account usage before a launch
 
-Run `adapters/multiplexers/orca/scripts/orca-view accounts --provider <name>` (or `accounts --all`). Fallback:
-`orca account list --json` (omit `--environment`: `invalid_argument`), reading `.result.rateLimits.providers.<name>`
-(`claude`, `codex`, `antigravity` when Orca's Antigravity usage toggle is on, `copilot`, `opencodeGo`, `deepseek`,
-`gemini`, `grok`, `kimi`, `minimax`, `muse`, `cursor`, `zcode`). Fall back to harness adapters only when absent or
-status is not `"ok"`.
+Run `adapters/multiplexers/orca/scripts/orca-view accounts --provider <name>` (or `accounts --all`; without it,
+providers whose status is not `"ok"` are only named under `omitted`). Fallback: `orca account list --json` (omit
+`--environment`: `invalid_argument`), reading `.result.rateLimits.providers.<name>` (`claude`, `codex`, `antigravity`
+when Orca's Antigravity usage toggle is on, `copilot`, `opencodeGo`, `deepseek`, `gemini`, `grok`, `kimi`, `minimax`,
+`muse`, `cursor`, `zcode`). Fall back to harness adapters only when absent or status is not `"ok"`.
 
 ## Removing a task worktree at finish
 

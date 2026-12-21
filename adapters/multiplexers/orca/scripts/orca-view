@@ -68,6 +68,8 @@ def run_orca(args: List[str], *, pin_local: bool = True) -> Dict[str, Any]:
     except ValueError:
         detail = (proc.stderr or proc.stdout).strip()
         raise OrcaError(proc.returncode or 1, f"non-JSON output from {' '.join(args)}: {detail[:240]}")
+    if not isinstance(payload, dict):
+        raise OrcaError(proc.returncode or 1, f"unexpected JSON from {' '.join(args)}: {proc.stdout.strip()[:240]}")
     if proc.returncode != 0 or payload.get("ok") is not True:
         err = payload.get("error")
         if isinstance(err, dict):
@@ -75,7 +77,9 @@ def run_orca(args: List[str], *, pin_local: bool = True) -> Dict[str, Any]:
         else:
             msg = (proc.stderr or proc.stdout).strip()[:240]
         raise OrcaError(proc.returncode or 1, msg)
-    return payload.get("result")
+    if payload.get("result") is None:
+        raise OrcaError(1, f"no result from {' '.join(args)}")
+    return payload["result"]
 
 
 def clip(text: Any, limit: int) -> str:
@@ -375,6 +379,7 @@ def cmd_usage(args: argparse.Namespace) -> Dict[str, Any]:
     res = run_orca(["account", "list"], pin_local=False)
     rl = res.get("rateLimits") if isinstance(res, dict) else {}
     providers: Dict[str, Any] = {}
+    omitted: List[str] = []
     want = (args.provider or "").lower()
     for key, val in sorted((rl or {}).items()):
         if not isinstance(val, dict) or "status" not in val:
@@ -382,6 +387,7 @@ def cmd_usage(args: argparse.Namespace) -> Dict[str, Any]:
         if want and key.lower() != want and str(val.get("provider") or "").lower() != want:
             continue
         if not want and not args.all and val.get("status") != "ok":
+            omitted.append(key)
             continue
         entry: Dict[str, Any] = {"status": val.get("status")}
         for win in ("session", "weekly", "monthly"):
@@ -410,7 +416,7 @@ def cmd_usage(args: argparse.Namespace) -> Dict[str, Any]:
         if val.get("error"):
             entry["error"] = clip(val["error"], 120)
         providers[key] = entry
-    return {"providers": providers}
+    return {"providers": providers, "omitted": omitted} if omitted else {"providers": providers}
 
 
 def cmd_current(_args: argparse.Namespace) -> Dict[str, Any]:
@@ -437,7 +443,7 @@ def build_parser() -> argparse.ArgumentParser:
     scope.add_argument("--all", action="store_true", help="Include untagged sessions for ownership and recovery")
     scope.add_argument("--task", help="Filter to a single task id")
     s.add_argument("--run", help="Also include compact worker-list for this run id")
-    s.add_argument("--terminal-state", help="Optional --terminal-state filter when --run is passed")
+    s.add_argument("--terminal-state", help="Filter the --run workers by terminal state (needs --run)")
     s.add_argument("--dispatch", action="append", default=[], help="Also include concise worker-show for dispatch id")
 
     w = sub.add_parser("worker", help="Compact concise worker-show for one or more dispatches")
@@ -466,7 +472,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     u = sub.add_parser("accounts", aliases=["usage"], help="Compact live rate-limit usage from account list")
     u.add_argument("--provider", help="Single provider key or name (e.g. codex, claude, opencodeGo)")
-    u.add_argument("--all", action="store_true", help="Include unavailable providers")
+    u.add_argument("--all", action="store_true", help="Include providers whose status is not ok (listed under `omitted` otherwise)")
 
     sub.add_parser("current", help="Compact current worktree address")
     return p
@@ -477,6 +483,8 @@ def main(argv: List[str]) -> int:
     args = parser.parse_args(argv)
     if args.command == "models" and not args.match:
         parser.error("--match must contain a model name or substring")
+    if args.command == "sessions" and args.terminal_state and not args.run:
+        parser.error("sessions --terminal-state filters the workers of a run; pass --run <run-id> too")
     handlers = {
         "sessions": cmd_sessions,
         "worker": cmd_worker,

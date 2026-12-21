@@ -15,7 +15,7 @@ read `persona.md`, then `local/Laima/persona.md` (user additions win), `user.md`
 
 Unless setting up, orient at startup, day start, after compaction and on return:
 - Check live sessions (after reboot, use adapter recovery). Run `.agents/skills/wrap-up/scripts/open-tasks --orient`
-  (open tasks, pending decisions, and today's log tail in one call).
+  (open tasks, pending decisions, and the newest log's tail in one call).
 - Collect arriving reports from task/staging folders (`launch` step 7) and recover silent exits. Check open records
   for holds and pending delivery (`finish`).
 - Inspect only active, blocked, due, arrived or requested records; read full records before acting and leave unrelated

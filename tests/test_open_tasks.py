@@ -180,7 +180,7 @@ class OpenTasksTests(unittest.TestCase):
         )
         self.write_record(
             "2020-02-06-future",
-            {"needs_user": stamp(self.now - timedelta(days=3)), "not_before": future},
+            {"needs_user": f"{stamp(self.now - timedelta(days=3))} — Pick region", "not_before": future},
         )
         self.write_record(
             "2020-02-07-parked",
@@ -196,13 +196,15 @@ class OpenTasksTests(unittest.TestCase):
         proc = self.run_open("--needs-user", str(self.work))
 
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        soon, later = stamp(self.now + timedelta(days=1)), stamp(self.now + timedelta(days=5))
         self.assertEqual(
-            [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()],
+            proc.stdout.splitlines(),
             [
-                "2020-02-02-due-soon",
-                "2020-02-01-due-later",
-                "2020-02-03-nodue-old",
-                "2020-02-04-nodue-new",
+                f"2020-02-02-due-soon  due {soon}  {stamp(self.now)}",
+                f"2020-02-01-due-later  due {later}  {stamp(self.now)}",
+                f"2020-02-06-future  {stamp(self.now - timedelta(days=3))} — Pick region",
+                f"2020-02-03-nodue-old  {stamp(self.now - timedelta(days=2))}",
+                f"2020-02-04-nodue-new  {stamp(self.now - timedelta(days=1))}",
             ],
         )
 
@@ -232,7 +234,7 @@ class OpenTasksTests(unittest.TestCase):
         proc = self.run_open("--needs-user", str(self.work))
 
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        got = {ln.strip() for ln in proc.stdout.splitlines() if ln.strip()}
+        got = {ln.split()[0] for ln in proc.stdout.splitlines()}
         self.assertEqual(
             got,
             {
@@ -303,8 +305,8 @@ class OpenTasksTests(unittest.TestCase):
         proc2 = self.run_open("--needs-user", str(self.work))
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
         self.assertEqual(
-            [ln.strip() for ln in proc2.stdout.splitlines() if ln.strip()],
-            ["2020-05-03-good"],
+            proc2.stdout.splitlines(),
+            [f"2020-05-03-good  {stamp(self.now)}"],
         )
         self.assertNotIn("unreadable", proc2.stdout)
 
@@ -349,12 +351,27 @@ class OpenTasksTests(unittest.TestCase):
         self.assertIn("2020-06-01-due-wait", proc0.stdout)
         self.assertIn("sessions [\"claude:s1\"]", proc0.stdout)
         self.assertIn("parked: user resumes later", proc0.stdout)
-        self.assertIn("## Waiting on you\n2020-06-01-due-wait\n2020-06-02-open-wait\n", proc0.stdout)
+        self.assertIn(
+            f"## Waiting on you\n2020-06-01-due-wait  due {yesterday}  {asked_late}\n"
+            f"2020-06-02-open-wait  {asked_early}\n2020-06-03-future-wait  {asked_early}\n\n",
+            proc0.stdout,
+        )
         self.assertIn(f"## Today's log ({today})\nnone\n", proc0.stdout)
 
-        # Log with >20 lines -> tails last 20 lines and notes total count.
+        # Only older logs -> the newest one, with its own date.
         log_dir = self.work.parent / "Laima" / "log"
         log_dir.mkdir(parents=True)
+        (log_dir / "AGENTS.md").write_text("# Guide\n", encoding="utf-8")
+        (log_dir / "2020-01-01.md").write_text("# 2020-01-01\n\n- 09:00 oldest\n", encoding="utf-8")
+        (log_dir / f"{yesterday}.md").write_text(f"# {yesterday}\n\n- 17:00 [[laima]] wrap-up — evening\n", encoding="utf-8")
+        before = self.run_open("--orient", str(self.work))
+        self.assertEqual(before.returncode, 0, before.stderr)
+        self.assertTrue(
+            before.stdout.endswith(f"\n## Latest log ({yesterday})\n# {yesterday}\n\n- 17:00 [[laima]] wrap-up — evening\n"),
+            before.stdout,
+        )
+
+        # Log with >20 lines -> tails last 20 lines and notes total count.
         log_lines = [f"# {today}", ""] + [f"- 10:{i:02d} [[laima]] set-up — entry {i}" for i in range(1, 25)]
         (log_dir / f"{today}.md").write_text("\n".join(log_lines) + "\n", encoding="utf-8")
 
@@ -387,6 +404,33 @@ class OpenTasksTests(unittest.TestCase):
         self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
         self.assertIn("refusing symlink", bad.stderr)
         self.assertNotIn("SECRET-CANARY", bad.stdout)
+
+        # So is a symlink picked as the newest older log.
+        log_file.unlink()
+        (log_dir / "2020-01-01.md").symlink_to(secret)
+        older = self.run_open("--orient", str(self.work))
+        self.assertEqual(older.returncode, 1, older.stdout + older.stderr)
+        self.assertIn("refusing symlink", older.stderr)
+        self.assertNotIn("SECRET-CANARY", older.stdout)
+
+    def test_orient_reads_no_log_names_through_a_linked_folder(self) -> None:
+        laima = self.work.parent / "Laima"
+        outside = self.work.parent / "outside"
+        (outside / "log").mkdir(parents=True)
+        (outside / "log" / "2020-01-01.md").write_text("SECRET-CANARY\n", encoding="utf-8")
+        for link, target in ((laima / "log", outside / "log"), (laima, outside)):
+            with self.subTest(link=link.name):
+                link.parent.mkdir(exist_ok=True)
+                link.symlink_to(target)
+                res = self.run_open("--orient", str(self.work))
+                link.unlink()
+                if laima.is_dir():
+                    laima.rmdir()
+                self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+                self.assertIn("refusing symlink", res.stderr)
+                self.assertTrue(res.stdout.endswith(f"## Today's log ({self.now:%Y-%m-%d})\nnone\n"), res.stdout)
+                self.assertNotIn("2020-01-01", res.stdout + res.stderr)
+                self.assertNotIn("SECRET-CANARY", res.stdout + res.stderr)
 
 
 def proc_text(lines: List[str]) -> str:

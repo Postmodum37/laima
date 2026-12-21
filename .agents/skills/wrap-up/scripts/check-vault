@@ -2,8 +2,8 @@
 """Check Laima vault safety invariants: task records, symlinks, daily logs, roles and staging.
 
 Usage:
-  check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--roles-dir <dir>]
-              [--log-days <N>] [--all-logs] [--include-archive] [--strict]
+  check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--log-days <N>]
+              [--all-logs] [--include-archive] [--strict]
 
 Exit codes:
   0  0 errors (and 0 warnings under --strict)
@@ -49,8 +49,10 @@ VALID_EVENTS = frozenset(
     }
 )
 
-PLACEHOLDER_TIME_RE = re.compile(r"[0-9]:[0-9xX][xX]")
-DATE_KEY_SET = frozenset({"not_before", "due", "closed", "opened"})
+PLACEHOLDER_TIME_RE = re.compile(r"\b[0-9]{2}:[0-9xX][xX]\b")
+DATE_KEYS = ("opened", "not_before", "due", "closed")
+DATE_VALUE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2})?")
+TASK_ENTRY_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-.")
 QUOTED_PREFIX_RE = re.compile(r"""^("([^"\\]|\\.)*"|'([^']|'')*')""")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
@@ -69,7 +71,6 @@ PENDING_ID_RE = re.compile(
 UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
-CLOCK_ENV_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
 MD_SEP_CELL_RE = re.compile(r"^:?-{1,}:?$")
 ROLE_CELL_RE = re.compile(r"^[`*_]*([A-Za-z0-9][A-Za-z0-9_-]*)[`*_]*(?:[ \t]*\([^)]*\)[`*_]*)*[ \t]*$")
 
@@ -88,18 +89,6 @@ def die_usage(msg: str) -> int:
 
 def default_vault_root() -> Path:
     return Path(__file__).resolve().parents[4] / "local"
-
-
-def default_roles_dir() -> Optional[Path]:
-    parents = Path(__file__).resolve().parents
-    if len(parents) <= 4:
-        return None
-    repo = parents[4]
-    if (repo / "roles").is_dir():
-        return repo / "roles"
-    if (repo / "core" / "delegation.md").is_file():
-        return repo / "core" / "delegation.md"
-    return None
 
 
 def lstat_or_none(path: Path, follow: bool = False) -> Optional[os.stat_result]:
@@ -175,6 +164,19 @@ def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Pat
     return list(found.values())
 
 
+def check_undated_entries(work_dir: Path, findings: List[Finding]) -> None:
+    try:
+        entries = sorted(work_dir.iterdir())
+    except OSError as exc:
+        findings.append(Finding("ERROR", work_dir.name, "incomplete-scan", str(exc)))
+        return
+    for entry in entries:
+        if entry.name in ("AGENTS.md", "archive") or entry.name.startswith(".") or TASK_ENTRY_RE.match(entry.name):
+            continue
+        detail = "name has no YYYY-MM-DD- prefix, so it may be missing from task listings"
+        findings.append(Finding("WARN", f"work/{entry.name}", "undated-entry", detail))
+
+
 def archive_months(vault: Path, work_dir: Path, findings: List[Finding]) -> List[Path]:
     archive_dir = work_dir / "archive"
     if archive_dir.is_symlink():
@@ -202,11 +204,14 @@ def unfinished_writes(path: Path, rel: str, findings: List[Finding]) -> None:
                 findings.append(Finding("ERROR", rel, "unfinished-write", f"{where} in a closed task folder: settle it first"))
 
 
-def get_clock_now() -> str:
-    override = os.environ.get("LAIMA_CLOCK_NOW")
-    if override and CLOCK_ENV_RE.match(override):
-        return override
-    return datetime.now().strftime("%Y-%m-%d %H:%M")
+def valid_date(value: str) -> bool:
+    if not DATE_VALUE_RE.fullmatch(value):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%d %H:%M" if " " in value else "%Y-%m-%d")
+    except ValueError:
+        return False
+    return True
 
 
 def parse_actions(raw: str) -> List[str]:
@@ -249,7 +254,7 @@ def parse_frontmatter(lines: List[str]) -> Tuple[Optional[Dict[str, str]], bool,
         val = re.sub(r"[ \t]{2,}#.*$", "", val)
         if not quoted:
             val = re.sub(r"^#.*$", "", val)
-        if key in DATE_KEY_SET:
+        if key in DATE_KEYS:
             val = re.sub(r"[ \t]#.*$", "", val)
         val = (quoted + val).rstrip(" \t")
         if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
@@ -262,8 +267,10 @@ def parse_frontmatter(lines: List[str]) -> Tuple[Optional[Dict[str, str]], bool,
 
     if list_items["actions"] and not fields.get("actions"):
         fields["actions"] = ", ".join(list_items["actions"])
+    if list_items["sessions"]:
+        fields["sessions"] = ", ".join(list_items["sessions"])
     sessions_raw = fields.get("sessions", "").strip()
-    sessions_non_empty = bool(list_items["sessions"]) or (sessions_raw != "" and not re.match(r"^\[\s*\]$", sessions_raw))
+    sessions_non_empty = sessions_raw != "" and not re.match(r"^\[\s*\]$", sessions_raw)
     return fields, sessions_non_empty, end_idx + 1
 
 
@@ -282,7 +289,6 @@ def is_fence_close(line: str, fch: str, flen: int) -> bool:
 def check_record(
     path: Path,
     rel: str,
-    now: str,
     is_archived: bool,
     archive_month: Optional[str],
     findings: List[Finding],
@@ -305,6 +311,10 @@ def check_record(
     if rec_id != stem:
         findings.append(Finding("ERROR", rel, "id-mismatch", f'frontmatter id "{rec_id}" does not match filename "{stem}"'))
 
+    for key in DATE_KEYS:
+        if fields.get(key) and not valid_date(fields[key]):
+            findings.append(Finding("ERROR", rel, "invalid-date", f'{key} "{fields[key]}" is not YYYY-MM-DD or YYYY-MM-DD HH:MM'))
+
     closed = fields.get("closed", "")
     outcome = fields.get("outcome", "")
     workflow = fields.get("workflow", "").strip().lower()
@@ -317,7 +327,6 @@ def check_record(
         steps_label = f'workflow "{workflow}"'
     worktree = fields.get("worktree", "")
     needs_user = fields.get("needs_user", "")
-    not_before = fields.get("not_before", "")
 
     if closed:
         if not outcome:
@@ -409,19 +418,21 @@ def check_record(
                 else:
                     has_non_pending_launch = True
 
-    future_nb = bool(not_before and not_before > now)
+    if closed and not is_archived and PENDING_ID_RE.search(fields.get("sessions", "")):
+        findings.append(Finding("ERROR", rel, "pending-id-closed", "closed record still has a pending session id in frontmatter sessions"))
+
+    unanswered_q = abandoned_q + batch_open_q
     if needs_user:
         if closed:
             findings.append(Finding("ERROR", rel, "stale-needs-user", "closed record still has needs_user set"))
         else:
-            if future_nb:
-                findings.append(Finding("ERROR", rel, "stale-needs-user", f'open record with future not_before "{not_before}" still has needs_user set'))
             if parked:
                 findings.append(Finding("ERROR", rel, "stale-needs-user", "parked record still has needs_user set"))
             if q_count == 0:
                 findings.append(Finding("ERROR", rel, "needs-user-no-question", 'needs_user is set but "## Questions and answers" has no Q entry'))
-    elif not closed and not parked and not future_nb and (abandoned_q + batch_open_q) > 0:
-        unanswered_q = abandoned_q + batch_open_q
+            elif unanswered_q == 0:
+                findings.append(Finding("WARN", rel, "answered-needs-user", 'needs_user is set but every Q in "## Questions and answers" is answered'))
+    elif not closed and not parked and unanswered_q > 0:
         findings.append(Finding("WARN", rel, "unanswered-question", f'{unanswered_q} unanswered Q in "## Questions and answers" while needs_user is empty'))
 
     if not is_archived and not sessions_non_empty and (has_non_pending_launch or (closed and has_any_launch)):
@@ -450,28 +461,9 @@ def _is_md_separator_row(cells: List[str]) -> bool:
     return bool(cells) and all(bool(MD_SEP_CELL_RE.match(c)) for c in cells)
 
 
-def check_missing_role_rows(vault: Path, roles_source: Path, findings: List[Finding]) -> None:
+def check_missing_role_rows(vault: Path, findings: List[Finding]) -> None:
     setup_md = vault / "Laima" / "setup.md"
     if linked(vault, setup_md, findings) or not setup_md.is_file():
-        return
-
-    if roles_source.is_dir():
-        try:
-            core_roles = sorted(
-                e.stem.lower()
-                for e in roles_source.iterdir()
-                if e.is_file() and e.suffix == ".md" and not e.name.startswith(".") and e.name != "AGENTS.md"
-            )
-        except OSError as exc:
-            findings.append(Finding("ERROR", str(roles_source), "incomplete-scan", str(exc)))
-            return
-        role_hint = lambda r: f"roles/{r}.md"
-    elif roles_source.is_file():
-        core_roles = list(CORE_ROLES)
-        role_hint = lambda _r: "core/delegation.md"
-    else:
-        return
-    if not core_roles:
         return
 
     rel = setup_md.relative_to(vault).as_posix()
@@ -535,7 +527,7 @@ def check_missing_role_rows(vault: Path, roles_source: Path, findings: List[Find
             present_roles.add(m.group(1).lower())
 
     for role in sorted(present_roles):
-        if role in RETIRED_ROLES and role not in core_roles:
+        if role in RETIRED_ROLES:
             findings.append(
                 Finding(
                     "WARN",
@@ -544,14 +536,14 @@ def check_missing_role_rows(vault: Path, roles_source: Path, findings: List[Find
                     f'retired role "{role}" still has a row in "## Roles" (now "{RETIRED_ROLES[role]}"); run set-up § After a core update',
                 )
             )
-    for role in core_roles:
+    for role in CORE_ROLES:
         if role not in present_roles:
             findings.append(
                 Finding(
                     "WARN",
                     rel,
                     "missing-role-row",
-                    f'core role "{role}" ({role_hint(role)}) has no row in "## Roles"; run set-up § After a core update',
+                    f'core role "{role}" (core/delegation.md) has no row in "## Roles"; run set-up § After a core update',
                 )
             )
 
@@ -661,7 +653,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--all-logs", action="store_true", help="Scan every unarchived daily log.")
     parser.add_argument("--include-archive", action="store_true", help="Also check archived records under work/archive/<YYYY-MM>/.")
     parser.add_argument("--tasks-dir", help="Staging directory outside the vault; flag aliases and stale closed folders.")
-    parser.add_argument("--roles-dir", help="Core roles source for checking setup.md Roles rows.")
     parser.add_argument("--strict", action="store_true", help="Treat warnings as exit code 1.")
     return parser
 
@@ -672,10 +663,7 @@ def main(argv: List[str]) -> int:
         return die_usage("--log-days must be >= 0")
     if args.tasks_dir is not None and args.record:
         return die_usage("--tasks-dir cannot be used with --record")
-    if args.roles_dir is not None and args.record:
-        return die_usage("--roles-dir cannot be used with --record")
 
-    now = get_clock_now()
     findings: List[Finding] = []
 
     if args.record:
@@ -693,7 +681,7 @@ def main(argv: List[str]) -> int:
             except ValueError:
                 pass
         is_arch, arch_month = detect_archive_info(rec_path, vault_root)
-        check_record(rec_path, rel, now, is_arch, arch_month, findings)
+        check_record(rec_path, rel, is_arch, arch_month, findings)
     else:
         vault = Path(args.vault).resolve() if args.vault else default_vault_root()
         if not vault.is_dir():
@@ -713,18 +701,12 @@ def main(argv: List[str]) -> int:
             if overlaps(tasks_dir, vault) or overlaps(vault, tasks_dir):
                 return die_usage(f"--tasks-dir takes staging folders outside the vault, not {tasks_dir}")
 
-        if args.roles_dir is not None:
-            roles_dir: Optional[Path] = Path(args.roles_dir).expanduser().resolve()
-            if not roles_dir.is_dir():
-                return die_usage(f"roles directory not found: {roles_dir}")
-        else:
-            roles_dir = default_roles_dir()
-
+        check_undated_entries(work_dir, findings)
         seen_ids: Dict[str, str] = {}
         for entry in task_records(vault, work_dir, findings):
             rel = entry.relative_to(vault).as_posix()
             seen_ids[entry.stem] = rel
-            check_record(entry, rel, now, False, None, findings)
+            check_record(entry, rel, False, None, findings)
 
         if args.include_archive:
             for month_dir in archive_months(vault, work_dir, findings):
@@ -734,7 +716,7 @@ def main(argv: List[str]) -> int:
                         findings.append(Finding("ERROR", rel, "duplicate-id", f"{entry.stem} also in {seen_ids[entry.stem]}"))
                     else:
                         seen_ids[entry.stem] = rel
-                    check_record(entry, rel, now, True, month_dir.name, findings)
+                    check_record(entry, rel, True, month_dir.name, findings)
 
         index_md = laima_dir / "index.md"
         if not linked(vault, index_md, findings) and index_md.is_file():
@@ -752,8 +734,7 @@ def main(argv: List[str]) -> int:
             for log_path in selected:
                 check_daily_log(log_path, log_path.relative_to(vault).as_posix(), findings)
 
-        if roles_dir is not None:
-            check_missing_role_rows(vault, roles_dir, findings)
+        check_missing_role_rows(vault, findings)
 
         if tasks_dir is not None:
             check_stale_task_dirs(vault, tasks_dir, findings)

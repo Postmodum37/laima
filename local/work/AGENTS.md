@@ -68,7 +68,8 @@ What happened, with commands/results and where the change lives (files, commit, 
   another stays active, split the deferred choice into a linked open follow-up record.
 - **Waits and parking:** use `waiting_on` + `not_before` for external waits. For an explicit deferral, put an
   unindented `parked: <actor and resumption trigger>` line under `## Follow-ups` (`- parked:` / `* parked:` also
-  recognized) and clear `needs_user`. `open-tasks --needs-user` skips future `not_before` and `parked:` records.
+  recognized) and clear `needs_user`. `open-tasks --needs-user` skips `parked:` records only; a question still
+  open beside a future `not_before` stays listed.
 - **Closing and archiving:** `finish` sets `closed` + `outcome` and clears `worktree`; `wrap-up` moves closed
   task folders (or legacy flat records) into `archive/<YYYY-MM>/` by `closed` month without overwriting.
 - **Reading `archive/`:** keep `archive/` unread at startup. When continuing prior project work, follow `[[id]]`

@@ -357,6 +357,54 @@ class CheckCoreTests(unittest.TestCase):
             res3 = _run_check(repo, "--files-only")
             self.assertEqual(res3.returncode, 0, msg=res3.stdout + res3.stderr)
 
+    def test_claude_md_inside_vault_data_is_ignored_but_guide_folders_are_not(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            data = repo / "local" / "work" / "foo" / "fixture"
+            data.mkdir(parents=True)
+            (data / "CLAUDE.md").write_text("# Fixture\n", encoding="utf-8")
+            ok = _run_check(repo, "--files-only")
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+            for rel in ("local/Laima", "local/Laima/log", "local/work", ".agents/skills/demo"):
+                with self.subTest(rel=rel):
+                    bad = repo / rel / "CLAUDE.local.md"
+                    bad.parent.mkdir(parents=True, exist_ok=True)
+                    bad.write_text("# Bad\n", encoding="utf-8")
+                    res = _run_check(repo, "--files-only")
+                    self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+                    self.assertIn(f"ERROR {rel}/CLAUDE.local.md: claude-md", res.stdout)
+                    self.assertNotIn("fixture", res.stdout)
+                    bad.unlink()
+
+            # Tracked files count wherever they are.
+            _git(repo, "add", "-f", "local/work/foo/fixture/CLAUDE.md")
+            tracked = _run_check(repo, "--files-only")
+            self.assertIn("local/work/foo/fixture/CLAUDE.md: claude-md", tracked.stdout)
+
+    def test_history_leaks_behind_odd_bytes_and_line_separators(self) -> None:
+        leaks = {
+            "latin1.md": b"caf\xe9 " + FAKE_USER_PATH.encode() + b"\n",
+            "separator.md": "before\u2028 ".encode() + FAKE_USER_PATH.encode() + b"\n",
+            "return.md": b"before\r " + FAKE_USER_PATH.encode() + b"\n",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            _git(repo, "checkout", "-q", "-b", "feat/odd-bytes")
+            for name, content in leaks.items():
+                (repo / "roles" / name).write_bytes(content)
+            _commit(repo, "roles: Add notes\n\nBody.\n\nChecks: unittest.\n")
+            for name in leaks:
+                (repo / "roles" / name).write_bytes(b"caf\xe9\n")
+            _commit(repo, "roles: Clean notes\n\nBody.\n\nChecks: unittest.\n")
+            res = _run_check(repo)
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertEqual(res.stderr, "")
+            for name in leaks:
+                self.assertIn(f":roles/{name}:1: machine-path", res.stdout)
+
     def test_folder_map_parity(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)

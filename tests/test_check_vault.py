@@ -15,26 +15,18 @@ from typing import Dict, List, Optional
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "scripts" / "check-vault"
-FIXED_NOW = "2026-12-03 18:00"
-
-
-def _vault_env(clock_now: str = FIXED_NOW) -> Dict[str, str]:
-    env = os.environ.copy()
-    env["LAIMA_CLOCK_NOW"] = clock_now
-    return env
 
 
 def _run_vault(
     vault: Optional[Path],
     *args: str,
     direct: bool = False,
-    clock_now: str = FIXED_NOW,
 ) -> subprocess.CompletedProcess:
     cmd: List[str] = [str(SCRIPT)] if direct else [sys.executable, str(SCRIPT)]
     if vault is not None:
         cmd.extend(["--vault", str(vault)])
     cmd.extend(args)
-    return subprocess.run(cmd, env=_vault_env(clock_now), text=True, capture_output=True)
+    return subprocess.run(cmd, text=True, capture_output=True)
 
 
 def _make_clean_vault(root: Path) -> None:
@@ -213,6 +205,15 @@ class CheckVaultTests(unittest.TestCase):
             self.assertEqual(res3.returncode, 1)
             self.assertIn("Laima/log/2026-12-03.md:6: placeholder-time", res3.stdout)
 
+    def test_ratios_and_hex_are_not_placeholder_times(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            rec = vault / "work" / "2026-12-03-active.md"
+            rec.write_text(rec.read_text(encoding="utf-8") + "Scaled 1:1x, then 100:1xy at 10:0x1f.\n", encoding="utf-8")
+            res = _run_vault(vault, "--strict")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
     def test_stale_needs_user_on_closed_archived_record(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td)
@@ -288,7 +289,7 @@ class CheckVaultTests(unittest.TestCase):
             ok = _run_vault(vault)
             self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
 
-    def test_stale_needs_user_on_future_not_before_and_empty_qa(self) -> None:
+    def test_needs_user_allowed_beside_future_not_before_but_needs_a_question(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td)
             _make_clean_vault(vault)
@@ -297,8 +298,8 @@ class CheckVaultTests(unittest.TestCase):
                 "---\n"
                 "id: 2026-12-03-future\n"
                 "opened: 2026-12-03 10:00\n"
-                "not_before: 2026-12-10\n"
-                'needs_user: "2026-12-03 10:05 — Revisit later"\n'
+                "not_before: 2099-12-10\n"
+                'needs_user: "2026-12-03 10:05 — Pick region"\n'
                 "closed:\n"
                 "outcome:\n"
                 "sessions: []\n"
@@ -306,16 +307,11 @@ class CheckVaultTests(unittest.TestCase):
                 "## Timeline\n"
                 "- 10:00 opened\n"
                 "## Questions and answers\n"
-                "- 10:05 Q: Revisit later?\n"
+                "- 10:05 Q: Pick region?\n"
                 "## Follow-ups\n",
             )
-            res = _run_vault(vault)
-            self.assertEqual(res.returncode, 1)
-            self.assertIn("stale-needs-user", res.stdout)
-
-            # Once clock passes not_before, it is arrived and valid.
-            arrived = _run_vault(vault, clock_now="2026-12-11 09:00")
-            self.assertEqual(arrived.returncode, 0, msg=arrived.stdout + arrived.stderr)
+            res = _run_vault(vault, "--strict")
+            self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
 
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td)
@@ -423,16 +419,98 @@ class CheckVaultTests(unittest.TestCase):
             strict2 = _run_vault(vault, "--strict")
             self.assertEqual(strict2.returncode, 1)
 
-            # Future not_before still exempts deferred questions.
+            # A future not_before does not excuse a question without its cue; parking the task does.
             rec.write_text(
                 rec.read_text(encoding="utf-8").replace(
                     "needs_user:\n",
-                    "not_before: 2026-12-10\nneeds_user:\n",
+                    "not_before: 2099-12-10\nneeds_user:\n",
                 ),
                 encoding="utf-8",
             )
+            self.assertIn("unanswered-question", _run_vault(vault).stdout)
+            rec.write_text(rec.read_text(encoding="utf-8") + "parked: user resumes after release\n", encoding="utf-8")
             deferred = _run_vault(vault, "--strict")
             self.assertEqual(deferred.returncode, 0, msg=deferred.stdout + deferred.stderr)
+
+    def test_answered_question_with_leftover_cue_warns(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            rec = vault / "work" / "2026-12-03-cue.md"
+            head = (
+                "---\nid: 2026-12-03-cue\nopened: 2026-12-03 10:00\n"
+                'needs_user: "2026-12-03 10:05 — Pick"\nclosed:\nsessions: []\n---\n## Questions and answers\n'
+            )
+            for qa, warns in (
+                ('- 10:05 Q: Pick?  A (10:06): "Yes"\n', True),
+                ('- 10:05 Q: Pick?\n  A (10:06): "Yes"\n', True),
+                ('- 10:05 Q1: Pick?  A (10:06): "Yes"\n- 10:07 Q2: Merge?\n', False),
+            ):
+                with self.subTest(qa=qa):
+                    _write_record(rec, head + qa)
+                    res = _run_vault(vault)
+                    self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                    self.assertEqual("WARN  work/2026-12-03-cue.md: answered-needs-user" in res.stdout, warns, res.stdout)
+
+    def test_invalid_dates_are_errors(self) -> None:
+        bad = (
+            ("due", "Friday"),
+            ("not_before", "tomorrow"),
+            ("not_before", "2026-12-21T09:00"),
+            ("closed", "yes"),
+            ("opened", "2026-02-30"),
+            ("opened", "2026-12-03 24:00"),
+            ("due", "2026-12-3"),
+            ("due", "2026-12-03 9:00"),
+            ("due", "2026-12-03 09:00 or so"),
+        )
+        good = ("", "2026-12-03", "2026-12-03 09:00", '"2026-12-03 09:00"', "2028-02-29", "~", "2026-12-03 # local")
+        with tempfile.TemporaryDirectory() as td:
+            rec = Path(td) / "2026-12-03-dates.md"
+
+            def check(key: str, value: str) -> str:
+                fields = {"id": rec.stem, "opened": "2026-12-03 10:00", key: value}
+                if key == "closed" and value not in ("", "~"):
+                    fields["outcome"] = "answered"
+                _write_record(rec, "---\n" + "".join(f"{k}: {v}\n" for k, v in fields.items()) + "---\n")
+                return _run_vault(None, "--record", str(rec)).stdout
+
+            for key, value in bad:
+                with self.subTest(key=key, value=value):
+                    self.assertIn(f'invalid-date — {key} "{value}"', check(key, value))
+            for key in ("opened", "not_before", "due", "closed"):
+                for value in good:
+                    with self.subTest(key=key, value=value):
+                        self.assertIn("(0 errors", check(key, value))
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads unreadable folders")
+    def test_unreadable_work_folder_is_an_incomplete_scan(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            (vault / "work").chmod(0o311)
+            try:
+                res = _run_vault(vault)
+            finally:
+                (vault / "work").chmod(0o755)
+            self.assertEqual((res.returncode, res.stderr), (1, ""))
+            self.assertEqual(res.stdout.count("ERROR work: incomplete-scan"), 1, res.stdout)
+
+    def test_undated_work_entries_warn(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            work = vault / "work"
+            (work / "AGENTS.md").write_text("# Guide\n", encoding="utf-8")
+            (work / ".DS_Store").write_text("", encoding="utf-8")
+            self.assertEqual(_run_vault(vault, "--strict").returncode, 0)
+            _write_record(work / "fix-login" / "fix-login.md", "---\nid: fix-login\n---\n")
+            (work / "notes.md").write_text("Loose\n", encoding="utf-8")
+            res = _run_vault(vault)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("WARN  work/fix-login: undated-entry", res.stdout)
+            self.assertIn("WARN  work/notes.md: undated-entry", res.stdout)
+            self.assertIn("(0 errors, 2 warnings)", res.stdout)
 
     def test_frontmatter_and_lifecycle_errors(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -812,6 +890,21 @@ class CheckVaultTests(unittest.TestCase):
             self.assertIn("pending-id-closed", res2.stdout)
             self.assertNotIn("missing-session-id", res2.stdout)
 
+            # 2b. The pending id left in sessions itself, inline or as a block list; fine while the task is open.
+            text = rec_pending_only.read_text(encoding="utf-8").replace("launched (id pending)", "launched (codex)")
+            for sessions in ('sessions: ["codex:id pending"]', "sessions:\n  - codex:id pending"):
+                with self.subTest(sessions=sessions):
+                    pending = text.replace('sessions: ["codex:abc"]', sessions)
+                    _write_record(rec_pending_only, pending)
+                    res2b = _run_vault(None, "--record", str(rec_pending_only))
+                    self.assertEqual(res2b.returncode, 1, msg=res2b.stdout + res2b.stderr)
+                    self.assertIn("pending-id-closed", res2b.stdout)
+                    _write_record(
+                        rec_pending_only,
+                        pending.replace("closed: 2026-12-03 11:00\noutcome: delivered", "closed:\noutcome:"),
+                    )
+                    self.assertEqual(_run_vault(None, "--record", str(rec_pending_only)).returncode, 0)
+
             # 3. Closed unarchived record with negative launch, non-launch resolution note, and fenced id pending -> clean.
             rec_clean = vault / "work" / "2026-12-03-no-worker.md"
             _write_record(
@@ -1068,18 +1161,12 @@ class CheckVaultTests(unittest.TestCase):
 
     def test_missing_role_row_checks_setup_roles_table(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            vault = root / "vault"
+            vault = Path(td)
             _make_clean_vault(vault)
-            roles_dir = root / "roles"
-            roles_dir.mkdir()
-            for fname in ("AGENTS.md", "advisor.md", "builder.md", "lead.md", "reviewer.md"):
-                (roles_dir / fname).write_text(f"# {fname}\n", encoding="utf-8")
-
             setup_md = vault / "Laima" / "setup.md"
 
             # 1. Missing setup.md -> clean (no warning).
-            res_missing_setup = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            res_missing_setup = _run_vault(vault, "--strict")
             self.assertEqual(res_missing_setup.returncode, 0, msg=res_missing_setup.stdout + res_missing_setup.stderr)
 
             # 2. Empty ## Roles section (no table) -> clean.
@@ -1087,7 +1174,7 @@ class CheckVaultTests(unittest.TestCase):
                 "---\nupdated: 2026-12-03\n---\n# Setup\n\n## Roles\n\n## Workspaces\n",
                 encoding="utf-8",
             )
-            res_empty_roles = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            res_empty_roles = _run_vault(vault, "--strict")
             self.assertEqual(res_empty_roles.returncode, 0, msg=res_empty_roles.stdout + res_empty_roles.stderr)
 
             # 3. Missing core role row ("lead") -> WARN and fails --strict.
@@ -1102,20 +1189,20 @@ class CheckVaultTests(unittest.TestCase):
                 "|-|-|-|-|\n"
                 "| Laima | claude, opus, high | | |\n"
                 "| advisor (on request) | codex, gpt, high | | |\n"
-                "| Builder (routine) | codex, gpt, high | | |\n"
+                "| Worker (routine) | codex, gpt, high | | |\n"
+                "| fast-worker | | | |\n"
                 "| reviewer | claude, opus, high | | |\n",
                 encoding="utf-8",
             )
-            warn = _run_vault(vault, "--roles-dir", str(roles_dir))
+            warn = _run_vault(vault)
             self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
             self.assertIn("WARN  Laima/setup.md: missing-role-row", warn.stdout)
             self.assertIn('core role "lead"', warn.stdout)
             self.assertIn("set-up § After a core update", warn.stdout)
-            self.assertNotIn("AGENTS", warn.stdout)
             self.assertNotIn("advisor", warn.stdout)
-            self.assertNotIn("builder", warn.stdout)
+            self.assertNotIn('"worker"', warn.stdout)
 
-            strict = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            strict = _run_vault(vault, "--strict")
             self.assertEqual(strict.returncode, 1, msg=strict.stdout + strict.stderr)
 
             # 4. --record skips the setup.md role check (even when vault setup.md omits core roles).
@@ -1124,38 +1211,7 @@ class CheckVaultTests(unittest.TestCase):
             self.assertEqual(rec_res.returncode, 0, msg=rec_res.stdout + rec_res.stderr)
             self.assertNotIn("missing-role-row", rec_res.stdout)
 
-            # 5. Empty roles dir skips cleanly; explicit missing --roles-dir or --roles-dir with --record exits 2.
-            empty_roles = root / "empty-roles"
-            empty_roles.mkdir()
-            empty_res = _run_vault(vault, "--roles-dir", str(empty_roles), "--strict")
-            self.assertEqual(empty_res.returncode, 0, msg=empty_res.stdout + empty_res.stderr)
-
-            bad_roles = _run_vault(vault, "--roles-dir", str(root / "no-such-roles"))
-            self.assertEqual(bad_roles.returncode, 2)
-            self.assertIn("check-vault:", bad_roles.stderr)
-
-            combo_roles = _run_vault(None, "--record", str(rec), "--roles-dir", str(roles_dir))
-            self.assertEqual(combo_roles.returncode, 2)
-            self.assertIn("check-vault:", combo_roles.stderr)
-
-            # 5b. Default <repo>/roles absent (standalone script copy) skips cleanly.
-            standalone = root / "standalone" / "a" / "b" / "c" / "d" / "check-vault"
-            standalone.parent.mkdir(parents=True)
-            standalone.write_bytes(SCRIPT.read_bytes())
-            no_default_roles = subprocess.run(
-                [sys.executable, str(standalone), "--vault", str(vault), "--strict"],
-                env=_vault_env(),
-                text=True,
-                capture_output=True,
-            )
-            self.assertEqual(
-                no_default_roles.returncode,
-                0,
-                msg=no_default_roles.stdout + no_default_roles.stderr,
-            )
-            self.assertNotIn("missing-role-row", no_default_roles.stdout)
-
-            # 6. All core roles present (case-insensitive, parenthetical suffixes, bold/backticks) -> passes --strict.
+            # 5. All core roles present (case-insensitive, parenthetical suffixes, bold/backticks) -> passes --strict.
             setup_md.write_text(
                 "---\n"
                 "updated: 2026-12-03\n"
@@ -1168,17 +1224,18 @@ class CheckVaultTests(unittest.TestCase):
                 "|-|-|-|-|\n"
                 "| Laima | claude, opus, high | | |\n"
                 "| advisor (on request) | codex, gpt, high | | |\n"
-                "| **builder** (routine) | codex, gpt, high | | |\n"
+                "| **worker** (routine) | codex, gpt, high | | |\n"
+                "| fast-worker | | | |\n"
                 "| `Lead` | | | |\n"
                 "| reviewer (cold) | claude, opus, high | | |\n"
                 "\n- **Mode:** bypass.\n",
                 encoding="utf-8",
             )
-            ok = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            ok = _run_vault(vault, "--strict")
             self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
             self.assertNotIn("missing-role-row", ok.stdout)
 
-            # 7. Prefix lookalike ("leader") does not satisfy "lead", and fenced tables are ignored.
+            # 6. Prefix lookalike ("leader") does not satisfy "lead", and fenced tables are ignored.
             setup_md.write_text(
                 "---\n"
                 "updated: 2026-12-03\n"
@@ -1193,12 +1250,13 @@ class CheckVaultTests(unittest.TestCase):
                 "| Role or step | Usual |\n"
                 "|-|-|\n"
                 "| advisor | codex |\n"
-                "| builder | codex |\n"
+                "| worker | codex |\n"
+                "| fast-worker | codex |\n"
                 "| leader | claude |\n"
                 "| reviewer | claude |\n",
                 encoding="utf-8",
             )
-            lookalike = _run_vault(vault, "--roles-dir", str(roles_dir), "--strict")
+            lookalike = _run_vault(vault, "--strict")
             self.assertEqual(lookalike.returncode, 1, msg=lookalike.stdout + lookalike.stderr)
             self.assertIn('core role "lead"', lookalike.stdout)
 
@@ -1225,7 +1283,7 @@ class CheckVaultTests(unittest.TestCase):
         def log_at(vault: Path, when: str, *args: str) -> None:
             subprocess.run(
                 [sys.executable, str(log_event), "--vault", str(vault), *args],
-                env=_vault_env(when),
+                env=dict(os.environ, LAIMA_CLOCK_NOW=when),
                 check=True,
                 capture_output=True,
                 text=True,
@@ -1268,7 +1326,7 @@ class CheckVaultTests(unittest.TestCase):
             run_git(v1, "add", "-A")
             _, lines_staged_new = inspect_pending(v1)
             self.assertTrue(any("23:59 [[laima]] wrap-up" in ln for ln in lines_staged_new), lines_staged_new)
-            strict_new = _run_vault(v1, "--include-archive", "--strict", clock_now="2026-12-16 00:01")
+            strict_new = _run_vault(v1, "--include-archive", "--strict")
             self.assertEqual(strict_new.returncode, 0, msg=strict_new.stdout + strict_new.stderr)
 
             # Seal once; repeat inspection sees nothing and keeps HEAD, log bytes and event count unchanged.
@@ -1290,7 +1348,7 @@ class CheckVaultTests(unittest.TestCase):
             run_git(v1, "add", "-A")
             _, lines_staged_mod = inspect_pending(v1)
             self.assertTrue(any("archived=2" in ln for ln in lines_staged_mod), lines_staged_mod)
-            strict_mod = _run_vault(v1, "--include-archive", "--strict", clock_now="2026-12-16 00:01")
+            strict_mod = _run_vault(v1, "--include-archive", "--strict")
             self.assertEqual(strict_mod.returncode, 0, msg=strict_mod.stdout + strict_mod.stderr)
 
     def test_workflow_actions_match_check_vault_sets(self) -> None:

@@ -82,7 +82,7 @@ class OpenTasksFolderTests(unittest.TestCase):
             rec.write_bytes(rec.read_bytes().replace(b"needs_user:\r\n", b'needs_user: "2026-12-03 11:00 - pick"\r\n'))
             res = open_tasks("--needs-user", str(root / "work"))
             self.assertEqual(res.returncode, 0, res.stderr)
-            self.assertEqual(res.stdout.split(), ["2026-12-03-active"])
+            self.assertEqual(res.stdout, "2026-12-03-active  2026-12-03 11:00 - pick\n")
 
     def test_duplicate_missing_and_symlinked_folders_fail_loudly(self) -> None:
         with tempfile.TemporaryDirectory() as td:

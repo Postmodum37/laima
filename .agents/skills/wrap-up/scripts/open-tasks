@@ -2,10 +2,12 @@
 # Lists the open task records in local/work/ from their frontmatter, most pressing first. A record is
 # a flat <id>.md or the <id>.md inside a real task folder <id>/; the folder's other files are not records.
 # A task folder that is a symlink (dangling too) or lacks its record, and an id found in both layouts, are errors.
-# Usage: open-tasks [--needs-user|--summary|--orient] [DIR]. --needs-user lists active pending decisions
-# (skipping future `not_before` and `parked:` records under `## Follow-ups`), due first then oldest asked.
+# Usage: open-tasks [--needs-user|--summary|--orient] [DIR]. --needs-user lists pending decisions as
+# "<id>  due <due>  <needs_user cue>", due first then oldest asked. It skips `parked:` records under
+# `## Follow-ups`; a future `not_before` hides nothing, since a task can wait on two things at once.
 # --summary adds byte sizes, session references and park triggers.
-# --orient combines --summary, --needs-user, and the last 20 lines of today's daily log in one call.
+# --orient combines --summary, --needs-user, and the last 20 lines of today's daily log (or, before today's
+# first line, of the newest one) in one call.
 # All modes identify records by filename, without .md.
 # A record is open while `closed` is empty. Nothing is stored: each state is worked out from
 # `not_before`, `due` and `waiting_on` against the clock. Runs from any folder. Outside quotes, a trailing
@@ -110,7 +112,7 @@ function fence_close(line, ch, n, s, m) {
   return (substr(s, m + 1) ~ /^[ \t]*$/)
 }
 
-function emit_needs_user(prefix, f, name, due, grp, due_key, ask_key) {
+function emit_needs_user(prefix, f, name, due, grp, due_key, ask_key, cue) {
   grp = (due != "" ? "1" : "2")
   due_key = parse_date_or_datetime(due)
   if (due_key == "" && due != "") { due_key = due; gsub(/\t/, " ", due_key) }
@@ -120,7 +122,8 @@ function emit_needs_user(prefix, f, name, due, grp, due_key, ask_key) {
     ask_key = substr(name, 1, 10) " 99:99"
   }
   if (ask_key == "") ask_key = "9999-99-99 99:99"
-  printf "%s%s\t%s\t%s\t%s\n", prefix, grp, due_key, ask_key, name
+  cue = f["needs_user"]; gsub(/\t/, " ", cue)
+  printf "%s%s\t%s\t%s\t%s%s  %s\n", prefix, grp, due_key, ask_key, name, (due != "" ? "  due " due : ""), cue
 }
 
 function list_record(f, name, parked, nb, due, w, rank, state, detail, acts, steps) {
@@ -128,11 +131,11 @@ function list_record(f, name, parked, nb, due, w, rank, state, detail, acts, ste
   sub(/\.md$/, "", name)
   nb = f["not_before"]; due = f["due"]; w = f["waiting_on"]
   if (needs_user_only) {
-    if (f["needs_user"] == "" || parked || (nb != "" && nb > now)) return
+    if (f["needs_user"] == "" || parked) return
     emit_needs_user("", f, name, due)
     return
   }
-  if (mode == "orient" && f["needs_user"] != "" && !parked && (nb == "" || nb <= now)) {
+  if (mode == "orient" && f["needs_user"] != "" && !parked) {
     emit_needs_user("U\t", f, name, due)
   }
   if (due != "" && substr(due, 1, 10) < today)       { rank = 1; state = "overdue" }
@@ -208,7 +211,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
     }
   }
   if (seen == 2 && result > 0 && f["closed"] == "" && (mode == "summary" || mode == "orient" ||
-      (needs_user_only && f["needs_user"] != "" && (f["not_before"] == "" || f["not_before"] <= now)))) {
+      (needs_user_only && f["needs_user"] != ""))) {
     in_followups = 0; in_fence = 0; in_comment = 0
     while ((result = (getline line < file)) > 0) {
       sub(/\r$/, "", line)
@@ -275,35 +278,42 @@ if [ "$mode" = orient ]; then
   else
     printf 'none\n'
   fi
-  abs_dir=$(CDPATH= cd "$scan_dir" 2>/dev/null && pwd) || abs_dir=
-  if [ -n "$abs_dir" ]; then
-    vault_dir=$(dirname "$abs_dir")
-    laima_dir=$vault_dir/Laima
+  log_label="Today's log ($today"
+  log_file=
+  linked=
+  if abs_dir=$(CDPATH= cd "$scan_dir" 2>/dev/null && pwd); then
+    laima_dir=$(dirname "$abs_dir")/Laima
     log_dir=$laima_dir/log
     log_file=$log_dir/$today.md
-    if [ -L "$laima_dir" ] || [ -L "$log_dir" ] || [ -L "$log_file" ]; then
+    # Settle the folders first: a lookup through a linked one would already read names outside the vault.
+    if [ -L "$laima_dir" ] || [ -L "$log_dir" ]; then
+      linked=1
+    elif [ ! -e "$log_file" ] && [ ! -L "$log_file" ]; then
+      for newest in "$log_dir"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md; do :; done
+      if [ -e "$newest" ] || [ -L "$newest" ]; then
+        log_file=$newest
+        log_label="Latest log ($(basename "$newest" .md)"
+      fi
+    fi
+    if [ -n "$linked" ] || [ -L "$log_file" ]; then
       printf 'open-tasks: refusing symlink in log path %s\n' "$log_file" >&2
       status=1
-      printf '\n## Today'\''s log (%s)\nnone\n' "$today"
-    elif [ -s "$log_file" ] && [ -f "$log_file" ]; then
-      if total_lines=$(awk 'END { print NR }' "$log_file"); then
-        if [ "$total_lines" -gt 20 ]; then
-          printf '\n## Today'\''s log (%s, last 20 of %s lines)\n' "$today" "$total_lines"
-          start_line=$((total_lines - 19))
-        else
-          printf '\n## Today'\''s log (%s)\n' "$today"
-          start_line=1
-        fi
-        awk -v s="$start_line" 'NR >= s' "$log_file" || status=1
-      else
-        status=1
-        printf '\n## Today'\''s log (%s)\nnone\n' "$today"
-      fi
-    else
-      printf '\n## Today'\''s log (%s)\nnone\n' "$today"
+      log_file=
     fi
+  fi
+  total_lines=0
+  if [ -n "$log_file" ] && [ -f "$log_file" ]; then
+    total_lines=$(awk 'END { print NR }' "$log_file") || { status=1; total_lines=0; }
+  fi
+  if [ "$total_lines" -gt 20 ]; then
+    printf '\n## %s, last 20 of %s lines)\n' "$log_label" "$total_lines"
   else
-    printf '\n## Today'\''s log (%s)\nnone\n' "$today"
+    printf '\n## %s)\n' "$log_label"
+  fi
+  if [ "$total_lines" -gt 0 ]; then
+    awk -v s="$((total_lines - 19))" 'NR >= s' "$log_file" || status=1
+  else
+    printf 'none\n'
   fi
   exit "$status"
 fi

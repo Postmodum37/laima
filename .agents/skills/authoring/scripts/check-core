@@ -6,7 +6,7 @@ Usage:
              [--author <substring>] [--repo <dir>]
 
 Exit codes:
-  0  0 errors (warnings permitted)
+  0  0 errors
   1  1 or more errors
   2  invalid CLI usage, bad --range, or not a git repository root
 """
@@ -40,7 +40,7 @@ SKILL_DESC_LIMIT = 1024
 
 
 class Finding(NamedTuple):
-    level: str  # "ERROR" or "WARN"
+    level: str
     loc: str
     rule: str
     detail: str
@@ -51,15 +51,19 @@ def die_usage(msg: str) -> int:
     return 2
 
 
+def run_git_bytes(repo: Path, args: List[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
+
+
 def run_git(repo: Path, args: List[str], check: bool = False) -> subprocess.CompletedProcess:
-    proc = subprocess.run(["git", "-C", str(repo), *args], text=True, capture_output=True)
+    # Decoded here, not with text=True: that raises on non-UTF-8 content and turns a lone CR into a line break.
+    raw = run_git_bytes(repo, args)
+    proc = subprocess.CompletedProcess(
+        raw.args, raw.returncode, raw.stdout.decode("utf-8", errors="replace"), raw.stderr.decode("utf-8", errors="replace")
+    )
     if check and proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or f"git {' '.join(args)} failed")
     return proc
-
-
-def run_git_bytes(repo: Path, args: List[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
 
 
 def git_paths_z(repo: Path, args: List[str]) -> List[str]:
@@ -109,7 +113,8 @@ def parse_hunk_additions(diff_text: str) -> List[Tuple[int, str]]:
     additions: List[Tuple[int, str]] = []
     old_rem = new_rem = cur_new = 0
     in_hunk = False
-    for line in diff_text.splitlines():
+    # git ends lines with "\n" only; splitlines() would also break at U+2028 and drop the rest of an added line.
+    for line in diff_text.split("\n"):
         if not in_hunk:
             m = HUNK_RE.match(line)
             if m:
@@ -323,14 +328,20 @@ def check_folder_map_parity(repo: Path, root_agents: Path, findings: List[Findin
 
 def check_structural_invariants(repo: Path, findings: List[Finding]) -> None:
     # 1. Zero CLAUDE*.md files in working tree or staged index.
+    # Under local/ only the tracked guide folders count: deeper CLAUDE*.md files are vault data.
     disk_claude: Set[str] = set()
+    on_disk: List[Path] = []
     for dirpath, dirnames, filenames in os.walk(repo):
-        dirnames[:] = [d for d in dirnames if d != ".git"]
-        for fname in filenames:
-            if fname.startswith("CLAUDE") and fname.endswith(".md"):
-                rel = (Path(dirpath) / fname).relative_to(repo).as_posix()
-                disk_claude.add(rel)
-                findings.append(Finding("ERROR", rel, "claude-md", "CLAUDE*.md switches off AGENTS.md in Claude Code"))
+        dirnames[:] = [d for d in dirnames if d != ".git" and Path(dirpath, d) != repo / "local"]
+        on_disk.extend(Path(dirpath, fname) for fname in filenames)
+    for guide in sorted(WHITELISTED_LOCAL):
+        folder = (repo / guide).parent
+        on_disk.extend(sorted(folder.iterdir()) if folder.is_dir() else [])
+    for path in on_disk:
+        if path.name.startswith("CLAUDE") and path.name.endswith(".md"):
+            rel = path.relative_to(repo).as_posix()
+            disk_claude.add(rel)
+            findings.append(Finding("ERROR", rel, "claude-md", "CLAUDE*.md switches off AGENTS.md in Claude Code"))
     for rel in git_paths_z(repo, ["ls-files", "-z"]):
         fname = Path(rel).name
         if fname.startswith("CLAUDE") and fname.endswith(".md") and rel not in disk_claude:
@@ -535,16 +546,11 @@ def main(argv: List[str]) -> int:
                 print(line)
 
     for f in findings:
-        tag = "ERROR" if f.level == "ERROR" else "WARN "
-        print(f"{tag} {f.loc}: {f.rule} — {f.detail}")
+        print(f"{f.level} {f.loc}: {f.rule} — {f.detail}")
 
-    errors = sum(1 for f in findings if f.level == "ERROR")
-    warnings = sum(1 for f in findings if f.level == "WARN")
-    if errors:
-        print(f"FAIL ({errors} error(s), {warnings} warning(s))")
-        return 1
-    print(f"PASS ({errors} error(s), {warnings} warning(s))")
-    return 0
+    # Every rule is an error; the summary keeps its two-count form for whoever quotes or matches it.
+    print(f"{'FAIL' if findings else 'PASS'} ({len(findings)} error(s), 0 warning(s))")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

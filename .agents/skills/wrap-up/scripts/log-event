@@ -9,7 +9,8 @@ Usage:
 Writes "- HH:MM [[<task-id>]] <event> — <detail>[ (<session>)][ → <evidence>]"
 to <vault>/Laima/log/YYYY-MM-DD.md (starting new files with "# YYYY-MM-DD" and a blank line), and with
 --timeline also appends "- HH:MM <text>" (dated if opened on an earlier day) to "## Timeline" in the task
-record (<vault>/work/<id>/<id>.md or legacy flat <vault>/work/<id>.md). Prints the log line written.
+record (<vault>/work/<id>/<id>.md or legacy flat <vault>/work/<id>.md). Prints the log line written, and warns
+on stderr when the task id has no record in work/ or its archive.
 
 Exit codes:
   0  written
@@ -27,7 +28,7 @@ import stat
 import sys
 import tempfile
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 # Keep in step with local/Laima/log/AGENTS.md and check-vault.
 VALID_EVENTS = (
@@ -45,7 +46,7 @@ VALID_EVENTS = (
 )
 
 TASK_ID_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+")
-PLACEHOLDER_TIME_RE = re.compile(r"[0-9]:[0-9xX][xX]")
+PLACEHOLDER_TIME_RE = re.compile(r"\b[0-9]{2}:[0-9xX][xX]\b")
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 CLOCK_ENV_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")
 OPENED_DATE_RE = re.compile(r"""^opened:[ \t]*["']?(\d{4}-\d{2}-\d{2})(?![0-9])""")
@@ -214,6 +215,30 @@ def task_record(vault: Path, task_id: str) -> Path:
     return record
 
 
+def has_record(vault: Path, task_id: str) -> bool:
+    # Runs after the line is written, so it must not raise; os.path tests answer False on an unreadable path.
+    def real(path: Path, kind: Callable[[Path], bool]) -> bool:
+        return not os.path.islink(path) and kind(path)
+
+    def holds(folder: Path) -> bool:
+        flat, own = folder / f"{task_id}.md", folder / task_id
+        return real(flat, os.path.isfile) or (real(own, os.path.isdir) and real(own / f"{task_id}.md", os.path.isfile))
+
+    work = vault / "work"
+    archive = work / "archive"
+    if not real(work, os.path.isdir):
+        return False
+    if holds(work):
+        return True
+    if not real(archive, os.path.isdir):
+        return False
+    try:
+        months = list(archive.iterdir())
+    except OSError:
+        return False
+    return any(real(month, os.path.isdir) and holds(month) for month in months)
+
+
 def replace_file(path: Path, content: str) -> None:
     if path.is_symlink():
         raise OSError(f"refusing to replace symlink: {path}")
@@ -377,6 +402,8 @@ def run(argv: List[str]) -> int:
             f"log-event: warning: wrote {now.strftime('%H:%M')} after a {previous} line; check-vault will report log-order",
             file=sys.stderr,
         )
+    if task_id != "laima" and not has_record(vault, task_id):
+        print(f"log-event: warning: no record for {task_id} in {vault / 'work'}; check the task id", file=sys.stderr)
     sys.stdout.buffer.write((line + "\n").encode("utf-8"))
     sys.stdout.flush()
     return 0

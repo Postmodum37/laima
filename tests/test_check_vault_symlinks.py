@@ -19,7 +19,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_check_vault import FIXED_NOW, SCRIPT, _make_clean_vault  # noqa: E402
+from test_check_vault import SCRIPT, _make_clean_vault  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CANARY = "CANARY-7f3a"
@@ -102,8 +102,7 @@ def traced(root: Path, script: Path, *args: str, cwd: Optional[Path] = None) -> 
     log = root / "audit.log"
     log.write_text("", encoding="utf-8")
     cmd = [sys.executable, "-B", "-c", TRACER, str(log), str(script), *args]
-    env = dict(os.environ, LAIMA_CLOCK_NOW=FIXED_NOW)
-    done = subprocess.run(cmd, env=env, text=True, capture_output=True, cwd=cwd)
+    done = subprocess.run(cmd, text=True, capture_output=True, cwd=cwd)
     outside = os.path.realpath(root / "outside")
     touched = []
     for line in log.read_text(encoding="utf-8").splitlines():

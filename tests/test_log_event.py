@@ -215,7 +215,7 @@ class LogEventTests(unittest.TestCase):
     def test_bad_text_rejected(self) -> None:
         cases = [
             ("at 17:3x", "placeholder time"),
-            ("at 9:XX", "placeholder time"),
+            ("at 09:XX", "placeholder time"),
             ("line\nbreak", "newline"),
             ("crlf\r", "newline"),
             ("esc \x1b[31m", "control character U+001B"),
@@ -232,6 +232,73 @@ class LogEventTests(unittest.TestCase):
         self.assert_rejected(
             2, TASK, "opened", "x", "--timeline", "at 10:xx", message="placeholder time"
         )
+
+    def test_ratio_is_not_a_placeholder_time(self) -> None:
+        res = self.run_log(TASK, "handed-off", "preview scaled 1:1x, spec at 10:0x1f")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_unknown_task_id_warns_but_writes(self) -> None:
+        typo = "2026-12-03-dmeo"
+        res = self.run_log(typo, "opened", "demo")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn(f"warning: no record for {typo}", res.stderr)
+        self.assertIn(f"[[{typo}]] opened — demo", self.log.read_text(encoding="utf-8"))
+        folder = self.vault / "work" / "archive" / "2026-11" / "2026-11-20-old"
+        folder.mkdir(parents=True)
+        (folder / "2026-11-20-old.md").write_text(RECORD, encoding="utf-8")
+        for known in ("laima", TASK, "2026-11-20-old"):
+            with self.subTest(known=known):
+                res = self.run_log(known, "answered", "demo")
+                self.assertEqual((res.returncode, res.stderr), (0, ""))
+
+    def test_linked_records_do_not_silence_the_unknown_id_warning(self) -> None:
+        # Each shape of outside folder holds the record that the linked level would lead to.
+        tid = "2026-11-20-old"
+        with tempfile.TemporaryDirectory() as td:
+            outside = Path(td)
+            for shape in ("flat", "folder"):
+                month = outside / shape / "archive" / "2026-11"
+                for base in (outside / shape, month):
+                    rec = base / f"{tid}.md" if shape == "flat" else base / tid / f"{tid}.md"
+                    rec.parent.mkdir(parents=True, exist_ok=True)
+                    rec.write_text(RECORD, encoding="utf-8")
+            flat, folder = outside / "flat", outside / "folder"
+            cases = [
+                ("work", flat),
+                ("work", folder),
+                ("work/archive", flat / "archive"),
+                ("work/archive", folder / "archive"),
+                ("work/archive/2026-11", flat / "archive/2026-11"),
+                ("work/archive/2026-11", folder / "archive/2026-11"),
+                (f"work/{tid}.md", flat / f"{tid}.md"),
+                (f"work/{tid}", folder / tid),
+                (f"work/{tid}/{tid}.md", folder / tid / f"{tid}.md"),
+                (f"work/archive/2026-11/{tid}", folder / tid),
+            ]
+            for rel, target in cases:
+                with self.subTest(link=rel, target=target.relative_to(outside).as_posix()):
+                    work, link = self.vault / "work", self.vault / rel
+                    work.unlink() if work.is_symlink() else shutil.rmtree(work)
+                    link.parent.mkdir(parents=True, exist_ok=True)
+                    link.symlink_to(target)
+                    self.assertTrue(link.exists())
+                    res = self.run_log(tid, "answered", "demo")
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                    self.assertIn(f"warning: no record for {tid}", res.stderr)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads unreadable folders")
+    def test_unreadable_archive_still_writes(self) -> None:
+        archive = self.vault / "work" / "archive"
+        archive.mkdir()
+        archive.chmod(0)
+        try:
+            res = self.run_log("2026-11-20-old", "answered", "demo")
+        finally:
+            archive.chmod(0o755)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("warning: no record", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+        self.assertIn("answered — demo", self.log.read_text(encoding="utf-8"))
 
     def test_no_time_flag_even_abbreviated(self) -> None:
         for flag in ("--time", "--now", "--tim"):

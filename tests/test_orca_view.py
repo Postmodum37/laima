@@ -439,6 +439,10 @@ class OrcaViewTests(unittest.TestCase):
         data = json.loads(proc.stdout)
         self.assertEqual(sorted(data["providers"].keys()), ["claude", "codex", "opencodeGo"])
         self.assertEqual(data["providers"]["codex"]["session"]["used"], 88)
+        self.assertEqual(data["omitted"], ["deepseek"])
+        full = json.loads(self.run_view("usage", "--all").stdout)
+        self.assertIn("deepseek", full["providers"])
+        self.assertNotIn("omitted", full)
 
     def test_context_efficiency_before_vs_after_reductions(self) -> None:
         ps_raw = make_large_worktree_ps(18)
@@ -578,6 +582,27 @@ class OrcaViewTests(unittest.TestCase):
         proc = self.run_view("worker", "ctx_bad")
         self.assertEqual(proc.returncode, 1)
         self.assertIn("not_found", proc.stderr)
+
+    def test_null_result_and_non_object_json_are_errors_without_traceback(self) -> None:
+        for body in ({"ok": True, "result": None}, {"ok": True}, None):
+            with self.subTest(body=body):
+                self.write_fixtures(
+                    {
+                        "worktree ps --agent-wait --environment local --json": body,
+                        "account list --json": body,
+                    }
+                )
+                for command in ("sessions", "accounts"):
+                    proc = self.run_view(command)
+                    self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                    self.assertTrue(proc.stderr.startswith("orca-view: "), proc.stderr)
+                    self.assertNotIn("Traceback", proc.stderr)
+
+    def test_sessions_terminal_state_needs_a_run(self) -> None:
+        proc = self.run_view("sessions", "--terminal-state", "retained")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("--run", proc.stderr)
+        self.assertEqual(self.calls(), [])
 
 
 if __name__ == "__main__":
