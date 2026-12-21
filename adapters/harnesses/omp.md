@@ -129,13 +129,6 @@ server health and loaded model per `local/Laima/setup.md`.
   not run)*.
 - **Helper routing & offline:** `models.offline` pins helper calls to the session's provider (breaking web search
   without a backend); `retry.modelFallback` and `contextPromotion` can switch models unless disabled in config.
-- **Harness memory isolation:** `memory.backend` is not path-scoped in global `config.yml`. When global memory
-  (`mnemopi`, `local`, `sharpshooter`, `hindsight`) is enabled and a project or worker needs isolation, set
-  `memory: { backend: off }` via an untracked `.omp/config.yml` (in `.git/info/exclude`) or `--config <overlay.yml>`
-  / `PI_CONFIG_FILES` (honored by `omp` and `omp acp`); `--no-tools` disables memory too but strips MCP, LSP,
-  extensions, and custom tools.
-- **Large MCP servers:** servers exceeding `mcp.namespaceThreshold` (default 12) collapse into one `eval` global and
-  `mcp-<server>` bash command *(read, not run)*.
 - **Built-in `ast-grep`, `sg`, `rg` shadowing:** OMP's bash puts built-ins ahead of `PATH`. Verify with `type -a <cmd>`
   and call the absolute binary path when exact installed versions matter.
 - **Compaction / import / exit:** `soft` ignores in-chat format prompts; `handoff` uses the live prompt. `--from-agy`
