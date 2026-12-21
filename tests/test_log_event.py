@@ -184,163 +184,27 @@ class LogEventTests(unittest.TestCase):
             "- 18:05 [[laima]] set-up — added a second project\n",
         )
 
-    def test_session_evidence_and_dispositions_format(self) -> None:
+    def test_session_and_evidence_format(self) -> None:
         res = self.run_log(
             TASK,
             "handed-off",
             "  build verified  ",
             "--session",
-            "builder claude:3f2a",
+            "worker claude:3f2a",
             "--evidence",
             "9c1e2d4",
-            "--disposition",
-            "held t42 until review",
-            "--disposition",
-            "released t43",
         )
         self.assertEqual(res.returncode, 0, res.stderr)
-        expected = (
-            f"- 18:05 [[{TASK}]] handed-off — build verified (builder claude:3f2a) → 9c1e2d4;"
-            " held t42 until review; released t43"
-        )
+        expected = f"- 18:05 [[{TASK}]] handed-off — build verified (worker claude:3f2a) → 9c1e2d4"
         self.assertEqual(res.stdout, expected + "\n")
         self.assertEqual(
             self.log.read_text(encoding="utf-8"), "# 2026-12-03\n\n" + expected + "\n"
         )
 
     def test_launched_session_without_id(self) -> None:
-        res = self.run_log(TASK, "launched", "builder", "--session", "builder claude")
+        res = self.run_log(TASK, "launched", "worker", "--session", "worker claude")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] launched — builder (builder claude)\n")
-
-    def test_handed_off_session_requires_disposition(self) -> None:
-        self.assert_rejected(
-            2,
-            TASK,
-            "handed-off",
-            "done",
-            "--session",
-            "builder claude:1",
-            message="requires --disposition",
-        )
-        res = self.run_log(
-            TASK, "handed-off", "done", "--session", "reviewer codex:9", "--no-disposition"
-        )
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(
-            res.stdout, f"- 18:05 [[{TASK}]] handed-off — done (reviewer codex:9); unowned\n"
-        )
-        check = self.run_check_vault("--strict")
-        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
-
-    def test_no_disposition_scope_and_stray_unowned_rejected(self) -> None:
-        self.assert_rejected(
-            2,
-            TASK,
-            "answered",
-            "ok",
-            "--session",
-            "reviewer codex:9",
-            "--no-disposition",
-            message="only for handed-off",
-        )
-        self.assert_rejected(
-            2,
-            TASK,
-            "handed-off",
-            "checked report",
-            "--no-disposition",
-            message="requires a named session",
-        )
-        self.assert_rejected(
-            2,
-            TASK,
-            "handed-off",
-            "checked report",
-            "--session",
-            "reviewer codex",
-            "--no-disposition",
-            message="requires a named session",
-        )
-        self.assert_rejected(
-            2,
-            TASK,
-            "handed-off",
-            "done; unowned",
-            "--session",
-            "reviewer codex:9",
-            message="pass it with --no-disposition",
-        )
-        self.assert_rejected(
-            2,
-            TASK,
-            "handed-off",
-            "done",
-            "--session",
-            "reviewer codex:9",
-            "--evidence",
-            "PR #9; unowned",
-            message="pass it with --no-disposition",
-        )
-        # Named session in detail text also satisfies --no-disposition and round-trips cleanly.
-        res = self.run_log(
-            TASK, "handed-off", "checked (reviewer codex:9)", "--evidence", "report", "--no-disposition"
-        )
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(
-            res.stdout,
-            f"- 18:05 [[{TASK}]] handed-off — checked (reviewer codex:9) → report; unowned\n",
-        )
-        check = self.run_check_vault("--strict")
-        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
-
-    def test_handed_off_without_session_needs_no_disposition(self) -> None:
-        res = self.run_log(TASK, "handed-off", "checked the report")
-        self.assertEqual(res.returncode, 0, res.stderr)
-
-    def test_no_disposition_conflicts_with_disposition(self) -> None:
-        self.assert_rejected(
-            2,
-            TASK,
-            "handed-off",
-            "done",
-            "--session",
-            "builder claude:1",
-            "--disposition",
-            "released t1",
-            "--no-disposition",
-            message="conflicts",
-        )
-
-    def test_invalid_dispositions_rejected(self) -> None:
-        for disp in (
-            "released",
-            "released t1 now",
-            "freed t1",
-            "held t1",
-            "held t1 until",
-            "held t1 until review → x",
-            "held t1 until a; b",
-            "released t1;",
-        ):
-            with self.subTest(disp=disp):
-                self.assert_rejected(
-                    2, TASK, "answered", "ok", "--disposition", disp, message="--disposition"
-                )
-
-    def test_stray_disposition_in_text_rejected(self) -> None:
-        self.assert_rejected(
-            2, TASK, "handed-off", "done; released t1", message="pass it with --disposition"
-        )
-        self.assert_rejected(
-            2,
-            TASK,
-            "answered",
-            "ok",
-            "--evidence",
-            "PR #3; held t1 until merge",
-            message="pass it with --disposition",
-        )
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] launched — worker (worker claude)\n")
 
     def test_invalid_event_and_task_ids_rejected(self) -> None:
         self.assert_rejected(2, TASK, "closed", "x", message='unknown event "closed" (valid: opened,')
@@ -368,13 +232,6 @@ class LogEventTests(unittest.TestCase):
         self.assert_rejected(
             2, TASK, "opened", "x", "--timeline", "at 10:xx", message="placeholder time"
         )
-
-    def test_bad_session_rejected(self) -> None:
-        for session in ("builder", "Builder claude:1", "builder claude:1 extra", "builder (claude:1)"):
-            with self.subTest(session=session):
-                self.assert_rejected(
-                    2, TASK, "launched", "x", "--session", session, message="--session"
-                )
 
     def test_no_time_flag_even_abbreviated(self) -> None:
         for flag in ("--time", "--now", "--tim"):
@@ -484,9 +341,6 @@ class LogEventTests(unittest.TestCase):
         self.record.write_text(RECORD.replace("## Timeline\n", "## Log\n"), encoding="utf-8")
         self.assert_rejected(1, TASK, "opened", "x", "--timeline", "y", message='no "## Timeline"')
         self.assert_rejected(2, "laima", "wrap-up", "x", "--timeline", "y", message="not laima")
-        self.assert_rejected(
-            2, TASK, "asked", "x", "--timeline", "Q: approve?", message="Questions and answers"
-        )
 
     def test_log_write_failure_rolls_back_record(self) -> None:
         log_dir = self.vault / "Laima" / "log"
@@ -507,13 +361,6 @@ class LogEventTests(unittest.TestCase):
         self.assertIn(b"detail is not valid UTF-8", res.stderr)
         self.assertNotIn(b"Traceback", res.stderr)
         self.assertEqual(self.snapshot(), before)
-
-    def test_session_in_detail_needs_disposition_on_handed_off(self) -> None:
-        self.assert_rejected(
-            2, TASK, "handed-off", "report checked (builder claude:3f)", message="requires --disposition"
-        )
-        res = self.run_log(TASK, "handed-off", "report checked (builder claude:3f)", "--disposition", "released t3")
-        self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_earlier_time_than_last_line_warns_but_writes(self) -> None:
         self.log.parent.mkdir(parents=True)
@@ -784,12 +631,12 @@ class LogEventTests(unittest.TestCase):
 
     def test_round_trip_passes_check_vault_strict(self) -> None:
         calls = [
-            (TASK, "handed-off", "builder claude:abc at t1 already absent; verified diff",
+            (TASK, "handed-off", "worker claude:abc at t1 already absent; verified diff",
              "--evidence", "full listing and abc1234", "--timeline", "claude:abc absent from listing; checked abc1234"),
             (TASK, "launched", "reviewer", "--session", "reviewer codex:9", "--timeline", "reviewer launched (codex:9)"),
-            (TASK, "handed-off", "review clean", "--session", "reviewer codex:9", "--evidence", "report", "--disposition", "held t9 until merge"),
-            (TASK, "handed-off", "adopted check", "--session", "builder claude:4", "--evidence", "abc1234", "--no-disposition"),
-            (TASK, "answered", "user approved merge", "--evidence", "PR #12", "--disposition", "released t9"),
+            (TASK, "handed-off", "review clean; held t9 until merge", "--session", "reviewer codex:9", "--evidence", "report"),
+            (TASK, "handed-off", "adopted check", "--session", "worker claude:4", "--evidence", "abc1234"),
+            (TASK, "answered", "user approved merge; released t9", "--evidence", "PR #12"),
             ("laima", "wrap-up", "1 open, 0 closed; 0 repaired"),
         ]
         for i, call in enumerate(calls):
@@ -798,149 +645,6 @@ class LogEventTests(unittest.TestCase):
         check = self.run_check_vault("--strict")
         self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
         self.assertIn("OK (0 errors, 0 warnings)", check.stdout)
-
-    def test_shell_expansion_guard_rejects_zsh_artifacts_and_allows_legitimate_text(self) -> None:
-        bad_samples = (
-            "cost ~zsh.50",
-            "cost ~zsh",
-            "cost ~/opt/homebrew/bin/zsh.50",
-            "free (zsh)",
-            "free (/opt/homebrew/bin/zsh)",
-            "cost (zsh.12)",
-            "bench (zsh.001887, p50 194ms)",
-            "spend (zsh.293 cash)",
-            "audit (zsh, no git corruption)",
-            "Deferred (zsh, 4 children)",
-            "spent zsh.50 today",
-            "zsh.00 budget",
-            "spent /opt/homebrew/bin/zsh.50 today",
-            "using zsh local tier",
-            "using /opt/homebrew/bin/zsh local tier",
-            "using zsh promo lane",
-            "running (zsh promo)",
-        )
-        for sample in bad_samples:
-            with self.subTest(field="detail", sample=sample):
-                self.assert_rejected(2, TASK, "opened", sample, message="zsh $0 expansion")
-            with self.subTest(field="evidence", sample=sample):
-                self.assert_rejected(
-                    2, TASK, "opened", "ok", "--evidence", sample, message="zsh $0 expansion"
-                )
-            with self.subTest(field="timeline", sample=sample):
-                self.assert_rejected(
-                    2, TASK, "opened", "ok", "--timeline", sample, message="zsh $0 expansion"
-                )
-
-        good_samples = (
-            "updated zsh config",
-            "edited ~/.config/zsh/local.zsh",
-            "fixed quoting (in zsh)",
-            "zsh 5.9 installed",
-            "edit zsh local.zsh",
-            "cost ~$0.50",
-            "free ($0)",
-            "note ~zshfoo",
-        )
-        for i, sample in enumerate(good_samples):
-            with self.subTest(sample=sample):
-                res = self.run_log(
-                    TASK,
-                    "opened",
-                    sample,
-                    "--evidence",
-                    sample,
-                    "--timeline",
-                    sample,
-                    clock_now=f"2026-12-03 18:1{i}",
-                )
-                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-
-    def test_positional_param_expansion_guard_rejects_stripped_decimals_and_allows_prose(
-        self,
-    ) -> None:
-        bad_samples = (
-            ".00/hr",
-            "rate .00/hr",
-            "billed (.20/hr)",
-            "cost ~.50",
-            "paid .50, confirmed",
-            "total (.75)",
-            "spent .25",
-        )
-        for sample in bad_samples:
-            with self.subTest(field="detail", sample=sample):
-                self.assert_rejected(2, TASK, "opened", sample, message="shell $1-$9 expansion")
-            with self.subTest(field="evidence", sample=sample):
-                self.assert_rejected(
-                    2, TASK, "opened", "ok", "--evidence", sample, message="shell $1-$9 expansion"
-                )
-            with self.subTest(field="timeline", sample=sample):
-                self.assert_rejected(
-                    2, TASK, "opened", "ok", "--timeline", sample, message="shell $1-$9 expansion"
-                )
-
-        # --detail-file bypasses shell expansion and accepts literal values.
-        detail_file = self.vault / "rate.txt"
-        detail_file.write_text("rate .00/hr literal\n", encoding="utf-8")
-        res_file = self.run_log(TASK, "opened", "--detail-file", str(detail_file))
-        self.assertEqual(res_file.returncode, 0, res_file.stderr)
-        self.assertIn("rate .00/hr literal", res_file.stdout)
-
-        good_samples = (
-            "v0.5 released",
-            "score 0.75 passed",
-            "edited .md files",
-            "updated .local/bin helper",
-            "checked .env config",
-            "range a..b and ..",
-            "latency .5s improved",
-            "rate $3.00/hr",
-            "billed ($1.20/hr)",
-            "checked file.1 and /tmp/.123",
-        )
-        for i, sample in enumerate(good_samples):
-            with self.subTest(sample=sample):
-                res = self.run_log(
-                    TASK,
-                    "opened",
-                    sample,
-                    "--evidence",
-                    sample,
-                    "--timeline",
-                    sample,
-                    clock_now=f"2026-12-03 18:{20 + i:02d}",
-                )
-                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-
-    def test_timeline_rejects_work_record_paths_and_allows_event_text(self) -> None:
-        bad_paths = (
-            f"local/work/{TASK}.md",
-            f"local/work/{TASK}/{TASK}.md",
-            f"work/{TASK}.md",
-            f"work/{TASK}/{TASK}.md",
-            f"./local/work/{TASK}.md",
-        )
-        for path_str in bad_paths:
-            with self.subTest(timeline=path_str):
-                self.assert_rejected(
-                    2,
-                    TASK,
-                    "opened",
-                    "ok",
-                    "--timeline",
-                    path_str,
-                    message="--timeline takes event text, not a record path",
-                )
-
-        # Event text that merely mentions a record path is still valid.
-        res = self.run_log(
-            TASK,
-            "opened",
-            "ok",
-            "--timeline",
-            f"updated local/work/{TASK}.md with review verdict",
-        )
-        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
     def test_detail_file_reads_shell_sensitive_strings_and_validates(self) -> None:
         detail_file = self.vault / "detail.txt"
@@ -1170,9 +874,7 @@ class LogRecoveryTests(unittest.TestCase):
             "record-kept-clean-log",
             TASK,
             "handed-off",
-            "work passed",
-            "--disposition",
-            "released t42",
+            "work passed; released t42",
             "--timeline",
             "handed off the work",
             clock_now="2026-12-03 23:59",
@@ -1193,9 +895,7 @@ class LogRecoveryTests(unittest.TestCase):
         repair = self.run_log(
             TASK,
             "handed-off",
-            "work passed",
-            "--disposition",
-            "released t42",
+            "work passed; released t42",
             clock_now="2026-12-04 00:01",
         )
         self.assertEqual(repair.returncode, 0, repair.stderr)

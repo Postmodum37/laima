@@ -65,8 +65,7 @@ providers, and omitted defaults vary by harness. Pass effort explicitly on every
 
 Volatile specs, API IDs, prices and benchmark scores live in the dated snapshot
 [model-routing-2026-12.md](model-routing-2026-12.md) ([catalog](model-routing-2026-12.md#model-catalog) ·
-[strengths](model-routing-2026-12.md#strengths-limitations-and-use-cases) ·
-[comparison](model-routing-2026-12.md#comparison) · [billing](model-routing-2026-12.md#billing) ·
-[corrections](model-routing-2026-12.md#corrections)). When refreshing benchmarks or models, verify current pricing,
-terms and harness support firsthand, add a new dated snapshot file (keeping prior snapshots immutable), and update the
-links here and in `README.md`.
+[comparison](model-routing-2026-12.md#comparison) · [role fit](model-routing-2026-12.md#role-fit-and-gotchas) ·
+[billing](model-routing-2026-12.md#billing-and-data-terms)). When refreshing benchmarks or models, verify current
+pricing, terms and harness support firsthand, add a new dated snapshot file (keeping prior snapshots immutable), and
+update the links here and in `README.md`.

@@ -2,9 +2,9 @@
 # Lists the open task records in local/work/ from their frontmatter, most pressing first. A record is
 # a flat <id>.md or the <id>.md inside a real task folder <id>/; the folder's other files are not records.
 # A task folder that is a symlink (dangling too) or lacks its record, and an id found in both layouts, are errors.
-# Usage: open-tasks [--needs-user|--summary|--bytes] [DIR]. --needs-user lists active pending decisions (skipping
+# Usage: open-tasks [--needs-user|--summary] [DIR]. --needs-user lists active pending decisions (skipping
 # future `not_before` and `parked:` records under `## Follow-ups`), due first then oldest asked.
-# --summary adds byte sizes, session references and park triggers. --bytes prints size TAB id for hygiene.
+# --summary adds byte sizes, session references and park triggers.
 # All modes identify records by filename, without .md.
 # A record is open while `closed` is empty. Nothing is stored: each state is worked out from
 # `not_before`, `due` and `waiting_on` against the clock. Runs from any folder. Outside quotes, a trailing
@@ -13,9 +13,10 @@
 # `~` and `""` read as empty. The default scan lists empty records and records with missing frontmatter as unreadable.
 # A scan or read error leaves available results on stdout, reports the error on stderr and exits nonzero.
 mode=default
-case ${1:-} in
-  --summary|--bytes) mode=${1#--}; shift ;;
-esac
+if [ "${1:-}" = "--summary" ]; then
+  mode=summary
+  shift
+fi
 needs_user_only=0
 if [ "$mode" = default ] && [ "${1:-}" = "--needs-user" ]; then
   needs_user_only=1
@@ -23,7 +24,7 @@ if [ "$mode" = default ] && [ "${1:-}" = "--needs-user" ]; then
   export LC_ALL=C
 fi
 if [ "$#" -gt 1 ]; then
-  printf '%s\n' 'Usage: open-tasks [--needs-user|--summary|--bytes] [DIR]' >&2
+  printf '%s\n' 'Usage: open-tasks [--needs-user|--summary] [DIR]' >&2
   exit 2
 fi
 dir=${1:-}
@@ -112,10 +113,6 @@ function fence_close(line, ch, n, s, m) {
 function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_key, ask_key, acts, steps) {
   if (f["closed"] != "") return
   sub(/\.md$/, "", name)
-  if (mode == "bytes") {
-    printf "0 %s\t%s\n", size, name
-    return
-  }
   nb = f["not_before"]; due = f["due"]; w = f["waiting_on"]
   if (needs_user_only) {
     if (f["needs_user"] == "" || parked || (nb != "" && nb > now)) return
@@ -240,8 +237,6 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
     read_error(file)
   } else if (seen == 2) {
     list_record(f, name, parked)
-  } else if (mode == "bytes") {
-    read_error(file)
   } else if (!needs_user_only) {
     print "9 unreadable  " file (result == 0 && !seen ? "  (empty file)" : "  (no frontmatter block)")
   }
@@ -258,7 +253,7 @@ END { exit (failed ? 1 : 0) }
 ') || status=$?
 
 if [ -z "$records" ]; then
-  if [ "$status" = 0 ] && [ "$needs_user_only" = 0 ] && [ "$mode" != bytes ]; then
+  if [ "$status" = 0 ] && [ "$needs_user_only" = 0 ]; then
     printf 'no task records in %s\n' "$dir"
   fi
   exit "$status"

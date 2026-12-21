@@ -28,22 +28,21 @@ which never leaves your machine. A change belongs in the core only when it passe
 
 - **A stranger would hit the same miss.** If a line in your `local/Laima/user.md`, a note in `local/Laima/projects/`,
   or a workflow, guide, action, role or skill of your own would settle it, it is local, and `local/Laima/AGENTS.md`
-  § The user's own workflows, guides, actions, roles and skills says where it goes. A core change you need only for
+  § Local workflows, guides, actions, roles and skills says where it goes. A core change you need only for
   your own setup is a cost to everyone else.
 - **Every line is true for a stranger who cloned the repository.** It names no person, employer, project or path
-  that exists on one machine. `docs/authoring.md` § Core or local has the check, with the command that finds such
-  paths.
+  that exists on one machine (`docs/authoring.md` § Core or local; verified by `check-core`).
 - **A fact about one tool sits in that tool's adapter**, under `adapters/harnesses/` or `adapters/multiplexers/`,
   and the general files stay in general terms. Otherwise the core turns false for users of the other tools. A
   multiplexer fact that sessions outside Laima need as well goes in that multiplexer's `gotchas.md`
-  (`docs/authoring.md` § Adapter document).
+  (`docs/authoring.md` § Checklists).
 - **Nothing of your vault is in the diff:** `git status --short` lists nothing under `local/` except its
   `AGENTS.md` files.
 
 ## Fit with Laima's goals
 
-The goals are in the README (§ Why, the four goals and § What Laima is not) and in `AGENTS.md` § Intake and § The
-user's setup comes first. A pull request that fits can answer yes to each of these:
+The goals are in the README (§ Why, the four goals and § What Laima is not) and in `AGENTS.md` § Intake and
+§ Keep Laima lean. A pull request that fits can answer yes to each of these:
 
 - **Is it the smallest thing that settles the miss?** A change that adds a file, folder, script, skill or tool
   says in the pull request the smaller version you tried first and what it left unsettled (`authoring` step 2).
@@ -94,11 +93,11 @@ changelog. Write it in this form:
     Not run: <what was not run, and why>
     Closes #<issue>
 
-- The subject stays within 72 characters, aiming at 50, with no full stop: GitHub cuts a longer one.
-- Start every subject with `<area>: `. Use the changed part's established name and spelling, such as `Herdr adapter`,
-  `finish` or `README`, and the owning part's name when related files change with it. Use `core` only for one change,
-  revertible on its own, that has no single owning part; several fixes are several commits.
-- The body wraps at 72 characters, because `git log` indents it and does not wrap.
+- Keep the subject concise (aiming for ~50–72 chars, no trailing period) and start it with `<area>: `. Use the
+  changed part's established name and spelling, such as `Herdr adapter`, `finish` or `README`, and the owning part's
+  name when related files change with it. Use `core` only for one change, revertible on its own, that has no single
+  owning part; several fixes are several commits.
+- Keep body lines concise for readable `git log` output.
 - The one trailer is `Closes #<issue>`, when an issue exists. Which agent wrote a contributor's change goes in their
   pull request (§ What the pull request says); the maintainer's commits name none.
 - The message is published with the files, so it passes `docs/authoring.md` § Core or local as a core file does.

@@ -63,9 +63,9 @@ A recipient loads its project and global rules, not Laima's. Write for a cold st
 
 ## Handoffs and checkpoints
 
-Keep briefs, plans, reports and numbered messages (`message-<slug>-r<n>.md`) in the task folder `local/work/<id>/` (or
-staging folder when the session lacks vault clearance). Short message holds outcome, evidence pointer and what is
-needed; detail lives in `report-<slug>.md`.
+Keep `plan.md`, `brief-<slug>.md` and `report-<slug>.md` in the task folder `local/work/<id>/` (or staging folder
+when the session lacks vault clearance). The short wake message carries outcome, evidence pointer and what is needed;
+full detail lives in `report-<slug>.md`.
 
 Bound work to a checkable slice. Before context fills or after a compaction when diagnosis and intended edit are no
 longer crystal clear, save a checkpoint on disk in the task folder (exact paths, symbols, commit/dirty state, raw error

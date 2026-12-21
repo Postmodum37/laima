@@ -47,11 +47,10 @@ MODES: Dict[str, Tuple[str, ...]] = {
     "archive": ("--include-archive",),
     "reconcile": ("--reconcile",),
     "all-logs": ("--all-logs",),
-    "structure": ("--structure", "--include-archive"),
 }
 EVERY = tuple(MODES)
-ARCHIVE = ("archive", "reconcile", "structure")
-LAIMA = ("plain", "archive", "reconcile", "all-logs", "structure")
+ARCHIVE = ("archive", "reconcile")
+LAIMA = ("plain", "archive", "reconcile", "all-logs")
 # Vault entry to replace by a link, and the modes whose scan covers it and so must name it and fail.
 CASES: Dict[str, Sequence[str]] = {
     "Laima": EVERY,
@@ -60,7 +59,6 @@ CASES: Dict[str, Sequence[str]] = {
     "Laima/setup.md": LAIMA,
     "Laima/log": LAIMA,
     "Laima/log/2026-12-03.md": LAIMA,
-    "Laima/user.md": ("structure",),
     "work/2026-12-02-parked.md": EVERY,
     f"work/{FOLDER}": EVERY,
     f"work/{FOLDER}/{FOLDER}.md": EVERY,
@@ -68,8 +66,6 @@ CASES: Dict[str, Sequence[str]] = {
     "work/archive/2026-11": ARCHIVE,
     "work/archive/2026-11/2026-11-29-done.md": ARCHIVE,
 }
-# Entries only --structure visits: it lists each as a link and reads nothing behind it.
-LISTED = ("Laima/projects", "Laima/projects/demo.md", "Laima/knowledge/lesson.md", f"work/{FOLDER}/message-work-r1.md")
 
 
 def make_vault(root: Path) -> Path:
@@ -85,7 +81,7 @@ def make_vault(root: Path) -> Path:
     folder.mkdir()
     record = (vault / "work/2026-12-01-later.md").read_text(encoding="utf-8").replace("2026-12-01-later", FOLDER)
     (folder / f"{FOLDER}.md").write_text(record, encoding="utf-8")
-    (folder / "message-work-r1.md").write_text(f"[report {FOLDER} work] done\n", encoding="utf-8")
+    (folder / "report-work.md").write_text(f"# {FOLDER}\n", encoding="utf-8")
     return vault
 
 
@@ -166,15 +162,6 @@ class SymlinkTests(unittest.TestCase):
                     if mode in failing:
                         self.assertNotEqual(done.returncode, 0, f"{rel}, {mode}: passed over a link\n{text}")
                         self.assertIn(rel.split("/")[-1], text, f"{rel}, {mode}: the link is not named\n{text}")
-
-    def test_structure_lists_links_it_does_not_scan(self) -> None:
-        for rel in LISTED:
-            with self.subTest(entry=rel):
-                self.tearDown()
-                self.setUp()
-                link_out(self.vault, self.outside, rel)
-                results = self.run_modes(rel, MODES)
-                self.assertIn(f"symlink — 1 symbolic links, not followed or read: {rel}", results["structure"].stdout)
 
     def test_a_linked_record_named_on_the_command_line_is_refused(self) -> None:
         rel = "work/2026-12-02-parked.md"

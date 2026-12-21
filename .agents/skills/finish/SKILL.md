@@ -21,17 +21,16 @@ delivery is verified.
    - Record actionable user decisions in the record (`needs_user`, log `asked`) before asking; clear cues once settled.
    Done when delivery is complete or its wait/decision is recorded.
 3. **Preserve artifacts:** copy outcome, evidence, decisions, review resolutions and follow-ups into the record. Copy
-   any staged briefs, plans, reports or messages into `local/work/<id>/` (`local/work/AGENTS.md` § The task folder,
+   any staged briefs, plans or reports into `local/work/<id>/` (`local/work/AGENTS.md` § The task folder,
    staged copies) and settle unfinished writes (`*.tmp`). Move named user deliverables to their destination and record
    their path. Note any recurring brief lesson under Follow-ups as `lesson:`.
    Done when the record stands on its own and no unique file stays only in staging.
 4. **Release owned workers:** verify handoffs first. Keep a plan/build author while approval or review repairs are
    pending, a reviewer while PR posting is pending, or any session the user is actively reading/holding (record holds on
    Timeline and recheck on the release event). Close eligible idle/ended owned sessions (multiplexer adapter § Close a
-   session), confirm absence in the listing, and record worker dispositions on today's log line
-   (`local/Laima/log/AGENTS.md`). Dropped/adopted sessions:
-   [`reference.md`](reference.md#dropped-or-adopted-sessions).
-   Done when eligible sessions are closed and holds/dispositions are logged.
+   session), confirm absence in the listing, and note released or held workers in Timeline and today's log.
+   Dropped/adopted sessions: [`reference.md`](reference.md#dropped-or-adopted-sessions).
+   Done when eligible sessions are closed and holds/releases are recorded.
 5. **Clean task-only workspaces** (after all holds release):
    - Task worktree: verify `git status --short --untracked-files=all` is empty and commits are pushed/merged (for
      squash/rebase merges check `gh pr view <pr> --json state,headRefOid`; standalone review copies:

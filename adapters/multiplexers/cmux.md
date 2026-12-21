@@ -79,19 +79,20 @@ select `Type something.`, send `cmux send --force --surface <uuid> "<text>"` (no
 
 ## How you learn a session finished
 
-Primary's route (`launch/reference.md` § Primary rollover) is `codex:$CODEX_THREAD_ID` in Codex,
-`cmux:$CMUX_SURFACE_ID` where hooks wake you, else `collect:cmux:$CMUX_SURFACE_ID`.
-- **Local Codex:** use [its queue](../harnesses/codex.md#how-a-worker-reports-back) *(read, not run on cmux)*, else
-  § Message a session's guarded submit (inbox alone never wakes Codex).
-- **No verified hook wake (hookless agy, OMP):** flag before launch; brief worker to publish the numbered file and send
-  nothing else; collect on return (`launch` step 7).
-- **Hook-woken recipient** (verify agy wake before relying on it): give this send with your surface UUID:
+- **Local Codex recipient:** write `<report file>`, then use [its queue](../harnesses/codex.md#how-a-worker-reports-back)
+  *(read, not run on cmux)*, else § Message a session's guarded submit (inbox alone never wakes Codex).
+- **No verified hook wake (hookless agy, OMP):** flag before launch; brief worker to write `<report file>` and stop;
+  collect on return (`launch` step 7).
+- **Hook-woken recipient** (verify agy wake before relying on it): give this send with your `$CMUX_SURFACE_ID`:
 
 ```
-The send:
-    cmux agent message <Laima's surface UUID> - < '<message file>'
+Write '<report file>' first, then send the short report:
+    cmux agent message <Laima's surface UUID> '[report <task-id> <slug>] done | blocked | question
+<short summary>
+Evidence: <checks>; Report: <report file>
+Needs: <decision or "nothing">'
 It answers `Queued message ... for <a workspace title>` and can add `No agent activity seen on that surface
-yet`: neither proves that the visible agent received it. Keep the message short; check for its response or action.
+yet`: neither proves that the visible agent received it. Keep the message short; leave '<report file>' and stop.
 ```
 
 In Claude Code, reports arrive as hook output (`[cmux agent message] from <workspace title>`) framed by `Stop`,

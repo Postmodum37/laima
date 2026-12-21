@@ -9,9 +9,9 @@ Keep always-loaded instructions, skills, MCP schemas, hooks and vault startup fi
 harnesses.
 
 1. **Measure baseline:** state which surfaces (instructions, vault startup, skills, MCP tools, hooks, memories) and
-   harnesses/repos are in scope. Measure actual sizes and active configs firsthand (run
-   `.agents/skills/hygiene/scripts/measure-context` if helpful, plus `/context`, `codex debug prompt-input`,
-   `omp render-system` or direct file/config inspection). Separate global, Laima-only and per-repo load.
+   harnesses/repos are in scope. Measure actual sizes and active configs firsthand (`wc -c`, `/context`,
+   `codex debug prompt-input`, `omp render-system`, or direct file/config inspection). Separate global, Laima-only and
+   per-repo load.
    Done when you have a concrete baseline of sizes, unused eager schemas, broken hooks and drift.
 2. **Apply the deletion test and verify firsthand:**
    - Keep a line only if removing it causes recurring errors; delete duplicate copies, stale tables and facts `--help`

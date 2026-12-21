@@ -785,59 +785,46 @@ class CheckVaultTests(unittest.TestCase):
             self.assertIn("misplaced-question", res.stdout)
             self.assertIn("missing-session-id", res.stdout)
 
-    def test_daily_log_format_order_event_and_disposition(self) -> None:
+    def test_daily_log_format_order_and_event(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td)
             _make_clean_vault(vault)
             (vault / "Laima" / "log" / "2026-12-03.md").write_text(
                 "- '22:06' [['2026-12-03-active']] opened — shell quoted\n"
                 "- 10:10 [[2026-12-03-active]] closed — invalid event\n"
-                "- 10:05 [[2026-12-03-active]] opened — out of order\n"
-                "- 10:20 [[2026-12-03-active]] handed-off — misplaced (builder claude:123); released t1 → abc1234\n"
-                "- 10:25 [[2026-12-03-active]] handed-off — report checked (builder claude:123) → abc1234\n",
+                "- 10:05 [[2026-12-03-active]] opened — out of order\n",
                 encoding="utf-8",
             )
             res = _run_vault(vault)
             self.assertEqual(res.returncode, 1)
-            for rule in (
-                "log-format",
-                "log-event",
-                "log-order",
-                "bad-disposition",
-                "missing-disposition",
-            ):
+            for rule in ("log-format", "log-event", "log-order"):
                 self.assertIn(rule, res.stdout, msg=f"missing rule {rule} in:\n{res.stdout}")
 
-    def test_log_days_and_pre_dec_disposition_cutoff(self) -> None:
+    def test_log_days_and_all_logs(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td)
             _make_clean_vault(vault)
-            # Older pre-Dec log lacking disposition + another older log with bad format.
             (vault / "Laima" / "log" / "2026-11-24.md").write_text(
                 "- '22:06' [['2026-11-24-old']] opened — shell quoted\n",
                 encoding="utf-8",
             )
             (vault / "Laima" / "log" / "2026-11-28.md").write_text(
-                "- 10:00 [[2026-11-28-old]] handed-off — done (builder claude:123) → abc\n",
+                "- 10:00 [[2026-11-28-old]] handed-off — done (worker claude:123) → abc\n",
                 encoding="utf-8",
             )
             (vault / "Laima" / "log" / "2026-12-02.md").write_text(
                 "- 09:00 [[laima]] wrap-up — clean\n",
                 encoding="utf-8",
             )
-            # Default --log-days 2 scans only 2026-12-02 and 2026-12-03 -> clean!
             ok = _run_vault(vault, "--log-days", "2")
             self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
 
-            # --log-days 3 includes 2026-11-28 (pre-2026-12-01), so disposition rule stays off.
             ok3 = _run_vault(vault, "--log-days", "3", "--strict")
             self.assertEqual(ok3.returncode, 0, msg=ok3.stdout + ok3.stderr)
 
-            # --all-logs scans everything including pre-Dec dispositions (WARN) and 11-24 format error.
             all_res = _run_vault(vault, "--all-logs")
             self.assertEqual(all_res.returncode, 1)
             self.assertIn("2026-11-24.md:1: log-format", all_res.stdout)
-            self.assertIn("WARN  Laima/log/2026-11-28.md:1: missing-disposition", all_res.stdout)
 
     def test_record_flag_checks_single_file_only(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -968,58 +955,6 @@ class CheckVaultTests(unittest.TestCase):
             )
             ok = _run_vault(vault, "--strict")
             self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
-
-    def test_disposition_placement_error_and_adopted_session_warn(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            vault = Path(td)
-            _make_clean_vault(vault)
-            # Adopted/user-owned session handoff without disposition warns (not hard error).
-            (vault / "Laima" / "log" / "2026-12-03.md").write_text(
-                "- 10:20 [[2026-12-03-active]] handed-off — checked adopted user session (builder claude:123) → abc1234\n",
-                encoding="utf-8",
-            )
-            warn_res = _run_vault(vault)
-            self.assertEqual(warn_res.returncode, 0, msg=warn_res.stdout + warn_res.stderr)
-            self.assertIn("WARN  Laima/log/2026-12-03.md:1: missing-disposition", warn_res.stdout)
-            strict_res = _run_vault(vault, "--strict")
-            self.assertEqual(strict_res.returncode, 1)
-
-            # Misplaced disposition before `→ result` hard-fails as bad-disposition.
-            (vault / "Laima" / "log" / "2026-12-03.md").write_text(
-                "- 10:20 [[2026-12-03-active]] handed-off — verified (builder claude:123); released t1 → result\n",
-                encoding="utf-8",
-            )
-            bad_res = _run_vault(vault)
-            self.assertEqual(bad_res.returncode, 1)
-            self.assertIn("ERROR Laima/log/2026-12-03.md:1: bad-disposition", bad_res.stdout)
-
-    def test_unowned_marker_accepted_only_in_canonical_handed_off_form(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            vault = Path(td)
-            _make_clean_vault(vault)
-            log_file = vault / "Laima" / "log" / "2026-12-03.md"
-            log_file.write_text(
-                "- 10:20 [[2026-12-03-active]] handed-off — checked adopted session (builder claude:123) → abc1234; unowned\n",
-                encoding="utf-8",
-            )
-            ok = _run_vault(vault, "--strict")
-            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
-
-            bad_lines = [
-                "- 10:20 [[2026-12-03-active]] answered — ok (builder claude:123); unowned\n",
-                "- 10:20 [[2026-12-03-active]] opened — started (builder claude:123); unowned\n",
-                "- 10:20 [[2026-12-03-active]] handed-off — checked without session; unowned\n",
-                "- 10:20 [[2026-12-03-active]] handed-off — mixed (builder claude:123); released t1; unowned\n",
-                "- 10:20 [[2026-12-03-active]] handed-off — mixed (builder claude:123); unowned; held t1 until merge\n",
-                "- 10:20 [[2026-12-03-active]] handed-off — misplaced (builder claude:123); unowned → abc1234\n",
-                "- 10:20 [[2026-12-03-active]] handed-off — duplicated (builder claude:123); unowned; unowned\n",
-            ]
-            for line in bad_lines:
-                with self.subTest(line=line.strip()):
-                    log_file.write_text(line, encoding="utf-8")
-                    res = _run_vault(vault)
-                    self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
-                    self.assertIn("ERROR Laima/log/2026-12-03.md:1: bad-disposition", res.stdout)
 
     def test_option_label_a_colon_not_mistaken_for_inline_answer(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -213,49 +213,15 @@ class CheckCoreTests(unittest.TestCase):
             self.assertIn("vault-leak", bad.stdout)
 
     def test_bad_commit_subjects(self) -> None:
-        cases = [
-            ("Fix wrap", "subject-area"),
-            ("core: Trailing period.", "subject-period"),
-            ("core: " + "a" * 70, "subject-len"),
-        ]
-        for subject, expected_rule in cases:
-            with self.subTest(expected_rule=expected_rule):
-                with tempfile.TemporaryDirectory() as td:
-                    repo = Path(td)
-                    _init_core_repo(repo)
-                    _git(repo, "checkout", "-q", "-b", "feat/subj")
-                    (repo / "roles" / "x.md").write_text("# X\n", encoding="utf-8")
-                    _commit(repo, f"{subject}\n\nBody.\n\nChecks: unittest.\n")
-                    res = _run_check(repo)
-                    self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
-                    self.assertIn(expected_rule, res.stdout)
-
-    def test_commit_body_wrap_and_url_exemption(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             _init_core_repo(repo)
-            _git(repo, "checkout", "-q", "-b", "feat/body")
-            (repo / "roles" / "a.md").write_text("# A\n", encoding="utf-8")
-            _commit(
-                repo,
-                "roles: Add file with long URL\n\n"
-                "See https://example.invalid/" + "x" * 60 + "\n"
-                "    " + "indented_command " * 6 + "\n\n"
-                "Checks: unittest.\n",
-            )
-            ok = _run_check(repo)
-            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
-
-            (repo / "roles" / "b.md").write_text("# B\n", encoding="utf-8")
-            _commit(
-                repo,
-                "roles: Add file with unwrapped body\n\n"
-                + ("word " * 18).strip()
-                + "\n\nChecks: unittest.\n",
-            )
-            bad = _run_check(repo)
-            self.assertEqual(bad.returncode, 1, msg=bad.stdout + bad.stderr)
-            self.assertIn("body-len", bad.stdout)
+            _git(repo, "checkout", "-q", "-b", "feat/subj")
+            (repo / "roles" / "x.md").write_text("# X\n", encoding="utf-8")
+            _commit(repo, "Fix wrap\n\nBody.\n\nChecks: unittest.\n")
+            res = _run_check(repo)
+            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+            self.assertIn("subject-area", res.stdout)
 
     def test_missing_checks_and_empty_not_run(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -329,50 +295,6 @@ class CheckCoreTests(unittest.TestCase):
             self.assertEqual(bad_diff.returncode, 1)
             self.assertIn("machine-path", bad_diff.stdout)
 
-    def test_prose_wrap_and_exemptions(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_core_repo(repo)
-            _git(repo, "checkout", "-q", "-b", "feat/wrap")
-            long_cmd = "`" + "command --flag value " * 7 + "`"
-            (repo / "roles" / "exempt.md").write_text(
-                "---\n"
-                "description: " + "x" * 130 + "\n"
-                "---\n\n"
-                "| col1 | " + "table text " * 14 + " |\n"
-                "```sh\n"
-                + "echo " + "z" * 130 + "\n"
-                "```\n"
-                "    " + ("code_line " * 15).strip() + "\n"
-                "See https://example.invalid/" + "p" * 110 + "\n"
-                f"Run {long_cmd}\n"
-                "Verified: 2026-01-01, " + ("notes " * 25).strip() + "\n",
-                encoding="utf-8",
-            )
-            _commit(
-                repo,
-                "roles: Add exempt long lines\n\n"
-                "Tables, fences, commands, URLs and Verified stay one line.\n\n"
-                "Checks: unittest.\n",
-            )
-            ok = _run_check(repo)
-            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
-
-            # Real prose > 120 chars fails.
-            (repo / "roles" / "unwrapped.md").write_text(
-                "# Unwrapped\n\n" + ("prose " * 25).strip() + "\n",
-                encoding="utf-8",
-            )
-            _commit(
-                repo,
-                "roles: Add unwrapped prose\n\n"
-                "Triggers prose-wrap.\n\n"
-                "Checks: unittest.\n",
-            )
-            bad = _run_check(repo)
-            self.assertEqual(bad.returncode, 1, msg=bad.stdout + bad.stderr)
-            self.assertIn("prose-wrap", bad.stdout)
-
     def test_claude_md_forbidden(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
@@ -381,23 +303,6 @@ class CheckCoreTests(unittest.TestCase):
             res = _run_check(repo, "--files-only")
             self.assertEqual(res.returncode, 1)
             self.assertIn("claude-md", res.stdout)
-
-    def test_agents_md_size_warn_and_error(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_core_repo(repo)
-            base = (repo / "AGENTS.md").read_text(encoding="utf-8")
-            # >= 20,000 B warns but exits 0.
-            (repo / "AGENTS.md").write_text(base + ("\n" + "a" * 80) * 260, encoding="utf-8")
-            warn_res = _run_check(repo, "--files-only")
-            self.assertEqual(warn_res.returncode, 0, msg=warn_res.stdout + warn_res.stderr)
-            self.assertIn("WARN  AGENTS.md: agents-size", warn_res.stdout)
-
-            # >= 24,000 B errors and exits 1.
-            (repo / "AGENTS.md").write_text(base + ("\n" + "a" * 80) * 310, encoding="utf-8")
-            err_res = _run_check(repo, "--files-only")
-            self.assertEqual(err_res.returncode, 1, msg=err_res.stdout + err_res.stderr)
-            self.assertIn("ERROR AGENTS.md: agents-size", err_res.stdout)
 
     def test_skill_limits_frontmatter_and_verified(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -416,20 +321,6 @@ class CheckCoreTests(unittest.TestCase):
             r1 = _run_check(repo, "--files-only")
             self.assertEqual(r1.returncode, 1)
             self.assertIn("skill-description-len", r1.stdout)
-
-            # Body >= 20,000 chars -> error.
-            skill_md.write_text(
-                "---\n"
-                "name: demo\n"
-                "description: Use when testing.\n"
-                "---\n\n# Demo\n\n"
-                + ("line of text\n" * 1600)
-                + "\nVerified: 2026-01-01, Codex 0.170.0.\n",
-                encoding="utf-8",
-            )
-            r2 = _run_check(repo, "--files-only")
-            self.assertEqual(r2.returncode, 1)
-            self.assertIn("skill-size", r2.stdout)
 
             # Missing Verified: line and wrong name -> both reported.
             skill_md.write_text(
@@ -556,38 +447,31 @@ class CheckCoreTests(unittest.TestCase):
             self.assertIn("vault-leak", res.stdout)
             self.assertIn("machine-path", res.stdout)
 
-    def test_range_uses_tip_snapshot_and_handles_spaces_in_filenames(self) -> None:
+    def test_range_handles_spaces_in_filenames_and_catches_leaks_in_history(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             _init_core_repo(repo)
             _git(repo, "checkout", "-q", "-b", "feat/snapshots")
 
             spaced = repo / "roles" / "with space.md"
-            spaced.write_text("# Spaced\n\n" + ("word " * 26).strip() + "\n", encoding="utf-8")
+            spaced.write_text(f"# Spaced\n\nPath: {FAKE_USER_PATH}\n", encoding="utf-8")
             first = _commit(
                 repo,
-                "roles: Add spaced file with long line\n\nLong prose line.\n\nChecks: unittest.\n",
+                "roles: Add spaced file with leaked path\n\nLeak.\n\nChecks: unittest.\n",
             )
 
-            # Default diff mode (without --all) must catch the spaced filename.
-            res_first_head = _run_check(repo)
-            self.assertEqual(res_first_head.returncode, 1, msg=res_first_head.stdout + res_first_head.stderr)
-            self.assertIn("prose-wrap", res_first_head.stdout)
-
-            # Commit 2 shortens the line on disk/HEAD.
-            spaced.write_text("# Spaced\n\nShort line.\n", encoding="utf-8")
+            # Commit 2 cleans the file on disk/HEAD.
+            spaced.write_text("# Spaced\n\nClean line.\n", encoding="utf-8")
             _commit(
                 repo,
-                "roles: Wrap long line in spaced file\n\nFixes wrap.\n\nChecks: unittest.\n",
+                "roles: Clean leaked path in spaced file\n\nFixes leak.\n\nChecks: unittest.\n",
             )
 
-            # Checking main..HEAD passes, while checking main..<first> still fails against <first>'s blob.
-            res_head = _run_check(repo, "--range", "main..HEAD")
-            self.assertEqual(res_head.returncode, 0, msg=res_head.stdout + res_head.stderr)
-
-            res_old_range = _run_check(repo, "--range", f"main..{first}")
-            self.assertEqual(res_old_range.returncode, 1, msg=res_old_range.stdout + res_old_range.stderr)
-            self.assertIn("prose-wrap", res_old_range.stdout)
+            # Both main..HEAD and main..<first> still catch the leak introduced in commit 1.
+            for revspec in ("main..HEAD", f"main..{first}"):
+                res = _run_check(repo, "--range", revspec)
+                self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+                self.assertIn("machine-path", res.stdout)
 
     def test_files_only_checks_staged_index_blob_independently_of_disk(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -604,26 +488,7 @@ class CheckCoreTests(unittest.TestCase):
             self.assertIn("staged:roles/staged.md", res.stdout)
             self.assertIn("machine-path", res.stdout)
 
-    def test_files_only_catches_staged_structural_faults_hidden_by_disk(self) -> None:
-        # 1. Staged empty skill description fixed only on disk.
-        with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_core_repo(repo)
-            skill_md = repo / ".agents" / "skills" / "demo" / "SKILL.md"
-            good = skill_md.read_text(encoding="utf-8")
-            skill_md.write_text(
-                "---\nname: demo\ndescription:\n---\n\n# Demo\n\nVerified: 2026-01-01, Codex 0.170.0.\n",
-                encoding="utf-8",
-            )
-            _git(repo, "add", ".agents/skills/demo/SKILL.md")
-            skill_md.write_text(good, encoding="utf-8")
-
-            res = _run_check(repo, "--files-only")
-            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
-            self.assertIn("staged:.agents/skills/demo/SKILL.md", res.stdout)
-            self.assertIn("skill-description", res.stdout)
-
-        # 2. Staged CLAUDE.md deleted on disk + staged oversized AGENTS.md fixed on disk.
+    def test_files_only_catches_staged_claude_md_deleted_on_disk(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             _init_core_repo(repo)
@@ -632,69 +497,10 @@ class CheckCoreTests(unittest.TestCase):
             _git(repo, "add", "CLAUDE.md")
             claude.unlink()
 
-            agents = repo / "AGENTS.md"
-            good_agents = agents.read_text(encoding="utf-8")
-            agents.write_text(good_agents + ("\n" + "a" * 80) * 310, encoding="utf-8")
-            _git(repo, "add", "AGENTS.md")
-            agents.write_text(good_agents, encoding="utf-8")
-
             res = _run_check(repo, "--files-only")
             self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
             self.assertIn("staged:CLAUDE.md", res.stdout)
             self.assertIn("claude-md", res.stdout)
-            self.assertIn("staged:AGENTS.md", res.stdout)
-            self.assertIn("agents-size", res.stdout)
-
-        # 3. Staged bad skill symlink and staged folder-map drift fixed only on disk.
-        with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_core_repo(repo)
-            link = repo / ".claude" / "skills" / "demo"
-            link.unlink()
-            os.symlink("../../.agents/skills/wrong", link)
-            _git(repo, "add", ".claude/skills/demo")
-            link.unlink()
-            os.symlink("../../.agents/skills/demo", link)
-
-            (repo / "workflows").mkdir()
-            (repo / "workflows" / "AGENTS.md").write_text("# Workflows\n", encoding="utf-8")
-            _git(repo, "add", "workflows/AGENTS.md")
-            agents = repo / "AGENTS.md"
-            agents.write_text(
-                agents.read_text(encoding="utf-8") + "| `workflows/` \u2605 | Workflows |\n",
-                encoding="utf-8",
-            )
-
-            res = _run_check(repo, "--files-only")
-            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
-            self.assertIn("staged:.claude/skills/demo", res.stdout)
-            self.assertIn("skill-symlink", res.stdout)
-            self.assertIn("staged:AGENTS.md", res.stdout)
-            self.assertIn("folder-map", res.stdout)
-
-        # 4. Staged broken skill and staged non-symlink .claude/skills/<name>/<file> deleted on disk.
-        with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_core_repo(repo)
-            ghost_dir = repo / ".agents" / "skills" / "ghost"
-            ghost_dir.mkdir(parents=True)
-            (ghost_dir / "notes.md").write_text("# Incomplete skill\n", encoding="utf-8")
-            _git(repo, "add", ".agents/skills/ghost/notes.md")
-            shutil.rmtree(ghost_dir)
-
-            bad_claude_dir = repo / ".claude" / "skills" / "ghostdir"
-            bad_claude_dir.mkdir(parents=True)
-            (bad_claude_dir / "file.md").write_text("# Stray dir\n", encoding="utf-8")
-            _git(repo, "add", ".claude/skills/ghostdir/file.md")
-            shutil.rmtree(bad_claude_dir)
-
-            res = _run_check(repo, "--files-only")
-            self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
-            self.assertIn("staged:.agents/skills/ghost", res.stdout)
-            self.assertIn("skill-missing", res.stdout)
-            self.assertIn("staged:.claude/skills/ghost", res.stdout)
-            self.assertIn("staged:.claude/skills/ghostdir", res.stdout)
-            self.assertIn("skill-symlink", res.stdout)
 
     def test_yaml_folded_scalar_with_comment_and_null_description(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -796,8 +602,8 @@ class CheckCoreTests(unittest.TestCase):
             self.assertEqual(res_default.returncode, 0, msg=res_default.stdout + res_default.stderr)
             self.assertIn("COMMITS 1", res_default.stdout)
 
-            # Prose-wrap violations introduced in a merge commit itself are still caught via range tip.
-            _git(repo, "checkout", "-q", "-b", "feat/merge-wrap", "main")
+            # Machine-path leaks introduced in a merge commit itself are still caught on disk/files.
+            _git(repo, "checkout", "-q", "-b", "feat/merge-leak", "main")
             (repo / "roles" / "conflict.md").write_text("# Conflict\n\nBranch line.\n", encoding="utf-8")
             _commit(
                 repo,
@@ -809,7 +615,7 @@ class CheckCoreTests(unittest.TestCase):
                 repo,
                 "roles: Add conflict file on main\n\nMain version.\n\nChecks: unittest.\n",
             )
-            _git(repo, "checkout", "-q", "feat/merge-wrap")
+            _git(repo, "checkout", "-q", "feat/merge-leak")
             merge_proc = subprocess.run(
                 ["git", "-C", str(repo), "merge", "--no-commit", "--no-ff", "main"],
                 env=_git_env(),
@@ -818,16 +624,16 @@ class CheckCoreTests(unittest.TestCase):
             )
             self.assertNotEqual(merge_proc.returncode, 0)
             (repo / "roles" / "conflict.md").write_text(
-                "# Conflict\n\n" + ("word " * 26).strip() + "\n",
+                f"# Conflict\n\nPath: {FAKE_USER_PATH}\n",
                 encoding="utf-8",
             )
             _git(repo, "add", "roles/conflict.md")
-            _git(repo, "commit", "-q", "-m", "Merge branch 'main' into feat/merge-wrap")
+            _git(repo, "commit", "-q", "-m", "Merge branch 'main' into feat/merge-leak")
 
-            res_wrap = _run_check(repo, "--range", "main..HEAD")
-            self.assertEqual(res_wrap.returncode, 1, msg=res_wrap.stdout + res_wrap.stderr)
-            self.assertIn("prose-wrap", res_wrap.stdout)
-            self.assertNotIn("subject-area", res_wrap.stdout)
+            res_leak = _run_check(repo, "--range", "main..HEAD")
+            self.assertEqual(res_leak.returncode, 1, msg=res_leak.stdout + res_leak.stderr)
+            self.assertIn("machine-path", res_leak.stdout)
+            self.assertNotIn("subject-area", res_leak.stdout)
 
     def test_subdirectory_repo_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as td:

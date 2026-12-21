@@ -17,32 +17,33 @@ recipient and records them in its report instead of Primary's record.
    independent review route and delivery authority before launching a build.
    Done when the task folder exists and role, route, workspace, skills and gates are settled.
 2. **Prepare workspace:**
-   - **Task folder:** `local/work/<task-id>/` holds record, briefs, reports, messages and plans. Share its paths only
-     with sessions cleared for vault data (`AGENTS.md` § Authority, wall 2) whose harness can write there.
+   - **Task folder:** `local/work/<task-id>/` holds record, plans, briefs and reports. Share its paths only with
+     sessions cleared for vault data (`AGENTS.md` § Authority, wall 2) whose harness can write there.
    - **Staging folder:** `<staging>/<task-id>/` (`local/Laima/setup.md` § Workspaces) for `project: none` or sessions
      without vault clearance; copy arriving files into the task folder in step 7.
    - **Changes:** follow project rules/note § Workspaces (in place, branch or worktree); one task changes a folder at a
      time (cold-path copies: [`reference.md`](reference.md#recovery-workspaces-and-fallbacks)).
    Done when the task (and any staging) folder exists and the workspace location is settled.
 3. **Write the brief** (`core/delegation.md` § Writing a brief) to `brief-<slug>.md` with a task-unique slug (`work`,
-   `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md` and `message-<slug>-r<n>.md`, and ending
-   with § The report block (including the `docs/model-routing.md` paths and eligible routes).
+   `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md`, and ending with § The report block
+   (including `docs/model-routing.md` paths and eligible routes).
    Done when a cold reader can start and stop at the right boundary from the brief alone.
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with a
    brief. Naming, grouping and deferred/typed first launches: [`reference.md`](reference.md#starting-and-verifying).
    Done when the session is started under its task name/tag.
 5. **Record it:** add Timeline line `- <time> <slug> launched (<role>, <address>, <harness>, <model>, <effort>,
-   <folder>, <report>, <messages>)`, update `sessions` (use `id pending` if minted at first turn), set `branch` or
-   `worktree` when applicable, and log `launched` with model, effort and reason. Run
-   `.agents/skills/wrap-up/scripts/check-vault --record <record file> --launched <slug>` and fix errors before moving on.
+   <folder>, <report>)`, update `sessions` (use `id pending` if minted at first turn), set `branch` or `worktree` when
+   applicable, and log `launched` with model, effort and reason. Run
+   `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before moving on.
    Done when record, log and check pass.
 6. **Verify startup:** read the worker's screen (multiplexer adapter § Read a session), surface dialogs per `AGENTS.md`
    § Authority, confirm directory/flags/brief receipt, resolve any `id pending` and re-run step 5's `check-vault`. Log a
    failed start as `failed`. Done when startup is verified.
-7. **Go on and collect:** arm the adapter's background report wait if needed, then end your turn or work on other tasks
-   (never poll). On wake, turn start or compaction, run `primary-address pending` (with `--staging`), verify arriving
-   reports against live evidence (`core/verification.md`), record exact received message filenames on Timeline, and copy
-   staged reports into the task folder. Rollover and recovery: [`reference.md`](reference.md#primary-rollover).
+7. **Go on and collect:** end your turn or work on other tasks (never poll). On wake, turn start or compaction, check
+   task and staging folders for new or updated `report-*.md`, verify arriving reports against live evidence
+   (`core/verification.md`), record handoffs on Timeline and today's log, and copy staged reports into the task folder
+   (`local/work/AGENTS.md` § The task folder, staged copies). Recovery:
+   [`reference.md`](reference.md#recovery-workspaces-and-fallbacks).
    Done when arrivals are verified and recorded.
 
 ## Model routing
@@ -62,21 +63,19 @@ Always apply `docs/model-routing.md` + `docs/model-routing-2026-12.md` alongside
 
 ## The report block
 
-Fill with task id, slug, absolute task/staging folder, report path, message stem (`message-<slug>`), recipient delivery
-from the recipient's multiplexer adapter § How you learn a session finished (for Primary reporting from the task folder,
-use [`reference.md`](reference.md#report-to-primary)), and readable absolute paths for `<routing guide>`
+Fill with task id, slug, absolute report path (`<report file>`), native recipient delivery from the recipient's
+multiplexer adapter § How you learn a session finished, and readable absolute paths for `<routing guide>`
 (`docs/model-routing.md`) and `<comparison>` (`docs/model-routing-2026-12.md`; copy both whole into staging if the
 recipient cannot read core).
 
 ```
-When done, blocked, or needing a decision: write your full report to <report file> (add a new section
-`## <message stem>-r<n>.md` per handoff). Use `<message stem>-r1.md`, `-r2.md`, ... as the handoff reference in both
-the full report and short message.
-<preparation and delivery instructions from recipient adapter, or Report to Primary>
-The message:
+When done, blocked, or needing a decision: write your full report to <report file> (append a new dated section
+for any follow-up handoff).
+<delivery instructions from recipient multiplexer adapter § How you learn a session finished>
+Short report format:
     [report <task-id> <slug>] done | blocked | question
     <what you did or found, in at most five lines>
-    Evidence: <handoff reference; commands and results; change location; absolute report path>
+    Evidence: <commands and results; change location; absolute report path>
     Needs: <decision or input needed, or "nothing">
 Send one complete message per handoff and end your turn. <Worker/fast-worker/reviewer: "Start no other agent sessions;
 own-harness subagents for non-review work are allowed." Lead: quote child limits and eligible pools.>

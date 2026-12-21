@@ -1,37 +1,31 @@
 #!/usr/bin/env python3
-"""Lint Laima vault task records, index, setup Roles table, and daily logs.
+"""Check Laima vault safety invariants: task records, symlinks, daily logs, roles and staging.
 
 Usage:
-  check-vault [--vault <dir>] [--record <path> [--launched <slug>]...] [--tasks-dir <dir>] [--roles-dir <dir>]
+  check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--roles-dir <dir>]
               [--log-days <N>] [--all-logs] [--include-archive]
-              [--reconcile [--since YYYY-MM-DD]] [--structure [--detail <rule>]] [--strict]
+              [--reconcile [--since YYYY-MM-DD]] [--strict]
 
 Exit codes:
   0  0 errors (and 0 warnings under --strict)
   1  1 or more errors (or warnings under --strict)
-  2  invalid CLI usage, missing/invalid vault layout, or missing record path
+  2  invalid CLI usage, missing/invalid vault layout, or missing/linked record path
 """
 
 from __future__ import annotations
 
 import argparse
 from datetime import date, datetime
-import importlib.machinery
-import importlib.util
 import os
 import re
 import stat
 import sys
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
+from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 VALID_OUTCOMES = frozenset({"delivered", "answered", "dropped", "failed"})
-VALID_KNOWLEDGE_STATUS = frozenset({"active", "deprecated"})
-ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 NON_DELIVERY_WORKFLOWS = frozenset({"investigate", "research", "review", "answer"})
-# actions/ files that change nothing: a record whose actions: lists only these delivers no change.
 READ_ONLY_ACTIONS = frozenset({"explore", "investigate", "research", "review", "plan", "verify"})
-# Roles retired when core moved to four postures; set-up § After a core update maps their rows.
 CORE_ROLES = ("fast-worker", "lead", "reviewer", "worker")
 RETIRED_ROLES = {
     "builder": "worker",
@@ -55,9 +49,6 @@ VALID_EVENTS = frozenset(
         "usage",
     }
 )
-DISPOSITION_EVENTS = frozenset(
-    {"handed-off", "answered", "finished", "dropped", "wrap-up"}
-)
 
 PLACEHOLDER_TIME_RE = re.compile(r"[0-9]:[0-9xX][xX]")
 DATE_KEY_SET = frozenset({"not_before", "due", "closed", "opened"})
@@ -68,57 +59,25 @@ Q_LINE_RE = re.compile(
     r"^[-*][ \t]+(?:(?:\d{4}-\d{2}-\d{2}[ \t]+)?\d{2}:\d{2}[ \t]+)?"
     r"(?:\([^)]*\)[ \t]+)?Q\d*(?:[ \t]*\([^)]*\))?:"
 )
-# Match documented inline answers ("  A (...):", "  A:", or " A (...):") without
-# matching mid-sentence option labels such as "option A: on Friday".
-INLINE_A_RE = re.compile(
-    r"(?:[ \t]{2,}A(?:[ \t]*\([^)]*\))?:|[ \t]+A[ \t]*\([^)]+\):)"
-)
+INLINE_A_RE = re.compile(r"(?:[ \t]{2,}A(?:[ \t]*\([^)]*\))?:|[ \t]+A[ \t]*\([^)]+\):)")
 ANSWER_LINE_RE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?A(?:[ \t]*\([^)]*\))?:")
-TIMELINE_Q_RE = re.compile(
-    r"^- (?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2} Q(?:\s*\([^)]*\))?:"
-)
-TIMELINE_LAUNCHED_RE = re.compile(
-    r"^- (?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2} .*\blaunched\b"
-)
-NEGATIVE_LAUNCH_RE = re.compile(
-    r"\b(?:no|not|never|nothing|none|without)\b[^.;,]*\blaunched\b",
-    re.IGNORECASE,
-)
+TIMELINE_Q_RE = re.compile(r"^- (?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2} Q(?:\s*\([^)]*\))?:")
+TIMELINE_LAUNCHED_RE = re.compile(r"^- (?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2} .*\blaunched\b")
+NEGATIVE_LAUNCH_RE = re.compile(r"\b(?:no|not|never|nothing|none|without)\b[^.;,]*\blaunched\b", re.IGNORECASE)
 PENDING_ID_RE = re.compile(
-    r"\b(?:brief pending|id pending|session id pending|pending id|pending session id)\b",
-    re.IGNORECASE,
+    r"\b(?:brief pending|id pending|session id pending|pending id|pending session id)\b", re.IGNORECASE
 )
-
-# A published head in a task folder (launch § The report block).
-HEAD_NAME_RE = re.compile(r"^message-([a-z0-9][a-z0-9-]*)-r[1-9][0-9]*\.md$")
-# A launch's stem (launch step 3), as --launched takes it.
-SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
-
-# log-event replaces a record through ".<name>.<random>"; a hard kill can leave one.
 UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
-WORKER_SESSION_RE = re.compile(r"\([a-z-]+ [a-z0-9-]+:[^)\s]+\)")
-# For legacy bare labels, require a recorded harness prefix: "(see run:9000)"
-# also fits the generic session shape. Roles can be user-defined.
 OUTCOME_LABEL_RE = re.compile(
     r"(?i:(delivered|answered|failed|dropped))"
     r"(?:\s+\([a-z][a-z-]* (?:agy|claude|codex|freehand|omp):[^\s()]+\))?"
     r"(?=$|[:;]|\s+(?:--|—|→)\s)"
 )
-HAS_DISPOSITION_RE = re.compile(r";\s*(?:released|held)\b")
-END_DISPOSITION_RE = re.compile(
-    r"(?:;\s*(?:released \S+|held \S+.*? until \S[^;→]*))+\s*$"
-)
-HAS_UNOWNED_RE = re.compile(r";\s*unowned\b")
-END_UNOWNED_RE = re.compile(r";\s*unowned\s*$")
 CLOCK_ENV_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
 MD_SEP_CELL_RE = re.compile(r"^:?-{1,}:?$")
-ROLE_CELL_RE = re.compile(
-    r"^[`*_]*([A-Za-z0-9][A-Za-z0-9_-]*)[`*_]*(?:[ \t]*\([^)]*\)[`*_]*)*[ \t]*$"
-)
-
-DISPOSITION_CUTOFF_DATE = "2026-12-01"
+ROLE_CELL_RE = re.compile(r"^[`*_]*([A-Za-z0-9][A-Za-z0-9_-]*)[`*_]*(?:[ \t]*\([^)]*\)[`*_]*)*[ \t]*$")
 
 
 class Finding(NamedTuple):
@@ -150,7 +109,6 @@ def default_roles_dir() -> Optional[Path]:
 
 
 def lstat_or_none(path: Path, follow: bool = False) -> Optional[os.stat_result]:
-    """stat without following (unless follow); None when the path is absent. Other OSErrors propagate."""
     try:
         return os.stat(path, follow_symlinks=follow)
     except (FileNotFoundError, NotADirectoryError):
@@ -158,8 +116,6 @@ def lstat_or_none(path: Path, follow: bool = False) -> Optional[os.stat_result]:
 
 
 def linked(vault: Path, path: Path, findings: List[Finding]) -> bool:
-    """True, with an error, when path is a symbolic link. check-vault follows and reads none inside the vault:
-    what a link points at is not the vault's, and a scan that skipped it in silence would read as a pass."""
     if not path.is_symlink():
         return False
     findings.append(
@@ -169,28 +125,14 @@ def linked(vault: Path, path: Path, findings: List[Finding]) -> bool:
 
 
 def record_link(rec_path: Path) -> Optional[Path]:
-    """The first symbolic link on a --record path inside its vault, or None.
-
-    The vault is the outermost folder above the record that holds Laima/ and work/. A link at or above that root
-    (/tmp on macOS, a linked local/) is the user's way to the vault and is not checked, nor is any folder of a
-    record outside a vault. The path is not normalised: the system resolves a ".." after a link from the link's
-    target, so the link before it must still be seen.
-    """
     parts = Path(os.getcwd(), rec_path).parts
     above = [Path(*parts[:n]) for n in range(1, len(parts))]
     root = next((n for n, folder in enumerate(above) if (folder / "Laima").is_dir() and (folder / "work").is_dir()), None)
-    inside = above[root + 1:] if root is not None else []
+    inside = above[root + 1 :] if root is not None else []
     return next((path for path in inside + [rec_path] if path.is_symlink()), None)
 
 
 def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Path]:
-    """Records directly in folder: flat <id>.md files and <id>/<id>.md task folders.
-
-    A task folder is a real directory holding a regular <id>.md; its other files (plan, briefs,
-    reports, messages) are never records. One id in both layouts is a duplicate-id. An entry that
-    cannot be inspected, a symlinked or dangling folder link, and a .md that is not a regular file
-    (a link to one included) are errors.
-    """
     found: Dict[str, Path] = {}
     try:
         entries = sorted(folder.iterdir())
@@ -220,14 +162,11 @@ def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Pat
                 path = entry / f"{entry.name}.md"
                 record = lstat_or_none(path)
                 if record is None and folder.parent == vault / "work/archive":
-                    # Older archives kept evidence beside the flat record, in a directory of the same name.
                     flat = lstat_or_none(folder / path.name)
                     if flat is not None and stat.S_ISREG(flat.st_mode):
                         continue
                 if record is None or not stat.S_ISREG(record.st_mode):
-                    findings.append(
-                        Finding("ERROR", loc, "task-folder", f"no regular {path.name} record in task folder")
-                    )
+                    findings.append(Finding("ERROR", loc, "task-folder", f"no regular {path.name} record in task folder"))
                     continue
             else:
                 continue
@@ -236,16 +175,13 @@ def task_records(vault: Path, folder: Path, findings: List[Finding]) -> List[Pat
             continue
         if path.stem in found:
             other = found[path.stem].relative_to(vault).as_posix()
-            findings.append(
-                Finding("ERROR", path.relative_to(vault).as_posix(), "duplicate-id", f"{path.stem} also in {other}")
-            )
+            findings.append(Finding("ERROR", path.relative_to(vault).as_posix(), "duplicate-id", f"{path.stem} also in {other}"))
             continue
         found[path.stem] = path
     return list(found.values())
 
 
 def archive_months(vault: Path, work_dir: Path, findings: List[Finding]) -> List[Path]:
-    """Month folders under work/archive/; a symlinked archive or month is an error, never followed."""
     archive_dir = work_dir / "archive"
     if archive_dir.is_symlink():
         findings.append(Finding("ERROR", "work/archive", "archive-path", "archive folder is a symlink"))
@@ -255,16 +191,13 @@ def archive_months(vault: Path, work_dir: Path, findings: List[Finding]) -> List
     months = []
     for month in sorted(archive_dir.iterdir()):
         if month.is_symlink():
-            findings.append(
-                Finding("ERROR", month.relative_to(vault).as_posix(), "archive-path", "month folder is a symlink")
-            )
+            findings.append(Finding("ERROR", month.relative_to(vault).as_posix(), "archive-path", "month folder is a symlink"))
         elif month.is_dir():
             months.append(month)
     return months
 
 
 def unfinished_writes(path: Path, rel: str, findings: List[Finding]) -> None:
-    """Error on files a write left unfinished (a message's .tmp, a log-event temp) in a task folder."""
     def scan_error(exc: OSError) -> None:
         findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
 
@@ -272,9 +205,7 @@ def unfinished_writes(path: Path, rel: str, findings: List[Finding]) -> None:
         for name in sorted(files):
             if name.endswith(".tmp") or UNFINISHED_TEMP_RE.match(name):
                 where = (Path(root) / name).relative_to(path.parent).as_posix()
-                findings.append(
-                    Finding("ERROR", rel, "unfinished-write", f"{where} in a closed task folder: settle it first")
-                )
+                findings.append(Finding("ERROR", rel, "unfinished-write", f"{where} in a closed task folder: settle it first"))
 
 
 def get_clock_now() -> str:
@@ -285,36 +216,22 @@ def get_clock_now() -> str:
 
 
 def parse_actions(raw: str) -> List[str]:
-    """Split an actions: value ("[plan, build]", "plan, build" or "build") into lowercase names."""
     raw = raw.strip()
     if raw.startswith("[") and raw.endswith("]"):
         raw = raw[1:-1]
     return [part.strip().strip("'\"").lower() for part in raw.split(",") if part.strip().strip("'\"")]
 
 
-def parse_frontmatter(
-    lines: List[str],
-) -> Tuple[Optional[Dict[str, str]], bool, int]:
-    """Parse task record frontmatter matching open-tasks semantics.
-
-    Returns (fields_or_None, sessions_non_empty, body_start_index).
-    """
+def parse_frontmatter(lines: List[str]) -> Tuple[Optional[Dict[str, str]], bool, int]:
     if not lines or not re.match(r"^---[ \t]*$", lines[0]):
         return None, False, 0
-
-    end_idx: Optional[int] = None
-    for idx in range(1, len(lines)):
-        if re.match(r"^---[ \t]*$", lines[idx]):
-            end_idx = idx
-            break
+    end_idx = next((i for i in range(1, len(lines)) if re.match(r"^---[ \t]*$", lines[i])), None)
     if end_idx is None:
         return None, False, 0
 
     fields: Dict[str, str] = {}
-    # Block-list items ("key:" then "  - item" lines) of the keys read as lists.
     list_items: Dict[str, List[str]] = {"sessions": [], "actions": []}
     in_list: Optional[str] = None
-
     for line in lines[1:end_idx]:
         if in_list:
             m_item = re.match(r"^[ \t]+-[ \t]*(.+?)[ \t]*$", line)
@@ -326,141 +243,46 @@ def parse_frontmatter(
             if line.strip() == "":
                 continue
             in_list = None
-
         if not re.match(r"^[a-z_]+:", line):
             continue
         key, rest = line.split(":", 1)
         val = rest.lstrip(" \t")
-
         quoted = ""
         qm = QUOTED_PREFIX_RE.match(val)
         if qm:
             quoted = qm.group(0)
             val = val[len(quoted) :]
-
         val = re.sub(r"[ \t]{2,}#.*$", "", val)
         if not quoted:
             val = re.sub(r"^#.*$", "", val)
         if key in DATE_KEY_SET:
             val = re.sub(r"[ \t]#.*$", "", val)
-
         val = (quoted + val).rstrip(" \t")
-        if len(val) >= 2 and (
-            (val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")
-        ):
+        if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
             val = val[1:-1]
         if val in ("null", "Null", "NULL", "~"):
             val = ""
-
         fields[key] = val
         if key in list_items and val == "":
             in_list = key
 
     if list_items["actions"] and not fields.get("actions"):
         fields["actions"] = ", ".join(list_items["actions"])
-    sessions_items = list_items["sessions"]
     sessions_raw = fields.get("sessions", "").strip()
-    sessions_non_empty = bool(sessions_items) or (
-        sessions_raw != "" and not re.match(r"^\[\s*\]$", sessions_raw)
-    )
+    sessions_non_empty = bool(list_items["sessions"]) or (sessions_raw != "" and not re.match(r"^\[\s*\]$", sessions_raw))
     return fields, sessions_non_empty, end_idx + 1
 
 
-def scan_placeholder_times(
-    rel: str, lines: List[str], findings: List[Finding]
-) -> None:
+def scan_placeholder_times(rel: str, lines: List[str], findings: List[Finding]) -> None:
     for idx, line in enumerate(lines, 1):
         m = PLACEHOLDER_TIME_RE.search(line)
         if m:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    f"{rel}:{idx}",
-                    "placeholder-time",
-                    f'contains placeholder time "{m.group(0)}"',
-                )
-            )
+            findings.append(Finding("ERROR", f"{rel}:{idx}", "placeholder-time", f'contains placeholder time "{m.group(0)}"'))
 
 
 def is_fence_close(line: str, fch: str, flen: int) -> bool:
     stripped = line.lstrip(" ")
-    if len(line) - len(stripped) > 3:
-        return False
-    if not stripped.startswith(fch * flen):
-        return False
-    return stripped.lstrip(fch).strip() == ""
-
-
-def receipt_reader():
-    """primary-address beside this script's skill, whose read_launches() and heads() read launch lines and receipts
-    for pending: one reading for both. A copy of check-vault without it says so where it would need it."""
-    global _RECEIPTS
-    if _RECEIPTS is None:
-        here = Path(__file__).resolve()
-        script = here.parents[2] / "launch" / "scripts" / "primary-address" if len(here.parents) > 2 else here
-        loader = importlib.machinery.SourceFileLoader("laima_primary_address", str(script))
-        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
-        keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # write nothing into the core
-        try:
-            loader.exec_module(module)
-            for name in ("heads", "read_launches"):  # a sibling from another core version may lack one
-                if not callable(getattr(module, name, None)):
-                    raise AttributeError(f"it has no {name}()")
-            _RECEIPTS = module
-        except Exception as exc:  # any failure to load it is a scan that could not run, never a pass
-            raise OSError(f"cannot read handoffs without {script}: {exc}") from exc
-        finally:
-            sys.dont_write_bytecode = keep
-    return _RECEIPTS
-
-
-_RECEIPTS = None
-
-
-def unread_heads(path: Path, rel: str, raw: str, findings: List[Finding]) -> None:
-    """For a closed task folder, read its heads as primary-address pending does: a late head of a stem a launch line
-    declares is an error (nobody has read it); an uncertain one, of a stem the record only mentions, is a warning
-    (an older assignment's or a Lead's child's). Unpublished heads are unfinished-write's."""
-    try:
-        if not any(HEAD_NAME_RE.match(name) for name in os.listdir(path.parent)):
-            return
-        errors: List[str] = []
-        found = receipt_reader().heads(path.stem, raw, True, [path.parent], path.parent, errors)
-    except OSError as exc:
-        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
-        return
-    for line in errors:
-        findings.append(Finding("ERROR", rel, "incomplete-scan", line.removeprefix(f"error {path.stem} ")))
-    for _, kind, slug, _, head in found:
-        if kind == "late":
-            findings.append(Finding(
-                "ERROR", rel, "unread-handoff",
-                f"{head.name} arrived after close and the record does not name it: settle it as primary-address "
-                "pending's late line says before archiving",
-            ))
-        elif kind == "uncertain" and HEAD_NAME_RE.match(head.name):
-            findings.append(Finding(
-                "WARN", rel, "uncertain-handoff",
-                f"{head.name} is unnamed in the record and no launch line declares {slug}: settle it from its brief "
-                "and the Lead's report before archiving (a Lead's child's stays the Lead's)",
-            ))
-
-
-def launches_declared(rel: str, raw: str, launched: Sequence[str], findings: List[Finding]) -> None:
-    """For --launched: each stem the caller just launched, resumed or adopted needs a Timeline launch line that declares
-    it as pending reads one, or pending lists its heads as uncertain and arms no wait for them."""
-    try:
-        declared, _ = receipt_reader().read_launches(raw)
-    except OSError as exc:
-        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
-        return
-    for slug in launched:
-        if slug not in declared:
-            findings.append(Finding(
-                "ERROR", rel, "undeclared-launch",
-                f'no Timeline launch line declares {slug}: write "- <time> {slug} launched (...)" (or resumed, '
-                f"adopted) naming brief-{slug}.md, report-{slug}.md or message-{slug}-r<n>.md, as launch step 5 says",
-            ))
+    return len(line) - len(stripped) <= 3 and stripped.startswith(fch * flen) and stripped.lstrip(fch).strip() == ""
 
 
 def check_record(
@@ -470,7 +292,6 @@ def check_record(
     is_archived: bool,
     archive_month: Optional[str],
     findings: List[Finding],
-    launched: Sequence[str] = (),
 ) -> None:
     try:
         raw = path.read_text(encoding="utf-8", errors="replace")
@@ -478,32 +299,17 @@ def check_record(
         findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
         return
     lines = [ln.rstrip("\r") for ln in raw.splitlines()]
-
     scan_placeholder_times(rel, lines, findings)
 
     fields, sessions_non_empty, body_start = parse_frontmatter(lines)
     if fields is None:
-        findings.append(
-            Finding(
-                "ERROR",
-                rel,
-                "frontmatter",
-                "missing or unclosed YAML frontmatter",
-            )
-        )
+        findings.append(Finding("ERROR", rel, "frontmatter", "missing or unclosed YAML frontmatter"))
         return
 
     stem = path.stem
     rec_id = fields.get("id", "")
     if rec_id != stem:
-        findings.append(
-            Finding(
-                "ERROR",
-                rel,
-                "id-mismatch",
-                f'frontmatter id "{rec_id}" does not match filename "{stem}"',
-            )
-        )
+        findings.append(Finding("ERROR", rel, "id-mismatch", f'frontmatter id "{rec_id}" does not match filename "{stem}"'))
 
     closed = fields.get("closed", "")
     outcome = fields.get("outcome", "")
@@ -521,106 +327,37 @@ def check_record(
 
     if closed:
         if not outcome:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    rel,
-                    "closed-outcome",
-                    "closed record is missing outcome",
-                )
-            )
+            findings.append(Finding("ERROR", rel, "closed-outcome", "closed record is missing outcome"))
         elif outcome not in VALID_OUTCOMES:
+            findings.append(Finding("ERROR", rel, "invalid-outcome", f'outcome "{outcome}" not in delivered|answered|dropped|failed'))
+        elif not is_archived and non_delivery and outcome == "delivered":
             findings.append(
-                Finding(
-                    "ERROR",
-                    rel,
-                    "invalid-outcome",
-                    f'outcome "{outcome}" not in delivered|answered|dropped|failed',
-                )
-            )
-        elif (
-            not is_archived
-            and non_delivery
-            and outcome == "delivered"
-        ):
-            findings.append(
-                Finding(
-                    "WARN",
-                    rel,
-                    "workflow-outcome-mismatch",
-                    f'{steps_label} closed with outcome "delivered" (expected answered, dropped, or failed)',
-                )
+                Finding("WARN", rel, "workflow-outcome-mismatch", f'{steps_label} closed with outcome "delivered" (expected answered, dropped, or failed)')
             )
         if worktree:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    rel,
-                    "closed-worktree",
-                    f'closed record still lists worktree "{worktree}"',
-                )
-            )
+            findings.append(Finding("ERROR", rel, "closed-worktree", f'closed record still lists worktree "{worktree}"'))
     elif outcome:
-        findings.append(
-            Finding(
-                "ERROR",
-                rel,
-                "outcome-unclosed",
-                f'outcome "{outcome}" is set without a closed timestamp',
-            )
-        )
+        findings.append(Finding("ERROR", rel, "outcome-unclosed", f'outcome "{outcome}" is set without a closed timestamp'))
 
     if is_archived:
         if not closed:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    rel,
-                    "archive-unclosed",
-                    "archived record has empty closed field",
-                )
-            )
+            findings.append(Finding("ERROR", rel, "archive-unclosed", "archived record has empty closed field"))
         else:
             cm = re.match(r"^(\d{4}-\d{2})\b", closed)
             closed_month = cm.group(1) if cm else ""
             if archive_month is not None and closed_month != archive_month:
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        rel,
-                        "archive-month",
-                        f'closed "{closed}" does not match archive folder "{archive_month}"',
-                    )
-                )
+                findings.append(Finding("ERROR", rel, "archive-month", f'closed "{closed}" does not match archive folder "{archive_month}"'))
     elif closed:
-        findings.append(
-            Finding(
-                "WARN",
-                rel,
-                "needs-archive",
-                "closed record is still in local/work/ instead of archive/<YYYY-MM>/",
-            )
-        )
-    if launched:
-        launches_declared(rel, raw, launched, findings)
+        findings.append(Finding("WARN", rel, "needs-archive", "closed record is still in local/work/ instead of archive/<YYYY-MM>/"))
     if (closed or is_archived) and path.parent.name == stem:
         unfinished_writes(path, rel, findings)
-        if not is_archived:
-            unread_heads(path, rel, raw, findings)
 
-    # Walk body sections while ignoring fenced code blocks and HTML comments.
     section = ""
-    in_fence = False
-    fch = ""
-    flen = 0
-    in_comment = False
-
+    in_fence = in_comment = False
+    fch, flen = "", 0
     parked = False
-    q_count = 0
-    abandoned_q = 0
-    batch_open_q = 0
-    has_any_launch = False
-    has_non_pending_launch = False
+    q_count = abandoned_q = batch_open_q = 0
+    has_any_launch = has_non_pending_launch = False
 
     for lineno in range(body_start + 1, len(lines) + 1):
         line = lines[lineno - 1]
@@ -633,16 +370,11 @@ def check_record(
                 in_comment = False
             continue
         fm = FENCE_OPEN_RE.match(line)
-        if fm:
-            marker, info = fm.group(1), fm.group(2)
-            if not (marker[0] == "`" and "`" in info):
-                in_fence = True
-                fch = marker[0]
-                flen = len(marker)
-                continue
+        if fm and not (fm.group(1)[0] == "`" and "`" in fm.group(2)):
+            in_fence, fch, flen = True, fm.group(1)[0], len(fm.group(1))
+            continue
         if re.match(r"^ {0,3}<!--", line):
-            if "-->" not in line:
-                in_comment = True
+            in_comment = "-->" not in line
             continue
 
         if re.match(r"^##[ \t]+Follow-ups([ \t]+#+)?[ \t]*$", line):
@@ -665,8 +397,7 @@ def check_record(
             qm = Q_LINE_RE.match(line)
             if qm:
                 q_count += 1
-                after_q = line[qm.end() :]
-                if INLINE_A_RE.search(after_q) is not None:
+                if INLINE_A_RE.search(line[qm.end() :]) is not None:
                     abandoned_q += batch_open_q
                     batch_open_q = 0
                 else:
@@ -675,83 +406,31 @@ def check_record(
                 batch_open_q = 0
         elif section == "timeline":
             if TIMELINE_Q_RE.match(line):
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        f"{rel}:{lineno}",
-                        "misplaced-question",
-                        'Q entry written under "## Timeline" instead of "## Questions and answers"',
-                    )
-                )
+                findings.append(Finding("ERROR", f"{rel}:{lineno}", "misplaced-question", 'Q entry written under "## Timeline" instead of "## Questions and answers"'))
             if TIMELINE_LAUNCHED_RE.match(line) and not NEGATIVE_LAUNCH_RE.search(line):
                 has_any_launch = True
                 if PENDING_ID_RE.search(line):
                     if not is_archived and closed:
-                        findings.append(
-                            Finding(
-                                "ERROR",
-                                f"{rel}:{lineno}",
-                                "pending-id-closed",
-                                'closed record still has pending session/brief id in "## Timeline"',
-                            )
-                        )
+                        findings.append(Finding("ERROR", f"{rel}:{lineno}", "pending-id-closed", 'closed record still has pending session/brief id in "## Timeline"'))
                 else:
                     has_non_pending_launch = True
 
     future_nb = bool(not_before and not_before > now)
-
     if needs_user:
         if closed:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    rel,
-                    "stale-needs-user",
-                    "closed record still has needs_user set",
-                )
-            )
+            findings.append(Finding("ERROR", rel, "stale-needs-user", "closed record still has needs_user set"))
         else:
             if future_nb:
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        rel,
-                        "stale-needs-user",
-                        f'open record with future not_before "{not_before}" still has needs_user set',
-                    )
-                )
+                findings.append(Finding("ERROR", rel, "stale-needs-user", f'open record with future not_before "{not_before}" still has needs_user set'))
             if parked:
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        rel,
-                        "stale-needs-user",
-                        "parked record still has needs_user set",
-                    )
-                )
+                findings.append(Finding("ERROR", rel, "stale-needs-user", "parked record still has needs_user set"))
             if q_count == 0:
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        rel,
-                        "needs-user-no-question",
-                        'needs_user is set but "## Questions and answers" has no Q entry',
-                    )
-                )
+                findings.append(Finding("ERROR", rel, "needs-user-no-question", 'needs_user is set but "## Questions and answers" has no Q entry'))
     elif not closed and not parked and not future_nb and (abandoned_q + batch_open_q) > 0:
         unanswered_q = abandoned_q + batch_open_q
-        findings.append(
-            Finding(
-                "WARN",
-                rel,
-                "unanswered-question",
-                f'{unanswered_q} unanswered Q in "## Questions and answers" while needs_user is empty',
-            )
-        )
+        findings.append(Finding("WARN", rel, "unanswered-question", f'{unanswered_q} unanswered Q in "## Questions and answers" while needs_user is empty'))
 
-    if not is_archived and not sessions_non_empty and (
-        has_non_pending_launch or (closed and has_any_launch)
-    ):
+    if not is_archived and not sessions_non_empty and (has_non_pending_launch or (closed and has_any_launch)):
         findings.append(
             Finding(
                 "ERROR",
@@ -777,10 +456,7 @@ def _is_md_separator_row(cells: List[str]) -> bool:
     return bool(cells) and all(bool(MD_SEP_CELL_RE.match(c)) for c in cells)
 
 
-def check_missing_role_rows(
-    vault: Path, roles_source: Path, findings: List[Finding]
-) -> None:
-    """Warn when Laima/setup.md has a ## Roles table that omits a core role."""
+def check_missing_role_rows(vault: Path, roles_source: Path, findings: List[Finding]) -> None:
     setup_md = vault / "Laima" / "setup.md"
     if linked(vault, setup_md, findings) or not setup_md.is_file():
         return
@@ -788,12 +464,9 @@ def check_missing_role_rows(
     if roles_source.is_dir():
         try:
             core_roles = sorted(
-                entry.stem.lower()
-                for entry in roles_source.iterdir()
-                if entry.is_file()
-                and entry.suffix == ".md"
-                and not entry.name.startswith(".")
-                and entry.name != "AGENTS.md"
+                e.stem.lower()
+                for e in roles_source.iterdir()
+                if e.is_file() and e.suffix == ".md" and not e.name.startswith(".") and e.name != "AGENTS.md"
             )
         except OSError as exc:
             findings.append(Finding("ERROR", str(roles_source), "incomplete-scan", str(exc)))
@@ -816,13 +489,9 @@ def check_missing_role_rows(
     lines = [ln.rstrip("\r") for ln in raw.splitlines()]
     _, _, body_start = parse_frontmatter(lines)
 
-    in_roles = False
-    in_fence = False
-    fch = ""
-    flen = 0
-    in_comment = False
+    in_roles = in_fence = in_comment = False
+    fch, flen = "", 0
     roles_lines: List[str] = []
-
     for line in lines[body_start:]:
         if in_fence:
             if is_fence_close(line, fch, flen):
@@ -833,18 +502,12 @@ def check_missing_role_rows(
                 in_comment = False
             continue
         fm = FENCE_OPEN_RE.match(line)
-        if fm:
-            marker, info = fm.group(1), fm.group(2)
-            if not (marker[0] == "`" and "`" in info):
-                in_fence = True
-                fch = marker[0]
-                flen = len(marker)
-                continue
-        if re.match(r"^ {0,3}<!--", line):
-            if "-->" not in line:
-                in_comment = True
+        if fm and not (fm.group(1)[0] == "`" and "`" in fm.group(2)):
+            in_fence, fch, flen = True, fm.group(1)[0], len(fm.group(1))
             continue
-
+        if re.match(r"^ {0,3}<!--", line):
+            in_comment = "-->" not in line
+            continue
         if re.match(r"^##[ \t]+Roles([ \t]+#+)?[ \t]*$", line):
             in_roles = True
             continue
@@ -855,15 +518,16 @@ def check_missing_role_rows(
         if in_roles:
             roles_lines.append(line)
 
-    if not roles_lines:
-        return
-
-    table_start: Optional[int] = None
-    for idx in range(len(roles_lines) - 1):
-        if roles_lines[idx].lstrip().startswith("|") and roles_lines[idx + 1].lstrip().startswith("|"):
-            if _is_md_separator_row(_split_md_table_row(roles_lines[idx + 1])):
-                table_start = idx + 2
-                break
+    table_start = next(
+        (
+            idx + 2
+            for idx in range(len(roles_lines) - 1)
+            if roles_lines[idx].lstrip().startswith("|")
+            and roles_lines[idx + 1].lstrip().startswith("|")
+            and _is_md_separator_row(_split_md_table_row(roles_lines[idx + 1]))
+        ),
+        None,
+    )
     if table_start is None:
         return
 
@@ -872,9 +536,7 @@ def check_missing_role_rows(
         if not line.lstrip().startswith("|"):
             break
         cells = _split_md_table_row(line)
-        if not cells:
-            continue
-        m = ROLE_CELL_RE.match(cells[0])
+        m = ROLE_CELL_RE.match(cells[0]) if cells else None
         if m:
             present_roles.add(m.group(1).lower())
 
@@ -885,11 +547,9 @@ def check_missing_role_rows(
                     "WARN",
                     rel,
                     "legacy-role-row",
-                    f'retired role "{role}" still has a row in "## Roles" (now "{RETIRED_ROLES[role]}"); '
-                    "run set-up § After a core update",
+                    f'retired role "{role}" still has a row in "## Roles" (now "{RETIRED_ROLES[role]}"); run set-up § After a core update',
                 )
             )
-
     for role in core_roles:
         if role not in present_roles:
             findings.append(
@@ -903,7 +563,6 @@ def check_missing_role_rows(
 
 
 def overlaps(path: Path, other: Path) -> bool:
-    """True when path is other or lies inside it, compared by inode so aliases count."""
     try:
         target = other.stat()
     except OSError:
@@ -917,10 +576,7 @@ def overlaps(path: Path, other: Path) -> bool:
     return False
 
 
-def check_stale_task_dirs(
-    vault: Path, tasks_dir: Path, findings: List[Finding]
-) -> None:
-    """Warn on <task-id>/ folders in tasks_dir whose vault record is closed."""
+def check_stale_task_dirs(vault: Path, tasks_dir: Path, findings: List[Finding]) -> None:
     work_dir = vault / "work"
     closed_records: Dict[str, str] = {}
     record_paths = task_records(vault, work_dir, findings)
@@ -936,9 +592,8 @@ def check_stale_task_dirs(
         if fields and fields.get("closed"):
             rel = rec_path.relative_to(vault).as_posix()
             closed_records[rec_path.stem] = rel
-            rec_id = fields.get("id", "")
-            if rec_id:
-                closed_records[rec_id] = rel
+            if fields.get("id"):
+                closed_records[fields["id"]] = rel
 
     try:
         task_entries = sorted(tasks_dir.iterdir())
@@ -948,687 +603,44 @@ def check_stale_task_dirs(
 
     for entry in task_entries:
         if entry.is_dir() and overlaps(entry.resolve(), vault):
-            findings.append(
-                Finding("ERROR", f"tasks/{entry.name}", "staging-alias", "leads into the vault; never remove it as staging")
-            )
+            findings.append(Finding("ERROR", f"tasks/{entry.name}", "staging-alias", "leads into the vault; never remove it as staging"))
         elif entry.is_dir() and entry.name in closed_records:
-            findings.append(
-                Finding(
-                    "WARN",
-                    f"tasks/{entry.name}",
-                    "stale-task-dir",
-                    f"staging folder remains for closed record {closed_records[entry.name]}",
-                )
-            )
+            findings.append(Finding("WARN", f"tasks/{entry.name}", "stale-task-dir", f"staging folder remains for closed record {closed_records[entry.name]}"))
 
 
-# --structure: where each kind of document goes (local/Laima/AGENTS.md § Where each kind of document goes).
-VAULT_GUIDES = frozenset(
-    {"Laima/AGENTS.md", "Laima/knowledge/AGENTS.md", "Laima/log/AGENTS.md", "Laima/projects/AGENTS.md", "work/AGENTS.md"}
-)
-INSTRUCTION_NAMES = frozenset({"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md"})
-# Entries a guide names, directly under the vault and under Laima/.
-NAMED_TOP = frozenset({"work", "Laima", ".git", ".gitignore", ".obsidian", ".DS_Store"})
-NAMED_LAIMA = frozenset(
-    {
-        "AGENTS.md", "index.md", "setup.md", "user.md", "persona.md", "primary-address", ".DS_Store",
-        "knowledge", "projects", "log", "design", "workflows", "guides", "actions", "roles", "skills",
-    }
-)
-SKIP_DIRS = frozenset({".git", ".obsidian"})
-# A link sits on one line and holds no bracket; text in comments, fences and code spans is an example, not a link.
-WIKILINK_RE = re.compile(r"\[\[([^\]\[|#\n]+)(?:[#|][^\]\n]*)?\]\]")
-HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
-FENCE_RE = re.compile(r"(?ms)^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[^\n]*$")  # closes on a fence at least as long
-CODE_SPAN_RE = re.compile(r"`[^`\n]*`")
-# A Notes areas line opens with its path, or several: `a`, `b` and `c`. Backticks in the text after are prose.
-NOTES_AREA_RE = re.compile(r"^\s*[-*]\s+((?:`[^`\n]+`(?:\s*,\s*and\s+|\s*,\s*|\s+and\s+)?)+)")
-REPAIR_POINTER = "propose any repair as set-up reference.md § Repair the vault's structure says; move nothing unasked"
-STRUCTURE_RULES = {  # rule: what its summary counts
-    "symlink": "symbolic links, not followed or read",
-    "name-collision": "task ids also name another file",
-    "task-named-folder": "folders outside work/ named for a task id",
-    "nested-instructions": "instruction files",
-    "broken-link": "index.md links find no file",
-    "unindexed-project": "project notes missing from index.md § Projects",
-    "orphan-note": "notes no [[link]] leads to",
-    "unlisted-entry": "entries no guide or Notes areas line names",
-}
-SCAN_CHUNK = 1 << 20
-
-
-def notes_areas(vault: Path, findings: List[Finding]) -> List[str]:
-    """Vault-relative paths that open the lines under user.md § Notes areas. A symlinked user.md is not read."""
-    user_md = vault / "Laima" / "user.md"
-    if user_md.is_symlink() or user_md.parent.is_symlink():
-        findings.append(
-            Finding("ERROR", "Laima/user.md", "incomplete-scan", "behind a symbolic link: its Notes areas were not read")
-        )
-        return []
-    try:
-        text = user_md.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return []
-    areas: List[str] = []
-    inside = False
-    for line in HTML_COMMENT_RE.sub("", text).splitlines():
-        if line.startswith("## "):
-            inside = line.strip() == "## Notes areas"
-            continue
-        found = NOTES_AREA_RE.match(line) if inside else None
-        for token in re.findall(r"`([^`]+)`", found.group(1)) if found else ():
-            token = token.strip().rstrip("/")
-            if token.startswith("local/"):
-                token = token[len("local/"):]
-            if token:
-                areas.append(token)
-    return areas
-
-
-def link_targets(text: str) -> List[str]:
-    """Wikilink targets outside comments and code, without alias, heading or .md suffix, casefolded."""
-    for pattern in (FENCE_RE, CODE_SPAN_RE, HTML_COMMENT_RE):  # a comment mark inside code opens no comment
-        text = pattern.sub("", text)
-    out = []
-    for target in WIKILINK_RE.findall(text):
-        target = target.strip().casefold()
-        if target.endswith(".md"):
-            target = target[:-3]
-        if target:
-            out.append(target)
-    return out
-
-
-def files_citing(path: Path, needles: Sequence[bytes]) -> Set[int]:
-    """Which needles a file holds, read in chunks and never kept; a binary file holds none."""
-    found: Set[int] = set()
-    keep = max(len(n) for n in needles) - 1
-    with open(path, "rb") as handle:
-        chunk = handle.read(SCAN_CHUNK)
-        if b"\0" in chunk[:8192]:
-            return found
-        tail = b""
-        while chunk:
-            data = tail + chunk
-            found.update(i for i, needle in enumerate(needles) if needle in data)
-            tail = data[-keep:] if keep else b""
-            chunk = handle.read(SCAN_CHUNK)
-    return found
-
-
-def parse_knowledge_frontmatter(
-    lines: List[str],
-) -> Tuple[Optional[Dict[str, str]], List[str]]:
-    """Parse optional YAML frontmatter on a knowledge note without altering [[wikilinks]].
-
-    Returns (fields_or_None, parse_warnings). Files that do not start with "---"
-    return (None, []) for backward compatibility with frontmatter-less notes.
-    """
-    if not lines or not re.match(r"^---[ \t]*$", lines[0]):
-        return None, []
-
-    end_idx: Optional[int] = None
-    for idx in range(1, len(lines)):
-        if re.match(r"^---[ \t]*$", lines[idx]):
-            end_idx = idx
-            break
-    if end_idx is None:
-        return None, ["unclosed YAML frontmatter"]
-
-    fields: Dict[str, str] = {}
-    issues: List[str] = []
-    cur_key: Optional[str] = None
-    nested_lines: Dict[str, List[str]] = {}
-
-    for line in lines[1:end_idx]:
-        if not line.strip() or line.lstrip(" \t").startswith("#"):
-            continue
-        if line[0] in (" ", "\t"):
-            if cur_key is not None:
-                nested_lines.setdefault(cur_key, []).append(line.strip())
-            else:
-                issues.append(f'unexpected indented line in frontmatter: "{line.strip()[:60]}"')
-            continue
-
-        m = re.match(r"^([A-Za-z0-9_-]+):[ \t]*(.*)$", line)
-        if not m:
-            issues.append(f'malformed frontmatter line: "{line.strip()[:60]}"')
-            cur_key = None
-            continue
-
-        key, rest = m.group(1), m.group(2)
-        if key in fields:
-            issues.append(f'duplicate frontmatter key "{key}"')
-
-        val = rest.lstrip(" \t")
-        quoted = ""
-        qm = QUOTED_PREFIX_RE.match(val)
-        if qm:
-            quoted = qm.group(0)
-            val = val[len(quoted) :]
-            val = re.sub(r"[ \t]+#.*$", "", val)
-        else:
-            val = re.sub(r"[ \t]+#.*$", "", val)
-            val = re.sub(r"^#.*$", "", val)
-
-        val = (quoted + val).rstrip(" \t")
-        if len(val) >= 2 and (
-            (val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")
-        ):
-            val = val[1:-1]
-        if val in ("null", "Null", "NULL", "~"):
-            val = ""
-
-        fields[key] = val
-        cur_key = key
-
-    for k, sub in nested_lines.items():
-        if not fields.get(k):
-            fields[k] = " ".join(sub)
-    return fields, issues
-
-
-def _extract_verified_day(raw_val: str) -> Tuple[Optional[str], bool]:
-    """Accept YYYY-MM-DD, RFC 3339 date-time, or OKF mapping `{by: ..., at: YYYY-MM-DD}`."""
-    val = (raw_val or "").strip()
-    if not val:
-        return None, True
-    if ISO_DATE_RE.match(val):
-        return (val, True) if valid_day(val) else (None, False)
-    m_iso_dt = re.match(r"^(\d{4}-\d{2}-\d{2})[T ]\d{2}:\d{2}", val)
-    if m_iso_dt:
-        day = m_iso_dt.group(1)
-        return (day, True) if valid_day(day) else (None, False)
-    m_at = re.search(r'\bat\s*:\s*["\']?(\d{4}-\d{2}-\d{2})(?:[T ]\d{2}:\d{2}[^"\',}\s]*)?["\']?', val)
-    if m_at:
-        day = m_at.group(1)
-        return (day, True) if valid_day(day) else (None, False)
-    return None, False
-
-
-def check_knowledge_notes(
-    vault: Path, today: str, findings: List[Finding]
-) -> Set[Path]:
-    """Validate optional freshness/verification/deprecation frontmatter on Laima/knowledge/*.md.
-
-    Emits non-blocking WARN findings (errors only on symlink/read failures) while preserving
-    [[wikilinks]] and Obsidian compatibility. Returns paths marked `status: deprecated`.
-    """
-    deprecated: Set[Path] = set()
-    knowledge_dir = vault / "Laima" / "knowledge"
-    if linked(vault, knowledge_dir, findings) or not knowledge_dir.is_dir():
-        return deprecated
-
-    index_targets: Set[str] = set()
-    index_md = vault / "Laima" / "index.md"
-    if not index_md.is_symlink() and not index_md.parent.is_symlink() and index_md.is_file():
-        try:
-            index_targets = set(link_targets(index_md.read_text(encoding="utf-8", errors="replace")))
-        except OSError:
-            index_targets = set()
-
-    try:
-        entries = sorted(knowledge_dir.iterdir())
-    except OSError as exc:
-        findings.append(Finding("ERROR", knowledge_dir.relative_to(vault).as_posix(), "incomplete-scan", str(exc)))
-        return deprecated
-
-    for entry in entries:
-        if entry.name == "AGENTS.md" or not entry.name.casefold().endswith(".md"):
-            continue
-        if linked(vault, entry, findings) or not entry.is_file():
-            continue
-        rel = entry.relative_to(vault).as_posix()
-        try:
-            raw = entry.read_text(encoding="utf-8", errors="replace")
-        except OSError as exc:
-            findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
-            continue
-
-        lines = [ln.rstrip("\r") for ln in raw.splitlines()]
-        fields, parse_issues = parse_knowledge_frontmatter(lines)
-        for issue in parse_issues:
-            findings.append(Finding("WARN", rel, "knowledge-frontmatter", issue))
-        if fields is None:
-            continue
-
-        status_raw = fields.get("status", "").strip()
-        is_deprecated = False
-        if status_raw:
-            if status_raw.lower() not in VALID_KNOWLEDGE_STATUS:
-                findings.append(
-                    Finding(
-                        "WARN",
-                        rel,
-                        "knowledge-frontmatter",
-                        f'invalid status "{status_raw}" (expected active|deprecated)',
-                    )
-                )
-            else:
-                is_deprecated = status_raw.lower() == "deprecated"
-        if is_deprecated:
-            deprecated.add(entry)
-
-        updated_raw = fields.get("updated", "").strip()
-        updated_day: Optional[str] = None
-        if updated_raw:
-            if ISO_DATE_RE.match(updated_raw) and valid_day(updated_raw):
-                updated_day = updated_raw
-            else:
-                findings.append(
-                    Finding(
-                        "WARN",
-                        rel,
-                        "knowledge-frontmatter",
-                        f'invalid updated date "{updated_raw}" (expected YYYY-MM-DD)',
-                    )
-                )
-
-        stale_after = fields.get("stale_after", "").strip()
-        if stale_after:
-            if not (ISO_DATE_RE.match(stale_after) and valid_day(stale_after)):
-                findings.append(
-                    Finding(
-                        "WARN",
-                        rel,
-                        "knowledge-frontmatter",
-                        f'invalid stale_after date "{stale_after}" (expected YYYY-MM-DD)',
-                    )
-                )
-            elif not is_deprecated and today > stale_after:
-                findings.append(
-                    Finding(
-                        "WARN",
-                        rel,
-                        "stale-knowledge",
-                        f'stale_after "{stale_after}" passed (today {today}); review, refresh, or mark status: deprecated',
-                    )
-                )
-
-        verified_raw = fields.get("verified", "").strip()
-        if verified_raw:
-            vday, vok = _extract_verified_day(verified_raw)
-            if not vok:
-                findings.append(
-                    Finding(
-                        "WARN",
-                        rel,
-                        "knowledge-frontmatter",
-                        f'invalid verified date "{verified_raw}" (expected YYYY-MM-DD)',
-                    )
-                )
-            elif not is_deprecated and vday and updated_day and updated_day > vday:
-                findings.append(
-                    Finding(
-                        "WARN",
-                        rel,
-                        "unverified-knowledge",
-                        f'updated "{updated_day}" is newer than verified "{vday}"; re-verify note',
-                    )
-                )
-
-        if is_deprecated and index_targets:
-            stem_cf = entry.stem.casefold()
-            aliases = {stem_cf, f"knowledge/{stem_cf}", f"laima/knowledge/{stem_cf}"}
-            if index_targets & aliases:
-                sup = fields.get("superseded_by", "").strip()
-                extra = f" (superseded_by {sup})" if sup else ""
-                findings.append(
-                    Finding(
-                        "WARN",
-                        rel,
-                        "deprecated-in-index",
-                        f"deprecated note is still linked from Laima/index.md; drop the index link{extra}",
-                    )
-                )
-
-    return deprecated
-
-
-def check_structure(
-    vault: Path,
-    findings: List[Finding],
-    detail: Optional[str],
-    deprecated_notes: Optional[Set[Path]] = None,
-) -> bool:
-    """Warn where the vault departs from its document homes. Reads names and links; moves nothing.
-
-    One warning per class (per folder for nested instruction files) names every item; detail gives one
-    warning per item of that rule instead. Returns whether a warning of the kind asked for was found.
-    No symbolic link is followed or read: each is listed, and user.md or index.md as one stops its checks.
-    """
-    items: List[Tuple[Finding, str, str]] = []  # (per-item finding, its label in the summary, summary location)
-    areas = notes_areas(vault, findings)
-    work_dir = vault / "work"
-    record_paths = task_records(vault, work_dir, findings)
-    for month_dir in archive_months(vault, work_dir, findings):
-        record_paths.extend(task_records(vault, month_dir, findings))
-    records = set(record_paths)
-    task_dirs = {rec.parent for rec in record_paths if rec.parent.name == rec.stem}
-    task_ids = {rec.stem.casefold() for rec in record_paths}
-
-    def rel_of(path: Path) -> str:
-        return path.relative_to(vault).as_posix()
-
-    def unread(exc: OSError) -> None:  # a folder the walk cannot list is a scan that did not run there
-        findings.append(Finding("ERROR", os.path.relpath(exc.filename or str(vault), vault), "incomplete-scan", str(exc)))
-
-    def link(path: Path) -> None:
-        items.append((
-            Finding("WARN", rel_of(path), "symlink", "a symbolic link: not followed, not read, not counted as a file"),
-            rel_of(path), ".",
-        ))
-
-    markdown: List[Path] = []
-    texts: Dict[Path, str] = {}
-    others: List[Path] = []  # files that are not notes: opened only to count citations of an instruction file
-    instructions: List[Path] = []
-    entries: Set[str] = set()  # every file's vault path and bare name, casefolded: a link may name a non-note
-    for dirpath, dirnames, filenames in os.walk(vault, onerror=unread):
-        here = Path(dirpath)
-        kept = []
-        for name in sorted(dirnames):
-            if name in SKIP_DIRS:
-                continue
-            if (here / name).is_symlink():
-                link(here / name)
-                continue
-            kept.append(name)
-        dirnames[:] = kept
-        # A folder named for a task outside work/ usually holds that task's plan or research.
-        if here != work_dir and work_dir not in here.parents:
-            for name in kept:
-                if name.casefold() in task_ids:
-                    items.append((
-                        Finding("WARN", rel_of(here / name), "task-named-folder",
-                                f"named for task [[{name}]], outside its task folder"),
-                        name, rel_of(here),
-                    ))
-        for name in sorted(filenames):
-            path = here / name
-            if path.is_symlink():
-                link(path)
-                continue
-            if not path.is_file():
-                continue
-            rel = rel_of(path)
-            entries.update((rel.casefold(), name.casefold()))
-            if name in INSTRUCTION_NAMES and rel not in VAULT_GUIDES:
-                instructions.append(path)
-            if not name.casefold().endswith(".md"):
-                others.append(path)
-                continue
-            try:
-                texts[path] = path.read_text(encoding="utf-8", errors="replace")
-            except OSError as exc:
-                findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
-                continue
-            markdown.append(path)
-
-    # What a [[link]] finds: by path any note, from the vault or from Laima/; by bare name any note but a task
-    # folder's working files, whose names repeat from task to task (the record itself counts).
-    by_rel = {rel_of(p)[:-3].casefold(): p for p in markdown}
-    by_name: Dict[str, List[Path]] = {}
-    for path in markdown:
-        if path not in records and not task_dirs.isdisjoint(path.parents):
-            continue
-        by_name.setdefault(path.stem.casefold(), []).append(path)
-
-    def resolve(target: str) -> List[Path]:
-        if "/" not in target:
-            return by_name.get(target, [])
-        hit = by_rel.get(target) or by_rel.get("laima/" + target)
-        return [hit] if hit else []
-
-    targets = {path: link_targets(texts[path]) for path in markdown}
-    links: Dict[str, int] = {}
-    linked: Set[Path] = set()
-    for source, found in targets.items():
-        for target in found:
-            links[target] = links.get(target, 0) + 1
-        for target in set(found):
-            linked.update(hit for hit in resolve(target) if hit != source)
-
-    # [[<task-id>]] should find one file. Repeated names among the user's own notes are theirs.
-    for name, paths in sorted(by_name.items()):
-        if len(paths) < 2 or not records.intersection(paths):
-            continue
-        rels = ", ".join(rel_of(p) for p in paths)
-        stem = next(p.stem for p in paths if p in records)
-        items.append((
-            Finding("WARN", stem, "name-collision", f"[[{stem}]] can mean {rels} ({links.get(name, 0)} links by name)"),
-            stem, "work",
-        ))
-
-    # Instruction files other than the vault guides: data, kept in place when evidence names their path.
-    if instructions:
-        # The last two parts also match a path written from another folder; counting too many keeps it in place.
-        tails = [(p.name if p.parent == vault else f"{p.parent.name}/{p.name}") for p in instructions]
-        cited = [0] * len(instructions)
-        for other, text in texts.items():
-            for i, tail in enumerate(tails):
-                if other != instructions[i] and tail in text:
-                    cited[i] += 1
-        needles = [tail.encode("utf-8") for tail in tails]
-        for other in others:
-            try:
-                hits = files_citing(other, needles)
-            except OSError as exc:
-                findings.append(Finding("ERROR", rel_of(other), "incomplete-scan", str(exc)))
-                continue
-            for i in hits:
-                cited[i] += 1
-        for i, path in enumerate(instructions):
-            where = "." if path.parent == vault else rel_of(path.parent.parent)
-            items.append((
-                Finding(
-                    "WARN", rel_of(path), "nested-instructions",
-                    f"not a vault guide: data, though a harness may load it on a read beside it; {cited[i]} files cite "
-                    "its path",
-                ),
-                f"{tails[i]} ({cited[i]} citing)", where,
-            ))
-
-    # index.md: every link finds a file, every project note is listed under § Projects.
-    index_md = vault / "Laima" / "index.md"
-    if index_md.is_symlink() or index_md.parent.is_symlink():
-        findings.append(
-            Finding("ERROR", "Laima/index.md", "incomplete-scan", "behind a symbolic link: its links were not checked")
-        )
-    else:
-        for target in targets.get(index_md, []):
-            # A note, or any other file in the vault (a base, a canvas) by the path or name the link gives.
-            if not resolve(target) and target not in entries:
-                items.append((Finding("WARN", "Laima/index.md", "broken-link", f"[[{target}]] finds no file"),
-                              target, "Laima/index.md"))
-        index_text = texts.get(index_md, "")
-        section = re.search(r"(?ms)^## Projects[ \t]*$(.*?)(?=^## |\Z)", index_text)
-        listed_projects: Set[Path] = set()
-        for target in link_targets(section.group(1) if section else index_text):
-            listed_projects.update(resolve(target))
-        projects_dir = vault / "Laima" / "projects"
-        for path in sorted(p for p in markdown if p.parent == projects_dir):
-            if path.name == "registry.md" or path.name in INSTRUCTION_NAMES or path in listed_projects:
-                continue
-            items.append((
-                Finding("WARN", rel_of(path), "unindexed-project", "project note missing from index.md § Projects"),
-                path.stem, "Laima/projects",
-            ))
-
-    # Knowledge and design notes need an inbound link, or nothing leads to them.
-    # Notes explicitly marked `status: deprecated` are dropped from index.md intentionally.
-    dep_set = deprecated_notes or set()
-    for folder in ("knowledge", "design"):
-        home = vault / "Laima" / folder
-        for path in sorted(p for p in markdown if p.parent == home and p.name not in INSTRUCTION_NAMES):
-            if folder == "knowledge" and path in dep_set:
-                continue
-            if path not in linked:
-                items.append((
-                    Finding("WARN", rel_of(path), "orphan-note",
-                            "no [[link]] leads here; link it from index.md or a project note"),
-                    f"{folder}/{path.stem}", "Laima",
-                ))
-
-    # Entries no guide names and no user.md § Notes areas line lists: ask the user what they are.
-    def listed(rel: str) -> bool:
-        return any(rel == a or rel.startswith(a + "/") or a.startswith(rel + "/") for a in areas)
-
-    for folder, named, prefix in ((vault, NAMED_TOP, ""), (vault / "Laima", NAMED_LAIMA, "Laima/")):
-        try:
-            found_entries = [] if folder.is_symlink() else sorted(folder.iterdir())
-        except OSError:
-            continue
-        for entry in found_entries:
-            rel = prefix + entry.name
-            if entry.name in named or entry.name.endswith(".tmp") or UNFINISHED_TEMP_RE.match(entry.name):
-                continue
-            if not listed(rel):
-                items.append((
-                    Finding("WARN", rel, "unlisted-entry",
-                            "no guide names it and no user.md § Notes areas line lists it; ask the user what it is"),
-                    rel, ".",
-                ))
-
-    if detail is not None:
-        chosen = [item for item, _, _ in items if item.rule == detail]
-        findings.extend(chosen)
-        return bool(chosen)
-    groups: Dict[Tuple[str, str], List[str]] = {}
-    for item, label, where in items:
-        groups.setdefault((item.rule, where), []).append(label)
-    for rule in STRUCTURE_RULES:
-        for (each, where), labels in sorted(groups.items()):
-            if each == rule:
-                findings.append(
-                    Finding("WARN", where, rule, f"{len(labels)} {STRUCTURE_RULES[rule]}: {', '.join(labels)}")
-                )
-    return bool(items)
-
-
-def check_daily_log(
-    path: Path,
-    rel: str,
-    log_date: str,
-    enforce_all_dispositions: bool,
-    findings: List[Finding],
-) -> None:
+def check_daily_log(path: Path, rel: str, findings: List[Finding]) -> None:
     try:
         raw = path.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
         findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
         return
     lines = [ln.rstrip("\r") for ln in raw.splitlines()]
-
     scan_placeholder_times(rel, lines, findings)
 
     prev_hhmm: Optional[str] = None
-    check_disposition = enforce_all_dispositions or (log_date >= DISPOSITION_CUTOFF_DATE)
-
     for lineno, line in enumerate(lines, 1):
         if not line.strip() or line.startswith("#"):
             continue
         m = LOG_LINE_RE.match(line)
         if not m:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    f"{rel}:{lineno}",
-                    "log-format",
-                    'line does not match "- HH:MM [[task-id]] <event> — <detail>"',
-                )
-            )
+            findings.append(Finding("ERROR", f"{rel}:{lineno}", "log-format", 'line does not match "- HH:MM [[task-id]] <event> — <detail>"'))
             continue
-
-        hhmm, task_id, event, rest = m.group(1), m.group(2), m.group(3), m.group(4)
+        hhmm, task_id, event = m.group(1), m.group(2), m.group(3)
         if "'" in task_id or '"' in task_id:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    f"{rel}:{lineno}",
-                    "log-format",
-                    f'quoted task link "[[{task_id}]]"',
-                )
-            )
+            findings.append(Finding("ERROR", f"{rel}:{lineno}", "log-format", f'quoted task link "[[{task_id}]]"'))
             continue
-
         hh, mm = int(hhmm[:2]), int(hhmm[3:])
         if hh > 23 or mm > 59:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    f"{rel}:{lineno}",
-                    "log-time",
-                    f'invalid clock time "{hhmm}"',
-                )
-            )
+            findings.append(Finding("ERROR", f"{rel}:{lineno}", "log-time", f'invalid clock time "{hhmm}"'))
         else:
             if prev_hhmm is not None and hhmm < prev_hhmm:
-                findings.append(
-                    Finding(
-                        "ERROR",
-                        f"{rel}:{lineno}",
-                        "log-order",
-                        f'time "{hhmm}" precedes previous "{prev_hhmm}"',
-                    )
-                )
+                findings.append(Finding("ERROR", f"{rel}:{lineno}", "log-order", f'time "{hhmm}" precedes previous "{prev_hhmm}"'))
             prev_hhmm = hhmm
-
         if event not in VALID_EVENTS:
-            findings.append(
-                Finding(
-                    "ERROR",
-                    f"{rel}:{lineno}",
-                    "log-event",
-                    f'unknown event "{event}"',
-                )
-            )
-
-        if check_disposition:
-            has_disp = HAS_DISPOSITION_RE.search(rest) is not None
-            unowned_hits = HAS_UNOWNED_RE.findall(rest)
-            if unowned_hits:
-                valid_unowned = (
-                    event == "handed-off"
-                    and not has_disp
-                    and WORKER_SESSION_RE.search(rest) is not None
-                    and len(unowned_hits) == 1
-                    and END_UNOWNED_RE.search(rest) is not None
-                )
-                if not valid_unowned:
-                    findings.append(
-                        Finding(
-                            "ERROR",
-                            f"{rel}:{lineno}",
-                            "bad-disposition",
-                            '"; unowned" is valid only once at the end of a handed-off line naming a session, without held/released',
-                        )
-                    )
-            elif event in DISPOSITION_EVENTS:
-                if has_disp:
-                    if END_DISPOSITION_RE.search(rest) is None:
-                        findings.append(
-                            Finding(
-                                "ERROR",
-                                f"{rel}:{lineno}",
-                                "bad-disposition",
-                                'worker disposition must end the line as "; released <addr>" or "; held <addr> until <event>"',
-                            )
-                        )
-                elif event == "handed-off" and WORKER_SESSION_RE.search(rest):
-                    findings.append(
-                        Finding(
-                            "WARN",
-                            f"{rel}:{lineno}",
-                            "missing-disposition",
-                            "handed-off with session has no trailing disposition (check if owned vs adopted)",
-                        )
-                    )
+            findings.append(Finding("ERROR", f"{rel}:{lineno}", "log-event", f'unknown event "{event}"'))
 
 
-def detect_archive_info(
-    path: Path, vault_root: Optional[Path]
-) -> Tuple[bool, Optional[str]]:
+def detect_archive_info(path: Path, vault_root: Optional[Path]) -> Tuple[bool, Optional[str]]:
     resolved = path.resolve()
     if vault_root is not None:
         try:
@@ -1637,10 +649,8 @@ def detect_archive_info(
             rel_parts = ()
         if rel_parts:
             if len(rel_parts) >= 3 and rel_parts[0] == "work" and rel_parts[1] == "archive":
-                month = rel_parts[2] if len(rel_parts) >= 4 else None
-                return True, month
+                return True, rel_parts[2] if len(rel_parts) >= 4 else None
             return False, None
-
     parts = resolved.parts
     if len(parts) >= 4 and parts[-4] == "work" and parts[-3] == "archive":
         return True, parts[-2]
@@ -1657,18 +667,16 @@ def valid_day(day: str) -> bool:
 
 
 def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
-    """Scope by task, not by log file: a new event can contradict a much older one."""
     work, logs = vault / "work", vault / "Laima/log"
     records = {}
     events = {}
-    covered = set()
-    touched = set()
+    covered: Set[str] = set()
+    touched: Set[str] = set()
 
-    def location(path):
+    def location(path: Path) -> str:
         return path.relative_to(vault).as_posix()
 
-    def entries(folder):
-        # glob suppresses directory scan errors; a failed inventory is not an empty archive.
+    def entries(folder: Path) -> List[Path]:
         if linked(vault, folder, findings):
             return []
         try:
@@ -1681,7 +689,7 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
             findings.append(Finding("ERROR", location(folder), "incomplete-scan", str(exc)))
             return []
 
-    def inventory(folder, pattern):
+    def inventory(folder: Path, pattern: re.Pattern):
         paths = entries(folder)
         for month in [] if folder.is_symlink() else entries(folder / "archive"):
             if month.is_dir():
@@ -1692,9 +700,7 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
                 findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
                 paths.append(month)
         for path in paths:
-            if not pattern.fullmatch(path.name):
-                continue
-            if linked(vault, path, findings):
+            if not pattern.fullmatch(path.name) or linked(vault, path, findings):
                 continue
             if not path.is_file():
                 findings.append(Finding("ERROR", location(path), "incomplete-scan", "expected a file"))
@@ -1708,10 +714,10 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
         if not work.is_dir():
             entries(work)
             return
-        if (work / "archive").is_symlink():
-            findings.append(Finding("ERROR", location(work / "archive"), "archive-path", "archive folder is a symlink"))
-        paths = [(path, False) for path in task_records(vault, work, findings)]
         archive = work / "archive"
+        if archive.is_symlink():
+            findings.append(Finding("ERROR", location(archive), "archive-path", "archive folder is a symlink"))
+        paths = [(path, False) for path in task_records(vault, work, findings)]
         for month in [] if archive.is_symlink() else entries(archive):
             if month.is_symlink():
                 findings.append(Finding("ERROR", location(month), "archive-path", "month folder is a symlink"))
@@ -1719,10 +725,7 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
                 if not valid_day(month.name + "-01"):
                     findings.append(Finding("ERROR", location(month), "archive-path", "expected YYYY-MM"))
                 paths.extend((path, True) for path in task_records(vault, month, findings))
-                # Any other .md in a month claims to be an archived record; its identity is checked below.
-                paths.extend(
-                    (path, True) for path in entries(month) if path.suffix == ".md" and not path.name[:1].isdigit()
-                )
+                paths.extend((path, True) for path in entries(month) if path.suffix == ".md" and not path.name[:1].isdigit())
             elif month.suffix == ".md":
                 findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
                 paths.append((month, True))
@@ -1753,20 +756,24 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
             continue
         records[task] = loc, fields
 
-    incomplete = set()
+    incomplete: Set[str] = set()
     for path, lines in inventory(logs, DAILY_LOG_NAME_RE):
         for number, line in enumerate(lines, 1):
             if not line.strip() or line.startswith("#"):
                 continue
             match = LOG_LINE_RE.fullmatch(line)
             where = f"{location(path)}:{number}"
-            if (not match or match[1][:2] > "23" or match[1][3:] > "59"
-                    or match[3] not in VALID_EVENTS or re.search(r"""['"]""", match[2])):
+            if (
+                not match
+                or match[1][:2] > "23"
+                or match[1][3:] > "59"
+                or match[3] not in VALID_EVENTS
+                or re.search(r"""['"]""", match[2])
+            ):
                 incomplete.add(path.stem)
                 if path.stem >= since:
                     findings.append(Finding("WARN", where, "log-coverage", "invalid event or time"))
                 continue
-            # A header alone may be an interrupted first append.
             covered.add(path.stem)
             hhmm, task, event, detail = match.groups()
             if task == "laima":
@@ -1782,13 +789,11 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
         if task not in touched:
             continue
         history = sorted(events.get(task, []))
-        opened = fields.get("opened", "")[:10]
-        closed = fields.get("closed", "")[:10]
+        opened, closed = fields.get("opened", "")[:10], fields.get("closed", "")[:10]
         for kind, day in (("opened", opened), ("terminal", closed)):
             matches = [row for row in history if (row[3] == "opened") == (kind == "opened")]
             if len(matches) > 1:
-                sites = ", ".join(row[2] for row in matches)
-                findings.append(Finding("ERROR", loc, f"duplicate-{kind}", sites))
+                findings.append(Finding("ERROR", loc, f"duplicate-{kind}", ", ".join(row[2] for row in matches)))
             if kind == "opened" and not valid_day(day):
                 continue
             if kind == "terminal" and not day:
@@ -1818,100 +823,34 @@ def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="check-vault",
-        description="Lint Laima vault task records, index, and daily logs.",
-    )
-    parser.add_argument(
-        "--vault",
-        help="Vault root directory (default: <repo>/local).",
-    )
+    parser = argparse.ArgumentParser(prog="check-vault", description="Check Laima vault records, roles, staging and logs.")
+    parser.add_argument("--vault", help="Vault root directory (default: <repo>/local).")
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument(
-        "--reconcile",
-        action="store_true",
-        help="Compare active and archived task IDs and lifecycle events across all available daily logs.",
-    )
-    scope.add_argument(
-        "--record",
-        help="Check a single task record file (skips log and index scan).",
-    )
-    parser.add_argument(
-        "--launched", metavar="<slug>", action="append", default=[],
-        help="With --record, require a Timeline launch line declaring this stem (repeatable; launch step 5).",
-    )
-    parser.add_argument(
-        "--since", metavar="YYYY-MM-DD",
-        help="With --reconcile, pair unarchived tasks and those opened, closed or referenced "
-             "since this day inclusive. IDs stay global.",
-    )
-    parser.add_argument(
-        "--log-days",
-        type=int,
-        default=2,
-        help="Scan the most recent N daily logs in Laima/log/ (default: 2).",
-    )
-    parser.add_argument(
-        "--all-logs",
-        action="store_true",
-        help="Scan every unarchived daily log in Laima/log/.",
-    )
-    parser.add_argument(
-        "--include-archive",
-        action="store_true",
-        help="Also validate archived records under work/archive/<YYYY-MM>/ (<id>.md or <id>/<id>.md).",
-    )
-    parser.add_argument(
-        "--tasks-dir",
-        help="Staging folders directory, outside the vault; warn on <task-id>/ folders whose record is closed.",
-    )
-    parser.add_argument(
-        "--roles-dir",
-        help="Core roles directory for checking setup.md Roles rows (default: <repo>/roles).",
-    )
-    parser.add_argument(
-        "--structure",
-        action="store_true",
-        help="Also warn where documents depart from their homes: notes and folders named for a task id, nested "
-             "instruction files, index drift, unlinked notes and entries no guide or Notes areas line names.",
-    )
-    parser.add_argument(
-        "--detail", metavar="<rule>", choices=sorted(STRUCTURE_RULES),
-        help="With --structure, one warning per item of this rule, with paths and counts, in place of the summary.",
-    )
-    parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="Treat warnings as exit code 1.",
-    )
+    scope.add_argument("--reconcile", action="store_true", help="Reconcile task IDs and lifecycle events across daily logs.")
+    scope.add_argument("--record", help="Check a single task record file (skips log and index scan).")
+    parser.add_argument("--since", metavar="YYYY-MM-DD", help="With --reconcile, check histories touched since this day inclusive.")
+    parser.add_argument("--log-days", type=int, default=2, help="Scan the most recent N daily logs (default: 2).")
+    parser.add_argument("--all-logs", action="store_true", help="Scan every unarchived daily log.")
+    parser.add_argument("--include-archive", action="store_true", help="Also check archived records under work/archive/<YYYY-MM>/.")
+    parser.add_argument("--tasks-dir", help="Staging directory outside the vault; flag aliases and stale closed folders.")
+    parser.add_argument("--roles-dir", help="Core roles source for checking setup.md Roles rows.")
+    parser.add_argument("--strict", action="store_true", help="Treat warnings as exit code 1.")
     return parser
 
 
 def main(argv: List[str]) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
-
+    args = build_parser().parse_args(argv)
     if args.log_days < 0:
         return die_usage("--log-days must be >= 0")
     if args.since is not None and (not args.reconcile or not valid_day(args.since)):
         return die_usage("--since requires --reconcile and a date YYYY-MM-DD")
-    if args.launched and not args.record:
-        return die_usage("--launched requires --record")
-    bad = [slug for slug in args.launched if not SLUG_RE.fullmatch(slug)]
-    if bad:
-        return die_usage(f"--launched takes a brief's stem (brief-<slug>.md), not {bad[0]!r}")
     if args.tasks_dir is not None and args.record:
         return die_usage("--tasks-dir cannot be used with --record")
-    if args.detail is not None and not args.structure:
-        return die_usage("--detail requires --structure")
-    if args.structure and args.record:
-        return die_usage("--structure cannot be used with --record")
     if args.roles_dir is not None and args.record:
         return die_usage("--roles-dir cannot be used with --record")
 
     now = get_clock_now()
     findings: List[Finding] = []
-    structure_found = False
 
     if args.record:
         rec_path = Path(args.record)
@@ -1921,29 +860,25 @@ def main(argv: List[str]) -> int:
         if not rec_path.is_file():
             return die_usage(f"record file not found: {rec_path}")
         rel = rec_path.as_posix()
-        vault_root: Optional[Path] = (
-            Path(args.vault).resolve() if args.vault else None
-        )
+        vault_root = Path(args.vault).resolve() if args.vault else None
         if vault_root is not None:
             try:
                 rel = rec_path.resolve().relative_to(vault_root).as_posix()
             except ValueError:
                 pass
         is_arch, arch_month = detect_archive_info(rec_path, vault_root)
-        check_record(rec_path, rel, now, is_arch, arch_month, findings, args.launched)
+        check_record(rec_path, rel, now, is_arch, arch_month, findings)
     else:
         vault = Path(args.vault).resolve() if args.vault else default_vault_root()
         if not vault.is_dir():
             return die_usage(f"vault directory not found: {vault}")
-        work_dir = vault / "work"
-        laima_dir = vault / "Laima"
+        work_dir, laima_dir = vault / "work", vault / "Laima"
         if not (work_dir.is_dir() and laima_dir.is_dir()):
-            return die_usage(
-                f"not a Laima vault (expected work/ and Laima/ under {vault})"
-            )
+            return die_usage(f"not a Laima vault (expected work/ and Laima/ under {vault})")
         for top in (work_dir, laima_dir):
             if top.is_symlink():
                 return die_usage(f"{top.name}/ under {vault} is a symbolic link: not followed, nothing was read")
+
         tasks_dir: Optional[Path] = None
         if args.tasks_dir is not None:
             tasks_dir = Path(args.tasks_dir).expanduser().resolve()
@@ -1951,49 +886,37 @@ def main(argv: List[str]) -> int:
                 return die_usage(f"tasks directory not found: {tasks_dir}")
             if overlaps(tasks_dir, vault) or overlaps(vault, tasks_dir):
                 return die_usage(f"--tasks-dir takes staging folders outside the vault, not {tasks_dir}")
-        roles_dir: Optional[Path]
+
         if args.roles_dir is not None:
-            roles_dir = Path(args.roles_dir).expanduser().resolve()
+            roles_dir: Optional[Path] = Path(args.roles_dir).expanduser().resolve()
             if not roles_dir.is_dir():
                 return die_usage(f"roles directory not found: {roles_dir}")
         else:
             roles_dir = default_roles_dir()
 
         for entry in task_records(vault, work_dir, findings):
-            rel = entry.relative_to(vault).as_posix()
-            check_record(entry, rel, now, False, None, findings)
+            check_record(entry, entry.relative_to(vault).as_posix(), now, False, None, findings)
 
         if args.include_archive:
             for month_dir in archive_months(vault, work_dir, findings):
                 for entry in task_records(vault, month_dir, findings):
-                    rel = entry.relative_to(vault).as_posix()
-                    check_record(entry, rel, now, True, month_dir.name, findings)
+                    check_record(entry, entry.relative_to(vault).as_posix(), now, True, month_dir.name, findings)
 
         index_md = laima_dir / "index.md"
         if not linked(vault, index_md, findings) and index_md.is_file():
-            idx_lines = [
-                ln.rstrip("\r")
-                for ln in index_md.read_text(encoding="utf-8", errors="replace").splitlines()
-            ]
-            scan_placeholder_times(
-                index_md.relative_to(vault).as_posix(), idx_lines, findings
-            )
+            idx_lines = [ln.rstrip("\r") for ln in index_md.read_text(encoding="utf-8", errors="replace").splitlines()]
+            scan_placeholder_times(index_md.relative_to(vault).as_posix(), idx_lines, findings)
 
         log_dir = laima_dir / "log"
         if not linked(vault, log_dir, findings) and log_dir.is_dir():
-            log_files: List[Tuple[str, Path]] = []
-            for entry in sorted(log_dir.iterdir()):
-                lm = DAILY_LOG_NAME_RE.match(entry.name)
-                if lm and not linked(vault, entry, findings) and entry.is_file():
-                    log_files.append((lm.group(1), entry))
-            selected = (
-                log_files
-                if args.all_logs
-                else (log_files[-args.log_days :] if args.log_days > 0 else [])
-            )
-            for log_date, log_path in selected:
-                rel = log_path.relative_to(vault).as_posix()
-                check_daily_log(log_path, rel, log_date, args.all_logs, findings)
+            log_files = [
+                entry
+                for entry in sorted(log_dir.iterdir())
+                if DAILY_LOG_NAME_RE.match(entry.name) and not linked(vault, entry, findings) and entry.is_file()
+            ]
+            selected = log_files if args.all_logs else (log_files[-args.log_days :] if args.log_days > 0 else [])
+            for log_path in selected:
+                check_daily_log(log_path, log_path.relative_to(vault).as_posix(), findings)
 
         if args.reconcile:
             try:
@@ -2001,30 +924,21 @@ def main(argv: List[str]) -> int:
             except (OSError, UnicodeError) as exc:
                 findings.append(Finding("ERROR", str(vault), "incomplete-scan", str(exc)))
 
-        deprecated_notes = check_knowledge_notes(vault, now[:10], findings)
-
         if roles_dir is not None:
             check_missing_role_rows(vault, roles_dir, findings)
 
         if tasks_dir is not None:
             check_stale_task_dirs(vault, tasks_dir, findings)
 
-        if args.structure:
-            structure_found = check_structure(vault, findings, args.detail, deprecated_notes)
-
-    # The active-folder scan runs again under --reconcile; report each finding once.
     findings = list(dict.fromkeys(findings))
     for f in findings:
         tag = "ERROR" if f.level == "ERROR" else "WARN "
         print(f"{tag} {f.loc}: {f.rule} — {f.detail}")
 
-    if structure_found:
-        print(f"NOTE structure: expand a class with --structure --detail <rule>; {REPAIR_POINTER}")
     errors = sum(1 for f in findings if f.level == "ERROR")
     warnings = sum(1 for f in findings if f.level == "WARN")
     failed = errors > 0 or (args.strict and warnings > 0)
-    status = "FAIL" if failed else "OK"
-    print(f"{status} ({errors} errors, {warnings} warnings)")
+    print(f"{'FAIL' if failed else 'OK'} ({errors} errors, {warnings} warnings)")
     return 1 if failed else 0
 
 

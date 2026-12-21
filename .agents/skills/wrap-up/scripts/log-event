@@ -4,24 +4,17 @@
 Usage:
   log-event <task-id|laima> <event> [<detail> | --detail-file <path>]
             [--session "<role> <harness[:id]>"] [--evidence "<text>"]
-            [--disposition "released <addr>" | "held <addr> until <event>"]...
-            [--no-disposition] [--timeline "<text>"] [--vault <dir>]
+            [--timeline "<text>"] [--vault <dir>]
 
-Writes "- HH:MM [[<task-id>]] <event> — <detail>[ (<session>)][ → <evidence>][; <disposition>... | ; unowned]"
-to <vault>/Laima/log/YYYY-MM-DD.md (a brand-new log starts with "# YYYY-MM-DD" and a blank line), and
-with --timeline also adds "- HH:MM <text>" (dated when the record was opened on an earlier day) at the
-end of "## Timeline" in the task record: <vault>/work/<task-id>/<task-id>.md, or a legacy flat
-<vault>/work/<task-id>.md (both existing is a duplicate id and writes nothing).
-Date and time come from one clock read; there is deliberately no flag to set them. Prints the daily log
-line it wrote. Nothing is written when any pre-write check fails. With --timeline, record replacement
-precedes log append; an append failure attempts rollback, which is best-effort (interruption or failed
-undo can leave one side written; compare both files by handoff/event reference and repair only the
-missing side rather than re-running both writes).
+Writes "- HH:MM [[<task-id>]] <event> — <detail>[ (<session>)][ → <evidence>]"
+to <vault>/Laima/log/YYYY-MM-DD.md (starting new files with "# YYYY-MM-DD" and a blank line), and with
+--timeline also appends "- HH:MM <text>" (dated if opened on an earlier day) to "## Timeline" in the task
+record (<vault>/work/<id>/<id>.md or legacy flat <vault>/work/<id>.md). Prints the log line written.
 
 Exit codes:
   0  written
-  1  task record or its "## Timeline" missing, duplicate task id, symlink in vault path, or a read/write failure
-  2  invalid arguments (task id, event, text, session, disposition, vault)
+  1  missing record or "## Timeline", duplicate task id, symlink in vault path, or IO failure
+  2  invalid arguments
 """
 
 from __future__ import annotations
@@ -51,38 +44,11 @@ VALID_EVENTS = (
     "set-up",
 )
 
-# Patterns are used with fullmatch: "$" would let a trailing newline through.
 TASK_ID_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+")
 PLACEHOLDER_TIME_RE = re.compile(r"[0-9]:[0-9xX][xX]")
-# Catch zsh `$0` expansion artifacts (e.g. `~$0.50` -> `~zsh.50`, `($0.293 cash)` -> `(zsh.293 cash)`,
-# `($0, ...)` -> `(zsh, ...)`, `$0 local` -> `zsh local`, including full-path `/opt/homebrew/bin/zsh`)
-# without flagging legitimate "zsh" text or `--detail-file` input (which never passes through a shell).
-# Bare-word forms (e.g. "zsh two-Mac") stay out of scope to avoid false positives on prose.
-SHELL_EXPAND_RE = re.compile(
-    r"(?:~zsh(?:\.\d+|\b)"
-    r"|~/(?:opt|usr|bin)/[^\s)]*/zsh(?:\.\d+|\b)"
-    r"|(?:^|[\s(])(?:/[^\s)]*/)?zsh\.\d+"
-    r"|\((?:/[^\s)]*/)?zsh(?:[,)])"
-    r"|(?:^|\s|\()(?:/[^\s)]*/)?zsh (?:local|promo)\b(?![./]))"
-)
-# Catch stripped positional-parameter expansions (`$1`..`$9` in double quotes, e.g. `$3.00/hr` -> `.00/hr`,
-# `($1.20/hr)` -> `(.20/hr)`, `~$2.50` -> `~.50`) without matching `v0.5`, `0.75`, `.md`, `.local/bin`, or `..`.
-POS_PARAM_EXPAND_RE = re.compile(r"(?:^|[\s(~])(\.\d+)(?=/|\s|,|\)|$)")
-# C0, DEL and C1 controls, plus the Unicode separators str.splitlines() breaks on,
-# so a written line never reads back as two lines.
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
-SESSION_RE = re.compile(r"[a-z][a-z-]* [a-z0-9-]+(?::[^\s()]+)?")
-# A worker session written into the text, as check-vault spots it (WORKER_SESSION_RE).
-TEXT_SESSION_RE = re.compile(r"\([a-z-]+ [a-z0-9-]+:[^)\s]+\)")
-# The shapes check-vault accepts at the end of a line (END_DISPOSITION_RE).
-DISPOSITION_RE = re.compile(r"released [^\s;→]+|held [^\s;→]+[^;→]* until [^\s;→][^;→]*")
-STRAY_DISPOSITION_RE = re.compile(r";\s*(?:released|held)\b")
-STRAY_UNOWNED_RE = re.compile(r";\s*unowned\b")
-TIMELINE_Q_RE = re.compile(r"^Q\d*\s*(?:\([^)]*\))?\s*:")
-TIMELINE_RECORD_PATH_RE = re.compile(r"(?:\./)?(?:[^\s]*/)?(?:local/)?work/[^\s]+\.md")
 CLOCK_ENV_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")
 OPENED_DATE_RE = re.compile(r"""^opened:[ \t]*["']?(\d{4}-\d{2}-\d{2})(?![0-9])""")
-
 TIMELINE_HEADING_RE = re.compile(r"^##[ \t]+Timeline([ \t]+#+)?[ \t]*$")
 SECTION_END_RE = re.compile(r"^##?[ \t]+")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -94,12 +60,10 @@ class UsageError(Exception):
 
 
 class TargetError(Exception):
-    """Missing record or Timeline, or IO failure: exit 1."""
+    """Missing record/Timeline, symlink/duplicate guard, or IO failure: exit 1."""
 
 
 class AppendError(Exception):
-    """The log append failed; log_restored says whether the log is back to its old bytes."""
-
     def __init__(self, cause: OSError, log_restored: bool) -> None:
         super().__init__(str(cause))
         self.cause = cause
@@ -143,13 +107,10 @@ def clean_text(name: str, value: Optional[str]) -> Optional[str]:
 
 def is_fence_close(line: str, fch: str, flen: int) -> bool:
     stripped = line.lstrip(" ")
-    if len(line) - len(stripped) > 3 or not stripped.startswith(fch * flen):
-        return False
-    return stripped.lstrip(fch).strip() == ""
+    return len(line) - len(stripped) <= 3 and stripped.startswith(fch * flen) and stripped.lstrip(fch).strip() == ""
 
 
 def split_keepends(text: str) -> List[str]:
-    """Split on "\\n" only, keeping it, so CRLF and other bytes survive unchanged."""
     parts = text.split("\n")
     lines = [p + "\n" for p in parts[:-1]]
     if parts[-1]:
@@ -158,7 +119,6 @@ def split_keepends(text: str) -> List[str]:
 
 
 def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str]:
-    """Return (original text, new record text, bullet) without writing anything."""
     if not record.is_file():
         raise TargetError(f"cannot update Timeline: {record} not found")
     try:
@@ -183,11 +143,8 @@ def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str
 
     heading: Optional[int] = None
     end = len(bare)
-    in_fence = False
-    in_comment = False
-    fch = ""
-    flen = 0
-    # Skip fenced code and HTML comments as check-vault does, so neither hides a heading.
+    in_fence = in_comment = False
+    fch, flen = "", 0
     for idx in range(start, len(bare)):
         line = bare[idx]
         if in_fence:
@@ -215,22 +172,16 @@ def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str
         raise TargetError(f'cannot update Timeline: {record} has no "## Timeline" section')
     if in_fence or in_comment:
         block = "code fence" if in_fence else "HTML comment"
-        raise TargetError(
-            f'cannot update Timeline: "## Timeline" in {record} runs into an unclosed {block}; close it first'
-        )
+        raise TargetError(f'cannot update Timeline: "## Timeline" in {record} runs into an unclosed {block}')
 
-    # After the section's last non-blank line, so blank lines before the next heading stay put.
     insert_at = heading + 1
     for idx in range(end - 1, heading, -1):
         if bare[idx].strip():
             insert_at = idx + 1
             break
 
-    stamp = now.strftime("%H:%M")
-    if opened != now.strftime("%Y-%m-%d"):
-        stamp = now.strftime("%Y-%m-%d %H:%M")
+    stamp = now.strftime("%H:%M") if opened == now.strftime("%Y-%m-%d") else now.strftime("%Y-%m-%d %H:%M")
     bullet = f"- {stamp} {text}"
-
     if insert_at > 0 and not lines[insert_at - 1].endswith("\n"):
         lines[insert_at - 1] += eol
     lines.insert(insert_at, bullet + eol)
@@ -238,7 +189,6 @@ def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str
 
 
 def check_vault_path(vault: Path, *parts: str) -> Path:
-    """Join parts under a resolved vault root, refusing any symlink component."""
     cur = vault
     for part in parts:
         cur = cur / part
@@ -254,7 +204,6 @@ def check_vault_path(vault: Path, *parts: str) -> Path:
 
 
 def task_record(vault: Path, task_id: str) -> Path:
-    """The open record: <id>/<id>.md in a task folder, else the legacy flat <id>.md."""
     folder = check_vault_path(vault, "work", task_id)
     flat = check_vault_path(vault, "work", f"{task_id}.md")
     if not os.path.lexists(folder):
@@ -293,7 +242,6 @@ def last_log_time(path: Path) -> str:
 
 
 def append_line(path: Path, line: str, date: str) -> None:
-    """Append line; on failure put the log back to its old length (or remove it if new)."""
     data = line.encode("utf-8") + b"\n"
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -304,11 +252,9 @@ def append_line(path: Path, line: str, date: str) -> None:
         raise AppendError(exc, True)
     try:
         with fh:
-            prefix = b""
             if size > 0:
                 fh.seek(size - 1)
-                if fh.read(1) != b"\n":
-                    prefix = b"\n"
+                prefix = b"" if fh.read(1) == b"\n" else b"\n"
             else:
                 prefix = f"# {date}\n\n".encode("utf-8")
             fh.seek(0, os.SEEK_END)
@@ -326,7 +272,6 @@ def append_line(path: Path, line: str, date: str) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    # allow_abbrev=False: "--time" must not resolve to "--timeline".
     parser = argparse.ArgumentParser(
         prog="log-event",
         description="Append one clock-stamped line to today's Laima daily log.",
@@ -334,31 +279,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("task_id", metavar="<task-id|laima>")
     parser.add_argument("event", metavar="<event>", help=", ".join(VALID_EVENTS))
-    parser.add_argument(
-        "detail",
-        nargs="?",
-        metavar="<detail>",
-        help="for finished, start with delivered:, answered: or failed: (or use --detail-file)",
-    )
-    parser.add_argument(
-        "--detail-file",
-        metavar="<path>",
-        help="read detail text from file (avoids shell expansion of $0, backticks, or quotes)",
-    )
-    parser.add_argument("--session", help='session involved: "<role> <harness[:id]>"')
-    parser.add_argument("--evidence", help="commit, pull request, command result or record section")
-    parser.add_argument(
-        "--disposition",
-        action="append",
-        default=[],
-        help='"released <addr>" or "held <addr> until <event>"; repeat per affected owned worker',
-    )
-    parser.add_argument(
-        "--no-disposition",
-        action="store_true",
-        help='mark a handed-off named session as unowned (writes "; unowned")',
-    )
-    parser.add_argument("--timeline", help="also add this line to the task record's Timeline")
+    parser.add_argument("detail", nargs="?", metavar="<detail>")
+    parser.add_argument("--detail-file", metavar="<path>", help="read detail text from file")
+    parser.add_argument("--session", help='optional session label, e.g. "<role> <harness[:id]>"')
+    parser.add_argument("--evidence", help="optional commit, PR, command result or report path")
+    parser.add_argument("--timeline", help="also append a line to the task record's ## Timeline")
     parser.add_argument("--vault", help="vault root (default: <repo>/local)")
     return parser
 
@@ -370,7 +295,7 @@ def run(argv: List[str]) -> int:
     task_id = args.task_id
     check_raw("task id", task_id)
     if task_id != "laima" and not TASK_ID_RE.fullmatch(task_id):
-        raise UsageError(f'task id "{task_id}" is not "laima" or YYYY-MM-DD-slug (no quotes or [[ ]])')
+        raise UsageError(f'task id "{task_id}" is not "laima" or YYYY-MM-DD-slug')
     if args.event not in VALID_EVENTS:
         raise UsageError(f'unknown event "{args.event}" (valid: {", ".join(VALID_EVENTS)})')
 
@@ -379,19 +304,13 @@ def run(argv: List[str]) -> int:
     if args.detail is None and args.detail_file is None:
         raise UsageError("detail is required (pass <detail> or --detail-file)")
     if args.detail_file is not None:
-        if CONTROL_RE.search(args.detail_file):
-            raise UsageError("control character not allowed in --detail-file")
-        if not args.detail_file.strip():
-            raise UsageError("--detail-file is empty")
+        check_raw("--detail-file", args.detail_file)
         detail_path = Path(args.detail_file)
         try:
             raw_detail = detail_path.read_bytes().decode("utf-8")
         except (OSError, UnicodeDecodeError) as exc:
             raise TargetError(f"cannot read --detail-file {detail_path}: {exc}")
-        if raw_detail.endswith("\r\n"):
-            raw_detail = raw_detail[:-2]
-        elif raw_detail.endswith("\n"):
-            raw_detail = raw_detail[:-1]
+        raw_detail = raw_detail[:-2] if raw_detail.endswith("\r\n") else raw_detail[:-1] if raw_detail.endswith("\n") else raw_detail
     else:
         raw_detail = args.detail
 
@@ -401,65 +320,11 @@ def run(argv: List[str]) -> int:
     session = clean_text("--session", args.session)
     evidence = clean_text("--evidence", args.evidence)
     timeline = clean_text("--timeline", args.timeline)
-    dispositions = [clean_text("--disposition", d) for d in args.disposition]
-
-    shell_checked = (
-        (("detail", detail),) if args.detail_file is None else ()
-    ) + (("--evidence", evidence), ("--timeline", timeline))
-    for name, value in shell_checked:
-        if value is not None:
-            m = SHELL_EXPAND_RE.search(value)
-            if m:
-                raise UsageError(
-                    f'possible zsh $0 expansion "{m.group(0).strip()}" in {name};'
-                    " single-quote or pass --detail-file"
-                )
-            pm = POS_PARAM_EXPAND_RE.search(value)
-            if pm:
-                raise UsageError(
-                    f'possible shell $1-$9 expansion "{pm.group(1)}" in {name};'
-                    " single-quote or pass --detail-file"
-                )
-
-    for name, value in (("detail", detail), ("--session", session), ("--evidence", evidence)):
-        if value is not None and STRAY_DISPOSITION_RE.search(value):
-            raise UsageError(f"worker disposition in {name}; pass it with --disposition")
-        if value is not None and STRAY_UNOWNED_RE.search(value):
-            raise UsageError(f"unowned marker in {name}; pass it with --no-disposition")
-    if session is not None and not SESSION_RE.fullmatch(session):
-        raise UsageError(f'--session "{session}" is not "<role> <harness[:id]>"')
-    for disp in dispositions:
-        if not DISPOSITION_RE.fullmatch(disp):
-            raise UsageError(
-                f'--disposition "{disp}" is not "released <addr>" or "held <addr> until <event>"'
-                " (without ; or →)"
-            )
-    names_worker_session = (session is not None and ":" in session) or any(
-        v and TEXT_SESSION_RE.search(v) for v in (detail, evidence)
-    )
-    names_session = bool(session) or names_worker_session
-    if args.no_disposition:
-        if dispositions:
-            raise UsageError("--no-disposition conflicts with --disposition")
-        if args.event != "handed-off":
-            raise UsageError("--no-disposition is only for handed-off events")
-        if not names_worker_session:
-            raise UsageError("--no-disposition requires a named session (<role> <harness:id>)")
-    if args.event == "handed-off" and names_session and not dispositions and not args.no_disposition:
-        raise UsageError(
-            'handed-off with a session requires --disposition ("released <addr>" or '
-            '"held <addr> until <event>") or --no-disposition'
-        )
-    if timeline is not None:
-        if task_id == "laima":
-            raise UsageError("--timeline needs a task id, not laima")
-        if TIMELINE_Q_RE.match(timeline):
-            raise UsageError('questions go under "## Questions and answers", not --timeline')
-        if TIMELINE_RECORD_PATH_RE.fullmatch(timeline):
-            raise UsageError(f'--timeline takes event text, not a record path ("{timeline}")')
+    if timeline is not None and task_id == "laima":
+        raise UsageError("--timeline needs a task id, not laima")
 
     if args.vault is not None:
-        check_raw("--vault", args.vault)  # untrimmed: whitespace can be part of a path
+        check_raw("--vault", args.vault)
         raw_vault = Path(args.vault)
     else:
         raw_vault = Path(__file__).resolve().parents[4] / "local"
@@ -478,10 +343,6 @@ def run(argv: List[str]) -> int:
         line += f" ({session})"
     if evidence:
         line += f" → {evidence}"
-    for disp in dispositions:
-        line += f"; {disp}"
-    if args.no_disposition:
-        line += "; unowned"
 
     log_path = check_vault_path(vault, "Laima", "log", f"{now.strftime('%Y-%m-%d')}.md")
     record: Optional[Path] = None
@@ -508,19 +369,14 @@ def run(argv: List[str]) -> int:
             except OSError:
                 left.append(f"the Timeline line stays in {record}")
         if left:
-            raise TargetError(
-                f"cannot write {log_path} ({err.cause}); could not undo: {'; '.join(left)}"
-                "; compare both files and repair only the missing side"
-            )
+            raise TargetError(f"cannot write {log_path} ({err.cause}); could not undo: {'; '.join(left)}; compare both files")
         raise TargetError(f"cannot write {log_path}, nothing written: {err.cause}")
 
     if previous > now.strftime("%H:%M"):
         print(
-            f"log-event: warning: wrote {now.strftime('%H:%M')} after a {previous} line;"
-            " check-vault will report log-order",
+            f"log-event: warning: wrote {now.strftime('%H:%M')} after a {previous} line; check-vault will report log-order",
             file=sys.stderr,
         )
-    # Written as UTF-8 bytes so a narrow stdout encoding cannot fail after the write.
     sys.stdout.buffer.write((line + "\n").encode("utf-8"))
     sys.stdout.flush()
     return 0

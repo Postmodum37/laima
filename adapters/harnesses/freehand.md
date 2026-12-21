@@ -4,58 +4,34 @@ Version checked: FreeHand 0.1.6
 
 Release notes: https://github.com/microsoft/FreeHand/releases
 
-Tool guide: `freehand --help` and `freehand <command> --help`, `freehand doctor`, and `docs/` in the repository (`usage.md`, `config.md`, `security.md`, `acp.md`)
+Tool guide: `freehand --help`, `freehand <command> --help`, `freehand doctor`, and repo `docs/` (`usage.md`, `config.md`, `security.md`, `acp.md`)
 
-How a session runs on FreeHand (`freehand`), a minimal harness: one `bash` tool, a short `prompt.md` system prompt
-(plus an interactive note), no plan, todo or subagent tools, no built-in review command, and context the model edits
-itself. Its docs advise a frontier model. For builds use the separate `reviewer` session required by
-`core/workflows.md` and `core/verification.md`. Keep it eligible for read-only work, review and leadership. The
-multiplexer adapter covers the
-terminal. Interactive launch and exact-id resume on the stock ChatGPT route, an already-trusted folder, file-backed
-reporting, a FreeHand-led supervised child, and an idle-screen quit to the shell are observed in an Orca terminal.
-Facts marked *(read, not run)* are not live-verified.
+Minimal harness: one `bash` tool, short `prompt.md`, no plan/todo/subagent tools or built-in review. Keep builds paired
+with a separate `reviewer` (`core/verification.md`). Interactive launch, exact-id resume on stock ChatGPT route,
+file-backed reporting, FreeHand-led Orca children and idle Ctrl-D quit are observed in Orca terminals; *(read, not
+run)* marks unverified facts.
 
 ## Launch with a brief
 
-Orca lists no FreeHand agent id (`orca agent installed --json`) and offers no custom ACP agent, so a FreeHand worker
-runs in a terminal tab (`adapters/multiplexers/orca.md` § Terminal tab (fallback)), never as a supervised worker:
+Orca has no FreeHand agent id, so launch in a terminal tab (`orca.md` § Terminal tab (fallback)):
 
 ```sh
 freehand --provider openai-responses --model <id> --effort <level> \
   "Read <absolute brief path> by itself as your first lookup, then carry it out."
 ```
 
-- The first word that is not a subcommand is the first prompt of an interactive session (`--help` does not show
-  this). `-p "<task>"` runs headless instead and exits when the turn ends; add `--json` for one event per line on
-  stdout, ending in a `result` event with `status`, `summary`, `session` and cumulative `usage`.
-- **ChatGPT plan route.** `freehand login` once, confirm with `freehand status`, then launch as above omitting
-  `--api-base`/`--api-key-env`. Preflight before launch, read-only: `status` shows ChatGPT plan sign-in and
-  new-session provider `openai-responses`; if it does not, stop and ask — `auto` alone guarantees neither stock
-  routing nor confinement (§ Gotchas). After the first call, confirm from the session's own files instead:
-  `config.json` provider/base/`auth: auto` and `.state/meta.json` resolved `auth: chatgpt`. Never explicit
-  `auth: chatgpt` beside a custom base *(read, not run)*.
-- **Provider and custom base.** `--provider <provider>` (values in `freehand --help`). With a custom `--api-base`,
-  FreeHand no longer falls back to the provider's default key (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY`): pass
-  `--api-key-env <VAR>` (or `"api_key_env"` in `config.json`) explicitly for that host, and configure the final
-  endpoint URL because model and authentication requests do not follow HTTP redirects *(read, not run)*. Routes
-  are distinct; never substitute silently. `freehand check [--provider … --api-base … --api-key-env … --model …]`
-  runs a tiny provider check.
-- `--effort <level>` (values in `freehand --help`). A new launch refuses an effort the model does not offer (exit
-  2, before any call); otherwise FreeHand fits or transforms it per provider and host *(read, not run)*. Pass it
-  every time, and save the original launch flags in the task record for resume.
-- **The brief is not loaded for you.** Pass it by absolute path as the first prompt. When the task needs the user's
-  global rules, name that file separately in the brief or first prompt (for Codex globals, `~/.codex/AGENTS.md`) and
-  tell the worker to read it first: FreeHand loads none of it itself (§ Instruction files it loads).
-- **No approvals, no sandbox.** Nothing asks before a command in the TUI; the same holds for `-p` and ACP
-  *(read, not run)*; commands run as the user. A `pre_bash` hook in the global config
-  (`${FREEHAND_HOME:-~/.freehand}/config.json`) is the only gate (§ Gotchas). Brief limits are unenforced.
-- **Trust the folder first, with authority.** A start with no decision opens a trust dialog (root `AGENTS.md`
-  § Authority): stop and never send the brief into it *(read, not run)*. Headless runs never ask and skip an
-  untrusted folder's `AGENTS.md` and skills with a stderr warning *(read, not run)*. Pre-trust only a resolved
-  owned folder (created by you, a registered project, or named by the user), before launch, while no FreeHand
-  process writes the file. Keyed by git top level (the folder itself outside git) in the global config's
-  `projects` (`${FREEHAND_HOME:-~/.freehand}/config.json`); each worktree needs its own entry, and a key that is
-  not your intended folder stops the launch:
+- First non-subcommand arg is the interactive initial prompt (`-p "<task>" --json` runs headless and exits).
+- **ChatGPT plan route:** `freehand login`, confirm `freehand status` shows ChatGPT plan + `openai-responses`, and omit
+  `--api-base`/`--api-key-env`. Verify post-turn in session `config.json` (`auth: auto`) and `.state/meta.json`
+  (`auth: chatgpt`). Never pair explicit `auth: chatgpt` with a custom `--api-base` *(read, not run)*.
+- **Custom base:** pass `--api-key-env <VAR>` explicitly (no fallback to default provider env vars) and the final URL
+  (no HTTP redirects *(read, not run)*). Smoke-test with `freehand check`.
+- `--effort <level>` exits 2 on unsupported levels before calling the model; always pass it and record launch flags.
+- **No approvals/sandbox:** commands run as the user (only global `hooks.pre_bash` gates them). Brief limits are
+  unenforced.
+- **Pre-trust owned folders:** an untrusted folder blocks interactive launch (and skips `AGENTS.md`/skills in `-p`
+  *(read, not run)*). Only for authorized folders (`AGENTS.md` § Authority), while no FreeHand process writes config,
+  key by resolved git top-level (per worktree):
 
   ```sh
   f=${FREEHAND_HOME:-"$HOME/.freehand"}/config.json
@@ -63,45 +39,23 @@ freehand --provider openai-responses --model <id> --effort <level> \
   jq --arg k "$k" '.projects[$k] = "trusted"' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
   ```
 
-- **Two folders, two checks.** The Orca terminal is created in a registered workspace and its command `cd`s to the
-  session folder (multiplexer adapter § Terminal tab (fallback)), so the Orca worktree and FreeHand's actual cwd
-  differ by design. Verify both: the terminal's `worktreeId` and the session folder in `session.json` (§ Session
-  id). On resume the screen header can show the launch folder while the shell works in the stored folder — the
-  shell's `pwd` (and `session.json`'s `cwd`), not the header, proves the effective cwd. Omit `exec` from the
-  terminal command so an exit leaves the shell and its screen readable.
-- Under Orca the program is unrecognised: `agentIdentity` stays `null`, `worktree ps --agent-wait` has no row,
-  `terminal wait --for tui-idle` times out, and `terminal send --wait-submit` stops at `input_accepted`. Read
-  `--screen` instead: a running turn shows `esc to interrupt`; an idle one shows `✓ Worked for …` above an empty
-  `› Ask anything`. Confirm that idle screen, with no dialog or drafted text, before sending a follow-up or closing
-  (§ Gotchas, Quitting).
-- After launch the header names `<VAR> in the environment` when `--api-key-env <VAR>` is passed; if not, the
-  terminal lacks that variable and the first call fails *(read, not run)*.
-
-`freehand acp` speaks ACP v1 over stdio with no permission requests and no model or mode selectors *(read, not
-run)*. Orca cannot run a custom ACP agent, so it is unused there; ACP alone supplies none of the contracts in
-§ How a worker reports back.
+- **Orca terminal checks:** omit `exec` so exits remain readable; verify both Orca `worktreeId` and FreeHand's actual
+  `cwd` in `session.json`. Orca does not recognize FreeHand (`agentIdentity: null`), so check `--screen` (`esc to
+  interrupt` = working; `✓ Worked for …` above empty `› Ask anything` = idle).
 
 ## Instruction files it loads
 
-At session start, into the first user message:
-- `~/.freehand/AGENTS.md` (or `$FREEHAND_HOME/AGENTS.md`) in every folder *(read, not run)*.
-- In a trusted folder only: `AGENTS.md` (`CLAUDE.md` where a folder has none) from the git root down to the session
-  folder (just the session folder outside git), outermost first. Each file is cut at 40,000 characters; `@`
-  imports stay literal text *(read, not run)*.
-- Skills in that first user message, one line each (name, description, path; the body is read only when the model
-  opens it), except one marked `disable-model-invocation`, which that message does not list *(read, not run)*:
-  `~/.freehand/skills/`, and in a trusted folder `.agents/skills/` and `.freehand/skills/` at the git root and
-  the session folder. The `freehand skills` command is a different surface: it lists such a skill.
-
-It reads nothing from `~/.codex/`, `~/.claude/` or `~/.agents/`, and no user-level `.agents/skills` *(read, not
-run)*: when the task needs the user's global rules, the brief names that file's path and asks the worker to read
-it first. Nothing of Laima's loads unless the session folder is inside her clone and trusted.
+Injected into the first user message *(read, not run)*:
+- `~/.freehand/AGENTS.md` always; in trusted folders, `AGENTS.md` (else `CLAUDE.md`) from git root to cwd (40k char
+  cap per file; `@` imports stay literal).
+- Skills from `~/.freehand/skills/` and (trusted) git-root/cwd `.agents/skills/` + `.freehand/skills/` (skipping
+  `disable-model-invocation`).
+- Reads nothing from `~/.codex/`, `~/.claude/` or `~/.agents/`—name required global rules in the brief.
 
 ## Session id
 
-The id is `<YYYYMMDD-HHMMSS>-<6 hex>`, minted when the process starts (before the first prompt), as the folder
-`${FREEHAND_HOME:-~/.freehand}/sessions/<id>/`; a caller cannot choose it. `session.json` there holds `id`, `cwd`,
-`created`, `interactive` (plus `project`, and `title` once named). After launch, find it by folder and time:
+Minted at start as `${FREEHAND_HOME:-~/.freehand}/sessions/<YYYYMMDD-HHMMSS>-<6 hex>/` (`session.json` holds `id`,
+`cwd`, `created`):
 
 ```sh
 home=${FREEHAND_HOME:-"$HOME/.freehand"}
@@ -110,9 +64,7 @@ find "$home/sessions" -maxdepth 2 -name session.json -type f -newer '<brief-file
   | jq -r --arg d '<folder, as pwd -P prints it>' 'select(.cwd == $d) | [.id, .created] | @tsv'
 ```
 
-One id -> record `freehand:<id>`, distinct from the Orca terminal handle (`term_…`). With several, match
-`created` to launch time. `$FREEHAND_SESSION` is that session folder's path, and quitting prints `--resume
-<id>`. A start with no prompt still leaves a folder; `freehand sessions` hides it.
+Record `freehand:<id>` beside the terminal handle.
 
 ## Resume from a session id
 
@@ -121,25 +73,16 @@ freehand --resume <session-id> "<what changed and what is wanted now>"
 freehand --resume <session-id> -p "<what is wanted now>" --json
 ```
 
-Exact-id resume works from any launch folder and the work runs in the stored folder (shell `pwd` proves it,
-§ Launch with a brief). The session keeps its provider, endpoint and limits from its `config.json`, so provider
-flags are not needed; `--model`/`--effort` apply to this run only, and provider flags are ignored with a warning
-*(read, not run)*. A unique id prefix works. `--fork` copies on interactive resume; headless `-p --resume`
-ignores it *(read, not run)*. Never `-c`. A session is locked only during a turn, so a second process can open
-it *(read, not run)*: never write to one conversation from two processes. Save the original flags beside the
-id; a trust dialog on the screen stops the resume like at launch.
+Works from any cwd (executes in the stored `cwd`); keeps provider/endpoint from `config.json` while `--model`/`--effort`
+override for that run *(read, not run)*. Never `-c`, and never open one session from two processes simultaneously.
 
 ## Transcripts
 
-`${FREEHAND_HOME:-~/.freehand}/sessions/<id>/`: `log/journal.jsonl` (calls, tokens, tools, replies),
-`messages.json`, `transcript.json` (context as last left, not a full record), `config.json`, `prompt.md`,
-`.state/meta.json` (usage counters), `log/outputs/` (spilled output); raw requests under
-`${FREEHAND_HOME:-~/.freehand}/trace/<id>/` (beside `sessions/`, not inside the session folder) *(read,
-not run)*. `freehand sessions export <id>` writes Markdown *(read, not run)*. `freehand gc` (default 30 days)
-removes old trash/traces/outputs only when run *(read, not run)*. Copy what a task needs into its record.
+`${FREEHAND_HOME:-~/.freehand}/sessions/<id>/` (`log/journal.jsonl`, `messages.json`, `config.json`,
+`.state/meta.json`, `log/outputs/`; raw traces in `trace/<id>/`). `freehand gc` cleans items >30d only when invoked
+*(read, not run)*.
 
-For **Folders worked in** (for `set-up`): read only each `session.json`'s `cwd`, never a transcript, and print
-nothing when there are no session files:
+**Folders worked in** (`set-up`):
 
 ```sh
 home=${FREEHAND_HOME:-"$HOME/.freehand"}
@@ -147,65 +90,32 @@ find "$home/sessions" -maxdepth 2 -name session.json -type f -exec jq -r .cwd {}
 ```
 
 ## How a worker reports back
-**As a worker,** through the multiplexer: in an Orca terminal tab, the plain-terminal report block
-(`adapters/multiplexers/orca.md` § How you learn a session finished). FreeHand has no dispatch id, no `worker_done`
-preamble and no native file tool: in its brief, replace "file tool" with a literal, non-interpolated shell write
-(such as `cat <<'EOF' > '<path>'`) so shell expansion never alters report or message text. It writes the full report
-to the absolute path in its brief first, then sends the numbered message file unchanged to the lead's literal
-address with the multiplexer adapter's send command and confirms `"ok": true` in FreeHand's own receipt; the lead
-then collects the mail (delivery, not the sender's receipt) and rechecks the report file. FreeHand runs the send
-without asking, and the send works with the secret-scrubbing environment policy in § Gotchas.
 
-**As a lead over supervised children,** a FreeHand terminal can start one without being supervised itself
-(multiplexer adapter § Supervised worker); the child's mail is addressed to the starter. Check the bound Run
-first (`run-current`): an unbound caller binds a new Run at start. Record child Run/task/dispatch ids beside,
-never instead of, its terminal handle and `freehand:<id>`. `--worktree current` selects the Orca workspace, not
-FreeHand's cwd. End the turn; collect manually next turn with `check` (`--peek` first), reconcile `worker-show`,
-then `worker-release` and verify. Mailbox receipt is not a wake: no auto-wake here is established.
+- **As worker:** plain-terminal report block (`orca.md` § How you learn a session finished). FreeHand has no native file
+  tool—instruct literal single-quoted heredoc writes (`cat <<'EOF' > '<path>'`) so the shell never expands report text.
+  Sends run unasked (compatible with the env-scrub policy below).
+- **As Lead over Orca supervised children:** check `run-current`, record child Run/task/dispatch ids beside
+  `freehand:<id>`, note `--worktree current` picks the Orca workspace rather than FreeHand's cwd, and collect mail
+  manually next turn via `check` (`--peek` first)—no auto-wake is established.
 
 ## Remaining usage
 
-`freehand status` identifies the ChatGPT sign-in and a token validity in minutes with auto-refresh: auth expiry,
-not a model quota window, and no reset time reported elsewhere is a FreeHand quota reading. It shows no remaining
-plan windows. `freehand stats [--days 7] [--by-model]` sums its own sessions' tokens and an API-price estimate.
-Per session, `.state/meta.json` and headless `result.usage` carry calls and tokens; `cost_usd` is `0` with
-`cost_known: false` when the model is missing from its price table *(read, not run)*. Use
-`adapters/harnesses/codex.md` § Remaining usage as a plan-window proxy only after confirming the same account and
-pool *(read, not run)*; when a window runs short, stop and ask rather than launching the plan run on a paid key.
+`freehand status` shows auth token expiry, not quota windows. `freehand stats [--days 7] [--by-model]` sums local
+tokens/API estimates (`.state/meta.json` holds per-session counts). On a shared ChatGPT account, use `codex.md`
+§ Remaining usage as a quota proxy only after confirming the same pool *(read, not run)*.
 
 ## Gotchas
 
-- **ChatGPT credential routing.** Explicit `auth: chatgpt` returns the plan credential before the official-base
-  check, which attaches it to the configured Responses base: never pair it with a custom `--api-base` *(read, not
-  run)*. No token was sent to a custom endpoint to prove this; the stock route needs none. `auth: auto` is not a
-  guarantee either — the preflight in § Launch with a brief is the operator's check.
-- **Environment.** Unless the global config (`${FREEHAND_HOME:-~/.freehand}/config.json`) sets
-  `"shell_environment_policy": {"ignore_default_excludes": false}`, commands inherit everything, keys included.
-  The scrub drops bash variables matching `*KEY*`/`*SECRET*`/`*TOKEN*` (case-insensitive), leaving e.g.
-  `ORCA_TERMINAL_HANDLE`; a configured shell-policy `exclude` list adds its patterns to that default scrub
-  (with `ignore_default_excludes: false`); `set` adds fixed values, nothing re-includes by name. Hook
-  subprocesses skip that filter *(read, not run)*. Dropping names is not isolation: files, login-shell startup
-  and local services can
-  still reach credentials. Orchestration mail works with the scrub on.
-- **Hooks are global and see raw text.** `hooks.pre_bash` (user config only) gets `{"event", "session", "cwd",
-  "command"}` on stdin *(read, not run)*; non-zero refuses and stderr reaches the model as `blocked by hook: …`.
-  Heredoc bodies are in that text, so a hook can refuse a report quoting a refused command. Skip only verified
-  literal data; expandable heredocs execute substitutions and stay visible. A tripwire, not a boundary: enforce
-  scope with filesystem and server-side controls.
-- **Limits are per session.** `max_turns`/`max_cost_usd` in global config do not reach new sessions; interactive
-  sessions start uncapped, headless at 1,000 turns. Edit a session's `config.json` while idle to cap it *(read, not
-  run)*; `max_cost_usd` stops before the next call when past spending is unknown (and `0` prevents the first call),
-  so an unpriced model needs `pricing_per_token` in a new session *(read, not run)*. Anthropic sessions send paid
-  `max_tokens: 0` cache refreshes every 240 s during long commands by default; set `cache_keepalive_s` to `0` to turn
-  them off *(read, not run)*. Retries are unbounded by default; `false` plus `retry_budget_s` bounds waits
-  **per model call**, not wall time, so unattended runs need a separate task deadline *(read, not run)*.
-- **Quitting.** Ctrl-D at an empty idle prompt (or `/quit`) exits and prints the resume line. While a turn runs,
-  Esc/Ctrl-C stops it and Ctrl-D needs a second press *(read, not run)*. At finish: report filed and collected,
-  idle screen seen (§ Launch with a brief), then `orca terminal send --terminal <handle> --text $'\x04' --json`,
-  confirm a shell prompt, and only then close the owned tab (multiplexer adapter § Close a session). A quiet tab
-  alone never proves success.
-- **Every new session titles itself** after its first exchange, with one small extra call to its model, unless
-  `"session_titles": "off"` *(read, not run)*.
-- In a terminal-launched session, MCP servers come only from `freehand mcp add` (global); HTTP MCP servers must use
-  their final URL because redirects are not followed, and the model reaches them through `freehand mcp tools` and
-  `freehand mcp call` in bash with no tool schemas in context until it asks *(read, not run)*.
+- **Credential routing:** never combine explicit `auth: chatgpt` with a custom `--api-base` *(read, not run)*.
+- **Environment scrub:** set `"shell_environment_policy": {"ignore_default_excludes": false}` in global `config.json`
+  to strip `*KEY*`/`*SECRET*`/`*TOKEN*` from bash calls (preserves `ORCA_TERMINAL_HANDLE` and Orca mail; not a sandbox).
+- **Global `hooks.pre_bash`:** inspects raw command text including heredocs (a tripwire, not a boundary *(read, not
+  run)*).
+- **Session limits:** interactive sessions start uncapped (`max_turns`/`max_cost_usd` in global config do not apply;
+  edit session `config.json` while idle). Set `cache_keepalive_s: 0` to stop 240s Anthropic keepalive pings *(read, not
+  run)*.
+- **Quitting:** after collecting the report and confirming the idle screen, send Ctrl-D (`orca terminal send --terminal
+  <handle> --text $'\x04' --json`), verify a shell prompt, then close the tab.
+- **Titles & MCP:** sessions auto-title with one small model call unless `"session_titles": "off"`. MCP servers come
+  only from global `freehand mcp add` (final URLs, no redirects; invoked via `freehand mcp tools`/`call` in bash *(read,
+  not run)*).

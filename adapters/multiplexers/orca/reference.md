@@ -49,7 +49,7 @@ For an exact branch name before `worker-start`, create the worktree first with `
 --repo id:<repoId> --name <name> --branch <branch> --base-branch <ref> --no-parent --json`, confirm its branch, and
 pass its selector.
 
-## Run ownership and Primary rollover
+## Run ownership and Primary handover
 
 Each Orca coordinator chat starts unbound and creates a Run on its first `worker-start`. Inspect prior Runs without
 taking ownership:
@@ -59,7 +59,7 @@ orca orchestration run-list --environment local --limit 10 --json
 orca orchestration run-show --environment local --id <runId> --json
 ```
 
-On sole Primary rollover (`launch/reference.md` § Primary rollover), rebind the prior Run to restore `worker-list`
+On sole Primary handover (`wrap-up/reference.md` § Session ownership), rebind the prior Run to restore `worker-list`
 visibility, receive unread Run mail, and avoid `consumer_fenced` on follow-ups *(read, not run)*:
 
 ```sh
@@ -112,27 +112,21 @@ with `--retry-request <requestId>`. Right after confirming an `agy` trust prompt
 
 ## Report blocks for plain terminal workers
 
-For a plain terminal worker (`terminal create`), copy the block for Laima's surface with her literal address.
+For a plain terminal worker (`terminal create`), copy the block for the recipient's surface with its literal address.
 
 ### Laima in an Orca terminal
 
 Handle from `echo "$ORCA_TERMINAL_HANDLE"`:
 
 ```
-Before each send, run:
+Write '<report file>' first, then check Laima's prompt once:
     orca terminal read --terminal <Laima's handle> --screen --json
-Send only when Laima's agent is at an empty main prompt (including during a turn) with no user draft typed at
-the prompt, no picker or dialog open, and no shell prompt showing. Otherwise wait 30 full seconds before each
-fresh screen read, up to 30 rechecks. In Claude Code allow over 30 seconds for this single Bash call per recheck:
-    test -s '<message file>' && sleep 30 && orca terminal read --terminal <Laima's handle> --screen --json
-In other harnesses use a supported wait, then repeat the initial read. Inspect the rendered prompt after each read.
-On failure or if the prompt stays occupied or unclear, stop and leave the report file for her.
+Send only if her agent is at an empty main prompt (no user draft, picker, dialog, or shell prompt). Otherwise leave
+'<report file>' and stop.
 The send:
-    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
-Write the message file first; a missing file stops the command before anything is sent. Confirm `"ok": true` in
-the JSON output (the warning about a live terminal-only mailbox is expected). If the warnings say delivery is
-queued/held because Orca could not notify the agent yet, leave the report file and stop — Orca holds the mail
-for Laima; do not resend or fall back to `orca terminal send`.
+    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <slug>]" --body-file '<report file>' --json
+Confirm `"ok": true` in JSON (the terminal-only mailbox warning is expected). If delivery fails or is queued/held,
+leave '<report file>' and stop — do not resend or fall back to `orca terminal send`.
 ```
 
 ### Laima in an Orca native chat
@@ -140,17 +134,17 @@ for Laima; do not resend or fall back to `orca terminal send`.
 Address `orca_session_id:<$ORCA_AGENT_SESSION_ID>`:
 
 ```
-Write the message file first; a missing file stops the command before anything is sent. Send:
-    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <role>]" --body-file '<message file>' --json
-Confirm `"ok": true` in the JSON output. If the send fails or warns delivery is held, leave the report file and
-stop — do not resend or fall back to `orca terminal send`.
+Write '<report file>' first, then send:
+    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <slug>]" --body-file '<report file>' --json
+Confirm `"ok": true` in JSON. If the send fails or warns delivery is held, leave '<report file>' and stop — do not
+resend or fall back to `orca terminal send`.
 ```
 
 ### Supervised worker reporting to an Orca terminal
 
-When Laima runs in an Orca terminal, prepend the screen-check guard from § Laima in an Orca terminal (writing a
-nonempty `<message file>` before the first screen check) ahead of `orca.md` § How you learn a session finished's
-supervised block, applying it to `worker_done`, `ask` and `escalation` *(escalation wake read, not run)*.
+When Laima runs in an Orca terminal, prepend the screen check from § Laima in an Orca terminal (writing '<report file>'
+first) ahead of `orca.md` § How you learn a session finished's supervised block, applying it to `worker_done`, `ask`
+and `escalation` *(escalation wake read, not run)*.
 
 ## Lead-launched children
 

@@ -16,8 +16,8 @@ read `persona.md`, then `local/Laima/persona.md` (user additions win), `user.md`
 Unless setting up, orient at startup, day start, after compaction and on return:
 - Check live sessions (after reboot, use adapter recovery). Run `.agents/skills/wrap-up/scripts/open-tasks --summary`
   and again with `--needs-user`. Read the tail of today's log if present.
-- Run `launch` step 7 (including `primary-address pending` with staging) to collect pending handoffs and recover
-  silent exits. Check open records for holds and pending delivery (`finish`).
+- Collect arriving reports from task/staging folders (`launch` step 7) and recover silent exits. Check open records
+  for holds and pending delivery (`finish`).
 - Inspect only active, blocked, due, arrived or requested records; read full records before acting and leave unrelated
   histories and future waits unread. Omit unfired parks; recheck other waits from `not_before`.
 - Catch-up covers decisions, due work, running work (unrecorded too) and verified outcomes.

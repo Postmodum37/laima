@@ -23,9 +23,9 @@ global harness settings or core files. Reads only; never open or print secrets.
    existing files). Without `local/.git`, make `local/` a git repository of its own, never pushed, as the vault's undo:
    `git -C local init -q && git -C local config user.name Laima && git -C local config user.email laima@localhost`;
    if `local/.gitignore` does not exist yet, seed it with `.obsidian/workspace*.json`, `.obsidian/workspace`,
-   `.obsidian/cache`, `.DS_Store`, `.trash/`, `*.tmp`, `.*.md.*` and `Laima/primary-address` so editor noise,
-   unfinished writes and the live report route stay out of undo history. Restore missing `.agents/skills/my-*` and
-   `.claude/skills/my-*` symlinks for folders in `local/Laima/skills/`.
+   `.obsidian/cache`, `.DS_Store`, `.trash/`, `*.tmp` and `.*.md.*` so editor noise and unfinished writes stay out
+   of undo history. Restore missing `.agents/skills/my-*` and `.claude/skills/my-*` symlinks for folders in
+   `local/Laima/skills/`.
 4. **Ask about the user** (name, timezone if needed, global rules to leave aside, persona tweaks, project root folders)
    and write `local/Laima/user.md` (pointers to global instruction files, never copies) and `local/Laima/persona.md`.
 5. **Track projects:** inspect candidate repos (commit recency, remote without credentials, instruction files), ask the
@@ -59,10 +59,9 @@ Done when `local/.git` and startup files exist, core `git status` shows no priva
 2. **Diff vault and tools:** compare `local/Laima/{setup,user,index,persona}.md` headings and `setup.md` § Roles against
    `templates/` and `core/delegation.md` (`lead`, `worker`, `fast-worker`, `reviewer`), and check adapter versions.
 3. **Ask and apply:** confirm missing or newly needed choices without overwriting user lines. Update
-   `local/.gitignore` to include `*.tmp`, `.*.md.*` and `Laima/primary-address`.
+   `local/.gitignore` to include `*.tmp` and `.*.md.*`.
 4. **Verify and finish:** run
-   `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --structure --strict` (with
-   `--tasks-dir` if staging exists), offering [`reference.md`](reference.md#repair-the-vaults-structure) for structure
-   warnings, then run step 7.
+   `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict` (with `--tasks-dir` if staging
+   exists), then run step 7.
 
 Verified: 2026-12-21, Antigravity CLI 1.5.20, Claude Code 2.1.331, Codex 0.170.0.

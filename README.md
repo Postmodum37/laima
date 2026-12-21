@@ -28,8 +28,8 @@ Illustrative — what using her feels like:
 > The export fix went in at 11:47, approved on the first pass — after yesterday's three rounds with
 > the reviewer I'll take that. The release is still to do; I'll follow it unless you'd rather.
 
-- **Architecture.** Diagrams, flows and the reasons behind them: [docs/architecture/](docs/architecture/README.md).
-- **Plain files.** Workflows, actions, roles, guides, skills and adapters in Markdown — read and change all of it.
+- **Plain files.** Workflows, roles, verification, skills and adapters in Markdown — read and change all of it.
+- **Architectural decisions.** Short ADRs for hard-to-reverse boundaries live in [docs/adr/](docs/adr/).
 - **Bring your own harness.** Claude Code, Codex, Antigravity or OMP can coordinate (see [Requirements](#requirements)
   for what is live-verified); workers may use any supported harness and provider, local models included. She brings no
   harness or tools of her own.
@@ -79,8 +79,8 @@ session a capable model: in a fixture, a small model skipped the task record and
 itself, and `set-up` warns about that choice.
 
 - **Update:** `git pull`. Git ignores your private files in `local/` (except the five core `AGENTS.md`
-  guides), so your vault is untouched; then ask her to run `set-up` after a core update. Coming from v0.2.0,
-  an earlier `main` or the `rework/full` branch, follow [Upgrading to v0.3.0](docs/migrating-to-v0.3.0.md).
+  guides), so your vault is untouched; then ask her to run `set-up` after a core update. (Upgrading from pre-v0.3.0
+  tags? Read `git show v0.3.0:docs/migrating-to-v0.3.0.md`.)
 - **Remove:** have her finish or drop open tasks first, then delete the clone and the staging folder.
   Removing the clone leaves the harnesses' trusted-folder records and any companion-skill symlinks you
   made (see [Making her yours](#making-her-yours)).
@@ -237,14 +237,9 @@ own project rules. See [`core/verification.md`](core/verification.md).
   clone is trusted.
 - `templates/`: starter files `set-up` copies into a new vault (`index.md`, `persona.md`, `registry.md`,
   `setup.md`, `user.md`).
-- `docs/`: the [authoring guide](docs/authoring.md), [architecture](docs/architecture/README.md),
-  [structure map](docs/architecture/structure.md) of where each kind of file lives in the core and vault,
-  and [decision records](docs/architecture/decisions/README.md).
+- `docs/`: the [authoring guide](docs/authoring.md), [decision records](docs/adr/), and model selection
+  ([routing guide](docs/model-routing.md) + [December 2026 snapshot](docs/model-routing-2026-12.md)).
 - `tests/`: unit tests for core helper scripts.
-- Model selection: [routing guide](docs/model-routing.md) for choosing a model and effort,
-  [December 2026 report](docs/model-routing-2026-12.md) for model profiles, billing and findings, and
-  [benchmark comparison and addenda](docs/model-routing-2026-12.md#comparison) for the benchmark data and
-  sources.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): what a contribution needs before its pull request.
 - `local/`: five tracked vault guides (`local/work/AGENTS.md` and `local/Laima/{,log/,knowledge/,projects/}AGENTS.md`)
   plus your private untracked vault — you, your projects, task records, the log and your notes. It is its
@@ -258,10 +253,9 @@ own project rules. See [`core/verification.md`](core/verification.md).
 The tracked core includes deterministic lints and unit tests for its helper scripts (run from the clone root):
 
 ```sh
-.agents/skills/authoring/scripts/check-core --files-only           # core invariants, wrap and leak checks
+.agents/skills/authoring/scripts/check-core --files-only           # core safety, symlink and leak checks
 .agents/skills/authoring/scripts/check-core --range main..HEAD     # same, plus commit messages in range
-.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --structure
-.agents/skills/hygiene/scripts/measure-context                     # startup and skill-description byte totals
+.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive
 python3 -B -m unittest discover -s tests                           # unit tests for core helper scripts
 ```
 

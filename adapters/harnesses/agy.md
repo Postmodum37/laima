@@ -2,13 +2,13 @@
 
 Version checked: Antigravity CLI (agy) 1.6.1
 
-Release notes: `agy changelog`, which runs ahead of the online page (https://antigravity.google/docs/changelog)
+Release notes: `agy changelog` (ahead of https://antigravity.google/docs/changelog)
 
-Tool guide: `agy --help`, and the built-in skills `antigravity-guide` for the product and `agy-customizations` for its configuration
+Tool guide: `agy --help`, plus built-in skills `antigravity-guide` and `agy-customizations`
 
-How a session runs on Google's Antigravity CLI (`agy`): argv, instruction loading and history. The multiplexer adapter
-covers the terminal. Everything below holds under Rex; launch, trust prompt, session id and reporting hold under
-Herdr, cmux and Orca too. *(read, not run)* marks facts read from docs or `agy --help` and not run.
+Argv, instruction loading, session tracking and gotchas for Antigravity CLI (`agy`). The multiplexer adapter covers the
+terminal. Verified under Rex; launch, trust prompt, session id and reporting also hold under Herdr, cmux and Orca.
+*(read, not run)* marks doc/`--help` facts not live-verified.
 
 ## Launch with a brief
 
@@ -16,57 +16,41 @@ Herdr, cmux and Orca too. *(read, not run)* marks facts read from docs or `agy -
 agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <brief-file> and carry it out."
 ```
 
-- `-i` starts interactively with that first turn (`-p` exits after one answer).
-- In a folder missing from `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json` (§ Gotchas): when
-  `AGENTS.md` § Authority authorizes trusting that folder (a staging folder you created, a registered project folder or
-  its worktree), pass `--settings '{"trustedWorkspaces":["<exact-folder>"]}'` (using the resolved real path, e.g.
-  `pwd -P`) so `agy` trusts it for that session only, starts `-i` immediately with zero trust prompt, and never
-  pollutes `~/.gemini/antigravity-cli/settings.json`. Otherwise `-i` waits for the trust prompt and exits without
-  running the prompt if declined *(read, not run)*; to send the brief only after trust clears and `idle`, omit `-i` and
-  send `Read <brief-file> and carry it out.` (multiplexer adapter § Message a session).
-- Bypass mode is the worker default. Without it, `agy` uses the user's default mode (`auto` where allowed, which may
-  stop for permissions *(read, not run)*). `--mode plan` is unused: an open issue reports it executes too *(read, not
+- `-i` starts interactively with that first turn (`-p` exits after one answer); `@file` is not expanded *(read, not
   run)*.
-- `--model` and `--effort` (both optional) come from `local/Laima/setup.md`: for direct `agy` CLI, write the model id
-  without an effort suffix (e.g. `--model gemini-4-neon --effort xhigh`; mixing a suffixed id with `--effort` is
-  unverified). Under Orca `worker-start`, `--model <family> --effort xhigh` is rejected (`invalid_argument`, upstream
-  `#45701`) even though `orca-view models` lists `xhigh`; pass the leveled id without `--effort` instead (e.g.
+- **Trusting authorized folders without polluting settings:** if the resolved folder (`pwd -P`) is absent from
+  `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json` and `AGENTS.md` § Authority covers trusting it, pass
+  `--settings '{"trustedWorkspaces":["<exact-folder>"]}'` so `-i` runs immediately without prompting. Otherwise omit
+  `-i`, wait for trust + `idle`, then send the brief.
+- Bypass is the worker default (`--mode plan` is unused—an upstream issue reports it executes *(read, not run)*).
+- **Model & effort:** direct `agy` CLI takes unsuffixed `--model <family>` plus `--effort` (`none`, `low`, `medium`,
+  `high`, `xhigh`, `max`, subject to `agy models`; cap tier/fallback, hold unsupported explicit picks:
+  [fallbacks](../../.agents/skills/launch/reference.md#recovery-workspaces-and-fallbacks)). Under Orca `worker-start`,
+  `--effort xhigh` fails (`invalid_argument`, `#45701`)—pass the leveled model id without `--effort` (e.g.
   `--model gemini-4-neon-xhigh`,
-  [`orca/reference.md`](../multiplexers/orca/reference.md#worker-start-settings-and-surfaces)). Valid CLI `--effort`
-  values are `none`, `low`, `medium`, `high`, `xhigh` and `max` (`agy --help` *(read, not run)*), subject to what
-  `agy models` supports for that model: cap to the model's max when applying a tier or fallback, and hold an explicit
-  user pick whose effective effort is unsupported, mapped lower or unverified
-  ([fallbacks](../../.agents/skills/launch/reference.md#recovery-workspaces-and-fallbacks)). Without `--model`,
-  `agy` uses `settings.json`'s default; without `--effort`, `--model` uses the family's saved or server-configured
-  default effort *(read, not run)*.
-- Pass the brief's absolute path; `@file` is not expanded *(read, not run)*.
-- Read the folder's current id before launching (§ Session id) and launch only one `agy` session at a time per folder
-  until the new id is recorded.
+  [`orca/reference.md`](../multiplexers/orca/reference.md#worker-start-settings-and-surfaces)).
+- Read the folder's current id before launching (§ Session id) and launch only one `agy` session per folder at a time.
 
 ## Instruction files it loads
 
-Loads `AGENTS.md`, `GEMINI.md`, `.agents/AGENTS.md`, `.agents/GEMINI.md` and `.agents/rules/` from the session folder
-up to the repo root (never subfolders, never `CLAUDE.md`), plus `~/.gemini/`, `~/.gemini/config/` and
-`~/.gemini/config/rules/`, re-read before each turn *(read, not run)*. Files truncate at 24,000 bytes; past 20,000
-total tokens the largest become path pointers *(read, not run)*. Keep folders holding workspaces and their ancestors
-free of `AGENTS.md`/`GEMINI.md`. Skills load from `.agents/skills/`, `~/.gemini/skills/`, `~/.gemini/config/skills/`,
-`~/.gemini/antigravity-cli/skills/` *(read, not run)* and `~/.agents/skills/` (since 1.5.16; `~/.gemini/` wins on
-collisions *(read, not run)*). Per-folder memory location, if any, is unknown. Workspaces outside Laima load none of
-hers; name a project's `CLAUDE.md` in the brief when its rules live there.
+Loads `AGENTS.md`, `GEMINI.md`, `.agents/{AGENTS,GEMINI}.md` and `.agents/rules/` from cwd up to repo root (no
+subfolders, no `CLAUDE.md`), plus `~/.gemini/`, `~/.gemini/config/` and `~/.gemini/config/rules/` (re-read each turn;
+24,000-byte per-file cutoff; past 20k tokens largest files become pointers *(read, not run)*). Skills load from
+`.agents/skills/`, `~/.gemini/skills/`, `~/.gemini/config/skills/`, `~/.gemini/antigravity-cli/skills/` and
+`~/.agents/skills/` (`~/.gemini/` wins on collisions *(read, not run)*). Name project `CLAUDE.md` files in the brief
+when needed.
 
 ## Session id
 
-`agy` picks a UUID at the first turn (`-i` or first message) and saves the latest id per folder in
-`~/.gemini/antigravity-cli/cache/last_conversations.json` under the passed cwd (try `pwd -P` if absent):
+Minted at turn 1 and saved per folder in `~/.gemini/antigravity-cli/cache/last_conversations.json` (check both passed
+cwd and `pwd -P`):
 
 ```sh
 jq -r --arg d "<folder>" '.[$d] // empty' ~/.gemini/antigravity-cli/cache/last_conversations.json
 ```
 
-Run before launch (in both path forms) and after the first turn; once it changes, record `agy:<id>` (same id names
-`~/.gemini/antigravity-cli/conversations/<id>.db`). Launch one `agy` session at a time per folder so ids are not
-overwritten. For a user-started session, the entry is its id while no newer `agy` session started there; else leave
-pending and ask.
+Read before launch and after turn 1; once changed, record `agy:<id>` (launch one `agy` per folder at a time so ids do
+not collide).
 
 ## Resume from a session id
 
@@ -75,22 +59,17 @@ agy --dangerously-skip-permissions --conversation <session-id> --model <model> -
   -i "<what changed and what is wanted now>"
 ```
 
-Run in the session's original folder with its mode, model and effort flags. Never `-c` (it resumes whichever session
-last ran in that folder).
+Run in the original folder with its mode/model/effort flags. Never `-c`.
 
 ## Transcripts
 
-`~/.gemini/antigravity-cli/brain/<session-id>/.system_generated/logs/transcript.jsonl` (`type`: `USER_INPUT`,
-`PLANNER_RESPONSE`, including canceled/interrupted steps *(read, not run)*) and `transcript_full.jsonl` beside it. No
-retention limit is documented and conversations over a month old stay; copy what a task needs into its record.
-
-For **Folders worked in** (for `set-up`), read [`agy/reference.md`](agy/reference.md#folders-worked-in-for-set-up).
+`~/.gemini/antigravity-cli/brain/<session-id>/.system_generated/logs/transcript.jsonl` (and `transcript_full.jsonl`; no
+documented retention cap). **Folders worked in** (`set-up`):
+[`agy/reference.md`](agy/reference.md#folders-worked-in-for-set-up).
 
 ## How a worker reports back
 
-Under bypass mode it runs unasked, and a sent report reaches the lead's prompt while the lead is inside a tool
-call. Under `auto` mode such a command may wait for a person (not verified); publishing is not verified on agy
-(multiplexer adapter § How you learn a session finished).
+Runs unasked under bypass (`auto` mode and file publication are unverified).
 
 ## Remaining usage
 
@@ -99,36 +78,21 @@ agy usage --json | jq -c '.command.data.groups[]
   | {name, buckets: [.buckets[] | {window, remaining_fraction, reset_time}]}'
 ```
 
-Starts no conversation and spends no quota (`agy -p "/usage" --output-format json` returns the same shape). Read JSON
-(text rounds 99.5% to 100%). Readings can lag and alternate for minutes after use: take two or three a few seconds
-apart and keep the lowest `remaining_fraction` per bucket. If no groups print (e.g. API-key billing), ask the user.
-Under cmux with cmux's agy hooks off, prefix `CMUX_ANTIGRAVITY_HOOKS_DISABLED=1` (`adapters/multiplexers/cmux.md`
-§ Start a task session). For plan groups, `reset_time` and per-session token spend, read
-[`agy/reference.md`](agy/reference.md#usage-details-and-session-spend).
+Spends no quota; read JSON (text rounds 99.5% to 100%). Readings can lag/alternate—take 2–3 samples a few seconds apart
+and keep the lowest `remaining_fraction`. Under cmux with agy hooks off, prefix `CMUX_ANTIGRAVITY_HOOKS_DISABLED=1`.
+Details: [`agy/reference.md`](agy/reference.md#usage-details-and-session-spend).
 
 ## Gotchas
 
-- `/compact <focus>` steers the summary and runs the next turn; bare `/compact` stops after summarizing.
-  `/btw` keeps lookups out of history; `/context` shows token load (see § Instruction files it loads). *(read, not run)*
-- **Trust prompt (`Do you trust the contents of this project?`):** opens in any folder absent from `trustedWorkspaces`
-  in `~/.gemini/antigravity-cli/settings.json` (even in bypass mode; trusted ancestors do not count). `Yes, I trust
-  this folder` is selected first, then `No, exit`; answering yes adds the folder permanently. `-i` waits for trust
-  before running its prompt and exits without running it if declined *(read, not run)* (§ Launch with a brief).
-  Rex/Herdr report `blocked` (`Trust this folder?`), Orca reports `state: waiting`
-  (`agentWait.reason: "agent-trust-workspace"`), cmux per its adapter § See all sessions. Apply `AGENTS.md` § Authority
-  and multiplexer adapter § Waiting on the user.
-- **Agent Plugins 1.1.0 `hooks.json`:** `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop` and `UserPromptSubmit`
-  hooks from spec-format plugin `hooks.json` files run in local sessions (not `--remote-agent`) and are not listed in
-  `/hooks` *(read, not run)*.
-- **Privacy:** the start screen prints the signed-in account's address and plan; omit them from records.
-- **Bypass footer:** under `--dangerously-skip-permissions`, footer and prompt still show `auto`, while nothing stops
-  for permissions under Rex, Herdr, cmux or Orca.
-- **Plain `agy` as Laima:** start `agy` directly from the Laima folder (terminal or Orca Chat) with no wrapper or
-  custom agent (`AGENTS.md` loads in `<user_rules>` with full built-in tools; custom primary agents with a fixed
-  `tools` list strip omitted tools and an unknown tool name may hang `agy` *(read, not run)*).
-- `/exit` ends a session *(read, not run)*; closing its pane/tab ends it too.
-- **Orca native chat `schedule`:** Antigravity's built-in `schedule` tool leaves `Working... / 1 worker` active and
-  Orca queues incoming prompts until the timer fires. Never use `schedule` in Orca native chat; use Orca automations
-  or turn-start reads instead. Terminal `agy`, Herdr included, is unaffected.
-- For cross-multiplexer status/OSC 7501 details, consumer Google AI plan FAQ/terms note, and 10 s `WaitMsBeforeAsync`
-  / Esc / SIGKILL background-task behavior, read [`agy/reference.md`](agy/reference.md#extended-gotchas).
+- `/compact <focus>` steers summary and continues; bare `/compact` stops. `/btw` keeps lookups out of history;
+  `/context` shows token load *(read, not run)*.
+- **Trust prompt:** triggers in any folder not explicitly in `trustedWorkspaces` (ancestors don't count; `Yes, I trust
+  this folder` selected first; answering yes persists permanently). Apply `AGENTS.md` § Authority.
+- **Plugins & privacy:** spec-format plugin `hooks.json` runs locally (not shown in `/hooks` *(read, not run)*). Omit
+  the signed-in email/plan printed on the start screen from records.
+- **Bypass footer & plain Laima:** footer still displays `auto` under bypass. Run plain `agy` in the Laima clone with no
+  custom primary agent wrapper. `/exit` or closing the tab ends the session.
+- **Orca native chat `schedule`:** never use `agy`'s built-in `schedule` in Orca native chat (leaves `Working...` active
+  and blocks incoming prompts); terminal `agy` is unaffected.
+- Status/OSC 7501, consumer terms and 10s background-task behavior:
+  [`agy/reference.md`](agy/reference.md#extended-gotchas).

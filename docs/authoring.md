@@ -20,22 +20,20 @@ a skill, an adapter, a template or a vault guide. Steps live in `.agents/skills/
 - **Single owner, pointer with trigger.** One rule lives in one file. Point to it with the condition that triggers
   reading it ("for PR drafts, see `core/verification.md`"), not bare links. Where two sources can disagree, say which
   wins.
-- **Wrap prose at 120 characters.** Table rows, commands, frontmatter and metadata lines (`Verified:`,
-  `Version checked:`, `Release notes:`, `Tool guide:`) stay on one line.
-- **Keep structure current.** When adding, moving or removing a folder or kind of file, update
-  `docs/architecture/structure.md` (and any affected diagram in `docs/architecture/`) in the same commit.
+- **Record hard-to-reverse structural tradeoffs.** Only when a change alters a durable boundary, would surprise a
+  future reader without context, and weighed real alternatives, add a short ADR in `docs/adr/`.
 
 ## Checklists
 
-Run `.agents/skills/authoring/scripts/check-core --files-only` before committing to verify mechanical invariants
-(folder-map parity, no `CLAUDE*.md`, symlinks, prose wrap, path leaks and vault isolation).
+Run `.agents/skills/authoring/scripts/check-core --files-only` before committing to verify safety invariants
+(folder-map parity, no `CLAUDE*.md`, skill frontmatter & symlinks, path leaks and vault isolation).
 
 ### Root `AGENTS.md`
 - Owns startup reads, orientation, intake, model-routing pointer, the two authority walls, lean-core rule, folder map
   and skills table. Codex loads no other file at start, so nothing every session needs sits behind an unmentioned link.
 - Marks every folder containing an `AGENTS.md` with ★ in the Folder map (one level of routing).
 - No `CLAUDE*.md` sits in the repo or above it (Claude Code reads it instead of `AGENTS.md`).
-- Stays well under agy's 24,000-byte cutoff (aim for ~5–6 KB).
+- Keep concise (~5–6 KB; agy truncates instruction files above 24 KB).
 
 ### Folder `AGENTS.md` (vault guides under `local/`)
 - Covers purpose, what belongs here vs elsewhere, naming, template and who writes. Repeats nothing from root.

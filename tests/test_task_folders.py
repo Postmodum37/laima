@@ -32,7 +32,7 @@ def to_folder(work: Path, task: str) -> Path:
     (work / f"{task}.md").rename(folder / f"{task}.md")
     (folder / "brief-worker.md").write_text("---\nid: not-a-record\nclosed:\n---\n", encoding="utf-8")
     (folder / "report-worker.md").write_text("# Report\n", encoding="utf-8")
-    (folder / "message-worker-r1.md").write_text("[report] done\n", encoding="utf-8")
+    (folder / "notes.md").write_text("notes\n", encoding="utf-8")
     (folder / "plan.md").write_text("# Plan\n", encoding="utf-8")
     return folder / f"{task}.md"
 
@@ -287,7 +287,7 @@ class ArchiveCommandTests(unittest.TestCase):
         self.assertFalse(src.exists())
         self.assertEqual(
             sorted(p.name for p in dst.iterdir()),
-            ["2026-12-03-active.md", "brief-worker.md", "message-worker-r1.md", "plan.md", "report-worker.md"],
+            ["2026-12-03-active.md", "brief-worker.md", "notes.md", "plan.md", "report-worker.md"],
         )
 
     def test_existing_target_is_never_replaced(self) -> None:
@@ -327,7 +327,7 @@ class ArchiveCommandTests(unittest.TestCase):
 
 
 class UnfinishedWriteTests(unittest.TestCase):
-    """A message .tmp or log-event temp stays out of commits and archives; live writers are left alone."""
+    """A .tmp or log-event temp stays out of commits and archives; live writers are left alone."""
 
     def test_closed_folder_with_unfinished_write_is_an_error_open_one_is_not(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -335,15 +335,15 @@ class UnfinishedWriteTests(unittest.TestCase):
             _make_clean_vault(root)
             work = root / "work"
             live = to_folder(work, "2026-12-03-active")
-            (live.parent / "message-worker-r2.md.tmp").write_text("in flight\n", encoding="utf-8")
+            (live.parent / "report-worker.md.tmp").write_text("in flight\n", encoding="utf-8")
             res = _run_vault(root)
             self.assertNotIn("unfinished-write", res.stdout)
             close_record(live)
             for args in ((), ("--record", str(live))):
                 res = _run_vault(root if not args else None, *args)
                 self.assertEqual(res.returncode, 1, res.stdout)
-                self.assertIn("unfinished-write — message-worker-r2.md.tmp", res.stdout)
-            (live.parent / "message-worker-r2.md.tmp").unlink()
+                self.assertIn("unfinished-write — report-worker.md.tmp", res.stdout)
+            (live.parent / "report-worker.md.tmp").unlink()
             (live.parent / ".2026-12-03-active.md.x1y2z3").write_text("half\n", encoding="utf-8")
             res = _run_vault(root)
             self.assertIn("unfinished-write — .2026-12-03-active.md.x1y2z3", res.stdout)
@@ -355,13 +355,13 @@ class UnfinishedWriteTests(unittest.TestCase):
             month = root / "work/archive/2026-11"
             (month / "2026-11-29-done").mkdir()
             (month / "2026-11-29-done.md").rename(month / "2026-11-29-done/2026-11-29-done.md")
-            (month / "2026-11-29-done/message-worker-r1.md.tmp").write_text("x\n", encoding="utf-8")
+            (month / "2026-11-29-done/report-worker.md.tmp").write_text("x\n", encoding="utf-8")
             res = _run_vault(root, "--include-archive")
             self.assertIn("2026-11-29-done/2026-11-29-done.md: unfinished-write", res.stdout)
 
     def test_archive_refuses_folder_with_unfinished_write_and_keeps_it(self) -> None:
         folder_cmd, _ = archive_commands()
-        for name in ("message-worker-r2.md.tmp", ".2026-12-03-active.md.abc123"):
+        for name in ("report-worker.md.tmp", ".2026-12-03-active.md.abc123"):
             with tempfile.TemporaryDirectory() as td:
                 root = Path(td)
                 _make_clean_vault(root)
@@ -386,7 +386,7 @@ class UnfinishedWriteTests(unittest.TestCase):
                 (local / ".gitignore").write_text("\n".join(patterns) + "\n", encoding="utf-8")
                 folder = local / "work/2026-12-03-active"
                 folder.mkdir(parents=True)
-                names = ["message-worker-r1.md.tmp", ".2026-12-03-active.md.a1b2c3", "report-worker.md",
+                names = ["report-worker.md.tmp", ".2026-12-03-active.md.a1b2c3", "report-worker.md",
                          "2026-12-03-active.md"]
                 for n in names:
                     (folder / n).write_text("x\n", encoding="utf-8")
@@ -556,10 +556,10 @@ class StagedCopyTests(unittest.TestCase):
         return src, dst
 
     def test_new_identical_and_extended_report_come_in(self) -> None:
-        r1 = "# Report\n\n## message-worker-r1.md\n\nfirst\n"
-        r2 = r1 + "\n## message-worker-r2.md\n\nsecond\n"
+        r1 = "# Report\n\n## 2026-12-03 10:00\n\nfirst\n"
+        r2 = r1 + "\n## 2026-12-03 10:30\n\nsecond\n"
         for name, staged, kept in (
-            ("message-worker-r1.md", "[report] done\n", None),
+            ("plan.md", "# Plan\n", None),
             ("brief-worker.md", "brief\n", "brief\n"),
             ("report-worker.md", r2, r1),
         ):
@@ -569,12 +569,12 @@ class StagedCopyTests(unittest.TestCase):
             self.assertEqual(dst.read_text(encoding="utf-8"), staged)
 
     def test_rewritten_shorter_or_non_report_difference_is_refused(self) -> None:
-        r1 = "# Report\n\n## message-worker-r1.md\n\nfirst\n"
+        r1 = "# Report\n\n## 2026-12-03 10:00\n\nfirst\n"
         for name, staged, kept in (
-            ("report-worker.md", "# Report\n\n## message-worker-r1.md\n\nrewritten\n## r2\n", r1),
+            ("report-worker.md", "# Report\n\n## 2026-12-03 10:00\n\nrewritten\n## r2\n", r1),
             ("report-worker.md", "# Report\n", r1),
             ("brief-worker.md", "brief\nmore\n", "brief\n"),
-            ("message-worker-r1.md", "[report] done again\n", "[report] done\n"),
+            ("plan.md", "# Plan v2\n", "# Plan\n"),
         ):
             src, dst = self.pair(name, staged, kept)
             res = run_staged_copy(src, dst)
