@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.machinery
+import importlib.util
 import os
 import re
 import subprocess
@@ -1302,6 +1304,85 @@ class CheckVaultTests(unittest.TestCase):
             res_arch = _run_vault(vault, "--include-archive", "--strict")
             self.assertEqual(res_arch.returncode, 0, msg=res_arch.stdout + res_arch.stderr)
 
+    def test_actions_frontmatter_read_only_warns_on_delivered(self) -> None:
+        # actions: is judged through READ_ONLY_ACTIONS and wins over a stale
+        # workflow: line; the workflow: forms beside them are the legacy path.
+        cases = (
+            ("actions: [investigate, plan]", True),
+            ("actions: research", True),
+            ("actions: explore, verify", True),
+            ("actions: [plan, build, review, verify, ship]", False),
+            ("actions: [triage]", False),
+            ("actions: [build]\nworkflow: investigate", False),
+            ("workflow: investigate", True),
+            ("workflow: planned-build", False),
+            ("workflow: build\nactions:\n  - investigate\n  - plan", True),
+            ("workflow: investigate\nactions:\n  - build", False),
+        )
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            for i, (steps, warns) in enumerate(cases):
+                with self.subTest(steps=steps):
+                    rec = vault / "work" / f"2026-12-03-act{i}.md"
+                    _write_record(
+                        rec,
+                        "---\n"
+                        f"id: 2026-12-03-act{i}\n"
+                        f"{steps}\n"
+                        "opened: 2026-12-03 10:00\n"
+                        "closed: 2026-12-03 11:00\n"
+                        "outcome: delivered\n"
+                        "worktree:\n"
+                        "sessions: []\n"
+                        "---\n",
+                    )
+                    res = _run_vault(None, "--record", str(rec))
+                    self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                    self.assertEqual("workflow-outcome-mismatch" in res.stdout, warns, res.stdout)
+                    rec.unlink()
+            # An answered outcome never warns, whatever the steps say.
+            rec = vault / "work" / "2026-12-03-act0.md"
+            _write_record(
+                rec,
+                "---\nid: 2026-12-03-act0\nactions: [investigate, plan]\n"
+                "opened: 2026-12-03 10:00\nclosed: 2026-12-03 11:00\n"
+                "outcome: answered\nworktree:\nsessions: []\n---\n",
+            )
+            self.assertNotIn(
+                "workflow-outcome-mismatch", _run_vault(None, "--record", str(rec)).stdout
+            )
+
+    def test_retired_role_rows_flag_until_migrated(self) -> None:
+        header = "| Role or step | Usual | Raised | Fallback |\n|-|-|-|-|\n"
+        core_rows = (
+            "| Laima | claude, opus, high | | |\n"
+            "| advisor (on request) | codex, gpt, high | | |\n"
+            "| fast-worker | | | |\n"
+            "| lead | | | |\n"
+            "| reviewer | claude, opus, high | | |\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            setup_md = vault / "Laima" / "setup.md"
+            retired = (
+                "---\nupdated: 2026-12-03\n---\n# Setup\n\n## Roles\n" + header + core_rows
+                + "| builder | codex, gpt, high | | |\n| planner | claude, opus, high | | |\n"
+            )
+            setup_md.write_text(retired, encoding="utf-8")
+            res = _run_vault(vault, "--roles-dir", str(REPO_ROOT / "roles"), "--strict")
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn('retired role "builder" still has a row in "## Roles" (now "worker")', res.stdout)
+            self.assertIn('retired role "planner" still has a row in "## Roles" (now "worker (plan)")', res.stdout)
+            migrated = (
+                "---\nupdated: 2026-12-03\n---\n# Setup\n\n## Roles\n" + header + core_rows
+                + "| worker | codex, gpt, high | | |\n| worker (plan) | claude, opus, high | | |\n"
+            )
+            setup_md.write_text(migrated, encoding="utf-8")
+            res = _run_vault(vault, "--roles-dir", str(REPO_ROOT / "roles"), "--strict")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
     def test_missing_role_row_checks_setup_roles_table(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -1631,6 +1712,82 @@ class CheckVaultTests(unittest.TestCase):
             self.assertTrue(any("archived=2" in ln for ln in lines_staged_mod), lines_staged_mod)
             strict_mod = _run_vault(v1, "--reconcile", "--strict", clock_now="2026-12-16 00:01")
             self.assertEqual(strict_mod.returncode, 0, msg=strict_mod.stdout + strict_mod.stderr)
+
+    def test_workflow_actions_match_check_vault_sets(self) -> None:
+        # check-vault judges a closed record's outcome from workflow: through
+        # NON_DELIVERY_WORKFLOWS and from actions: through READ_ONLY_ACTIONS,
+        # so a workflow must be in the first set exactly when every action its
+        # steps lead with is read-only, and its Done when must agree.
+        loader = importlib.machinery.SourceFileLoader("check_vault_sets", str(SCRIPT))
+        cv = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            loader.exec_module(cv)
+        finally:
+            sys.dont_write_bytecode = kept
+        for wf in sorted((REPO_ROOT / "workflows").glob("*.md")):
+            if wf.name == "AGENTS.md":
+                continue
+            text = wf.read_text(encoding="utf-8")
+            steps = text.split("**Steps**", 1)[1].split("**Done when**", 1)[0]
+            led = re.findall(r"(?m)^[0-9]+\. `([a-z-]+)`", steps)
+            with self.subTest(workflow=wf.name, led=led):
+                self.assertTrue(set(led) <= set(cv.READ_ONLY_ACTIONS) | {"build", "ship", "triage"}, led)
+                changes_nothing = all(a in cv.READ_ONLY_ACTIONS for a in led)
+                self.assertEqual(wf.stem in cv.NON_DELIVERY_WORKFLOWS, changes_nothing)
+                self.assertEqual("`answered`" in text.split("**Done when**", 1)[1], changes_nothing)
+                for before, after in (("review", "ship"), ("verify", "ship"), ("plan", "build")):
+                    if before in led and after in led:
+                        self.assertLess(led.index(before), led.index(after))
+                if "ship" in led:
+                    self.assertTrue({"review", "verify"} <= set(led), "a workflow ships without review and verify")
+
+    def test_preview_multiline_q_waiting_and_answered(self) -> None:
+        # A delegation preview is an indented multiline block under its Q line;
+        # waiting it stays listed by open-tasks and clean, answered it stops.
+        task = "2026-12-03-preview"
+        block = (
+            "- 10:02 Q: Delegation preview: approve, adjust, solo or cancel?\n"
+            "  **Outcome.** Findings only; no fix.\n"
+            "  | Who | Route |\n"
+            "  |-|-|\n"
+            "  | lead | harness-a, model-x, high |\n"
+        )
+
+        def record(needs_user: str, qa: str) -> str:
+            return (
+                "---\n"
+                f"id: {task}\nproject: none\nworkflow: investigate\n"
+                "opened: 2026-12-03 10:00\n"
+                f"needs_user: {needs_user}\nclosed:\noutcome:\nsessions: []\n---\n"
+                "## Timeline\n- 10:00 opened\n"
+                f"## Questions and answers\n{qa}## Follow-ups\n"
+            )
+
+        def needs_user_listing(work: Path) -> str:
+            proc = subprocess.run(
+                [str(SCRIPT.parent / "open-tasks"), "--needs-user", str(work)],
+                text=True, capture_output=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return proc.stdout
+
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            folder = vault / "work" / task
+            folder.mkdir()
+            path = folder / f"{task}.md"
+            path.write_text(record('"2026-12-03 10:02 — Approve delegation preview"', block), encoding="utf-8")
+            res = _run_vault(None, "--record", str(path))
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertNotIn("unanswered-question", res.stdout)
+            self.assertIn(task, needs_user_listing(vault / "work"))
+            path.write_text(record("", block + '  A (10:09): "Ok, do the structure you proposed."\n'), encoding="utf-8")
+            res = _run_vault(None, "--record", str(path))
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertNotIn("unanswered-question", res.stdout)
+            self.assertNotIn(task, needs_user_listing(vault / "work"))
 
     def test_edited_skill_links_resolve(self) -> None:
         skills_root = REPO_ROOT / ".agents" / "skills"

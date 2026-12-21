@@ -283,8 +283,9 @@ docs/testing/laima-eval                                            # 5-gate fitn
 
 - `laima-eval` runs five gates in one command: core invariants (`check-core`), startup and skill-description
   byte budgets (`measure-context`), vault lint (`check-vault` + `open-tasks` on a live vault or an ephemeral
-  `make-fixture` vault), unit tests under `docs/testing/scripts/`, and skill `cases.md` lint (add `--triggers`
-  for opt-in trigger classification).
+  `make-fixture` vault), unit tests under `docs/testing/scripts/` (the core twelve on every run, plus any
+  module the change touches; `--all-tests` runs every retained module), and skill `cases.md` lint (add
+  `--triggers` for opt-in trigger classification).
 - `docs/testing/laima-replay` runs portable Core-Alone dual-slot A/B behavioral verification against the
   golden scenarios in [`docs/testing/evals/`](docs/testing/evals/README.md).
 - Manual throwaway-slot scenarios (`docs/testing/make-fixture`) and when each check applies are documented

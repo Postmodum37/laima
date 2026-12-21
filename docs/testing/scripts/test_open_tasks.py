@@ -66,6 +66,25 @@ class OpenTasksTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return [ln for ln in proc.stdout.splitlines() if ln.strip()]
 
+    def test_prints_workflow_then_differing_actions(self) -> None:
+        cases = (
+            ("2026-12-01-new-style", "actions: [plan, build]", "demo, [plan, build]"),
+            ("2026-12-01-old-style", "workflow: investigate", "demo, investigate"),
+            ("2026-12-01-both", "workflow: build\nactions: [investigate]", "demo, build [investigate]"),
+            ("2026-12-01-block", "workflow: build\nactions:\n  - investigate\n  - plan", "demo, build [investigate, plan]"),
+        )
+        for tid, line, shown in cases:
+            self.write_record(
+                tid,
+                raw=(
+                    f"---\nid: {tid}\nproject: demo\n{line}\nopened: 2026-12-01 10:00\n"
+                    "closed:\noutcome:\nsessions: []\n---\n"
+                ),
+            )
+        lines = self.default_lines()
+        for tid, _line, shown in cases:
+            self.assertTrue(any(tid in ln and shown in ln for ln in lines), lines)
+
     def test_summary_lists_open_sizes_and_real_parks_without_history(self) -> None:
         task = "2020-01-01-one"
         record = self.write_record(task, {"sessions": "\n  - agent:1", "needs_user": "choose"},

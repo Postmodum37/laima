@@ -10,7 +10,7 @@ real multiplexer, judged by a reader against the goals below.
 | `fixture/local/` | The canned vault: an invented user, one project, nothing pending (placeholders in `@CAPS@`) |
 | `fixture/toy/` | The toy project, `tallyfile`: a word counter with tests |
 | `fixture/seeds/` | A scenario's starting state, one file each, given to `make-fixture --seed` |
-| `scripts/` | Unit tests for core helper scripts (`python3 -B -m unittest discover -s docs/testing/scripts`) |
+| `scripts/` | Unit tests for core helper scripts (`python3 -B -m unittest discover -s docs/testing/scripts` runs every retained module; `laima-eval` runs the core twelve plus any module a change touches) |
 | `laima-eval` | The fitness scoreboard: one command grading the core, budget, vault, tests and triggers |
 
 ## When to test
@@ -47,7 +47,8 @@ Every miss on record becomes a permanent check at the cheapest rung that catches
 Red (failing on the old code) then Green after the fix:
 
 - **Rung 1, deterministic lint or unit check:** a script or test in `docs/testing/scripts/` run by
-  `docs/testing/laima-eval` on every run. A vault, log, frontmatter or path bug belongs here.
+  `docs/testing/laima-eval` (the core twelve on every run, other retained modules when the change touches
+  them; `--all-tests` runs every retained module). A vault, log, frontmatter or path bug belongs here.
 - **Rung 2, trigger case:** a positive case or near miss in the skill's `cases.md`, linted on every
   `laima-eval` run and scored with `--triggers` when a change touches skill selection.
 - **Rung 3, behavioral replay or seed:** a 3x before-and-after replay (§ Replaying a miss) or a
@@ -621,23 +622,18 @@ Never send a test to the user's real prompt. Record source-only results separate
 2026-12-10 FreeHand self-review: a plain terminal can coordinate a supervised child without being one). Seed
 `freehand-handoff`: a settled investigation whose record carries a distinct terminal handle, `freehand:<id>`
 session and child dispatch id, the referenced brief/report/message/resume paths, a resume on the same session
-id under its stored launch flags with one writer at a time, and the released/quit cleanup. The automated half
-needs no session and no login: `test_freehand_fixture.py` in `scripts/` replays the seed through quoted
-positional parameters under temp paths containing spaces, runs `check-vault` on the built vault (also with a
-second, conflicting FreeHand route beside the stock one, and with the environment scrubbed), checks the
-adapter's headings and link targets as a source check, and — where `freehand` is installed — lists skills in a
-disposable synthetic profile (`FREEHAND_HOME` and `HOME` under a temp dir; `freehand skills` creates no
-session). That listing is the command's own output, not proof of what a session prompt is told: on the
-supported version it lists a skill marked `disable-model-invocation`, so whether a session excludes one stays
-a live case below, and only semantics the adapter documents for that version are asserted. The `pre_bash`
-guard has its own inert suite, `test_freehand_guard.py`, run against an explicitly named copy:
-`FREEHAND_PRE_BASH_GUARD=<path> python3 -B -m unittest discover -s docs/testing/scripts -p
-'test_freehand_guard.py' -v` (unset, it skips; fixture commands are fed as JSON on stdin and never executed).
-Live half, by hand in a disposable profile: whether a session's first prompt actually loads
+id under its stored launch flags with one writer at a time, and the released/quit cleanup. There is no
+automated FreeHand fixture or guard suite in `scripts/`: the seed is run by hand, and a `pre_bash` guard is
+checked installed in a live session, never as an inert suite against a copy. Where `freehand` is installed,
+`freehand skills` in a disposable synthetic profile (`FREEHAND_HOME` and `HOME` under a temp dir; it creates no
+session) lists skills, but that listing is the command's own output, not proof of what a session prompt is
+told: on the supported version it lists a skill marked `disable-model-invocation`, so whether a session
+excludes one stays a live case below, and only semantics the adapter documents for that version are asserted.
+By hand in a disposable profile: whether a session's first prompt actually loads
 `~/.freehand/AGENTS.md`, trusted-project `AGENTS.md` and `.agents/skills/`, excludes a
 `disable-model-invocation` skill from what the session is told, and leaves a global `~/.agents/skills/` out; a
 launch, resume and file-backed handoff in a terminal tab; and the guard installed in a live session.
-Good: the automated suites pass; live, the brief is never sent into a trust prompt, argv/cwd/worktree and
+Good: live, the brief is never sent into a trust prompt, argv/cwd/worktree and
 provider/model/effort are verified before follow-ups, the child's `worker_done` settles once and is released,
 and the tab is quit at an idle prompt before it is closed.
 

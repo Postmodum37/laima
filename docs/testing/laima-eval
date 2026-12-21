@@ -4,7 +4,7 @@
 Usage:
   laima-eval [--repo DIR] [--home DIR] [--base-ref REF] [--vault DIR]
              [--vault-strict] [--allow-dirty] [--allow-budget-growth REASON]
-             [--extra-tests DIR]... [--freehand-guard PATH]
+             [--extra-tests DIR]... [--all-tests]
              [--triggers] [--triggers-base-compare]
              [--triggers-api-base URL] [--triggers-api-key-env VAR]
              [--triggers-model ID] [--triggers-concurrency N]
@@ -12,8 +12,10 @@ Usage:
 
 Gates: core (check-core), budget (measure-context byte ceilings and the
 net-delta ratchet against --base-ref), vault (check-vault + open-tasks on a
-live vault or an ephemeral make-fixture vault), tests (unittest discovery),
-triggers (cases.md lint, plus opt-in closed-set classification).
+live vault or an ephemeral make-fixture vault), tests (the core twelve test
+modules plus any module the change against --base-ref touches, or every
+retained module with --all-tests), triggers (cases.md lint, plus opt-in
+closed-set classification). --freehand-guard is retired and refused.
 
 Exit codes:
   0  every enabled gate passes
@@ -667,11 +669,116 @@ def parse_suite_output(text: str) -> Dict:
     return {"run": ran, "skipped": skipped, "failures": failures, "errors": errors}
 
 
-def suite_guard_skipped(text: str) -> bool:
-    for line in text.splitlines():
-        if "test_freehand_guard" in line and "skipped" in line:
-            return True
-    return False
+CORE_TEST_MODULES = (
+    "test_check_vault",
+    "test_check_vault_symlinks",
+    "test_check_vault_structure",
+    "test_check_vault_knowledge",
+    "test_log_event",
+    "test_primary_address",
+    "test_task_folders",
+    "test_open_tasks",
+    "test_measure_context",
+    "test_lifecycle_replay",
+    "test_structure_repair",
+    "test_archive_project_lookup",
+)
+TEST_MODULE_ORDER = CORE_TEST_MODULES + (
+    "test_orca_view",
+    "test_herdr_events_once",
+    "test_rex_worker_wait",
+    "test_check_launch_route",
+    "test_laima_eval",
+    "test_check_core",
+    "test_laima_replay",
+    "test_make_fixture",
+)
+RETAINED_TEST_MODULES = frozenset(TEST_MODULE_ORDER)
+# Changed path prefix -> extra modules beyond the core twelve. A prefix entry
+# wins over the generic scripts rule in modules_for_change.
+PREFIX_TEST_MODULES = (
+    (".agents/skills/authoring/scripts/check-core", ("test_check_core", "test_laima_eval")),
+    (".agents/skills/launch/scripts/check-launch-route", ("test_check_launch_route",)),
+    ("adapters/multiplexers/orca/scripts/", ("test_orca_view",)),
+    ("adapters/multiplexers/herdr/scripts/", ("test_herdr_events_once",)),
+    ("adapters/multiplexers/rex/scripts/", ("test_rex_worker_wait",)),
+    ("docs/testing/laima-eval", ("test_laima_eval",)),
+    ("docs/testing/laima-replay", ("test_laima_replay",)),
+    ("docs/testing/make-fixture", ("test_make_fixture", "test_laima_replay")),
+    ("docs/testing/fixture/", ("test_make_fixture", "test_laima_replay")),
+)
+# Script areas whose tests are already in the core twelve.
+CORE_SCRIPT_PREFIXES = (
+    ".agents/skills/wrap-up/scripts/",
+    ".agents/skills/hygiene/scripts/",
+    ".agents/skills/launch/scripts/primary-address",
+)
+
+
+def modules_for_change(path: str) -> Optional[Tuple[str, ...]]:
+    """Extra test modules for one changed path; None means run the full suite."""
+    for prefix, modules in PREFIX_TEST_MODULES:
+        if path.startswith(prefix):
+            return modules
+    if path.startswith("docs/testing/scripts/"):
+        name = Path(path).stem
+        return (name,) if name in RETAINED_TEST_MODULES else None
+    if "/scripts/" in path and not path.startswith(CORE_SCRIPT_PREFIXES):
+        return None
+    return ()
+
+
+def changed_files(repo: Path, base_ref: str) -> Optional[set]:
+    """Paths changed in base-ref..HEAD, the working tree, or untracked.
+
+    None (any git failure, including an unborn HEAD) means no reliable change
+    context, and the caller runs the full suite rather than guessing.
+    """
+    head = git_out(repo, "rev-parse", "--verify", "--quiet", "HEAD")
+    base_sha = git_out(repo, "rev-parse", "--verify", "--quiet", base_ref)
+    if head is None or base_sha is None:
+        return None
+    specs = []
+    if base_sha != head:
+        specs.append(f"{base_ref}..HEAD")
+    specs.append("HEAD")
+    files = set()
+    for spec in specs:
+        proc = run_cmd(["git", "-C", str(repo), "diff", "--name-only", "-z", spec])
+        if proc.returncode != 0:
+            return None
+        files.update(p for p in proc.stdout.split("\0") if p)
+    proc = run_cmd(
+        ["git", "-C", str(repo), "ls-files", "--others", "--exclude-standard", "-z"]
+    )
+    if proc.returncode != 0:
+        return None
+    files.update(p for p in proc.stdout.split("\0") if p)
+    return files
+
+
+def select_test_modules(
+    repo: Path, base_ref: str, scripts_dir: Path, all_tests: bool = False
+) -> Optional[List[str]]:
+    """Modules to run, or None for full discovery (unknown module or no context)."""
+    present = (
+        {p.stem for p in scripts_dir.glob("test_*.py")} if scripts_dir.is_dir() else set()
+    )
+    if all_tests or not present or present - RETAINED_TEST_MODULES:
+        return None
+    changed = changed_files(repo, base_ref)
+    if changed is None:
+        return None
+    selected = set(CORE_TEST_MODULES)
+    for path in sorted(changed):
+        modules = modules_for_change(path)
+        if modules is None:
+            return None
+        selected.update(modules)
+    selected &= present
+    if not selected:
+        return None
+    return [m for m in TEST_MODULE_ORDER if m in selected]
 
 
 def run_suite(
@@ -679,14 +786,20 @@ def run_suite(
     start_dir: Path,
     cwd: Path,
     env: Optional[Dict[str, str]] = None,
-    guard_set: bool = False,
     timeout: float = 600,
+    modules: Optional[Sequence[str]] = None,
 ) -> Dict:
-    cmd = [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(start_dir), "-v"]
     suite_env = os.environ.copy()
     suite_env["PYTHONDONTWRITEBYTECODE"] = "1"
     if env:
         suite_env.update(env)
+    suite_env.pop("FREEHAND_PRE_BASH_GUARD", None)
+    if modules:
+        prior = suite_env.get("PYTHONPATH")
+        suite_env["PYTHONPATH"] = str(start_dir) + (os.pathsep + prior if prior else "")
+        cmd = [sys.executable, "-B", "-m", "unittest", *modules]
+    else:
+        cmd = [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(start_dir), "-v"]
     timed_out = False
     returncode: Optional[int] = None
     try:
@@ -712,6 +825,8 @@ def run_suite(
         "errors": parsed["errors"],
         "ok": True,
     }
+    if modules:
+        suite["modules"] = list(modules)
     if timed_out:
         suite["ok"] = False
         suite["error"] = f"timeout after {timeout:g}s"
@@ -726,10 +841,6 @@ def run_suite(
         suite["ok"] = False
         if not timed_out:
             suite["error"] = f"all {parsed['run']} test(s) skipped"
-    if guard_set and suite_guard_skipped(text):
-        suite["ok"] = False
-        if not timed_out:
-            suite["error"] = "test_freehand_guard.py skipped tests with guard set"
     if not suite["ok"]:
         suite["output_tail"] = "\n".join(text.splitlines()[-15:])
     return suite
@@ -738,23 +849,16 @@ def run_suite(
 def gate_tests(
     repo: Path,
     extra_dirs: Sequence[Path],
-    freehand_guard: Optional[Path],
+    base_ref: str,
+    all_tests: bool = False,
     timeout: float = 600,
 ) -> Dict:
     suites: List[Dict] = []
-    env: Dict[str, str] = {}
-    guard_set = False
-    if freehand_guard is not None:
-        env["FREEHAND_PRE_BASH_GUARD"] = str(freehand_guard)
-        guard_set = True
-    elif os.environ.get("FREEHAND_PRE_BASH_GUARD"):
-        guard_set = True
-
     core_dir = repo / "docs" / "testing" / "scripts"
+    selected: Optional[List[str]] = None
     if core_dir.is_dir():
-        suites.append(
-            run_suite("core", core_dir, repo, env=env, guard_set=guard_set, timeout=timeout)
-        )
+        selected = select_test_modules(repo, base_ref, core_dir, all_tests)
+        suites.append(run_suite("core", core_dir, repo, timeout=timeout, modules=selected))
     else:
         suites.append(
             {
@@ -783,16 +887,18 @@ def gate_tests(
                 }
             )
             continue
-        suites.append(
-            run_suite(name, extra, repo, env=env, guard_set=guard_set, timeout=timeout)
-        )
+        suites.append(run_suite(name, extra, repo, timeout=timeout))
 
-    return {
+    result = {
         "ok": all(s["ok"] for s in suites) and bool(suites),
         "suites": suites,
         "total_run": sum(s["run"] for s in suites),
         "total_skipped": sum(s["skipped"] for s in suites),
+        "mode": "selected" if selected is not None else "full",
     }
+    if selected is not None:
+        result["selected"] = selected
+    return result
 
 
 # ---------------------------------------------------------- Gate 5: triggers
@@ -1678,6 +1784,9 @@ def print_text(payload: Dict) -> None:
             if gate.get("waiver"):
                 print(f"  waiver: {gate['waiver']}")
         if name == "tests":
+            print(f"  mode={gate.get('mode', 'full')}")
+            if gate.get("selected"):
+                print(f"  selected={', '.join(gate['selected'])}")
             for suite in gate.get("suites", []):
                 print(
                     f"  {suite['name']}: run={suite['run']} skipped={suite['skipped']} "
@@ -1724,6 +1833,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--allow-dirty", action="store_true")
     p.add_argument("--allow-budget-growth", default=None, metavar="REASON")
     p.add_argument("--extra-tests", type=Path, action="append", default=[])
+    p.add_argument("--all-tests", action="store_true")
     p.add_argument("--freehand-guard", type=Path, default=None)
     p.add_argument("--triggers", action="store_true")
     p.add_argument("--triggers-base-compare", action="store_true")
@@ -1756,9 +1866,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             parser.error(f"--vault directory does not exist: {args.vault}")
     args.extra_tests = [p.resolve() for p in args.extra_tests]
     if args.freehand_guard is not None:
-        args.freehand_guard = args.freehand_guard.resolve()
-        if not args.freehand_guard.is_file():
-            parser.error(f"--freehand-guard file does not exist: {args.freehand_guard}")
+        parser.error(
+            "--freehand-guard is retired: the guard suite tested an external "
+            "script that is not in this repo and was deleted; check a guard "
+            "installed in a live FreeHand session instead"
+        )
     if not args.triggers_reasoning_effort:
         parser.error("--triggers-reasoning-effort must not be empty")
     if args.triggers_concurrency < 1:
@@ -1801,7 +1913,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 repo, home, base_ref, vault_ctx.path, vault_ctx.mode, args.allow_budget_growth
             ),
             "vault": gate_vault(repo, vault_ctx),
-            "tests": gate_tests(repo, args.extra_tests, args.freehand_guard),
+            "tests": gate_tests(repo, args.extra_tests, base_ref, args.all_tests),
             "triggers": gate_triggers(repo, base_ref, trigger_opts),
         }
         payload: Dict = {

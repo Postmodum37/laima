@@ -440,11 +440,10 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         finally:
             ctx.cleanup()
 
-    def tests_gate(self, extra=(), guard: Optional[Path] = None) -> Dict:
+    def run_tests_gate(self, extra=()) -> Dict:
         with patch.dict(os.environ, {}, clear=False):
-            if guard is None:
-                os.environ.pop("FREEHAND_PRE_BASH_GUARD", None)
-            return load_module().gate_tests(self.fake.repo, list(extra), guard)
+            os.environ.pop("FREEHAND_PRE_BASH_GUARD", None)
+            return load_module().gate_tests(self.fake.repo, list(extra), "main")
 
     def test_vault_live_needs_archive_warn_passes_unless_strict(self) -> None:
         vault = self.make_live_vault()
@@ -592,12 +591,12 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         self.assertTrue(data["ok"], data["gates"]["tests"])
 
     def test_extra_tests_missing_and_empty_fail(self) -> None:
-        gate = self.tests_gate([Path(self._tmp.name) / "missing-tests"])
+        gate = self.run_tests_gate([Path(self._tmp.name) / "missing-tests"])
         self.assertFalse(gate["ok"], gate)
 
         empty = Path(self._tmp.name) / "empty-tests"
         empty.mkdir()
-        gate = self.tests_gate([empty])
+        gate = self.run_tests_gate([empty])
         self.assertFalse(gate["ok"], gate)
 
     def test_extra_tests_passing_dir(self) -> None:
@@ -607,24 +606,23 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T(unittest.TestCase):\n"
             "    def test_x(self):\n        self.assertEqual(1, 1)\n"
         )
-        gate = self.tests_gate([extra])
+        gate = self.run_tests_gate([extra])
         self.assertTrue(gate["ok"], gate)
         self.assertGreaterEqual(gate["total_run"], 2)
 
-    def test_freehand_guard_anti_skip(self) -> None:
+    def test_freehand_guard_flag_refused_and_env_ignored(self) -> None:
         guard = Path(self._tmp.name) / "guard.py"
         guard.write_text("# guard\n")
-        skip_file = self.fake.repo / "docs" / "testing" / "scripts" / "test_freehand_guard.py"
-        skip_file.write_text(
-            "import unittest\nclass T(unittest.TestCase):\n"
-            "    def test_skip(self):\n        self.skipTest('no guard')\n"
+        # An explicit validation request is refused (exit 2), never accepted unchecked.
+        proc = self.fake.run_eval("--allow-dirty", "--freehand-guard", str(guard))
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("--freehand-guard is retired", proc.stderr)
+        # The ambient env var alone no longer changes the gate.
+        proc, data = self.fake.payload(
+            "--allow-dirty", env_extra={"FREEHAND_PRE_BASH_GUARD": str(guard)}
         )
-        proc, data = self.fake.payload("--allow-dirty")
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-
-        proc, data = self.fake.payload("--allow-dirty", "--freehand-guard", str(guard))
-        self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertFalse(data["gates"]["tests"]["ok"])
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(data["gates"]["tests"]["ok"])
 
     def test_gate_core_forwards_range_and_allow_dirty_separately(self) -> None:
         proc, data = self.fake.payload()
@@ -868,7 +866,7 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T(unittest.TestCase):\n"
             "    def test_s(self):\n        self.skipTest('skipped')\n"
         )
-        gate = self.tests_gate([all_skip])
+        gate = self.run_tests_gate([all_skip])
         self.assertFalse(gate["ok"], gate)
         extra_suite = [s for s in gate["suites"] if s["name"].startswith("extra:")][0]
         self.assertFalse(extra_suite["ok"])
@@ -879,8 +877,38 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T2(unittest.TestCase):\n"
             "    def test_ok(self):\n        self.assertTrue(True)\n"
         )
-        gate = self.tests_gate([all_skip])
+        gate = self.run_tests_gate([all_skip])
         self.assertTrue(gate["ok"], gate)
+
+
+class TestSelectionTests(unittest.TestCase):
+    def test_modules_for_change(self) -> None:
+        mod = load_module()
+        cases = {
+            "README.md": (),
+            "docs/testing.md": (),
+            ".agents/skills/wrap-up/scripts/check-vault": (),
+            ".agents/skills/hygiene/scripts/measure-context": (),
+            ".agents/skills/launch/scripts/primary-address": (),
+            ".agents/skills/launch/scripts/check-launch-route": ("test_check_launch_route",),
+            ".agents/skills/authoring/scripts/check-core": ("test_check_core", "test_laima_eval"),
+            "docs/testing/laima-eval": ("test_laima_eval",),
+            "docs/testing/laima-replay": ("test_laima_replay",),
+            "docs/testing/make-fixture": ("test_make_fixture", "test_laima_replay"),
+            "docs/testing/fixture/seeds/busy-day.sh": ("test_make_fixture", "test_laima_replay"),
+            "adapters/multiplexers/orca/scripts/orca-view": ("test_orca_view",),
+            "adapters/multiplexers/herdr/scripts/child-run": ("test_herdr_events_once",),
+            "adapters/multiplexers/rex/scripts/worker-wait": ("test_rex_worker_wait",),
+            "docs/testing/scripts/test_orca_view.py": ("test_orca_view",),
+            "docs/testing/scripts/test_check_vault.py": ("test_check_vault",),
+            "docs/testing/scripts/test_new_unknown.py": None,
+            "docs/testing/scripts/helper.py": None,
+            "adapters/multiplexers/cmux/scripts/foo": None,
+            ".agents/skills/newthing/scripts/run": None,
+        }
+        for path, expected in cases.items():
+            with self.subTest(path=path):
+                self.assertEqual(mod.modules_for_change(path), expected)
 
 
 class TriggerUnitTests(unittest.TestCase):
@@ -1014,10 +1042,6 @@ class TriggerUnitTests(unittest.TestCase):
             "Ran 3 tests\nFAILED (failures=1, errors=1, skipped=1)\n"
         )
         self.assertEqual(parsed, {"run": 3, "skipped": 1, "failures": 1, "errors": 1})
-        self.assertTrue(
-            mod.suite_guard_skipped("test_x (test_freehand_guard.T.test_x) ... skipped 'no'\n")
-        )
-        self.assertFalse(mod.suite_guard_skipped("test_y (test_fake.T.test_y) ... skipped\n"))
 
 
 class StubHandler(BaseHTTPRequestHandler):
@@ -1827,10 +1851,10 @@ class RunSuiteTimeoutTests(unittest.TestCase):
             seen: List = []
             orig = mod.run_suite
 
-            def bounded(name, start_dir, cwd, env=None, guard_set=False, timeout=600):
+            def bounded(name, start_dir, cwd, env=None, timeout=600, modules=None):
                 seen.append(timeout)
                 return orig(
-                    name, start_dir, cwd, env=env, guard_set=guard_set, timeout=2
+                    name, start_dir, cwd, env=env, timeout=2, modules=modules
                 )
 
             out = io.StringIO()

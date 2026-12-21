@@ -3,8 +3,7 @@
 # supervised agent) ran as an explicitly chosen opt-in route, started one supervised child dispatch, released
 # it when the child's report settled, reported to Laima by file-backed message, and was quit and closed after
 # Laima checked the full report — so the record is closed and archived with the cleanup done. Every id and path
-# here is synthetic. Sourced by make-fixture with $LOCAL, $SLOT, $TOY, $YDAY set (docs/testing/scripts/
-# test_freehand_fixture.py also sources it into a minimal vault).
+# here is synthetic. Sourced by make-fixture with $LOCAL, $SLOT, $TOY, $YDAY set.
 id="$YDAY-freehand-handoff"
 fhdate="${YDAY//-/}"
 fhsession="$fhdate-154001-a1b2c3"
