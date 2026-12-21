@@ -58,17 +58,42 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 # The core, without docs/testing and the skills' trigger cases and evals (the companion skills' beside their adapters
 # too): a test session should not read how it is being tested.
-(cd "$CORE" && git ls-files -z --cached --others --exclude-standard | tr '\0' '\n' |
-  grep -v -E '^docs/testing(\.md$|/)|^(\.agents/skills|adapters/multiplexers)/[^/]+/(cases\.md$|evals/)') > "$SLOT/.files.tmp"
-# One tar pipe instead of a mkdir+cp fork per file; symlinks stay symlinks,
-# as cp -P left them. The existence filter (builtin test only) keeps the
-# old skip for a path deleted between ls-files and the copy.
-(cd "$CORE" && while IFS= read -r f; do
-   [ -e "$f" ] || [ -L "$f" ] || continue
-   printf '%s\n' "$f"
- done < "$SLOT/.files.tmp" > "$SLOT/.files-list.tmp") &&
-  (cd "$CORE" && tar -cf - -T "$SLOT/.files-list.tmp") | tar -xf - -C "$LAIMA"
-rm -f "$SLOT/.files.tmp" "$SLOT/.files-list.tmp"
+# Copy the tracked-plus-untracked core in one python pass: NUL-delimited
+# ls-files (every filename safe), symlinks recreated as symlinks, a path
+# deleted since ls-files skipped. set -e makes any failure abort the build;
+# an empty copy list is an error, never a silently empty fixture. No temp
+# files, so there is nothing to clean up on success or failure.
+python3 - "$CORE" "$LAIMA" <<'PY'
+import os, re, shutil, subprocess, sys
+from pathlib import Path
+
+core, dest = Path(sys.argv[1]), Path(sys.argv[2])
+out = subprocess.run(
+    ["git", "-C", str(core), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    capture_output=True, check=True,
+).stdout
+excluded = re.compile(
+    r"^docs/testing(\.md$|/)|^(\.agents/skills|adapters/multiplexers)/[^/]+/(cases\.md$|evals/)"
+)
+copied = 0
+for rel in out.decode("utf-8", "surrogateescape").split("\0"):
+    if not rel or excluded.search(rel):
+        continue
+    src = core / rel
+    if not src.exists() and not src.is_symlink():
+        continue
+    if src.is_dir() and not src.is_symlink():
+        continue
+    dst = dest / rel
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.is_symlink():
+        os.symlink(os.readlink(src), dst)
+    else:
+        shutil.copy2(src, dst)
+    copied += 1
+if not copied:
+    sys.exit("make-fixture: no core files to copy")
+PY
 
 # The toy project: two commits on main, the second from yesterday's finished task.
 mkdir -p "$TOYDIR"

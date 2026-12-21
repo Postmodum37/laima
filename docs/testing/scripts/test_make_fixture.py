@@ -137,6 +137,8 @@ class MakeFixtureTests(unittest.TestCase):
         slot = Path(proc.stdout.strip())
         setup = (slot / "laima" / "local" / "Laima" / "setup.md").read_text(encoding="utf-8")
         self.assertIn("| OMP | 19.7.0 | `adapters/harnesses/omp.md` |", setup)
+        # Core symlinks arrive as symlinks, not dereferenced copies.
+        self.assertTrue((slot / "laima" / ".claude" / "skills" / "authoring").is_symlink())
 
     def _assert_skipped_deploy_contract(self, slot: Path, env: Dict[str, str]) -> None:
         scripts = slot / "laima/.agents/skills/wrap-up/scripts"

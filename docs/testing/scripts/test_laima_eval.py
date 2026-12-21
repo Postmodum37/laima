@@ -8,7 +8,10 @@ use a local http.server stub; no real network calls are made.
 
 from __future__ import annotations
 
+import atexit
+import contextlib
 import importlib.machinery
+import io
 import importlib.util
 import json
 import os
@@ -21,7 +24,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "docs" / "testing" / "laima-eval"
@@ -170,13 +173,21 @@ class FakeRepo:
         self.repo = root / "repo"
         self.home = root / "home"
         if _TEMPLATE_ROOT is None:
-            _TEMPLATE_ROOT = Path(tempfile.mkdtemp(prefix="laima-eval-template-"))
+            # Global set only after a successful build; atexit removes the
+            # template at process exit instead of leaking it per run.
+            tmp = Path(tempfile.mkdtemp(prefix="laima-eval-template-"))
             template = object.__new__(FakeRepo)
-            template.root = _TEMPLATE_ROOT
-            template.repo = _TEMPLATE_ROOT / "repo"
-            template.home = _TEMPLATE_ROOT / "home"
+            template.root = tmp
+            template.repo = tmp / "repo"
+            template.home = tmp / "home"
             template.home.mkdir(parents=True)
-            template.build()
+            try:
+                template.build()
+            except BaseException:
+                shutil.rmtree(tmp, ignore_errors=True)
+                raise
+            atexit.register(shutil.rmtree, tmp, ignore_errors=True)
+            _TEMPLATE_ROOT = tmp
         shutil.copytree(_TEMPLATE_ROOT / "repo", self.repo, symlinks=True)
         self.home.mkdir(parents=True)
 
@@ -441,13 +452,15 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "WARN work/old.md: needs-archive \u2014 closed today\n"
             "OK (0 errors, 1 warnings)\n"
         )
-        gate = self.vault_gate(vault)
-        self.assertEqual(gate["mode"], "live")
-        self.assertEqual(gate["needs_archive_warnings"], 1)
-        self.assertTrue(gate["ok"], gate)
+        proc, data = self.fake.payload("--vault", str(vault))
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(data["gates"]["vault"]["mode"], "live")
+        self.assertEqual(data["gates"]["vault"]["needs_archive_warnings"], 1)
+        self.assertTrue(data["gates"]["vault"]["ok"])
 
-        gate = self.vault_gate(vault, strict=True)
-        self.assertFalse(gate["ok"], gate)
+        proc, data = self.fake.payload("--vault", str(vault), "--vault-strict")
+        self.assertEqual(proc.returncode, 1)
+        self.assertFalse(data["gates"]["vault"]["ok"])
 
     def test_vault_live_non_archive_warn_and_error_fail(self) -> None:
         vault = self.make_live_vault()
@@ -606,11 +619,12 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
             "import unittest\nclass T(unittest.TestCase):\n"
             "    def test_skip(self):\n        self.skipTest('no guard')\n"
         )
-        gate = self.tests_gate()
-        self.assertTrue(gate["ok"], gate)
+        proc, data = self.fake.payload("--allow-dirty")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
 
-        gate = self.tests_gate(guard=guard)
-        self.assertFalse(gate["ok"], gate)
+        proc, data = self.fake.payload("--allow-dirty", "--freehand-guard", str(guard))
+        self.assertEqual(proc.returncode, 1, proc.stdout)
+        self.assertFalse(data["gates"]["tests"]["ok"])
 
     def test_gate_core_forwards_range_and_allow_dirty_separately(self) -> None:
         proc, data = self.fake.payload()
@@ -717,22 +731,25 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
         self.assertGreater(idata["gates"]["budget"]["delta_core_startup_bytes"], 0)
         self.assertFalse(idata["gates"]["budget"]["ok"])
 
-        # Explicit base-ref main preserves worktree comparison and reports missing committed coverage.
-        budget = self.budget_gate()
-        self.assertFalse(budget["committed_growth_covered"], budget)
-        self.assertEqual(budget["delta_core_startup_bytes"], 0)
-        self.assertTrue(budget["ok"], budget)
+        # Explicit --base-ref main preserves worktree comparison and reports missing committed coverage.
+        proc_exp, edata = self.fake.payload()
+        self.assertEqual(proc_exp.returncode, 0, proc_exp.stdout + proc_exp.stderr)
+        self.assertEqual(edata["base_ref"], "main")
+        self.assertFalse(edata["gates"]["budget"]["committed_growth_covered"])
+        self.assertEqual(edata["gates"]["budget"]["delta_core_startup_bytes"], 0)
         self.assertTrue(
-            any("committed core growth" in w for w in budget["warnings"]), budget["warnings"]
+            any("committed core growth" in w for w in edata["gates"]["budget"]["warnings"]),
+            edata["gates"]["budget"]["warnings"],
         )
 
-        # Explicit base-ref main still detects worktree startup growth.
+        # Explicit --base-ref main still detects worktree startup growth under --allow-dirty.
         orig_persona = persona.read_text(encoding="utf-8")
         persona.write_text(orig_persona + "Worktree draft growth.\n")
         try:
-            budget = self.budget_gate()
-            self.assertGreater(budget["delta_core_startup_bytes"], 0)
-            self.assertFalse(budget["ok"], budget)
+            proc_wt, wtdata = self.fake.payload("--allow-dirty")
+            self.assertEqual(proc_wt.returncode, 1, proc_wt.stdout + proc_wt.stderr)
+            self.assertGreater(wtdata["gates"]["budget"]["delta_core_startup_bytes"], 0)
+            self.assertFalse(wtdata["gates"]["budget"]["ok"])
         finally:
             persona.write_text(orig_persona)
 
@@ -1091,35 +1108,21 @@ class TriggerEvalTests(unittest.TestCase):
         self.server.server_close()
         self._tmp.cleanup()
 
-    def run_triggers(self, *extra: str) -> Dict:
-        # In-process gate_triggers with the same opts the CLI flags below
-        # built; only the flag-to-opts cases this suite passes are parsed,
-        # other payload flags (--allow-dirty, --allow-budget-growth) do not
-        # reach this gate. Full-subprocess trigger coverage stays in
+    def run_triggers(self, *, base_compare: bool = False, concurrency: int = 2) -> Dict:
+        # In-process gate_triggers with the opts the same-named CLI flags
+        # build. CLI routing for --triggers-base-compare itself is covered
+        # by the subprocess payload in test_flake_vote_in_base_compare;
         # test_triggers_chat_completions_pass, the omitted-key and
-        # missing-key tests, and the text-mode test.
+        # missing-key tests, and the text-mode test stay subprocesses too.
         opts: Dict = {
             "triggers": True,
-            "base_compare": False,
+            "base_compare": base_compare,
             "api_base": self.base_url,
             "model": "test-model",
             "api_key": "test-key",
-            "concurrency": 2,
+            "concurrency": concurrency,
             "reasoning_effort": "minimal",
         }
-        tokens = list(extra)
-        while tokens:
-            tok = tokens.pop(0)
-            if tok == "--triggers-base-compare":
-                opts["base_compare"] = True
-            elif tok == "--triggers-concurrency":
-                opts["concurrency"] = int(tokens.pop(0))
-            elif tok == "--allow-budget-growth":
-                tokens.pop(0)
-            elif tok == "--allow-dirty":
-                pass
-            else:  # pragma: no cover - guards the helper's own call sites
-                raise AssertionError(f"run_triggers: unhandled flag {tok!r}")
         return load_module().gate_triggers(self.fake.repo, "main", opts)
 
     def test_triggers_chat_completions_pass(self) -> None:
@@ -1355,8 +1358,21 @@ class TriggerEvalTests(unittest.TestCase):
             return default_predict(prompt, system)
 
         self.server.predict = predict
-        trig = self.run_triggers("--allow-dirty", "--triggers-base-compare")
-        self.assertTrue(trig["ok"], trig)
+        proc, data = self.fake.payload(
+            "--allow-dirty",
+            "--triggers",
+            "--triggers-api-base",
+            self.base_url,
+            "--triggers-model",
+            "test-model",
+            "--triggers-base-compare",
+            env_extra={
+                "LAIMA_EVAL_API_KEY_ENV": "LAIMA_EVAL_TEST_KEY",
+                "LAIMA_EVAL_TEST_KEY": "test-key",
+            },
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        trig = data["gates"]["triggers"]
         self.assertEqual(trig["base_accuracy"], 1.0)
         retried = [
             r for r in trig["retried_cases"] if r["prompt"] == "hygiene near special"
@@ -1487,7 +1503,7 @@ class TriggerEvalTests(unittest.TestCase):
 
     def test_triggers_base_compare_regression(self) -> None:
         # Passes when base and current agree.
-        trig = self.run_triggers("--triggers-base-compare")
+        trig = self.run_triggers(base_compare=True)
         self.assertTrue(trig["ok"], trig)
         self.assertEqual(trig.get("base_accuracy"), 1.0)
 
@@ -1503,9 +1519,7 @@ class TriggerEvalTests(unittest.TestCase):
             return default_predict(prompt, system)
 
         self.server.predict = marker_predict
-        trig = self.run_triggers(
-            "--allow-dirty", "--triggers-base-compare", "--allow-budget-growth", "w"
-        )
+        trig = self.run_triggers(base_compare=True)
         self.assertFalse(trig["ok"], trig)
         self.assertEqual(trig["base_accuracy"], 1.0)
         self.assertLess(trig["accuracy"], 1.0)
@@ -1517,7 +1531,7 @@ class TriggerEvalTests(unittest.TestCase):
             cases_path.read_text().replace('"alpha task two."', '"alpha   task  one."', 1),
             encoding="utf-8",
         )
-        trig = self.run_triggers("--allow-dirty", "--triggers-concurrency", "1")
+        trig = self.run_triggers(concurrency=1)
         self.assertFalse(trig["ok"], trig)
         self.assertFalse(trig["lint_ok"])
         self.assertFalse(trig["eval_run"])
@@ -1632,7 +1646,7 @@ class TriggerEvalTests(unittest.TestCase):
             return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
 
         self.server.custom = tied_drop
-        trig = self.run_triggers("--allow-dirty", "--triggers-base-compare")
+        trig = self.run_triggers(base_compare=True)
         self.assertFalse(trig["ok"], trig)
         self.assertEqual(trig["missing_treatment"], "all_assigned_fail_closed")
         cand = trig["arms"]["candidate"]
@@ -1654,7 +1668,7 @@ class TriggerEvalTests(unittest.TestCase):
             return 200, {"choices": [{"message": {"content": json.dumps({"skill": pred})}}]}
 
         self.server.custom = base_drop
-        trig2 = self.run_triggers("--allow-dirty", "--triggers-base-compare")
+        trig2 = self.run_triggers(base_compare=True)
         self.assertFalse(trig2["ok"], trig2)
         self.assertEqual(trig2["arms"]["candidate"]["passed"], 30)
         self.assertEqual(trig2["arms"]["base"]["infra_loss"], 1)
@@ -1770,14 +1784,27 @@ class TriggerEvalTests(unittest.TestCase):
 
 
 class RunSuiteTimeoutTests(unittest.TestCase):
-    """A suite that outlives its timeout fails its gate in structured form."""
+    """A suite that outlives its timeout fails its gate in structured form:
+    run_suite returns the failure with a bounded evidence tail, and main()
+    reports it (reason plus tail) in both JSON and text modes while the
+    other gates still run. The slow module prints twenty flushed lines at
+    import, so the 15-line tail provably keeps the last line and drops the
+    first. main() takes no timeout flag, so the run_suite seam is wrapped
+    to a 2s budget; the wrapper also records the timeout gate_tests
+    passes through, which must be the 600s default."""
 
-    SLOW_SUITE = (
+    SLOW_MODULE = (
         "import time, unittest\n"
-        "class T(unittest.TestCase):\n"
+        + "".join(f"print('slow-line-{i:02d}', flush=True)\n" for i in range(20))
+        + "class T(unittest.TestCase):\n"
         "    def test_slow(self):\n"
         "        time.sleep(30)\n"
     )
+
+    def assert_timeout_tail(self, tail: str) -> None:
+        self.assertIn("slow-line-19", tail)
+        self.assertNotIn("slow-line-00", tail)
+        self.assertLessEqual(len(tail.splitlines()), 15)
 
     def test_run_suite_timeout_is_structured_failure(self) -> None:
         mod = load_module()
@@ -1785,32 +1812,62 @@ class RunSuiteTimeoutTests(unittest.TestCase):
             root = Path(td)
             suite_dir = root / "suite"
             suite_dir.mkdir()
-            (suite_dir / "test_slow.py").write_text(self.SLOW_SUITE, encoding="utf-8")
+            (suite_dir / "test_slow.py").write_text(self.SLOW_MODULE, encoding="utf-8")
             res = mod.run_suite("slow", suite_dir, root, timeout=1)
             self.assertFalse(res["ok"], res)
             self.assertEqual(res["error"], "timeout after 1s")
-            self.assertIn("output_tail", res)
+            self.assert_timeout_tail(res["output_tail"])
 
-    def test_gate_tests_timeout_is_structured_failed_gate(self) -> None:
+    def _main_with_slow_core(self, extra_argv: List[str]) -> Tuple[int, str, List]:
         mod = load_module()
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            repo = root / "repo"
-            core_scripts = repo / "docs" / "testing" / "scripts"
-            core_scripts.mkdir(parents=True)
-            (core_scripts / "test_ok.py").write_text(
-                "import unittest\nclass T(unittest.TestCase):\n"
-                "    def test_ok(self):\n        self.assertTrue(True)\n",
-                encoding="utf-8",
-            )
-            extra = root / "extra"
-            extra.mkdir()
-            (extra / "test_slow.py").write_text(self.SLOW_SUITE, encoding="utf-8")
-            gate = mod.gate_tests(repo, [extra], None, timeout=2)
-            self.assertFalse(gate["ok"], gate)
-            extra_suite = [s for s in gate["suites"] if s["name"].startswith("extra:")][0]
-            self.assertFalse(extra_suite["ok"], extra_suite)
-            self.assertEqual(extra_suite["error"], "timeout after 2s")
+            fake = FakeRepo(Path(td))
+            scripts = fake.repo / "docs" / "testing" / "scripts"
+            (scripts / "test_slow.py").write_text(self.SLOW_MODULE, encoding="utf-8")
+            seen: List = []
+            orig = mod.run_suite
+
+            def bounded(name, start_dir, cwd, env=None, guard_set=False, timeout=600):
+                seen.append(timeout)
+                return orig(
+                    name, start_dir, cwd, env=env, guard_set=guard_set, timeout=2
+                )
+
+            out = io.StringIO()
+            with patch.object(mod, "run_suite", bounded):
+                with contextlib.redirect_stdout(out):
+                    rc = mod.main(
+                        [
+                            "--repo",
+                            str(fake.repo),
+                            "--home",
+                            str(fake.home),
+                            "--allow-dirty",  # the slow test file is uncommitted
+                            *extra_argv,
+                        ]
+                    )
+            return rc, out.getvalue(), seen
+
+    def test_main_json_timeout_is_structured_and_other_gates_survive(self) -> None:
+        rc, out, seen = self._main_with_slow_core(["--json"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(seen, [600])
+        data = json.loads(out)
+        self.assertFalse(data["ok"])
+        self.assertTrue(data["gates"]["core"]["ok"], data["gates"]["core"])
+        self.assertTrue(data["gates"]["budget"]["ok"], data["gates"]["budget"])
+        self.assertTrue(data["gates"]["vault"]["ok"], data["gates"]["vault"])
+        self.assertFalse(data["gates"]["tests"]["ok"])
+        suite = data["gates"]["tests"]["suites"][0]
+        self.assertEqual(suite["error"], "timeout after 2s")
+        self.assert_timeout_tail(suite["output_tail"])
+
+    def test_main_text_timeout_shows_reason_and_tail(self) -> None:
+        rc, out, seen = self._main_with_slow_core([])
+        self.assertEqual(rc, 1)
+        self.assertEqual(seen, [600])
+        self.assertIn("error: timeout after 2s", out)
+        self.assertIn("slow-line-19", out)
 
 
 class NoBytecodeRegressionTests(unittest.TestCase):

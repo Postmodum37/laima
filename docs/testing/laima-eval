@@ -76,7 +76,7 @@ def run_cmd(
     cmd: Sequence[str],
     cwd: Optional[Path] = None,
     env: Optional[Dict[str, str]] = None,
-    timeout: int = 600,
+    timeout: float = 600,
 ) -> subprocess.CompletedProcess:
     return subprocess.run(
         list(cmd),
@@ -224,23 +224,10 @@ def vault_startup_bytes(vault: Path) -> Optional[int]:
 def delta_against_git(
     repo: Path, ref: str, rel_paths: Sequence[str], current: Dict[str, int]
 ) -> int:
-    # One ls-tree for every path's blob size at ref; a path absent at ref
-    # contributes 0, as the per-path `git show` loop did on failure.
-    proc = subprocess.run(
-        ["git", "-C", str(repo), "ls-tree", "-r", "-z", "--long", ref, "--", *rel_paths],
-        capture_output=True,
-        timeout=60,
-    )
     base_total = 0
-    if proc.returncode == 0:
-        wanted = set(rel_paths)
-        for entry in proc.stdout.split(b"\0"):
-            if not entry:
-                continue
-            meta, _, path = entry.partition(b"\t")
-            fields = meta.split()
-            if len(fields) == 4 and fields[3] != b"-" and path.decode("utf-8", "surrogateescape") in wanted:
-                base_total += int(fields[3])
+    for rel in rel_paths:
+        blob = git_bytes(repo, "show", f"{ref}:{rel}")
+        base_total += len(blob) if blob is not None else 0
     return sum(current.values()) - base_total
 
 
@@ -1696,6 +1683,12 @@ def print_text(payload: Dict) -> None:
                     f"  {suite['name']}: run={suite['run']} skipped={suite['skipped']} "
                     f"failures={suite['failures']} errors={suite['errors']}"
                 )
+                if not suite["ok"]:
+                    # A timed-out suite reports run=0 above; the reason and
+                    # the bounded evidence tail are the actual diagnosis.
+                    print(f"    error: {suite.get('error')}")
+                    for line in suite.get("output_tail", "").splitlines():
+                        print(f"    | {line}")
         if name == "triggers":
             print(
                 f"  skills={gate.get('skills')} pos={gate.get('cases_pos')} "

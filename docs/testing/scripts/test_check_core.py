@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import os
 import shutil
 import subprocess
@@ -47,11 +48,20 @@ _TEMPLATE_REPO: Optional[Path] = None
 
 def _init_core_repo(repo: Path) -> None:
     # Built once per process (git init+add+commit), then copied per test: the
-    # copy's history and files are byte-identical, its .git included.
+    # copy's history and files are byte-identical, its .git included. The
+    # global is set only after a successful build (a failed build retries
+    # next test and surfaces its own error, never a half-built copy), and
+    # atexit removes the template when the test process exits.
     global _TEMPLATE_REPO
     if _TEMPLATE_REPO is None:
-        _TEMPLATE_REPO = Path(tempfile.mkdtemp(prefix="check-core-template-"))
-        _build_core_repo(_TEMPLATE_REPO)
+        tmp = Path(tempfile.mkdtemp(prefix="check-core-template-"))
+        try:
+            _build_core_repo(tmp)
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+        atexit.register(shutil.rmtree, tmp, ignore_errors=True)
+        _TEMPLATE_REPO = tmp
     shutil.copytree(_TEMPLATE_REPO, repo, symlinks=True, dirs_exist_ok=True)
 
 
