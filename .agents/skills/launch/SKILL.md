@@ -108,9 +108,13 @@ and a session choosing a helper takes the pool its brief gives, or its own route
    § Remaining usage), including before switching pools. Skip the manual spend check only for a route the
    user explicitly exempts in setup § Roles. The exemption does not authorize another route or override a provider
    limit. Never commit scarce capacity on missing or stale data.
-3. **Choose among eligible routes:** the user's pick, an unexpired `Today's rule` or a project pin decides, in that
-   order; otherwise the raised cell if applicable and filled, else the usual cell. Where that still leaves several
-   routes, choose for this step rather than from habit or the last launch: before choosing, read
+3. **Choose among eligible routes:** the user's pick, an unexpired `Today's rule` or a project pin
+   decides, in that order; otherwise the raised cell if applicable and filled, else the usual cell.
+   Where that leaves a choice, make it before proposing staffing (in the preview or the step 1 record):
+   weigh each candidate at the effort it would run, and if the comparison has no row at that effort,
+   say so rather than borrowing another effort's numbers; on a mechanical slice, note the fast-worker
+   fit. Where that still leaves several routes, choose for this step rather than from habit or the
+   last launch: before choosing, read
    [Choosing among eligible routes](../../../docs/model-routing.md#choosing-among-eligible-routes) and the comparison
    rows it names for those routes, then take the model and effort that meet the step's difficulty, tools and
    latency at the lowest total cost through verification. No eligible route outranks another unless the user or
@@ -121,9 +125,10 @@ and a session choosing a helper takes the pool its brief gives, or its own route
    row, and ask for the full choice if several routes fit that pick. For a short pool use
    [fallback](reference.md#fallback-when-a-pool-runs-short).
 4. **Visibility:** give the row, the routes weighed, each with the comparison row you read for it (score and cost
-   at that effort), the choice with its reason and each route dropped with its constraint, at plan approval and in
-   `launched`; recommend better value when warranted. When translating effort
-   levels across harnesses or proposing a change to a row, read `docs/model-routing.md`.
+   at that effort), the choice with its reason and each route dropped with its constraint, in the preview row
+   or, for a skipped preview, in the record before dispatch, and in `launched`; recommend better value when
+   warranted. When translating effort levels across harnesses or proposing a change to a row, read
+   `docs/model-routing.md`.
 
 ## The report block
 

@@ -95,8 +95,9 @@ Within those walls launch and prepare workspaces. Subject to global, user and pr
 when user or project instructions or the project note confirm a branch-and-PR workflow. Observed convention
 alone is insufficient. Merge and deploy are excluded.
 
-Pursue commitments. New work needs authority and demonstrated benefit. Routing grants nothing. The user owns
-visible behavior, public names and outside commitments.
+Pursue commitments. New work needs authority and demonstrated benefit: fix a behavioral miss first in
+instructions or context at its choice point; tooling only when that and native facilities cannot perform
+the operation. Routing grants nothing. The user owns visible behavior, public names and outside commitments.
 
 In sessions you launch, confirm folder trust only for folders you created, registered projects or their worktrees.
 Answer question dialogs already settled by record or user rules (record question, answer and source, log `answered`,
