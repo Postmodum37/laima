@@ -1083,6 +1083,47 @@ class PromotionFloorRedLockAndCalibrationTests(unittest.TestCase):
         base_tmp = Path("/var/tmp") if Path("/var/tmp").is_dir() else Path(tempfile.gettempdir())
         with tempfile.TemporaryDirectory(dir=str(base_tmp), prefix="laima-cal-e2e-") as td:
             tmp = Path(td)
+            # Isolated history, not live HEAD~2..HEAD: specs against the real
+            # repo made verdicts depend on whatever landed last (an unrelated
+            # commit's startup-byte growth failed calibration). Three commits
+            # touching only a cold-path adapter keep every spec at zero delta.
+            repo = tmp / "repo"
+            subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "T"], check=True)
+            for rel in (
+                "AGENTS.md",
+                "persona.md",
+                "local/Laima/AGENTS.md",
+                "docs/testing/make-fixture",
+                "docs/testing/fixture",
+                ".agents/skills/wrap-up/scripts",
+                ".agents/skills/hygiene/scripts",
+                "adapters/multiplexers/orca.md",
+                "roles/reviewer.md",
+            ):
+                src = REPO_ROOT / rel
+                dst = repo / rel
+                if src.is_dir():
+                    shutil.copytree(src, dst)
+                else:
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, dst)
+            (repo / "adapters" / "harnesses").mkdir(parents=True, exist_ok=True)
+            demo = repo / "adapters" / "harnesses" / "demo.md"
+            demo.write_text("# Demo v1\n", encoding="utf-8")
+            sdir = repo / "docs" / "testing" / "evals" / "scenarios"
+            sdir.mkdir(parents=True, exist_ok=True)
+            (sdir / "07-disputed-review-replay.json").write_text(
+                (SCENARIOS_DIR / "07-disputed-review-replay.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "init"], check=True)
+            for v in (2, 3, 4):
+                demo.write_text(f"# Demo v{v}\n", encoding="utf-8")
+                subprocess.run(["git", "-C", str(repo), "commit", "-qam", f"cold edit {v}"], check=True)
+
             stub_bin = tmp / "stub-bin"
             stub_bin.mkdir()
             art_dir = tmp / "artifacts"
@@ -1112,7 +1153,7 @@ print(json.dumps({
                     sys.executable,
                     str(SCRIPT),
                     "--repo",
-                    str(REPO_ROOT),
+                    str(repo),
                     "--calibrate-commits",
                     "HEAD~2=pass,HEAD~1=pass,HEAD=pass",
                     "--scenario",
