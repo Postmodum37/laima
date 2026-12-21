@@ -8,9 +8,10 @@ a choice; nothing here grants spend, access or consent.
 ## Decision order
 
 1. **Eligibility first (non-negotiable).** Start from the matching step row in `local/Laima/setup.md` § Roles (else the
-   role row; for spawned sessions, only the eligible routes quoted in their brief). Filter out routes blocked by
-   `AGENTS.md` § Authority (privacy, retention, data terms), project pins, required tools/modalities, review
-   independence (different model family from all actual authors), or budget/spend guards.
+   role row; for spawned sessions, only the eligible routes quoted in their brief). An empty, missing or conflicting row
+   holds and asks rather than borrowing another role's. Filter out routes blocked by `AGENTS.md` § Authority (privacy,
+   retention, data terms), project pins, required tools/modalities, review independence (`core/verification.md`), or
+   budget/spend guards.
 2. **Respect explicit overrides.** User's pick, unexpired `Today's rule`, or a project pin decides in that order;
    otherwise use the Raised cell when its condition holds, else Usual.
 3. **Choose among remaining routes for this task — not habit.** Read each candidate's rows in
@@ -30,7 +31,7 @@ a choice; nothing here grants spend, access or consent.
 | `worker` (build) | End-to-end time and cost through passing checks and review | Concurrency, schema or cross-service invariant under risk |
 | `worker` (investigate / research) | Coverage, traceable citations, required media/doc reach | Disagreement across sources requiring deep causal analysis |
 | `fast-worker` | Low latency and cost on mechanical slices with an objective check | Objective check fails twice or slice turns out to need judgment |
-| `reviewer` (`core/verification.md`) | Independent defect detection across another model family | Missed defect could corrupt data, lose money or leak tenant data |
+| `reviewer` (`core/verification.md`) | Independent defect detection, from another model family where available | Missed defect could corrupt data, lose money or leak tenant data |
 
 ## Cross-harness effort translation
 
@@ -68,5 +69,5 @@ Volatile specs, API IDs, prices and benchmark scores live in the dated snapshot
 [model-routing-2026-12.md](model-routing-2026-12.md) ([catalog](model-routing-2026-12.md#model-catalog) ·
 [comparison](model-routing-2026-12.md#comparison) · [role fit](model-routing-2026-12.md#role-fit-and-gotchas) ·
 [billing](model-routing-2026-12.md#billing-and-data-terms)). When refreshing benchmarks or models, verify current
-pricing, terms and harness support firsthand, add a new dated snapshot file (keeping prior snapshots immutable), and
-update the links here and in `README.md`.
+pricing, terms and harness support firsthand. Within the month, refresh the current snapshot; after it, add a new dated
+file, leave the old one unchanged, and update the links here and in `README.md` (everything else points to this guide).

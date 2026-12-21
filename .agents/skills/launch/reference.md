@@ -13,16 +13,15 @@
 - **FreeHand terminal fallback:** FreeHand runs in a terminal tab, never as an Orca supervised worker; follow
   `adapters/harnesses/freehand.md`.
 
-## Recovery, workspaces and fallbacks
+## Recovery and workspaces
 
 - **Missing or corrected reports:** if a worker exited without reporting, read its screen/transcript/task folder and
   check for unfinished writes (`*.tmp`). For a mid-flight correction, message the live session with the exact change
   and verify receipt.
 - **The builder's place:** when a project repo has no separate worktree rule and its checkout is busy, create a task
   worktree or ask the user. For standalone reviews of un-checked-out branches/PRs, create a detached worktree and record
-  its path and pin.
-- **Fallbacks:** if a setup row is empty/conflicting or a pool is short, walk only the row's configured fallback order
-  across independent quota buckets; hold and ask when no eligible route qualifies.
+  its path and pin; a head from an outside contributor gets none (`core/verification.md` § Pull request reviews and
+  two-provider reviews).
 - **Checkpoint restart:** when a worker hands off a checkpoint (`core/delegation.md` § Handoffs and checkpoints), verify
   the checkpoint payload on disk, stop the old session, and launch a fresh brief pointing to the checkpoint and
   remaining scope.

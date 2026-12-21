@@ -36,8 +36,8 @@ differ). User workflows registered in `local/Laima/setup.md` § Own workflows wo
      workspace, confirms base and delivery limit, runs required checks and exercises the result as a user would. When
      the change alters project structure, commands, conventions or invariants documented in the project's `AGENTS.md`
      (or instruction file), update that file in the same change; report unrelated project traps as proposed edits.
-  2. Separate fresh `reviewer` on the pinned head (`core/verification.md`); author fixes blocking issues, and blocking
-     logic fixes get reviewed again.
+  2. Separate fresh `reviewer` on the pinned head; the author fixes blocking issues, and later changes to the head are
+     reviewed as `core/verification.md` § Independent review says.
   3. Primary verifies the diff and checks in place, then delivers within `AGENTS.md` § Authority (project rules and
      `finish`).
 - **Done when:** the verified, reviewed change is delivered to the authorized stage and `finish` has run.

@@ -22,7 +22,7 @@ omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking 
   policies still apply *(read, not run)*; brief limits are unenforced).
 - `--model` takes `<provider>/<id>` (or `@role`). Always pass `--thinking` (`off`, `minimal`, `low`, `medium`, `high`,
   `xhigh`, `max`, `persistent`, `auto`, subject to `omp models`; cap on tier/fallback, hold unsupported explicit picks:
-  [fallbacks](../../.agents/skills/launch/reference.md#recovery-workspaces-and-fallbacks)).
+  [effort rules](../../docs/model-routing.md#cross-harness-effort-translation)).
 - Pass `<uuid>` (§ Session id); omit `@` before the brief path (`@file` expands inline). Positional prompts run
   interactively (`-p` exits when done; wrap `-p` under Herdr with `report-working omp -- omp -p ...`). Start in the
   session folder (starting in `$HOME` moves to temp unless `--allow-home`/`--cwd`).

@@ -19,7 +19,7 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
    work within authority, flag stalled or unreadable records, and mention untagged user sessions without touching them.
    Done when every open record has a current disposition.
 3. **Check vault integrity:** run `.agents/skills/wrap-up/scripts/check-vault --include-archive` (with
-   `--tasks-dir <staging folders>`). Verify every finding firsthand without rewriting history; repair authorized record
+   `--tasks-dir <staging parent>`). Verify every finding firsthand without rewriting history; repair authorized record
    or index errors (mark added lines `(added at wrap-up)`), leaving `needs-archive` to step 4, and rerun after repairs.
    Check cross-task brief references before deleting any flagged stale staging folder.
    Done when repairs are verified and findings are listed.

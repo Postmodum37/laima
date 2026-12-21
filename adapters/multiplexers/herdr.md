@@ -162,7 +162,7 @@ target screen/transcript or acknowledgement before retrying after an ambiguous s
 ## Close a session
 
 Close only when launch records and labels prove you launched it (leave unrecorded labelled tabs; close `laima.adopted`
-only on request). Run harness adapter § End a session first, then `hc kill <address>`, read any final output, run
+only on request). Run harness adapter § End a session, if present, then `hc kill <address>`, read any final output, run
 `hc rm <address>`, and confirm absence in `hc ls --all`. Leave the shared core and window running.
 
 ## What the user is notified of without you

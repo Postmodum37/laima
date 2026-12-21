@@ -79,6 +79,10 @@ adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>|--all] [--run
 adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> ...]
 ```
 
+- The coordinating chat or tab is named `laima primary`. When checking session ownership, look for that name first
+  (`sessions --all`, then `terminals --all` for tab titles). If no live session has it and the vault is yours, take it:
+  `orca chat rename --name "laima primary"` in a chat, `orca terminal rename --terminal <handle> --title "laima primary"`
+  in a tab. On handover, rename the old one.
 - Use `sessions --all` for ownership, reboot or untagged tabs; check `omittedAgents`/`truncated` and follow `nextCursor`
   via `orca-view workers --run <runId> --cursor <cursor>`.
 - `worker-list` without `--run` covers only your bound Run (`run-current`). On Primary handover use `run-list`/`run-use`

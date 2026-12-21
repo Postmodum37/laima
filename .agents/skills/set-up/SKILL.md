@@ -61,7 +61,7 @@ Done when `local/.git` and startup files exist, core `git status` shows no priva
 3. **Ask and apply:** confirm missing or newly needed choices without overwriting user lines. Update
    `local/.gitignore` to include `*.tmp` and `.*.md.*`.
 4. **Verify and finish:** run
-   `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --strict` (with `--tasks-dir` if staging
+   `.agents/skills/wrap-up/scripts/check-vault --vault local --include-archive` (with `--tasks-dir` if staging
    exists), then run step 7.
 
 Verified: 2026-12-21, Antigravity CLI 1.5.20, Claude Code 2.1.331, Codex 0.170.0.

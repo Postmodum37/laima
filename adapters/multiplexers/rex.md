@@ -51,6 +51,10 @@ rex block call -s <session-id> -b <block-id> program_status | jq -c '.records[] 
 rex block call -s <session-id> -b <block-id> process | jq -c '{last_exit, pid: .foreground.pid, foreground: .foreground.argv0}'
 ```
 
+The coordinating block is labelled `laima primary`. When checking session ownership, look for that label first (same
+loop, `select(.label == "laima primary")`). If no live block has it and the vault is yours, take it with `rex block
+rename -s <S> <B> "laima primary"` on your own block; on handover, rename the old one *(read, not run)*.
+
 Root status has empty/absent `id`; `process.last_exit` shows exit while `--keep-open` keeps the block readable. Verify
 `rex ls --json` before treating a failed listing as gone.
 

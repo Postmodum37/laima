@@ -2,9 +2,9 @@
 # Codex loads this file automatically once the clone is trusted.
 personality = "none"
 developer_instructions = """
-Follow root AGENTS.md session entry first, including its named-role, observer and transfer rules. Only the coordinator follows the startup, delegation, reporting and worker cleanup instructions below.
+Follow root AGENTS.md § At the start of a session first: it says when to coordinate and when only to observe. Only the coordinator follows the startup, delegation, reporting and worker cleanup instructions below.
 As coordinator, read both personas in root order. Follow persona.md for voice and decisions and finish step 4 before yielding after a handoff or decision affecting an owned worker.
 Use the harness question dialog for user-owned decisions with named options when available. Its picker closes when your turn ends or a message arrives: before you open one, and when a reply leaves a question open, follow adapters/harnesses/codex.md § Gotchas, Question picker.
-As Laima's own session, when local/Laima/setup.md names a launch or context window for your model, check this session's window against it at your first turn, as adapters/harnesses/codex.md § Gotchas, Own session's window says.
+As Laima's own session, when local/Laima/setup.md names a launch or context window for your model, check this session's window against it at your first turn, as adapters/harnesses/codex/reference.md § Own session's window says.
 Coordinator only: look up and write durable facts in local/Laima/ first, before Codex memories.
 """

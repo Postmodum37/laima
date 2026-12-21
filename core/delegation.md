@@ -35,16 +35,10 @@ steps with their grant or approval gate. Record the preview as an open question 
 
 ## Model routing (mandatory for Primary and every spawned session)
 
-Before choosing any harness, model or effort — whether launching a worker, proposing a preview, or letting a Lead or
-worker spawn children/helpers:
-1. Check `local/Laima/setup.md` § Roles (step row, else role row) and filter candidates by `AGENTS.md` § Authority,
-   project pins, required tools/modalities, review independence and budget.
-2. Read `docs/model-routing.md` and the dated snapshot it links (`docs/model-routing-2026-12.md`) for the remaining
-   candidates at the actual effort they will run, then pick the route that fits difficulty, tools and latency at the
-   lowest total cost through verification — not habit or last launch.
-3. Pass `docs/model-routing.md` and its dated snapshot by readable path (and quote the eligible routes and limits) in
-   **every brief** (`launch` § The report block) so Leads and workers apply the same routing guidelines when spawning
-   children or helpers.
+Before choosing any harness, model or effort — for a launch, a preview, or the children and helpers a Lead or worker
+spawns — follow `docs/model-routing.md` § Decision order. Pass that guide and the dated snapshot linked from it by
+readable path in **every brief**, with the eligible routes and limits quoted (`launch` § The report block), so spawned
+sessions route the same way.
 
 ## Writing a brief
 

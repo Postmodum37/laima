@@ -9,8 +9,8 @@ Stopping before step 6 is normal while delivery waits on the user, a review or a
 delivery is verified.
 
 1. **Verify the work** against Done when (`core/verification.md`). Check the change in place (diff, checks, review
-   independence on the exact delivery head). If the head changed after review and blocking logic changed, run a fresh
-   independent review before shipping. A dropped task skips to step 3 with the reason.
+   independence on the exact delivery head). If the head changed after review by anything other than a clean rebase or
+   non-logic edits, get the new diff reviewed before shipping. A dropped task skips to step 3 with the reason.
    Done when every pre-delivery condition has recorded evidence.
 2. **Deliver** within `AGENTS.md` § Authority and project rules:
    - Answers/findings go to the user; drafted external messages are saved in the record and handed to the user to send.

@@ -13,8 +13,8 @@ recipient and records them in its report instead of Primary's record.
 1. **Read ground and pick route:** check the workflow step (`core/workflows.md`), record Done when, Decisions and
    grants. Show a preview and wait if requested or required (`core/delegation.md` § Preview before launching). Choose
    solo worker or Lead (`core/delegation.md`), check project registry/note and project instructions, and select the
-   harness, model and effort via § Model routing below (`docs/model-routing.md` + `local/Laima/setup.md`). Settle
-   independent review route and delivery authority before launching a build.
+   harness, model and effort via § Model routing below. Settle independent review route and delivery authority before
+   launching a build.
    Done when the task folder exists and role, route, workspace, skills and gates are settled.
 2. **Prepare workspace:**
    - **Task folder:** `local/work/<task-id>/` holds record, plans, briefs and reports. Share its paths only with
@@ -22,7 +22,7 @@ recipient and records them in its report instead of Primary's record.
    - **Staging folder:** `<staging>/<task-id>/` (`local/Laima/setup.md` § Workspaces) for `project: none` or sessions
      without vault clearance; copy arriving files into the task folder in step 7.
    - **Changes:** follow project rules/note § Workspaces (in place, branch or worktree); one task changes a folder at a
-     time (cold-path copies: [`reference.md`](reference.md#recovery-workspaces-and-fallbacks)).
+     time (cold-path copies: [`reference.md`](reference.md#recovery-and-workspaces)).
    Done when the task (and any staging) folder exists and the workspace location is settled.
 3. **Write the brief** (`core/delegation.md` § Writing a brief) to `brief-<slug>.md` with a task-unique slug (`work`,
    `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md`, and ending with § The report block
@@ -43,30 +43,23 @@ recipient and records them in its report instead of Primary's record.
    task and staging folders for new or updated `report-*.md`, verify arriving reports against live evidence
    (`core/verification.md`), record handoffs on Timeline and today's log, and copy staged reports into the task folder
    (`local/work/AGENTS.md` § The task folder, staged copies). Recovery:
-   [`reference.md`](reference.md#recovery-workspaces-and-fallbacks).
+   [`reference.md`](reference.md#recovery-and-workspaces).
    Done when arrivals are verified and recorded.
 
 ## Model routing
 
-Always apply `docs/model-routing.md` + `docs/model-routing-2026-12.md` alongside `local/Laima/setup.md` § Roles:
+Follow `docs/model-routing.md` § Decision order. Two steps belong to the launch itself:
 
-1. **Eligibility:** take the matching step row, else the role row (an empty/missing row holds and asks rather than
-   borrowing another role). Filter candidates by `AGENTS.md` § Authority, project pins, required tools/modalities,
-   review independence and budget/spend guards. Verify explicitly requested efforts are truly supported on that exact
-   harness/host/model rather than silently clamped.
-2. **Budget:** before paid-pool or `xhigh`/`max` launches, check live headroom (skip only where setup explicitly exempts
-   that route).
-3. **Select:** user pick, `Today's rule`, or project pin wins; else Raised if applicable, else Usual. When multiple
-   eligible routes remain, compare them in `docs/model-routing-2026-12.md` at the actual effort to pick the best total
-   cost through verification — not habit. Walk configured fallbacks if a pool is short; hold and ask when none qualify.
-4. **Record:** log the chosen route and reason in the record and `launched` event.
+- **Headroom:** before paid-pool or `xhigh`/`max` launches, check live headroom (skip only where setup explicitly
+  exempts that route).
+- **Record:** log the chosen route and reason in the record and `launched` event.
 
 ## The report block
 
 Fill with task id, slug, absolute report path (`<report file>`), native recipient delivery from the recipient's
 multiplexer adapter § How you learn a session finished, and readable absolute paths for `<routing guide>`
-(`docs/model-routing.md`) and `<comparison>` (`docs/model-routing-2026-12.md`; copy both whole into staging if the
-recipient cannot read core).
+(`docs/model-routing.md`) and `<comparison>` (the dated snapshot linked from `docs/model-routing.md`; copy both whole
+into staging if the recipient cannot read core).
 
 ```
 When done, blocked, or needing a decision: write your full report to <report file> (append a new dated section
