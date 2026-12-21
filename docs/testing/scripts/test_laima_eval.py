@@ -882,32 +882,125 @@ class LaimaEvalIntegrationTests(unittest.TestCase):
 
 
 class TestSelectionTests(unittest.TestCase):
-    def test_modules_for_change(self) -> None:
+    """Selector triggers plus the actual selected/full execution paths."""
+
+    def test_optional_modules_for(self) -> None:
         mod = load_module()
         cases = {
-            "README.md": (),
-            "docs/testing.md": (),
-            ".agents/skills/wrap-up/scripts/check-vault": (),
-            ".agents/skills/hygiene/scripts/measure-context": (),
-            ".agents/skills/launch/scripts/primary-address": (),
-            ".agents/skills/authoring/scripts/check-core": ("test_check_core", "test_laima_eval"),
-            "docs/testing/laima-eval": ("test_laima_eval",),
-            "docs/testing/laima-replay": ("test_laima_replay",),
-            "docs/testing/make-fixture": ("test_make_fixture", "test_laima_replay"),
-            "docs/testing/fixture/seeds/busy-day.sh": ("test_make_fixture", "test_laima_replay"),
-            "adapters/multiplexers/orca/scripts/orca-view": ("test_orca_view",),
-            "adapters/multiplexers/herdr/scripts/child-run": ("test_herdr_events_once",),
-            "adapters/multiplexers/rex/scripts/worker-wait": ("test_rex_worker_wait",),
-            "docs/testing/scripts/test_orca_view.py": ("test_orca_view",),
-            "docs/testing/scripts/test_check_vault.py": ("test_check_vault",),
-            "docs/testing/scripts/test_new_unknown.py": None,
-            "docs/testing/scripts/helper.py": None,
-            "adapters/multiplexers/cmux/scripts/foo": None,
-            ".agents/skills/newthing/scripts/run": None,
+            "README.md": set(),
+            "docs/testing/evals/scenarios/01-startup-catchup.json": {"test_laima_replay"},
+            ".agents/skills/hygiene/scripts/measure-context": {"test_laima_eval", "test_laima_replay"},
+            ".agents/skills/wrap-up/scripts/check-vault": {"test_make_fixture"},
+            ".agents/skills/wrap-up/scripts/open-tasks": {"test_make_fixture"},
+            ".agents/skills/wrap-up/scripts/log-event": set(),
+            ".agents/skills/launch/scripts/primary-address": set(),
+            ".agents/skills/authoring/scripts/check-core": {"test_check_core", "test_laima_eval"},
+            "docs/testing/laima-eval": {"test_laima_eval"},
+            "docs/testing/make-fixture": {"test_make_fixture", "test_laima_replay"},
+            "docs/testing/fixture/seeds/busy-day.sh": {"test_make_fixture", "test_laima_replay"},
+            "adapters/multiplexers/orca/scripts/orca-view": {"test_orca_view"},
+            "adapters/multiplexers/herdr/scripts/child-run": {"test_herdr_events_once"},
+            # Exact-file triggers do not bleed onto siblings.
+            ".agents/skills/hygiene/scripts/measure-context-x": set(),
+            "docs/testing/laima-eval.bak": set(),
+            ".agents/skills/launch/scripts/primary-address-x": set(),
         }
         for path, expected in cases.items():
             with self.subTest(path=path):
-                self.assertEqual(mod.modules_for_change(path), expected)
+                self.assertEqual(mod.optional_modules_for(path), expected)
+
+    STUB = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        self.assertTrue(True)\n"
+
+    def _git(self, repo: Path, *args: str) -> None:
+        subprocess.run(
+            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+        )
+
+    def _mini_repo(self, root: Path) -> Path:
+        repo = root / "repo"
+        scripts = repo / "docs/testing/scripts"
+        scripts.mkdir(parents=True)
+        for name in ("test_check_vault", "test_orca_view", "test_laima_eval"):
+            (scripts / f"{name}.py").write_text(self.STUB)
+        (repo / "adapters/multiplexers/orca/scripts").mkdir(parents=True)
+        (repo / "adapters/multiplexers/orca/scripts/orca-view").write_text("# stub\n")
+        (repo / "README.md").write_text("# mini\n")
+        self._git(repo, "init", "-b", "main", "-q")
+        self._git(repo, "config", "user.email", "t@example.invalid")
+        self._git(repo, "config", "user.name", "Tester")
+        self._git(repo, "add", "-A")
+        self._git(repo, "commit", "-q", "-m", "init")
+        return repo
+
+    def _reset(self, repo: Path) -> None:
+        self._git(repo, "reset", "--hard", "-q", "HEAD")
+        self._git(repo, "clean", "-fdq")
+
+    def test_select_paths_on_mini_repo(self) -> None:
+        mod = load_module()
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._mini_repo(Path(td))
+            scripts = repo / "docs/testing/scripts"
+
+            def select(**kw) -> Optional[List[str]]:
+                return mod.select_test_modules(repo, "HEAD", scripts, **kw)
+
+            # Clean tree with base == HEAD has no change context: full discovery.
+            self.assertIsNone(select())
+            self.assertIsNone(select(all_tests=True))
+
+            (repo / "README.md").write_text("# mini\nchanged\n")
+            self.assertEqual(select(), ["test_check_vault"])
+            self._reset(repo)
+
+            orca = repo / "adapters/multiplexers/orca/scripts/orca-view"
+            orca.write_text("# stub\nchanged\n")
+            self.assertEqual(select(), ["test_check_vault", "test_orca_view"])
+            self._reset(repo)
+
+            # Renaming a script away still selects its tests (old path survives).
+            self._git(repo, "mv", "adapters/multiplexers/orca/scripts/orca-view", "docs-old.py")
+            self.assertEqual(select(), ["test_check_vault", "test_orca_view"])
+            self._reset(repo)
+
+            # A new top-level module always runs; no maintained roster needed.
+            (scripts / "test_new_unknown.py").write_text(self.STUB)
+            self.assertEqual(select(), ["test_check_vault", "test_new_unknown"])
+            self._reset(repo)
+
+            for rel in (
+                "docs/testing/scripts/helper.py",
+                "docs/testing/scripts/sub/test_nested.py",
+                "adapters/multiplexers/cmux/scripts/foo",
+                ".agents/skills/launch/scripts/primary-address-x",
+            ):
+                with self.subTest(untracked=rel):
+                    target = repo / rel
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text("# x\n")
+                    self.assertIsNone(select())
+                    self._reset(repo)
+
+    def test_gate_tests_selected_mode_executes_modules(self) -> None:
+        mod = load_module()
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._mini_repo(Path(td))
+            orca = repo / "adapters/multiplexers/orca/scripts/orca-view"
+            orca.write_text("# stub\nchanged\n")
+            gate = mod.gate_tests(repo, [], "HEAD")
+            self.assertEqual(gate["mode"], "selected", gate)
+            self.assertEqual(gate["selected"], ["test_check_vault", "test_orca_view"], gate)
+            self.assertTrue(gate["ok"], gate)
+            self.assertEqual(gate["total_run"], 2, gate)
+
+            # A failing selected module fails the gate (not a silent pass).
+            (repo / "docs/testing/scripts/test_orca_view.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        self.assertTrue(False)\n"
+            )
+            gate = mod.gate_tests(repo, [], "HEAD")
+            self.assertEqual(gate["mode"], "selected", gate)
+            self.assertFalse(gate["ok"], gate)
+            self.assertGreaterEqual(gate["suites"][0]["failures"], 1, gate)
 
 
 class TriggerUnitTests(unittest.TestCase):

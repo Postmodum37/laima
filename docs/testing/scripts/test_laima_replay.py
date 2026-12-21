@@ -1361,7 +1361,7 @@ class GuardCanaryJudgeGatingAndCoverageTests(unittest.TestCase):
 
     def test_untouched_guard_canaries_net_nonnegative_passes_and_net_negative_fails(self) -> None:
         base_b = {"agents_bytes": 9700, "core_startup_bytes": 19300, "skill_desc_bytes": 1783}
-        changed = ["adapters/harnesses/agy.md", "docs/testing/scripts/test_agy_adapter.py"]
+        changed = ["adapters/harnesses/agy.md", "docs/testing/scripts/test_orca_view.py"]
 
         # Reproduces the live shadow run: 4W / 2T / 2L (+2 net) across 8 untouched canaries -> PASS.
         rows_aa_pass = [
@@ -1479,7 +1479,7 @@ class GuardCanaryJudgeGatingAndCoverageTests(unittest.TestCase):
 
         # Positive: Rung 1 cold-path adapter diff + test file, 0 overlap, +0 B deltas.
         cov_ok = MOD.assess_replay_coverage(
-            canaries, ["adapters/harnesses/agy.md", "docs/testing/scripts/test_agy_adapter.py"], zero_b, zero_b, rung=1
+            canaries, ["adapters/harnesses/agy.md", "docs/testing/scripts/test_orca_view.py"], zero_b, zero_b, rung=1
         )
         self.assertTrue(cov_ok["zero_canary_coverage"], cov_ok)
         self.assertTrue(cov_ok["not_applicable_eligible"], cov_ok)

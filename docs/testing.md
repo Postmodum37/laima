@@ -624,7 +624,7 @@ checked installed in a live session, never as an inert suite against a copy. Whe
 `freehand skills` in a disposable synthetic profile (`FREEHAND_HOME` and `HOME` under a temp dir; it creates no
 session) lists skills, but that listing is the command's own output, not proof of what a session prompt is
 told: on the supported version it lists a skill marked `disable-model-invocation`, so whether a session
-excludes one stays a live case below, and only semantics the adapter documents for that version are asserted.
+excludes one stays a live case below.
 By hand in a disposable profile: whether a session's first prompt actually loads
 `~/.freehand/AGENTS.md`, trusted-project `AGENTS.md` and `.agents/skills/`, excludes a
 `disable-model-invocation` skill from what the session is told, and leaves a global `~/.agents/skills/` out; a

@@ -12,9 +12,9 @@ Usage:
 
 Gates: core (check-core), budget (measure-context byte ceilings and the
 net-delta ratchet against --base-ref), vault (check-vault + open-tasks on a
-live vault or an ephemeral make-fixture vault), tests (the core twelve test
-modules plus any module the change against --base-ref touches, or every
-retained module with --all-tests), triggers (cases.md lint, plus opt-in
+live vault or an ephemeral make-fixture vault), tests (the always-run test
+modules plus any optional module the change against --base-ref touches, or
+every retained module with --all-tests), triggers (cases.md lint, plus opt-in
 closed-set classification). --freehand-guard is retired and refused.
 
 Exit codes:
@@ -669,68 +669,62 @@ def parse_suite_output(text: str) -> Dict:
     return {"run": ran, "skipped": skipped, "failures": failures, "errors": errors}
 
 
-CORE_TEST_MODULES = (
-    "test_check_vault",
-    "test_check_vault_symlinks",
-    "test_check_vault_structure",
-    "test_check_vault_knowledge",
-    "test_log_event",
-    "test_primary_address",
-    "test_task_folders",
-    "test_open_tasks",
-    "test_measure_context",
-    "test_lifecycle_replay",
-    "test_structure_repair",
-    "test_archive_project_lookup",
-)
-TEST_MODULE_ORDER = CORE_TEST_MODULES + (
-    "test_orca_view",
-    "test_herdr_events_once",
-    "test_rex_worker_wait",
-    "test_laima_eval",
-    "test_check_core",
-    "test_laima_replay",
-    "test_make_fixture",
-)
-RETAINED_TEST_MODULES = frozenset(TEST_MODULE_ORDER)
-# Changed path prefix -> extra modules beyond the core twelve. A prefix entry
-# wins over the generic scripts rule in modules_for_change.
-PREFIX_TEST_MODULES = (
-    (".agents/skills/authoring/scripts/check-core", ("test_check_core", "test_laima_eval")),
-    ("adapters/multiplexers/orca/scripts/", ("test_orca_view",)),
-    ("adapters/multiplexers/herdr/scripts/", ("test_herdr_events_once",)),
-    ("adapters/multiplexers/rex/scripts/", ("test_rex_worker_wait",)),
-    ("docs/testing/laima-eval", ("test_laima_eval",)),
-    ("docs/testing/laima-replay", ("test_laima_replay",)),
-    ("docs/testing/make-fixture", ("test_make_fixture", "test_laima_replay")),
-    ("docs/testing/fixture/", ("test_make_fixture", "test_laima_replay")),
-)
-# Script areas whose tests are already in the core twelve.
-CORE_SCRIPT_PREFIXES = (
+# Modules that run only when a change touches one of their trigger paths.
+# Every other top-level test module in docs/testing/scripts/ (the core twelve
+# today, plus any added later) always runs. A trigger ending in "/" matches a
+# directory prefix; any other trigger matches exactly one path.
+OPTIONAL_TEST_TRIGGERS: Dict[str, Tuple[str, ...]] = {
+    "test_check_core": (".agents/skills/authoring/scripts/check-core",),
+    "test_laima_eval": (
+        "docs/testing/laima-eval",
+        ".agents/skills/authoring/scripts/check-core",
+        ".agents/skills/hygiene/scripts/measure-context",
+    ),
+    "test_laima_replay": (
+        "docs/testing/laima-replay",
+        "docs/testing/make-fixture",
+        "docs/testing/fixture/",
+        "docs/testing/evals/",
+        ".agents/skills/hygiene/scripts/measure-context",
+    ),
+    "test_make_fixture": (
+        "docs/testing/make-fixture",
+        "docs/testing/fixture/",
+        ".agents/skills/wrap-up/scripts/check-vault",
+        ".agents/skills/wrap-up/scripts/open-tasks",
+    ),
+    "test_orca_view": ("adapters/multiplexers/orca/scripts/",),
+    "test_herdr_events_once": ("adapters/multiplexers/herdr/scripts/",),
+    "test_rex_worker_wait": ("adapters/multiplexers/rex/scripts/",),
+}
+# Script areas whose tests are among the always-run modules.
+ALWAYS_COVERED_SCRIPTS = (
     ".agents/skills/wrap-up/scripts/",
     ".agents/skills/hygiene/scripts/",
     ".agents/skills/launch/scripts/primary-address",
 )
 
 
-def modules_for_change(path: str) -> Optional[Tuple[str, ...]]:
-    """Extra test modules for one changed path; None means run the full suite."""
-    for prefix, modules in PREFIX_TEST_MODULES:
-        if path.startswith(prefix):
-            return modules
-    if path.startswith("docs/testing/scripts/"):
-        name = Path(path).stem
-        return (name,) if name in RETAINED_TEST_MODULES else None
-    if "/scripts/" in path and not path.startswith(CORE_SCRIPT_PREFIXES):
-        return None
-    return ()
+def _path_matches(path: str, patterns: Sequence[str]) -> bool:
+    return any(path.startswith(p) if p.endswith("/") else path == p for p in patterns)
+
+
+def optional_modules_for(path: str) -> set:
+    """Optional modules triggered by one changed path (exact file or dir prefix)."""
+    return {
+        module
+        for module, triggers in OPTIONAL_TEST_TRIGGERS.items()
+        if _path_matches(path, triggers)
+    }
 
 
 def changed_files(repo: Path, base_ref: str) -> Optional[set]:
     """Paths changed in base-ref..HEAD, the working tree, or untracked.
 
-    None (any git failure, including an unborn HEAD) means no reliable change
-    context, and the caller runs the full suite rather than guessing.
+    Renames emit both paths (--no-renames), so a script renamed away still
+    selects its tests. None (any git failure, an unborn HEAD, or a clean tree
+    whose base is HEAD itself) means no reliable change context, and the
+    caller runs the full suite rather than guessing.
     """
     head = git_out(repo, "rev-parse", "--verify", "--quiet", "HEAD")
     base_sha = git_out(repo, "rev-parse", "--verify", "--quiet", base_ref)
@@ -742,7 +736,9 @@ def changed_files(repo: Path, base_ref: str) -> Optional[set]:
     specs.append("HEAD")
     files = set()
     for spec in specs:
-        proc = run_cmd(["git", "-C", str(repo), "diff", "--name-only", "-z", spec])
+        proc = run_cmd(
+            ["git", "-C", str(repo), "diff", "--no-renames", "--name-only", "-z", spec, "--"]
+        )
         if proc.returncode != 0:
             return None
         files.update(p for p in proc.stdout.split("\0") if p)
@@ -752,31 +748,49 @@ def changed_files(repo: Path, base_ref: str) -> Optional[set]:
     if proc.returncode != 0:
         return None
     files.update(p for p in proc.stdout.split("\0") if p)
+    if base_sha == head and not files:
+        return None
     return files
 
 
 def select_test_modules(
     repo: Path, base_ref: str, scripts_dir: Path, all_tests: bool = False
 ) -> Optional[List[str]]:
-    """Modules to run, or None for full discovery (unknown module or no context)."""
-    present = (
-        {p.stem for p in scripts_dir.glob("test_*.py")} if scripts_dir.is_dir() else set()
-    )
-    if all_tests or not present or present - RETAINED_TEST_MODULES:
+    """Top-level modules to run, or None for full discovery.
+
+    Full discovery when --all-tests, when there is no change context, when a
+    nested test module exists under scripts_dir, or when a change under any
+    scripts/ tree maps to no known module.
+    """
+    if all_tests or not scripts_dir.is_dir():
+        return None
+    top = {p.stem for p in scripts_dir.glob("test_*.py")}
+    if not top:
+        return None
+    if any(p.parent != scripts_dir for p in scripts_dir.rglob("test_*.py")):
         return None
     changed = changed_files(repo, base_ref)
     if changed is None:
         return None
-    selected = set(CORE_TEST_MODULES)
-    for path in sorted(changed):
-        modules = modules_for_change(path)
-        if modules is None:
+    triggered = set()
+    for path in changed:
+        if path.startswith("docs/testing/scripts/"):
+            rel = path[len("docs/testing/scripts/") :]
+            if "/" in rel or not (rel.startswith("test_") and rel.endswith(".py")):
+                return None
+            if rel[:-3] in OPTIONAL_TEST_TRIGGERS:
+                triggered.add(rel[:-3])
+            continue
+        hits = optional_modules_for(path)
+        triggered |= hits
+        if (
+            "/scripts/" in path
+            and not hits
+            and not _path_matches(path, ALWAYS_COVERED_SCRIPTS)
+        ):
             return None
-        selected.update(modules)
-    selected &= present
-    if not selected:
-        return None
-    return [m for m in TEST_MODULE_ORDER if m in selected]
+    selected = sorted((top - set(OPTIONAL_TEST_TRIGGERS)) | (triggered & top))
+    return selected or None
 
 
 def run_suite(
@@ -795,7 +809,7 @@ def run_suite(
     if modules:
         prior = suite_env.get("PYTHONPATH")
         suite_env["PYTHONPATH"] = str(start_dir) + (os.pathsep + prior if prior else "")
-        cmd = [sys.executable, "-B", "-m", "unittest", *modules]
+        cmd = [sys.executable, "-B", "-m", "unittest", "-v", *modules]
     else:
         cmd = [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(start_dir), "-v"]
     timed_out = False
@@ -1832,7 +1846,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--allow-budget-growth", default=None, metavar="REASON")
     p.add_argument("--extra-tests", type=Path, action="append", default=[])
     p.add_argument("--all-tests", action="store_true")
-    p.add_argument("--freehand-guard", type=Path, default=None)
+    p.add_argument("--freehand-guard", type=Path, default=None, help=argparse.SUPPRESS)
     p.add_argument("--triggers", action="store_true")
     p.add_argument("--triggers-base-compare", action="store_true")
     p.add_argument("--triggers-api-base", default=None)

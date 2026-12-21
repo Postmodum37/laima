@@ -1340,18 +1340,17 @@ class CheckVaultTests(unittest.TestCase):
                     res = _run_vault(None, "--record", str(rec))
                     self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
                     self.assertEqual("workflow-outcome-mismatch" in res.stdout, warns, res.stdout)
+                    # An answered outcome never warns, whatever the steps say.
+                    _write_record(
+                        rec,
+                        rec.read_text(encoding="utf-8").replace(
+                            "outcome: delivered", "outcome: answered"
+                        ),
+                    )
+                    self.assertNotIn(
+                        "workflow-outcome-mismatch", _run_vault(None, "--record", str(rec)).stdout
+                    )
                     rec.unlink()
-            # An answered outcome never warns, whatever the steps say.
-            rec = vault / "work" / "2026-12-03-act0.md"
-            _write_record(
-                rec,
-                "---\nid: 2026-12-03-act0\nactions: [investigate, plan]\n"
-                "opened: 2026-12-03 10:00\nclosed: 2026-12-03 11:00\n"
-                "outcome: answered\nworktree:\nsessions: []\n---\n",
-            )
-            self.assertNotIn(
-                "workflow-outcome-mismatch", _run_vault(None, "--record", str(rec)).stdout
-            )
 
     def test_retired_role_rows_flag_until_migrated(self) -> None:
         header = "| Role or step | Usual | Raised | Fallback |\n|-|-|-|-|\n"
@@ -1369,15 +1368,22 @@ class CheckVaultTests(unittest.TestCase):
             retired = (
                 "---\nupdated: 2026-12-03\n---\n# Setup\n\n## Roles\n" + header + core_rows
                 + "| builder | codex, gpt, high | | |\n| planner | claude, opus, high | | |\n"
+                + "| investigator | codex, gpt, high | | |\n| researcher | codex, gpt, high | | |\n"
+                + "| investigator (bounded sweep) | codex, gpt, medium | | |\n"
+                + "| researcher (bounded gatherer) | codex, gpt, low | | |\n"
             )
             setup_md.write_text(retired, encoding="utf-8")
             res = _run_vault(vault, "--roles-dir", str(REPO_ROOT / "roles"), "--strict")
             self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
             self.assertIn('retired role "builder" still has a row in "## Roles" (now "worker")', res.stdout)
             self.assertIn('retired role "planner" still has a row in "## Roles" (now "worker (plan)")', res.stdout)
+            self.assertIn('retired role "investigator"', res.stdout)
+            self.assertIn('retired role "researcher"', res.stdout)
             migrated = (
                 "---\nupdated: 2026-12-03\n---\n# Setup\n\n## Roles\n" + header + core_rows
                 + "| worker | codex, gpt, high | | |\n| worker (plan) | claude, opus, high | | |\n"
+                + "| worker (investigate, bounded sweep) | codex, gpt, medium | | |\n"
+                + "| worker (research, bounded gatherer) | codex, gpt, low | | |\n"
             )
             setup_md.write_text(migrated, encoding="utf-8")
             res = _run_vault(vault, "--roles-dir", str(REPO_ROOT / "roles"), "--strict")
@@ -1725,6 +1731,14 @@ class CheckVaultTests(unittest.TestCase):
             loader.exec_module(cv)
         finally:
             sys.dont_write_bytecode = kept
+        wf_index = (REPO_ROOT / "workflows" / "AGENTS.md").read_text(encoding="utf-8")
+        act_index = (REPO_ROOT / "actions" / "AGENTS.md").read_text(encoding="utf-8")
+        for wf in sorted((REPO_ROOT / "workflows").glob("*.md")):
+            if wf.name != "AGENTS.md":
+                self.assertIn(f"`{wf.name}`", wf_index, wf.name)
+        for act in sorted((REPO_ROOT / "actions").glob("*.md")):
+            if act.name != "AGENTS.md":
+                self.assertIn(f"`{act.name}`", act_index, act.name)
         for wf in sorted((REPO_ROOT / "workflows").glob("*.md")):
             if wf.name == "AGENTS.md":
                 continue
@@ -1779,15 +1793,27 @@ class CheckVaultTests(unittest.TestCase):
             folder.mkdir()
             path = folder / f"{task}.md"
             path.write_text(record('"2026-12-03 10:02 — Approve delegation preview"', block), encoding="utf-8")
-            res = _run_vault(None, "--record", str(path))
+            res = _run_vault(None, "--record", str(path), "--strict")
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            self.assertNotIn("unanswered-question", res.stdout)
+            self.assertNotIn("WARN", res.stdout)
             self.assertIn(task, needs_user_listing(vault / "work"))
             path.write_text(record("", block + '  A (10:09): "Ok, do the structure you proposed."\n'), encoding="utf-8")
-            res = _run_vault(None, "--record", str(path))
+            res = _run_vault(None, "--record", str(path), "--strict")
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            self.assertNotIn("unanswered-question", res.stdout)
+            self.assertNotIn("WARN", res.stdout)
             self.assertNotIn(task, needs_user_listing(vault / "work"))
+            # Negative: cue cleared with no answer is flagged on the same block.
+            path.write_text(record("", block), encoding="utf-8")
+            res = _run_vault(None, "--record", str(path))
+            self.assertIn("unanswered-question", res.stdout + res.stderr)
+            # Revised: the latest Q block is the waiting one.
+            revised = block.replace("10:02 Q:", "10:10 Q:")
+            qa = block + '  A (10:08): "Adjust the route."\n' + revised
+            path.write_text(record('"2026-12-03 10:10 — Approve delegation preview"', qa), encoding="utf-8")
+            res = _run_vault(None, "--record", str(path), "--strict")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertNotIn("WARN", res.stdout)
+            self.assertIn(task, needs_user_listing(vault / "work"))
 
     def test_edited_skill_links_resolve(self) -> None:
         skills_root = REPO_ROOT / ".agents" / "skills"
@@ -1819,6 +1845,16 @@ class CheckVaultTests(unittest.TestCase):
                     self.assertTrue(resolved.is_file(), f"broken link {target_rel} from {base / rel_file}")
                     if anchor:
                         self.assertIn(anchor, heading_slugs(resolved), f"missing #{anchor} in {resolved}")
+
+        for src in (
+            [skills_root / "launch" / "SKILL.md"]
+            + sorted((REPO_ROOT / "adapters" / "harnesses").glob("*.md"))
+        ):
+            for target_rel, anchor in link_re.findall(src.read_text(encoding="utf-8")):
+                resolved = (src.parent / target_rel).resolve()
+                self.assertTrue(resolved.is_file(), f"broken link {target_rel} from {src}")
+                if anchor:
+                    self.assertIn(anchor, heading_slugs(resolved), f"missing #{anchor} in {resolved}")
 
         agents_text = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
         for target_rel, anchor in re.findall(r"`(\.agents/skills/[^`#:\s]+\.md)(?:#([^`\s]+))?`", agents_text):
