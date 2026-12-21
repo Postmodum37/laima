@@ -17,8 +17,9 @@ a choice; nothing here grants spend, access or consent.
    [model-routing-2026-12.md](model-routing-2026-12.md#comparison) **at the actual effort it will run** (not its best
    effort row — some families drop steeply below `high`/`xhigh`, while mid-effort frontier often beats blind `max`).
    Pick the route that meets the task's difficulty, tooling and latency at the lowest **total cost through verification
-   and retries**. Never let spare capacity alone pick a weak route, and never treat a benchmark score as a ranking to
-   maximize past what the task needs.
+   and retries**. Within the same provider and modality set, skip strictly dominated rows (lower AA at higher cost)
+   unless retention, safeguard or speed exceptions apply. Never let spare capacity alone pick a weak route, and never
+   treat a benchmark score as a ranking to maximize past what the task needs.
 
 ## What each role optimizes
 

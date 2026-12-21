@@ -51,7 +51,7 @@ Compare candidates at the **actual effort they will run**, not their peak row.
 |---|---|---|---:|---:|---|
 | GPT-6.3 Astra | Med / High / xHigh / Max | 57 / 61 / 62 / 64 | $1.01 / $1.95 / $2.74 / $6.13 | 2.2 / 3.9 / 5.6 / 12.3 | High is 3.1x cheaper than Max; `persistent` (63, $18.53, 23.6m) is a trap |
 | GPT-6.2 Sol | Med / High / xHigh / Max | 52 / 55 / 56 / 57 | $0.41 / $0.56 / $0.65 / $1.01 | 3.4 / 5.0 / 6.0 / 9.9 | Everyday coding sweet spot at Med/High; Fast 2x, Ultrafast 3x |
-| GPT-6.1 Terra | High / Max | 43 / 51 | $0.26 / $0.96 | 4.5 / 16.1 | Fast visual/UI drafting at Low–High; Max trails Sol Max |
+| GPT-6.1 Terra | High / Max | 43 / 51 | $0.26 / $0.96 | 4.5 / 16.1 | Fast visual/UI drafting at Low–High; Max is dominated by Sol Med (`2.3x` cost, `4.7x` slower) |
 | GPT-6 Luna | Low / Max | 10 / 28 | $0.006 / $0.20 | 0.4 / 8.3 | Ultra-cheap routing/triage only |
 | Claude Fable 5.2 | High / xHigh / Max | 62 / 62 / 65 | $9.08 / $14.83 / $26.54 | 15.3 / 24.9 / 42.0 | #1 Arena Agent/Coding (`1,433`/`1,472`); High gets most capability at ~1/3 Max |
 | Claude Opus 5.5 | Med / High / xHigh / Max | 48 / 52 / 58 / 59 | $2.45 / $3.46 / $6.05 / $10.04 | 6.8 / 9.0 / 15.4 / 25.6 | #2 Arena (`1,361`/`1,396`); API defaults to Med (48); xHigh sits 1 pt under Max |
@@ -97,6 +97,14 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
   vs `1866` Max) trail Opus 5.5 Max, and `FC 2.0` peaks at Low (`54.3%`) rather than Max (`50.9%`). Sonnet 5.6 removes
   5.5's effort cliff (`+21.2` pts at Med: `27.9 -> 49.1`). AA speed (`tok/s`, `TTFAT`, `Minutes/task`) and Arena Elo
   are still pending upstream.
+- **Dominated traps (same provider & modalities; skip unless noted exception holds):** *v5.1:* `Fable 5.2 Max` (`9.7x`
+  `Opus 5.6 Xhigh`, `-0.4 AA`), `Sonnet 5.6 Max` (`3.7x` `Opus 5.6 High`, `-2.1 AA`), `Sonnet 5.6 Xhigh` (`2.0x` `Opus
+  5.6 Low`, `-1.3 AA`), `Opus 5.5 Max` (`8.6x` `Opus 5.6 Low`, `-3.6 AA`), `Opus 5.5 High/Med` (`5.3–5.7x` `Sonnet 5.6
+  Med/Low`, `-1.2` to `-1.5 AA`), `Hydrogen Low` (`2.0x` `Helium Low`, `-3 AA`). *Exceptions:* 30-day Covered Model
+  retention (`Opus 5.6`/`Fable 5.2`), `Opus 5.6` safeguards, Briefcase/GDPval regressions. *Max-step cliffs (v5.1):*
+  `Opus 5.6 Xhigh->Max` `$2.86/pt`, `Sonnet 5.6 Xhigh->Max` `$2.95/pt`, `Astra High->Max` `$1.62/pt`, `Neon High->xHigh`
+  `$1.57/pt`. *v5.0.2:* `Astra Persistent` (`3.0x` `Max`), `Fable xHigh` (`1.6x` `High`, `+0 AA`), `Carbon High` (`2.1x`
+  `Neon High`, `+0 AA`), `Terra Max` (`2.3x` `Sol Med`, `4.7x` slower), `3.8 Flash High` (`3.8x` `Hydrogen Med`).
 - **Helium vs peers:** Helium High matches Hydrogen xHigh (`50`) at 63% cost and 43% time (`253.5 tok/s`). Raise to
   `xhigh` only on a real `high` miss (`1.7x` cost, `166k` out tok/task for `+5` pts). Sol High (`51`) and Astra Medium
   (`54`) beat Helium High on pure AA $/task; Helium's edge is native audio/video/Office reach and Antigravity quota.
