@@ -19,50 +19,43 @@ page was last aligned, not a live check.
 | Element | Status | Owner |
 |-|-|-|
 | Quick vs Task intake | Implemented | [`AGENTS.md`](../../AGENTS.md) § Intake |
-| Delegation preview before launching sessions (on request or user rule) | Implemented | [`preview`](../../.agents/skills/preview/SKILL.md) |
-| Nine actions | Implemented | [`actions/`](../../actions/AGENTS.md) |
-| Five roles (`lead`, `worker`, `fast-worker`, `reviewer`, `advisor`) | Implemented | [`roles/`](../../roles/AGENTS.md) |
-| Judgment guides (briefing, delegation, verification, handoffs) | Implemented | [`guides/`](../../guides/AGENTS.md) |
-| Separate-session review, always | Implemented | [`guides/delegation.md`](../../guides/delegation.md) |
+| Delegation preview before launching sessions (on request or user rule) | Implemented | [`core/delegation.md`](../../core/delegation.md#preview-before-launching) |
+| Four roles (`lead`, `worker`, `fast-worker`, `reviewer`) | Implemented | [`core/delegation.md`](../../core/delegation.md#roles) |
+| Seven workflows | Implemented | [`core/workflows.md`](../../core/workflows.md) |
+| Separate-session review and evidence verification | Implemented | [`core/verification.md`](../../core/verification.md) |
 | Numbered reports (`message-<slug>-r<n>.md`) and report sections | Implemented | [`launch`](../../.agents/skills/launch/SKILL.md) § The report block |
-| Checkpoint restart near 80 turns or 250k tokens | Implemented | [`guides/context-handoffs.md`](../../guides/context-handoffs.md) |
-| Seven workflows orchestrating actions and roles | Implemented | [`workflows/`](../../workflows/AGENTS.md) |
+| Checkpoint restart near 80 turns or 250k tokens | Implemented | [`core/delegation.md`](../../core/delegation.md#handoffs-and-checkpoints) |
 | `workflow:` in task records; user workflows in setup | Implemented | [`local/work/AGENTS.md`](../../local/work/AGENTS.md), [`templates/setup.md`](../../templates/setup.md) § Own workflows |
 | Primary rollover through a typed recipient route | Implemented | [`launch/reference.md`](../../.agents/skills/launch/reference.md#primary-rollover), [`primary-address`](../../.agents/skills/launch/scripts/primary-address) |
 | One task folder in the vault (`local/work/<id>/<id>.md` beside its plan, briefs, reports and messages), archived whole | Implemented | [`local/work/AGENTS.md`](../../local/work/AGENTS.md#the-task-folder), [`wrap-up`](../../.agents/skills/wrap-up/SKILL.md) step 4 |
 
-## Three layers
+## Core layers
 
-A **role** is what kind of session it is, an **action** is what kind of job it does, and a **workflow** orchestrates
-sessions and actions into a sequence. Guides hold judgment several of them share; skills hold mechanical procedures;
-adapters hold what one harness or multiplexer does.
+Laima's declarative layer lives in three files under `core/`: [`workflows.md`](../../core/workflows.md) (sequences
+and `Done when`), [`delegation.md`](../../core/delegation.md) (roles, preview, routing pass-through, briefing and
+handoffs) and [`verification.md`](../../core/verification.md) (evidence and independent review). Skills hold
+mechanical procedures; adapters hold what one harness or multiplexer does.
 
 ```mermaid
 flowchart LR
-    W["workflows/<br/>sequence, staffing, handoffs,<br/>approval and stop, done"]
-    A["actions/<br/>how a job is done,<br/>evidence it owes"]
-    R["roles/<br/>session identity,<br/>authority, handback"]
-    G["guides/<br/>briefing, delegation,<br/>verification, handoffs"]
-    S[".agents/skills/<br/>preview, launch, finish, wrap-up ..."]
+    W["core/workflows.md<br/>sequence, approval and stop, done"]
+    D["core/delegation.md<br/>roles, preview, routing,<br/>briefing, handoffs"]
+    V["core/verification.md<br/>evidence, separate review"]
+    S[".agents/skills/<br/>launch, finish, wrap-up ..."]
     AD["adapters/<br/>harness and multiplexer<br/>mechanics"]
-    L["local/Laima/<br/>user workflows add under new names;<br/>guides, actions and roles add or layer;<br/>my-* skills add"]
-    W -->|orders and staffs| A
-    W -->|assigns| R
-    A -. judgment .-> G
-    R -. judgment .-> G
-    W -->|sessions started by| S
+    L["local/Laima/<br/>user workflows, local overrides,<br/>my-* skills"]
+    W -->|staffs via| D
+    W -->|checks via| V
+    D -->|sessions started by| S
     S -->|per tool| AD
-    W -. judgment .-> G
-    L -.-> W & A & R & G & S
+    L -.-> W & D & V & S
 ```
 
 | Decision | Why | Owner |
 |-|-|-|
-| A workflow owns sequence, where a session continues, changes or runs in parallel, handoff recipients, approval and stop points, and completion | One place to read a task's whole shape; actions stay reusable across workflows | [`workflows/AGENTS.md`](../../workflows/AGENTS.md) |
-| An action owns its job instructions and evidence, not staffing | The same job (verify, review) appears in several workflows | [`actions/AGENTS.md`](../../actions/AGENTS.md) |
-| A role owns identity and authority, not job steps | A worker may carry several actions; duplicating steps in roles drifts | [`roles/AGENTS.md`](../../roles/AGENTS.md) |
-| No one-session-per-action rule | Coupled steps keep context in one session; staffing follows the delegation guide | [`guides/delegation.md`](../../guides/delegation.md) |
-| User workflows stay distinct from actions and are registered in setup | Personal orchestration survives core updates without being rewritten as actions | [`docs/authoring.md`](../authoring.md) § Core or local |
+| Three consolidated `core/` files instead of four folders | Fewer indirections and cross-links; one place each for workflows, delegation and verification | [`AGENTS.md`](../../AGENTS.md) § Folder map |
+| No one-session-per-action rule | Coupled steps keep context in one session; staffing follows the delegation guide | [`core/delegation.md`](../../core/delegation.md) |
+| User workflows stay distinct and are registered in setup | Personal orchestration survives core updates | [`docs/authoring.md`](../authoring.md) § Core or local |
 
 ## Intake and topology
 
@@ -104,17 +97,17 @@ flowchart TD
 |-|-|-|
 | Quick lookups leave no record; anything with a decision worth keeping becomes a task | Records stay meaningful and the log free of noise | [`AGENTS.md`](../../AGENTS.md) § Intake |
 | Primary delegates execution, including code edits | The desk stays available while visible sessions work | [`AGENTS.md`](../../AGENTS.md) § Intake |
-| Delegation preview is conditional in core (on user request or a `local/Laima/user.md` § Their rules rule) and sits before any session starts; Rough asks its clarifying question first, while Quick, `answer`, `incident`, user skips/named staffing and already-approved dispatches skip it | Keeps short delegated requests transparent without adding latency where the user did not ask for a preview or delay causes harm | [`preview`](../../.agents/skills/preview/SKILL.md), [`launch`](../../.agents/skills/launch/SKILL.md) step 1 |
-| Preview offers Approve, Adjust (apply and go, or re-ask with the full revised preview; task-only unless promoted), Solo only when proposing a Lead or parallel sessions (separate review stays) and Cancel; approval starts only the shown owned step within existing grants, and any material change before start or in a Lead's children stops to re-preview | What the user saw is what starts once, outward steps keep their own grants, and silent plan drift is caught before launch | [`preview`](../../.agents/skills/preview/SKILL.md) steps 2–5 |
-| A Lead only for integration, fan-out or co-design | A Lead absorbs child noise but costs a session; single-track work needs none | [`guides/delegation.md`](../../guides/delegation.md) |
-| Decisions, blockers and verified outcomes always reach Primary | A Lead filters chatter, never visibility | [`roles/lead.md`](../../roles/lead.md) |
+| Delegation preview is conditional in core (on user request or a `local/Laima/user.md` § Their rules rule) and sits before any session starts; Rough asks its clarifying question first, while Quick, `answer`, `incident`, user skips/named staffing and already-approved dispatches skip it | Keeps short delegated requests transparent without adding latency where the user did not ask for a preview or delay causes harm | [`core/delegation.md`](../../core/delegation.md#preview-before-launching), [`launch`](../../.agents/skills/launch/SKILL.md) step 1 |
+| Preview offers Approve, Adjust (apply and go, or re-ask with the full revised preview; task-only unless promoted), Solo only when proposing a Lead or parallel sessions (separate review stays) and Cancel; approval starts only the shown owned step within existing grants, and any material change before start or in a Lead's children stops to re-preview | What the user saw is what starts once, outward steps keep their own grants, and silent plan drift is caught before launch | [`core/delegation.md`](../../core/delegation.md#preview-before-launching) |
+| A Lead only for integration, fan-out or co-design | A Lead absorbs child noise but costs a session; single-track work needs none | [`core/delegation.md`](../../core/delegation.md) |
+| Decisions, blockers and verified outcomes always reach Primary | A Lead filters chatter, never visibility | [`core/delegation.md`](../../core/delegation.md#roles) |
 
 ## Workflows
 
-Seven workflows, chosen by "Use when" in [`workflows/AGENTS.md`](../../workflows/AGENTS.md). Status: Implemented.
-Each step names its action; a step's route comes from setup's step row, else its role row. Where that row holds
-a pool, [`launch`](../../.agents/skills/launch/SKILL.md#which-harness-model-and-effort) chooses per task by the
-[routing guide](../model-routing.md#choosing-among-eligible-routes) and its dated comparison.
+Seven workflows, chosen by "Use when" in [`core/workflows.md`](../../core/workflows.md). Status: Implemented.
+Each step's route comes from setup's step row, else its role row. Where that row holds
+a pool, [`launch`](../../.agents/skills/launch/SKILL.md#model-routing) chooses per task by the
+[routing guide](../model-routing.md) and its dated comparison.
 
 ### Build and planned build
 
@@ -144,9 +137,8 @@ flowchart TD
     SP --> FIN[finish]
 ```
 
-Owners: [`workflows/build.md`](../../workflows/build.md),
-[`workflows/planned-build.md`](../../workflows/planned-build.md), [`actions/review.md`](../../actions/review.md),
-[`actions/ship.md`](../../actions/ship.md). A third review round needs the user.
+Owners: [`core/workflows.md`](../../core/workflows.md), [`core/verification.md`](../../core/verification.md). A third
+review round needs the user.
 
 ### Investigate, research, answer and review
 
@@ -164,9 +156,7 @@ flowchart TD
     RWV --> RWD[/"Verdict. Posting waits for the user's yes per draft"/]
 ```
 
-Owners: [`workflows/investigate.md`](../../workflows/investigate.md),
-[`workflows/research.md`](../../workflows/research.md), [`workflows/answer.md`](../../workflows/answer.md),
-[`workflows/review.md`](../../workflows/review.md).
+Owner: [`core/workflows.md`](../../core/workflows.md).
 
 ### Incident
 
@@ -180,8 +170,7 @@ flowchart LR
     IN --> FX[A fix continues as build,<br/>under its own authority]
 ```
 
-Urgency changes order, not review or release conditions. Owner: [`workflows/incident.md`](../../workflows/incident.md),
-[`actions/triage.md`](../../actions/triage.md).
+Urgency changes order, not review or release conditions. Owner: [`core/workflows.md`](../../core/workflows.md).
 
 ## Parallel work through a Lead
 
@@ -205,10 +194,10 @@ flowchart TD
 
 | Decision | Why | Owner |
 |-|-|-|
-| One writer per folder; parallel changes start from the assigned base | Conflicting edits cost more than they save | [`guides/delegation.md`](../../guides/delegation.md) |
-| Children inherit no wider authority than the Lead | Grants stay where the user gave them | [`roles/lead.md`](../../roles/lead.md) |
-| At its limit the Lead collects running work and asks Primary | Fan-out cost stays visible to the desk | [`guides/delegation.md`](../../guides/delegation.md) |
-| The brief quotes every eligible route, names the constraint behind each one left out and points to the routing guide and comparison; the Lead chooses per child | A shortlist without a reason hides routes from every session below it, and a pool without the comparison is chosen by habit | [`guides/delegation.md`](../../guides/delegation.md), [`guides/briefing.md`](../../guides/briefing.md) |
+| One writer per folder; parallel changes start from the assigned base | Conflicting edits cost more than they save | [`core/delegation.md`](../../core/delegation.md) |
+| Children inherit no wider authority than the Lead | Grants stay where the user gave them | [`core/delegation.md`](../../core/delegation.md#roles) |
+| At its limit the Lead collects running work and asks Primary | Fan-out cost stays visible to the desk | [`core/delegation.md`](../../core/delegation.md) |
+| The brief quotes every eligible route, names the constraint behind each one left out and points to the routing guide and comparison; the Lead chooses per child | A shortlist without a reason hides routes from every session below it, and a pool without the comparison is chosen by habit | [`core/delegation.md`](../../core/delegation.md#model-routing-mandatory-for-primary-and-every-spawned-session) |
 
 ## Independent review and verification
 
@@ -227,10 +216,10 @@ flowchart LR
 
 | Decision | Why | Owner |
 |-|-|-|
-| Review is always a separate session | Fresh context is what makes a checker independent; an author judges its own work worse | [`guides/delegation.md`](../../guides/delegation.md) |
-| Setup's reviewer rows tune cost and latency; a second provider for risky or multi-file changes | Independence is mandatory, extra cost is not | [`roles/reviewer.md`](../../roles/reviewer.md) |
-| Proof is observed output, not confidence or votes; skips are not passes | A report is a lead until checked | [`guides/verification.md`](../../guides/verification.md) |
-| For a change, compare pinned base and head and inspect dirty state separately | A dirty run cannot prove a clean pin | [`actions/verify.md`](../../actions/verify.md) |
+| Review is always a separate session | Fresh context is what makes a checker independent; an author judges its own work worse | [`core/verification.md`](../../core/verification.md) |
+| Setup's reviewer rows tune cost and latency; a second provider for risky or multi-file changes | Independence is mandatory, extra cost is not | [`core/verification.md`](../../core/verification.md) |
+| Proof is observed output, not confidence or votes; skips are not passes | A report is a lead until checked | [`core/verification.md`](../../core/verification.md) |
+| For a change, compare pinned base and head and inspect dirty state separately | A dirty run cannot prove a clean pin | [`core/verification.md`](../../core/verification.md) |
 
 ## Task folders
 
@@ -276,12 +265,12 @@ sequenceDiagram
 
 Owners: [`launch`](../../.agents/skills/launch/SKILL.md) § The report block,
 [`launch/reference.md`](../../.agents/skills/launch/reference.md),
-[`guides/context-handoffs.md`](../../guides/context-handoffs.md). Status: Implemented.
+[`core/delegation.md`](../../core/delegation.md#handoffs-and-checkpoints). Status: Implemented.
 
 **Checkpoint restart** (Implemented). A session prepares a checkpoint near 80 model turns and stops by 100 or before
 250k context tokens. The owner verifies the checkpoint against fresh output, compares it with the previous one and
 restarts a fresh session only when the interval made progress. Owner:
-[`launch/reference.md`](../../.agents/skills/launch/reference.md#checkpoint-restart) § Checkpoint restart.
+[`core/delegation.md`](../../core/delegation.md#handoffs-and-checkpoints).
 
 **Primary rollover** (Implemented). When Primary itself is replaced, reports keep reaching whichever Primary holds
 the vault, without pinning one session in every brief. The route is one typed line in the git-ignored
@@ -311,15 +300,15 @@ sequenceDiagram
 
 | Decision | Why | Owner |
 |-|-|-|
-| Between launch and report the recipient arms at most one background report wait and polls nothing; an external wait that must be acted on before the next orientation gets one watcher session, found in the listing and open records before another starts | A foreground or repeated check holds the user for news the wake brings anyway; a watcher's report wakes the recipient like any other, so nothing watches twice | [`launch`](../../.agents/skills/launch/SKILL.md) step 7, [`guides/delegation.md`](../../guides/delegation.md) |
+| Between launch and report the recipient arms at most one background report wait and polls nothing; an external wait that must be acted on before the next orientation gets one watcher session, found in the listing and open records before another starts | A foreground or repeated check holds the user for news the wake brings anyway; a watcher's report wakes the recipient like any other, so nothing watches twice | [`launch`](../../.agents/skills/launch/SKILL.md) step 7, [`core/delegation.md`](../../core/delegation.md) |
 | A sender publishes first and reads the route after | A handoff published during a change is found by the new Primary's scan or woken by the new route; none is lost | [`launch/reference.md`](../../.agents/skills/launch/reference.md#report-to-primary) § Report to Primary |
 | Only the sole coordinator writes the route, and only over the route it read, under a lock | An observer never writes; two claimants from one reading cannot both win | [`launch/reference.md`](../../.agents/skills/launch/reference.md#primary-rollover) § Primary rollover |
-| The record names each received head by file name; a head is a lead, not proof | A late duplicate wake and the next scan skip it, so each handoff is acted on once | [`launch/reference.md`](../../.agents/skills/launch/reference.md#collect-published-reports) |
+| The record names each received head by file name; a head is a lead, not proof | A late duplicate wake and the next scan skip it, so each handoff is acted on once | [`launch/reference.md`](../../.agents/skills/launch/reference.md#publish-a-handoff-and-wake) |
 | A stem is Primary's only by a Timeline launch line (`<slug> launched (…)`); a stem the record merely mentions is listed as uncertain, and launch step 5's `check-vault --launched <slug>` fails until the line declares the stem just launched | Prose about a launch or a Lead's child never makes Primary wait on or consume the child's work, nothing mentioned is hidden, and a launch recorded out of form stops at launch instead of surfacing as an uncertain handoff | [`launch/reference.md`](../../.agents/skills/launch/reference.md#primary-rollover) § Primary rollover, [`launch/SKILL.md`](../../.agents/skills/launch/SKILL.md) step 5 |
 | A head published after close is listed as late and blocks archiving until recorded; `check-vault` reads a closed folder through `pending`'s own reading, so an uncertain head only warns | A wait route has no wait armed for a closed task; the next scan and wrap-up still surface it, with no wait for later numbers, and a Lead's child's report never blocks Primary's close | [`primary-address`](../../.agents/skills/launch/scripts/primary-address), `check-vault` |
 | Every paste into an Orca terminal, `worker_done` from a Codex Primary's terminal included, follows a screen check of that exact handle | A draft at the prompt would be submitted; with no clear check the sender stops and leaves the file | [`orca.md`](../../adapters/multiplexers/orca.md#how-you-learn-a-session-finished) |
 | A missing or malformed route sends nothing; the sender stops and the file waits on disk | A guessed route could reach the wrong session | [`primary-address`](../../.agents/skills/launch/scripts/primary-address) |
-| Staging senders, older briefs and routes to a Lead keep literal routes | Wall 2 keeps vault paths from uncleared routes; Lead custody of children is unchanged | [`guides/context-handoffs.md`](../../guides/context-handoffs.md) |
+| Staging senders, older briefs and routes to a Lead keep literal routes | Wall 2 keeps vault paths from uncleared routes; Lead custody of children is unchanged | [`core/delegation.md`](../../core/delegation.md#handoffs-and-checkpoints) |
 
 ## Safety floor
 
@@ -342,8 +331,8 @@ flowchart LR
 | Exactly two hard walls: outward or irreversible actions, and privacy | Mistakes there cannot be undone; other rules wait for an observed miss | [`AGENTS.md`](../../AGENTS.md) § Authority |
 | Chat posts are drafted for the user, never sent, whatever a note says | A post cannot be taken back | [`AGENTS.md`](../../AGENTS.md) § Authority |
 | Approvals are asynchronous in **Waiting on you** | Independent work continues while the user decides | [`AGENTS.md`](../../AGENTS.md) § A task, start to finish |
-| Planning grants no implementation; investigation grants no fix | Each change of authority is the user's | [`actions/plan.md`](../../actions/plan.md), [`actions/investigate.md`](../../actions/investigate.md) |
-| Approving a delegation preview starts only the sessions it showed; an outward step it lists keeps its own grant | A plan the user saw is not a grant they gave, and a material change after approval goes back to them | [`preview`](../../.agents/skills/preview/SKILL.md) |
+| Planning grants no implementation; investigation grants no fix | Each change of authority is the user's | [`core/workflows.md`](../../core/workflows.md) |
+| Approving a delegation preview starts only the sessions it showed; an outward step it lists keeps its own grant | A plan the user saw is not a grant they gave, and a material change after approval goes back to them | [`core/delegation.md`](../../core/delegation.md#preview-before-launching) |
 
 ## Structure and decisions
 

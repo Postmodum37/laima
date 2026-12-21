@@ -1,0 +1,34 @@
+# Verification and independent review
+
+## Evidence over claims
+
+Match proof to consequence. Establish **expected**, **observed** and **how to check**.
+- For code changes, inspect the actual diff (`git diff --name-status <base> <head>`, `git status --short`), verify
+  required checks ran on that exact head, and exercise the caller on a case a plausible wrong solution fails.
+- Read primary evidence firsthand rather than trusting summaries, confidence or votes. Distinguish observed results
+  from inference, skipped checks, blocked access or pending runs.
+- When reports disagree, align pins, inputs and environment and run the distinguishing check. Keep dissent visible when
+  evidence runs out.
+
+## Independent review
+
+Code changes and risky plans get a separate, fresh `reviewer` session — independent of every author who wrote or
+guided the work (prefer a different model family when `local/Laima/setup.md` allows). An in-harness pass does not
+substitute.
+
+- **Briefing a reviewer:** supply exact base and head (or file identities), requirements, plan, review standards and
+  check outputs through that pin — without author reasoning or verdicts so judgment stays independent.
+- **Findings:** severity-ordered with location, consequence, evidence and blocking status. Block on concrete harm or
+  unmet requirements, not polish. Read changed, removed or skipped tests and challenge unnecessary machinery.
+- **Repairs:** the receiving session verifies serious findings, labels unsupported ones, and briefs repairs to the
+  original author. Blocking logic fixes get verified and reviewed again; a third round escalates to the user.
+- **Disputed runs:** compare pin, command, cwd and relevant inputs before overturning an original result; unmatched
+  inputs make a replay inconclusive.
+
+## Pull request reviews and two-provider reviews
+
+- **Standalone PRs:** check live head, PR state and latest user review before drafting. Deliver findings and
+  recommendation to the user first; post only exact drafts the user approved for that head, then verify posted links.
+- **Two providers (on request):** start both reviewers from identical facts with distinct harnesses. Only the first
+  runs shared checks and collects the second report; Primary confirms both reports (or labels the verdict one-sided if
+  one is missing).

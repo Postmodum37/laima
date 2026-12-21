@@ -5,146 +5,50 @@ description: Use when a task's last step has reported, when the user says a task
 
 # Finish
 
-A task is finished when every step below is done. Stopping before step 6 is normal while delivery waits on the user,
-others or a release; the task stays open until you return here.
+Stopping before step 6 is normal while delivery waits on the user, a review or a release; keep the task open until
+delivery is verified.
 
-1. **Verify the work** against the conditions in "Done when" observable before delivery. Check the change in place
-   (commit on branch, files in folder), check results, and review independence from the actual authors. Match the
-   verdict to the delivery revision. For a Lead merge under grant, verify the grant, pre-merge evidence,
-   reviewed head and actual merge commit, then check its effects in step 2 rather than repeating review or
-   seeking approval again. If the head changed before shipping, hold shipping and read the diff. Credit an earlier
-   review only if no blocking logic changed and both the workflow and grant allow it. Otherwise, for a clear in-scope
-   change, start the fresh independent review the workflow requires on the new head when authorized, without
-   asking for a waiver. Verify required checks on that head either way. Respect review round limits and
-   recheck authority for each step: a grant pinned to the old head does not transfer. Done when each condition
-   has recorded evidence; otherwise take the next workflow step, asking only for unresolved choices or missing
-   authority. A dropped task skips to step 3 with the reason.
-2. **Deliver** per the workflow (`actions/ship.md` for a change), `AGENTS.md` § Authority and the project note:
-   - Answers or findings go to the user (steps 4 and 6 check sent coverage before release or closure).
-   - Drafted messages for others are delivered once saved in the record and the user is told where; sending is theirs.
-     For text still in a live input, use step 4's hold.
-   - For reviewed changes, tell the user the verified stage (local, PR or shipped) and who acts next.
-     Local review can still leave a PR to open. Under an explicit local-only limit, surface that next step
-     and wait for approval before pushing or publishing.
-     Ship the project's way: PR pushed, opened, then merged (tell the user when ready); in-place
-     (tell the user what changed and what was checked); or commit/push per project rules (tell the user where the
-     change landed). Apply § Authority to each effect, including automatic releases. Before asking for or running
-     a merge, check what the merge triggers on the target branch (deploy, release) and whether its checks currently
-     pass (on GitHub, `gh run list --branch <branch> --limit 5`): a pre-existing failure there blocks post-merge
-     release too. Include both if asking. Recheck the exact head before shipping and bind the merge to it;
-     if it moves, return to step 1.
-     A merge-triggered release must pass before the change is live:
-     verify the merge commit, record `waiting_on` (repository, workflow, commit) and `not_before` (expected end)
-     before steps 3 to 5, poll nothing, and tell the user: merged, not yet live. For when and how to check see
-     [`.agents/skills/finish/reference.md`](reference.md#post-merge-release-wait); step 6 needs every release verified.
+1. **Verify the work** against Done when (`core/verification.md`). Check the change in place (diff, checks, review
+   independence on the exact delivery head). If the head changed after review and blocking logic changed, run a fresh
+   independent review before shipping. A dropped task skips to step 3 with the reason.
+   Done when every pre-delivery condition has recorded evidence.
+2. **Deliver** within `AGENTS.md` § Authority and project rules:
+   - Answers/findings go to the user; drafted external messages are saved in the record and handed to the user to send.
+   - Code changes: tell the user the verified stage (local, PR or shipped) and next actor. Before merging, check what
+     the merge triggers (CI/deploy) and whether target-branch checks pass (`gh run list --branch <branch> --limit 5`).
+     If merge triggers a release/deploy, verify the merge commit, set `waiting_on` and `not_before`, tell the user
+     "merged, not yet live", and verify the live release before closing ([`reference.md`](reference.md#post-merge-release-wait)).
+   - Record actionable user decisions in the record (`needs_user`, log `asked`) before asking; clear cues once settled.
+   Done when delivery is complete or its wait/decision is recorded.
+3. **Preserve artifacts:** copy outcome, evidence, decisions, review resolutions and follow-ups into the record. Copy
+   any staged briefs, plans, reports or messages into `local/work/<id>/` (`local/work/AGENTS.md` § The task folder,
+   staged copies) and settle unfinished writes (`*.tmp`). Move named user deliverables to their destination and record
+   their path. Note any recurring brief lesson under Follow-ups as `lesson:`.
+   Done when the record stands on its own and no unique file stays only in staging.
+4. **Release owned workers:** verify handoffs first. Keep a plan/build author while approval or review repairs are
+   pending, a reviewer while PR posting is pending, or any session the user is actively reading/holding (record holds on
+   Timeline and recheck on the release event). Close eligible idle/ended owned sessions (multiplexer adapter § Close a
+   session), confirm absence in the listing, and record worker dispositions on today's log line
+   (`local/Laima/log/AGENTS.md`). Dropped/adopted sessions:
+   [`reference.md`](reference.md#dropped-or-adopted-sessions).
+   Done when eligible sessions are closed and holds/dispositions are logged.
+5. **Clean task-only workspaces** (after all holds release):
+   - Task worktree: verify `git status --short --untracked-files=all` is empty and commits are pushed/merged (for
+     squash/rebase merges check `gh pr view <pr> --json state,headRefOid`; standalone review copies:
+     [`reference.md`](reference.md#standalone-review-copy-cleanup)). Stop and ask if anything is uncommitted or unpushed.
+   - Check other open tasks' briefs for references to this workspace or staging folder before removing either
+     ([`reference.md`](reference.md#cross-task-workspace-references)).
+   - Remove the task worktree, merged local branch and staging folder (only after
+     `.agents/skills/wrap-up/scripts/check-vault --tasks-dir <staging parent>` passes with no `staging-alias` error),
+     and clear `worktree:`. Never remove a project's main checkout or `local/work/<id>/` (`wrap-up` archives it).
+   Done when task-only artifacts and staging are gone and `worktree:` is empty.
+6. **Record follow-ups and close:** open linked records for accepted unresolved obligations (moving any still-open user
+   decision with its `needs_user` cue there and clearing the parent cue). Set `closed` and `outcome` (`delivered`,
+   `answered`, `dropped` or `failed`), then run
+   `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix any errors.
+   Done when `check-vault --record` passes cleanly.
+7. **Log and commit vault:** log `finished` (starting with `<outcome>:`) or `dropped` with evidence. If `local/.git`
+   exists, commit the vault: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`.
+8. **Tell the user** what was delivered and where (avoid repeating outcomes already delivered verbatim).
 
-   Use project/user skills, commands and templates for delivery (PR text, release, issue updates) and satisfy the
-   project note's § Done means and § Obligations. As soon as a required user decision is actionable, record the
-   full question and `needs_user` (`local/work/AGENTS.md`). Clear any future `not_before` that would hide it.
-   For a separate pre-merge gate see [Incomplete delivery](reference.md#incomplete-delivery-before-release).
-   Log `asked` and ask with a recommendation naming the commit or files. Record the answer and clear that cue
-   when settled. While delivery waits, run step 4 alone on workers with verified results or holds to recheck.
-   Once delivered, run or read back any check in "Done when" that required delivery. Record the expected and
-   observed result and where to verify it. Limit the conclusion to the audience and behavior the evidence covers.
-   If the check fails or cannot run, report the gap and keep the task open with its next step and owner,
-   unless the user takes it over.
-3. **Copy out** before removing anything. Copy into the record: outcome with evidence, decisions with reasons,
-   verification commands/results, each review finding in a line with its resolution, and follow-ups. For a task folder
-   (`local/work/AGENTS.md` § The task folder), copy into it every brief, plan, report and message still in a staging
-   folder by its staged-copies rule, and settle unfinished writes in both folders. Move any user deliverable named in
-   "Done when" to the user's location (else `local/` or the record) and record its final path. Read each brief against
-   what its worker did: where the worker
-   asked, misread, redid or went beyond the ask over something the brief could have settled, add a `lesson:` with the
-   brief's words, what happened and the wording that would have settled it (an older flat record's briefs go with its
-   staging folder in step 5). Done when the record stands on its own without transcripts or workspace, links its
-   folder's files relatively, each brief has been checked against its reports, no unfinished write remains, and no
-   deliverable (nor, for a task folder, any unique file) remains only in a staging folder.
-4. **Release a worker** at handoff, delivery wait, or final cleanup. Verify the report against facts. Hand internal
-   results to the verified next owner; once verified, preserved and handed on, an internal handoff does not wait on a
-   user reply. Keep needed evidence; for a missing artifact, apply `launch` step 7 and hold handoff until recovered or
-   replaced by a verified durable source.
-   - Before releasing the worker or closing the task, check that the final replies already sent for it carry each
-     result, decision or verified delivery/release outcome owed to the user, at its latest verified revision (or step
-     2's latest verified facts where there is no worker report), by
-     [`.agents/skills/finish/reference.md`](reference.md#sent-final-coverage). Short of it, record pending delivery,
-     keep the task open and hold the worker, and deliver the missing synthesis or delta in your next final reply.
-     Once verified in sent final text, an eligible one-shot worker whose role lifetime has ended releases even while
-     a recorded decision or follow-up keeps the task open. Before linking a report, save it where task cleanup and
-     record rotation won't break the link.
-   - Check the active step and role lifetime first. Keep a plan's author through plan approval and a change's author
-     through review and repairs, including a Lead in either position. Record the hold. Before releasing a
-     repair owner, save its session id, workspace, pin and next action for `launch` § Resume a closed session
-     or a replacement brief if the work returns.
-   - When delivery is still incomplete (pending approval, auto-merge queue or outside gate), follow
-     [`.agents/skills/finish/reference.md`](reference.md#incomplete-delivery-before-release) before releasing.
-   - Match the record to the live listing. For an owned worker already absent, verify that absence in a complete
-     listing, recover the report and check any native dispatch per `launch` step 7. Record the evidence, not a
-     release; keep unresolved handoffs or holds open. For a present worker check screen, last action and downstream
-     references. If the user is reading or discussing, live input has text, the tab holds a decision/next action or
-     the user asked to keep it, record address, use and release event in the Timeline; keep the parent chain of any
-     held descendant. Ask when use or authority needs a decision.
-   - Recheck at the recorded event (approval, next relevant turn/report, wrap-up); user-set holds release only on
-     their stated event or instruction. For a window-watching hold, record on its Timeline line the latest
-     observation's time and location at each handoff/recheck, and once the window ends, its final observation or
-     uncovered interval before calling the window covered or releasing the worker.
-     Close each eligible idle/ended owned session when handoff is complete, nothing is unreported, neither it nor a
-     descendant is held, and the workflow permits release (multiplexer adapter § Close a session), then verify the listing.
-     A reviewer kept open per `actions/review.md` stays open until its settled outcome is reported, verified and
-     recorded. On every handoff and hold-release event (`answered`, `handed-off`, `finished`, `dropped`, `wrap-up`),
-     record each affected owned worker on that line in today's log (`local/Laima/log/AGENTS.md` § Worker dispositions,
-     including the already absent case).
-   - When dropping a task or handling an adopted or unrecorded tagged session, follow
-     [`.agents/skills/finish/reference.md`](reference.md#dropped-adopted-and-unrecorded-sessions).
-
-   Done when the listing confirms eligible sessions closed, Timeline and today's log show each hold/release/recheck,
-   the Timeline shows each window hold's latest or final observation or its uncovered interval,
-   and the record shows any incomplete delivery's readback or owner. Retire stale launch instructions in the
-   record. After verified final delivery and release, resume at the first unfinished step and finish this pass.
-   If blocked, keep open with the next actor and trigger. Step 5 waits for all holds.
-5. **Remove the workspace:** task-only artifacts (worktree, branch, reviewer copy) and staging folder, after proving
-   nothing is lost. The task folder stays for `wrap-up` to archive whole:
-   - Task git worktree: `git status --short --untracked-files=all` is empty and `--ignored` holds nothing to keep.
-     - For a standalone Review detached copy, check eligibility in
-       [`.agents/skills/finish/reference.md`](reference.md#standalone-review-copy-cleanup).
-     - Otherwise, run `git fetch --prune` where a remote exists. Where shipping to a remote, verify
-       `git log --oneline HEAD --not --remotes` is empty or the project tool shows the merge (on GitHub,
-       `gh pr view <pr> --json state,headRefOid` shows `MERGED` and `git rev-parse HEAD` — needed for squash/rebase
-       merges).
-   - Project-kept place (main checkout, kept worktree): in the state project rules require, nothing removed there.
-   - Non-git: every file the worker listed is in the project folder and none exists only in the staging folder.
-   - Search other open tasks' briefs (`local/work/*/brief-*.md` and the staging folders from `local/Laima/setup.md`)
-     for paths into this workspace or staging folder; if any match, follow
-     [`.agents/skills/finish/reference.md`](reference.md#cross-task-workspace-references) before removing either.
-   - Anything uncommitted, unpushed or unexplained stops step 5 and becomes a question to the user.
-
-   Remove task-only artifacts (project's own command when available; `git worktree remove` without `--force` for a
-   standalone Review copy), delete any merged local branch once no checkout is on it (`git branch -D` for
-   squash/rebase-merged branches), remove the staging folder, and clear `worktree`. Remove a staging folder only once
-   `.agents/skills/wrap-up/scripts/check-vault --tasks-dir <its parent>` exits without a usage error or a
-   `staging-alias` finding for it, so no path into the vault is removed as staging. Done when nothing task-only
-   remains, the staging folder is gone, the task folder is intact and `worktree` is empty; verify separately from
-   step 4.
-6. **Record follow-ups and close.** Before setting `closed` and `outcome`:
-   - Apply step 4's sent-final coverage check to every result, decision or verified delivery/release outcome owed to
-     the user — even with no worker, such as direct step 6 resume after a post-merge deploy (using step 2's latest
-     verified facts where there is no worker report). If anything owed is uncovered, record pending delivery on the
-     Timeline, leave `closed` and `outcome` empty, send the missing outcome or delta, and close on readback.
-   - Give each accepted, unresolved obligation an open record (reuse or create one), adding the parent link in
-     `source` while preserving provenance, recording actor/dependency, next verifiable step and dates, and linking it
-     under Follow-ups. Carry any already-asked actionable decision's full question, decision-specific `due` and
-     `needs_user` into its open record (`local/work/AGENTS.md`), leaving `needs_user:` empty on deferred/parked
-     follow-ups not yet re-asked; then clear the parent cue. Optional ideas and settled evidence stay prose; lessons
-     for later tasks start with `lesson:` under Follow-ups for `consolidate`.
-   Done when sent-final coverage passes, every owed action links to its open record, parent `closed` and `outcome`
-   are set, and `.agents/skills/wrap-up/scripts/check-vault --record <record file>` reports no error (and no
-   unexpected `workflow-outcome-mismatch`).
-7. **Log** `finished` starting the detail with the record's outcome and colon (`delivered:`, `answered:` or
-   `failed:` with reason), or `dropped` with reason, plus evidence (use `--detail-file` for shell-sensitive strings).
-   Where `local/.git` exists, commit the vault for undo:
-   `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`. Without `local/.git`, commit nothing
-   (it would hit the core repo) and say the vault has no history.
-8. **Tell the user** what was delivered and where (`persona.md` § How you speak to the user). Prior sent finals
-   already verified by step 4 or 6 satisfy this step: do not repeat an already-covered result or location on readback
-   or a duplicate wake; report only new information (such as a newly settled drop, follow-up, or kept session).
-
-Verified: 2026-12-16, Codex 0.178.0 and OMP 19.7.0 (offline skill listing, check-core, synthetic fixture); 2026-12-14, Codex 0.177.4 on Herdr 0.1.23. Not yet run: live delivery-substance replays and cases.md backlog.
+Verified: 2026-12-21, Codex 0.178.0, OMP 19.7.0.

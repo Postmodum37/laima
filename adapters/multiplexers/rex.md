@@ -98,7 +98,7 @@ route (`launch/reference.md` § Primary rollover) is `codex:$CODEX_THREAD_ID` in
 
 - Local Codex terminal: [queue the final file](../harnesses/codex.md#how-a-worker-reports-back).
 - Claude Code, agy or OMP:
-  [arm its background wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message) (OMP wake *(read, not
+  [arm its background wait](../../.agents/skills/launch/reference.md#publish-a-handoff-and-wake) (OMP wake *(read, not
   run)*) and write “The recipient's wait wakes on publication; send nothing else.”
 - Without a reachable queue or waking wait, name the unavailable pairing before relying on it. Publication is
   recovery, not an automatic wake.

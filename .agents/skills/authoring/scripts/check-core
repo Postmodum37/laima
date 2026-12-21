@@ -776,7 +776,7 @@ def check_staged_structural_invariants(
     # 5d. Staged folder-map parity when AGENTS.md or staged */AGENTS.md set differs.
     staged_actual: Set[str] = set()
     for rel in index_entries:
-        if rel == "AGENTS.md" or rel.startswith("docs/testing/"):
+        if rel == "AGENTS.md":
             continue
         if rel.endswith("/AGENTS.md"):
             staged_actual.add(rel[: -len("AGENTS.md")])
@@ -840,8 +840,6 @@ def check_folder_map_parity(
     for rel in listed:
         if rel == "AGENTS.md":
             continue
-        if rel.startswith("docs/testing/"):
-            continue
         if rel.endswith("/AGENTS.md") and (repo / rel).is_file():
             actual.add(rel[: -len("AGENTS.md")])
 
@@ -871,8 +869,6 @@ def check_md_prose_wrap(
     target_lines: Optional[Set[int]],
     findings: List[Finding],
 ) -> None:
-    if rel.startswith("docs/testing/fixture/"):
-        return
     lines = text.splitlines()
     in_fm = False
     in_fence = False

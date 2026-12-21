@@ -96,7 +96,7 @@ harness's screen comes through the move is not known.
 Pass an explicit `--space <sp>` from `herdr-app ls` when targeting your own space. By default the tab goes in the
 space selected in the window. Use `--focus false` to keep the view where it is.
 
-The terminal can have app placement labels (`herdr.space`, `herdr.tab`; see L2 in [evals](evals/cases.md)). The tab
+The terminal can have app placement labels (`herdr.space`, `herdr.tab`). The tab
 name is separate from the hc terminal name, and Laima's tags need explicit handling. The agent runs inside a shell:
 its exit can leave a live prompt (`agent: zsh`). The task is an argv argument, so `hc wait` can return `idle` while
 the agent is still starting or working.

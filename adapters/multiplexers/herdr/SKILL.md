@@ -15,8 +15,7 @@ guides and the exceptions below:
   streams, delivery settings, presets, recovery, attention, mods and worktrees.
 
 When `hc --version` or `herdr-app --version` differs from the `Verified:` line, check the changed tool's
-`CHANGELOG.md` (herdrdev/herdr-core or herdrdev/herdr-app) and installed help. Run the affected
-[eval cases](evals/cases.md) before relying on changed behavior.
+`CHANGELOG.md` (herdrdev/herdr-core or herdrdev/herdr-app) and installed help before relying on changed behavior.
 
 ## Addresses
 
@@ -55,8 +54,7 @@ Use `hc keys` for a slash command because `hc send` submits tagged text. For `/p
 Start a Codex planning worker without the brief. Once the footer says `Ready`, enter Plan Mode with `/plan` or
 `shift+tab`, verify the footer, then send the brief. Read the screen after each planning turn for *Implement this
 plan?*, which appears at `done`. Claude Code's approval dialog shows `blocked`. In either picker, move by the
-visible option labels and verify the selected one before Enter. See [evals L6 and L10](evals/cases.md) for the
-picker and Codex hook-trust procedures.
+visible option labels and verify the selected one before Enter.
 
 ## Brief
 
@@ -67,7 +65,7 @@ Read the screen if a new session stalls. Claude Code can report `blocked` with `
 trust and hook-review prompts can have no status. See the harness adapter's § Gotchas before answering. In
 Claude Code auto mode, check for *Unsanctioned Communication* if a peer's expected reply never arrives.
 If auto mode refused it, ask the user about allowing `Bash(hc send:*)` in `permissions.allow` in
-`~/.claude/settings.json`. See [eval L5](evals/cases.md#l5-auto-mode-blocks-replies-requested-over-hc).
+`~/.claude/settings.json`.
 
 ## Talk and wait
 
@@ -103,4 +101,4 @@ running.
 
 For differences in message delivery, screen reads and notifications, see [From cmux](reference.md#from-cmux).
 
-Verified: 2026-12-04, herdr-app 0.1.20 and hc 0.1.23 for L4, L3 step 3 and L9; skill discovery on Claude Code 2.1.331 and Codex 0.172.0. Not yet run: unrun cases in cases.md.
+Verified: 2026-12-04, herdr-app 0.1.20 and hc 0.1.23; skill discovery on Claude Code 2.1.331 and Codex 0.172.0.

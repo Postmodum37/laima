@@ -117,7 +117,7 @@ tagging a user-started session (`laima.adopted=1`) is in
 
 ### Lead helpers
 
-As Lead (`roles/lead.md`), match your live address, task and harness to your assignment, then launch by the steps
+As Lead (`core/delegation.md`), match your live address, task and harness to your assignment, then launch by the steps
 above. Pass them to helpers authorized to delegate. Each level keeps the task and uses its own verified address as
 owner. Give helpers a numbered report route directly to you (§ How you learn a session finished). Independent
 reviewers stay peers.
@@ -186,7 +186,7 @@ Choose `launch` § The report block's preparation and delivery for the receiving
 - Local Codex: publish, then [queue the numbered message](../harnesses/codex.md#how-a-worker-reports-back); keep Herdr's
   per-terminal launch mode.
 - Claude Code, agy or OMP: publish;
-  [arm the recipient's wait](../../.agents/skills/launch/reference.md#wake-on-a-published-message) for reports,
+  [arm the recipient's wait](../../.agents/skills/launch/reference.md#publish-a-handoff-and-wake) for reports,
   peer questions and replies (OMP wake *(read, not run)*). The sender publishes the numbered file only; no `hc send`
   or child note.
 - For another harness in a task-owned terminal with no concurrent human input, use § Message a session with the

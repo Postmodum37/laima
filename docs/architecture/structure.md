@@ -57,15 +57,14 @@ through `set-up`'s repair, on the user's word.
 | `.gitignore` | The boundary: ignores all of `local/` except the five vault guides, and the user's `my-*` skill links | Required | `authoring`; [`docs/authoring.md`](../authoring.md) § Core or local |
 | `AGENTS.md` | What every session needs: startup reads, folder map, skills table, authority | Required | `authoring`; [`docs/authoring.md`](../authoring.md) § Root `AGENTS.md` |
 | `persona.md` | Who Laima is and how she sounds | Required | `authoring`; § `persona.md` |
-| `roles/`, `actions/`, `workflows/`, `guides/` | The declarative layer: session postures, jobs, orchestration, shared judgment. Each has an `AGENTS.md` with its naming and headings | Required | `authoring`; each folder's `AGENTS.md` |
-| `.agents/skills/<name>/` | One procedure per skill: `SKILL.md`, `cases.md`, optional `reference.md` and `scripts/` | Required | `authoring`; § Skill |
+| `core/` | The declarative layer: `workflows.md`, `delegation.md` (roles, preview, routing, briefing, handoffs) and `verification.md` | Required | `authoring`; § `core/` files |
+| `.agents/skills/<name>/` | One procedure per skill: `SKILL.md`, optional `reference.md` and `scripts/` | Required | `authoring`; § Skill |
 | `.claude/skills/<name>` | A relative symlink to each skill folder, the only symlinks in the repository | Required | `authoring`; § Skill |
 | `adapters/harnesses/`, `adapters/multiplexers/` | One `<tool>.md` per tool; optional `<tool>/` with `reference.md`, and for a multiplexer `gotchas.md` and an optional companion skill | Required per supported tool | `authoring`; § Adapter document |
 | `templates/` | Starting content `set-up` copies once into a vault that lacks the file | Required | `authoring`; § Template |
 | `local/**/AGENTS.md` (five) | The vault guides: rules for writing in the vault | Required | `authoring`; § Folder `AGENTS.md` |
 | `docs/authoring.md` | What a finished core file must satisfy and the checks that show it | Required | `authoring` |
-| `docs/testing.md` | Manual scenarios and when to test; the root folder map and `authoring` step 5 point to it | Required | `authoring` |
-| `docs/testing/` | The synthetic fixture vault (invented data, instruction files under other names), test scripts, the eval tool | Conventional | `authoring`; `docs/testing.md` |
+| `tests/` | Unit tests for core helper scripts | Conventional | `authoring` |
 | `docs/model-routing.md`, `docs/model-routing-<YYYY-MM>.md` | How to choose a model and effort, and the dated comparison it links; `launch` puts both in every brief and a test checks the references | Required | Their own files |
 | `docs/migrating-to-<version>.md` | For people: how an existing clone and vault reach that release, with rollback; the README's Update line links the current one | Optional | Their own files |
 | `docs/architecture/` | For people: diagrams, this map, decision records, history and dated reference | Conventional | [Changing these diagrams](README.md#changing-these-diagrams), [decisions](decisions/README.md) |
@@ -73,7 +72,7 @@ through `set-up`'s repair, on the user's word.
 | `.codex/config.toml`, `.github/` | Codex defaults for Laima's own session; the issue template | Conventional | `authoring` |
 
 Status in the core means: a Required path missing or misnamed breaks a session, `set-up`, `check-core` or a test.
-Required for publishing means no session needs it, but the core is not fit to share without it: `authoring` step 7
+Required for publishing means no session needs it, but the core is not fit to share without it: `authoring` step 6
 reads `CONTRIBUTING.md` for the commit form, and `docs/authoring.md` § Core or local keeps the README current.
 Conventional paths are where that kind of file goes when one exists. The lists inside a folder (which skills,
 which adapters, which workflows) are not frozen here; read the folder.
@@ -130,7 +129,7 @@ outside project repositories so a `git clean` there cannot take it. Its location
 | Daily log | `YYYY-MM-DD.md` | `log/AGENTS.md` |
 | Knowledge or design note | Topic in kebab-case; never a name a task id or another note has, so `[[name]]` finds one file | `Laima/AGENTS.md` § Writing here |
 | Project note | `<project>.md`, the registry's project name | `projects/AGENTS.md` |
-| Action, guide, role, workflow | `actions/<verb>.md` with its line in `actions/AGENTS.md`; `workflows/<name>.md` with its row in `workflows/AGENTS.md`'s table; `guides/<topic>.md`; `roles/<name>.md` | Each folder's `AGENTS.md`, [`docs/authoring.md`](../authoring.md) § Checklists |
+| Core declarative file | `core/workflows.md`, `core/delegation.md`, `core/verification.md` | [`docs/authoring.md`](../authoring.md) § Checklists |
 | Skill | Lowercase and hyphens, folder name equals `name`; the user's own start `my-` | [`docs/authoring.md`](../authoring.md) § Skill, § Core or local |
 | Adapter | `<tool>.md`, detail in `<tool>/` | § Adapter document |
 | Decision record | `NNNN-slug.md` | [decisions](decisions/README.md) |
@@ -160,12 +159,13 @@ evidence beats a note about it.
 | A credential or secret | Nowhere in either tree; write where it lives | Any file, brief or report |
 | Output of a session not cleared for vault paths | Its staging folder, copied into the task folder on arrival or at `finish` | The vault directly; that session never gets vault paths |
 | A screenshot, trace, dump or project file produced by the work, or anything carrying customer data | Where it was made; the record points to it by path with what it proves | The vault, and any route not cleared for it |
-| A copied instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a fixture holding one | Where its evidence belongs, under a non-instruction file name (as `docs/testing/fixture/` keeps `project-instructions.md`), restored to its real name only in a throwaway copy. One already in the vault stays where evidence cites it, read as data | Any folder under its real name: in a staging, project or workspace folder it loads into sessions started there, and in a vault folder it can load when a session reads beside it |
+| A copied instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a fixture holding one | Where its evidence belongs, under a non-instruction file name, restored to its real name only in a throwaway copy. One already in the vault stays where evidence cites it, read as data | Any folder under its real name: in a staging, project or workspace folder it loads into sessions started there, and in a vault folder it can load when a session reads beside it |
 | A plan, research, written evidence or handoff for one task | That task's folder, `local/work/<id>/` | `design/`, `knowledge/`, a staging folder once the task folder can hold it |
 | A finding from that research that later tasks will reuse | A short note in `Laima/knowledge/` that links the task folder's research, linked as the next two rows say | `knowledge/` as the full research |
 | A lesson or finding that crosses projects | `Laima/knowledge/`, linked from `index.md` § Knowledge | `user.md`, harness memory |
 | A lesson or finding only one project uses | `Laima/knowledge/`, linked from `Laima/projects/<project>.md` § Relates to (a note with only that heading if none exists, added to `index.md` § Projects) | `index.md` § Knowledge |
-| A fact about how one project works or ships, which its own files do not hold | `Laima/projects/<project>.md` | `knowledge/`, `user.md` |
+| A shared project convention, architecture rule, command or gotcha every session in that repo needs | The project's own instruction file (`AGENTS.md` / `CLAUDE.md`), via a normal project change | `Laima/projects/`, `knowledge/`, `user.md` |
+| A personal or Laima operating fact for one project (local workspaces, harness/model pins, user-only shipping rules) | `Laima/projects/<project>.md` | `knowledge/`, `user.md`, the project's repo |
 | A decision spanning tasks about the user's setup or a project's design | `Laima/design/<topic>.md`, linked from `index.md` § Design | A task folder alone, where later tasks will not find it |
 | Which harness, model or tool a role or step uses | `Laima/setup.md`; a pin for one project in its note's § Workflow and harness | `user.md`, a core file |
 | A standing preference or rule of the user | `Laima/user.md` § Their rules | A core file, unless every user should get it |
@@ -194,7 +194,6 @@ Proposed record and leaves this list; one that is decided or dropped leaves it i
 | Proposal | Why it was raised | Cost |
 |-|-|-|
 | Move the wake script `worker-wait` from `adapters/multiplexers/rex/scripts/` to `.agents/skills/launch/scripts/` | More than one multiplexer route uses it, and the Rex folder is not where a reader looks | References in several files; a thin wrapper at the old path for running waits, since a symlink would break the rule that skill links are the only ones |
-| Move test code and the eval tool from `docs/testing/` to a top-level `tests/` | Executable tests are not documentation | Path constants in scripts and skills; worth doing only together with a review of which tests to keep |
 
 ## Keeping this page current
 

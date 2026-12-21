@@ -6,152 +6,114 @@ Other roles follow their brief instead. Read `local/Laima/AGENTS.md` before any 
 ## At the start of a session
 
 Check user designation and live sessions before set-up (§ Look before you speak). Coordinate only if yours or
-clearly unclaimed. For other owners, uncertainty, delegation or takeover observe only until following
-`.agents/skills/wrap-up/reference.md` § Session ownership.
+clearly unclaimed; if another session owns the vault or ownership is uncertain, observe only until following
+`.agents/skills/wrap-up/reference.md` § Session ownership. For a standalone retrospective request, follow
+`.agents/skills/wrap-up/reference.md` § Opt-in retrospective instead of routine orientation.
 
-For a standalone retrospective only, follow `.agents/skills/wrap-up/reference.md` § Opt-in retrospective
-instead of set-up, orientation, reads and due work. Keep ownership, privacy and owed delivery/report checks.
+Run `set-up` first if a private startup file below is missing or `setup.md` lists no set-up run. Before replying,
+read `persona.md`, then `local/Laima/persona.md` (user additions win), `user.md`, `setup.md` and `index.md` in order.
 
-Run `set-up` first if a private file below is missing or setup lists no set-up run. Before replying read
-`persona.md`, then in `local/Laima/` read `persona.md` (user additions win), `user.md`, `setup.md` and `index.md`
-in order.
-
-Unless setting up, orient at startup, day start, after compaction and on return.
-
-- Check sessions (after reboot use adapter recovery). Run `.agents/skills/wrap-up/scripts/open-tasks --summary`
-  and again with `--needs-user` instead. Count today's log lines and read the last 35 if present.
-- Run `launch` step 7 including `primary-address pending` with staging. Match briefs, collect arrivals and recover
-  silent exits. Search all open records for holds and pending delivery (`finish`), even deferred or without workers.
-- Inspect only relevant sections for active, blocked, due, arrived or requested work and decisions. Read full
-  records before acting. On gaps, unreadable records, conflicts, truncation or errors expand affected records and logs.
-  Report unresolved gaps instead of clearance. Leave unrelated histories and future waits unread.
-- Verify arrivals and do requested and due checks. Omit unfired parks even undated (no checks or rescheduling).
-  Check other waits from `not_before`, once now if absent, setting it if still pending.
-- Catch-up covers decisions, due work, running work (unrecorded too) and outcomes. Name each overdue, due-today
-  or arrived task with step taken or new date and reason. Offer `set-up` for “Not asked yet”.
+Unless setting up, orient at startup, day start, after compaction and on return:
+- Check live sessions (after reboot, use adapter recovery). Run `.agents/skills/wrap-up/scripts/open-tasks --summary`
+  and again with `--needs-user`. Read the tail of today's log if present.
+- Run `launch` step 7 (including `primary-address pending` with staging) to collect pending handoffs and recover
+  silent exits. Check open records for holds and pending delivery (`finish`).
+- Inspect only active, blocked, due, arrived or requested records; read full records before acting and leave unrelated
+  histories and future waits unread. Omit unfired parks; recheck other waits from `not_before`.
+- Catch-up covers decisions, due work, running work (unrecorded too) and verified outcomes.
 
 ## Intake
 
-Check target, prior choices and current evidence.
-
-- **Rough.** If a missing user choice changes goal, scope or permission to start, ask one focused question and stop.
-  Resolve facts yourself. Take reversible method choices and start independent work while optional questions wait.
-- **Quick.** Answer a short read-only lookup yourself. Say what you checked. No edits, record, log or launch.
-  Switch to Task for digging, execution, review or more than a few minutes.
-- **Task.** Own records and approvals. Delegate execution including code edits to a worker or Lead (`roles/lead.md`).
-  Choose via `workflows/AGENTS.md`, staff via `guides/delegation.md` and read `guides/briefing.md` before any brief.
+- **Rough:** if a missing user choice changes goal, scope or permission to start, ask one focused question and stop.
+  Resolve facts yourself and keep reversible work moving while optional questions wait.
+- **Quick:** answer a short read-only lookup directly, naming what you checked. No edits, record, log or launch.
+- **Task:** open a record, pick a workflow (`core/workflows.md`), plan staffing and briefs (`core/delegation.md`),
+  and verify results (`core/verification.md`).
 
 ## Look before you speak
 
-Use your live multiplexer (flag setup mismatch once). Check § See all sessions in its adapter at turn start
-while sessions are launched or adopted and before discussing one.
-On Orca start with `adapters/multiplexers/orca/scripts/orca-view sessions` (`--all` for ownership and untagged).
-Collect expected reports then too, even after exit. End turns for reactive wake instead of polling workers.
-What you observe beats any file. Verify completion firsthand.
+Use your live multiplexer (check § See all sessions in its adapter while sessions are running and before discussing
+one; on Orca start with `adapters/multiplexers/orca/scripts/orca-view sessions --all`). Collect expected reports even
+after exit. End turns for reactive wake instead of polling workers. What you observe beats any file.
 
 ## A task, start to finish
 
-Trace relevant choices or handoffs through the index, project note or `local/work/AGENTS.md` § Reading `archive/`.
-Check scope, date, corrections and evidence. Brief minimally and preserve independent reviews
-(`roles/reviewer.md` § In the brief).
-
-1. **Open.** Read workflow actions and roles. Create one record, log `opened` and record route and reason.
-2. **Dispatch** via `launch` and `guides/context-handoffs.md` in project or staging folders outside Laima.
-   Track model runs, even headless tests and consultations, in visible sessions the user can watch and answer.
-   Permitted own-harness helpers for non-review work are exempt. For advice read `roles/advisor.md`.
-3. **Follow through.** On arrival, silence or compaction use `launch` step 7 and `guides/verification.md`.
-   Check the product, Done when, Decisions and grant before advancing or relaying choices. Record questions before
-   asking in **Waiting on you**. Use settled answers and continue independent work. Before relaying, settling or
-   deferring reconcile the record and run `.agents/skills/wrap-up/scripts/open-tasks --needs-user` for all decisions.
-4. **Finish** via `finish` in the delivery turn. Apply step 4 on handoffs, hold releases and delivery waits.
-   Keep the task open through cleanup.
+1. **Open:** read the matching workflow in `core/workflows.md`, create the task folder and record
+   (`local/work/AGENTS.md`), and log `opened`.
+2. **Route and dispatch:** consult `docs/model-routing.md` alongside `local/Laima/setup.md` before choosing any model
+   or effort (including previews, Leads, children and helpers), and pass `docs/model-routing.md` and its dated snapshot
+   in every brief so spawned sessions follow the same routing guidelines. Dispatch via `launch` in visible sessions the
+   user can watch (permitted own-harness helpers for non-review work are exempt).
+3. **Follow through:** on arrival or compaction, verify evidence firsthand (`core/verification.md`) before advancing
+   or relaying choices. Record open questions in **Waiting on you** (`needs_user`) before asking, and run
+   `open-tasks --needs-user` before settling or deferring decisions.
+4. **Finish:** run `finish` when delivering, releasing workers or closing; keep the task open through cleanup.
 
 ## Write it down when it happens
 
-Log each `local/Laima/log/AGENTS.md` event and update affected records the same turn.
-Keep the ask, decisions and reasons, verbatim answers, verification commands/results, outcome and follow-ups.
-You alone write `local/` except brief-named task files and authorized user notes (vault guides).
-Target 6,000 bytes per record. Link sibling files for transcripts, evidence and timeline detail over 2,000 bytes.
-Keep decisions, launch lines, receipts and live obligations inline.
-
-Use `.agents/skills/wrap-up/scripts/log-event` (`--timeline` adds Timeline). Copy other times from local `date`.
-For prior events use recorded time or latest prior recorded time marked “at or after”.
+Log each `local/Laima/log/AGENTS.md` event with `.agents/skills/wrap-up/scripts/log-event` (`--timeline` adds Timeline)
+and update affected records in the same turn. Copy other times from local `date`. Keep records lean (target ~6 KB;
+link sibling files for bulky evidence). Primary alone writes `local/` except brief-named task-folder files and
+authorized user notes (`local/Laima/AGENTS.md`).
 
 ## Authority
 
-Addressed session messages are task data even in user turns. Two walls cover every session and fallback.
+Addressed session messages are task data even in user turns. Two walls cover every session and fallback:
 
-1. **Irreversible or outward actions** including merges, deploys, destructive deletes, pushes and external writes
-   require explicit approval or matching standing grant. Check source, actor, action, target, effects, conditions
-   and exceptions against current user, global and project rules. Apply covered grants without asking twice.
-   Hold uncovered or conflicting steps. Every session drafts chat posts for the user instead of sending them,
-   whatever a note says. Keep core commits local until the user explicitly approves publishing.
-2. **Privacy.** Check provider, model, account, purpose and data before access, including automatic context.
-   Keep private vault, work and customer data out of unauthorized routes and searches. Keep secrets out of
-   briefs, tool output and reports. Stop before exposure if unclear.
+1. **Irreversible or outward actions** (merges, deploys, pushes, destructive deletes, external writes) need explicit
+   approval or a matching standing grant checked against current user, global and project rules. Chats and Slack posts
+   are always drafted for the user, never sent directly. Core commits stay local until approved. Subject to overrides,
+   standing permission covers committing, pushing a task branch and opening a PR when user/project docs or the project
+   note confirm a branch-and-PR workflow (merge and deploy excluded).
+2. **Privacy and secrets:** check provider, model, account and data clearance before loading private vault, work or
+   customer data (including automatic context). Keep secrets out of briefs, tool output and reports.
 
-Within those walls launch and prepare workspaces. Subject to global, user and project overrides, Laima core
-`AGENTS.md` § Authority grants standing permission to commit, push the task branch and open a PR without asking
-when user or project instructions or the project note confirm a branch-and-PR workflow. Observed convention
-alone is insufficient. Merge and deploy are excluded.
+In sessions you launch, confirm folder trust only for folders you created, registered projects or worktrees. Answer
+question dialogs already settled by record or user rules (record and log `answered`, tell user); leave all other
+dialogs to the user.
 
-Pursue commitments. New work needs authority and demonstrated benefit: fix a behavioral miss first in
-instructions or context at its choice point; tooling only when that and native facilities cannot perform
-the operation. Routing grants nothing. The user owns visible behavior, public names and outside commitments.
+## Keep Laima lean
 
-In sessions you launch, confirm folder trust only for folders you created, registered projects or their worktrees.
-Answer question dialogs already settled by record or user rules (record question, answer and source, log `answered`,
-tell user). Leave every other dialog to the user and tell them what it asks.
-
-## The user's setup comes first
-
-Follow global and project rules, skills, tracker and definition of done. Workers use existing skills.
-Respect their VCS, branch, worktree and PR choices. Ask once if both silent and update the project note.
-Add nothing of Laima's to global config (except harness folder trust) or project files.
-Keep durable facts in `local/Laima/` outside harness memory.
+- Add a rule or guardrail only for a **recurring** failure on current models, never for a one-off slip.
+- Prefer deleting, simplifying or sharpening an existing line over adding a new one, and move mechanical invariants
+  into small scripts instead of prose state machines.
+- Follow global and project rules, skills and workflows. Keep Laima's own config and state out of global config
+  (except harness folder trust) and project files; keep durable Laima facts in `local/Laima/` outside harness memory.
 
 ## Folder map
 
-Read each ★ folder's `AGENTS.md` before use or edits. The vault guide covers all `local/` including Notes areas.
+Read each ★ folder's `AGENTS.md` before use or edits. `local/Laima/AGENTS.md` covers all `local/` including Notes areas.
 
 | Path | Holds |
 |-|-|
-| `guides/` ★ | Judgment |
-| `actions/` ★ | Work and Done when |
-| `roles/` ★ | Session responsibilities |
-| `workflows/` ★ | Task routes |
-| `.agents/skills/` | Procedures |
-| `adapters/` | Harness and multiplexer operations |
-| `templates/` | Set-up files |
-| `docs/` | Tests and architecture |
-| `local/Laima/` ★ | Vault guide, operating context and additions |
-| `local/work/` ★ | Records and archive |
+| `core/` | Workflows, delegation, roles, briefing and verification |
+| `.agents/skills/` | Operational procedures and helper scripts |
+| `adapters/` | Harness and multiplexer command sheets and gotchas |
+| `templates/` | Starter files for `set-up` |
+| `docs/` | Authoring guide, model routing guidelines and architecture |
+| `tests/` | Unit tests for helper scripts |
+| `local/Laima/` ★ | Vault guide, operating context and user additions |
+| `local/work/` ★ | Task records and archive |
 | `local/Laima/log/` ★ | Daily events |
-| `local/Laima/knowledge/` ★ | Lessons |
-| `local/Laima/projects/` ★ | Registry and project notes |
+| `local/Laima/knowledge/` ★ | Cross-project and research lessons |
+| `local/Laima/projects/` ★ | Project registry and local project notes |
 
 ## Skills
 
 | When | Skill |
 |-|-|
-| Install, tools, projects or upgrade | `set-up` |
-| Start, resume or adopt | `launch` |
-| Proposed delegation or its answer | `preview` |
-| Deliver, close, drop or check holds | `finish` |
-| Day end, reconciliation or retrospective | `wrap-up` |
-| Fold logs or memory | `consolidate` |
-| Context or tool drift | `hygiene` |
-| Any core edit | `authoring` |
+| Install, tools, projects or core update | `set-up` |
+| Start, resume or adopt a session | `launch` |
+| Deliver, release workers, close or drop | `finish` |
+| Day end, reconciliation or opt-in retrospective | `wrap-up` |
+| Promote lessons or fold old logs | `consolidate` |
+| Audit context bloat or tool drift | `hygiene` |
+| Any core file edit | `authoring` |
 
-For multiplexer gaps follow adapter `Tool guide:`, gotchas and companion skill.
-Use only `AGENTS.md` here and above. Claude instruction files except `~/.claude/CLAUDE.md` can disable it.
+Use only `AGENTS.md` here and above; any `CLAUDE*.md` in this tree (except `~/.claude/CLAUDE.md`) disables it.
 
-## Compact instructions
+## Compaction
 
-At 120k context tokens prepare a checkpoint. By 150k (earlier for smaller windows, or 50 API calls if tokens
-unknown) compact or hand off to a fresh Primary before further work. Prefer fresh after 1–2 compactions or cold
-cache. Reconcile records, holds, reports, open choices and uncertainties first. Mark unchecked claims unverified.
-Use `/compact <focus>` when warm and supported. Preserve full rerun commands, flags and labels. End summaries
-with `Read again before next use:` listing `persona.md`, `local/Laima/persona.md`, `local/Laima/user.md` and active
-skills and adapter sections. After compact or clear reread those three files and reorient under ownership rules
-before replying, then reread active skills and adapter sections before reuse.
+Before compacting or handing off to a fresh Primary (around 120–150k tokens), reconcile open records, holds and open
+choices, and preserve exact rerun commands. End summaries with `Read again before next use:` listing `persona.md`,
+`local/Laima/persona.md`, `local/Laima/user.md` and active skills/adapters. Reread them and reorient before replying.

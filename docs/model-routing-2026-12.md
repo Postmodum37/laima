@@ -92,10 +92,10 @@ and times live in § Comparison):
     On AA v5.1 it beats Hydrogen at every shared effort and finishes sooner (`253.5 tok/s`, `6.4 min` at `high`,
     `AA-Omniscience 53.8%` accuracy / `84.2%` non-hallucination — § Gemini Helium addendum). Google and Antigravity
     position it as a scoped executor or parallel subagent under a Neon or Carbon planner. Fits a
-    [worker](../roles/worker.md) making scoped changes, a [fast worker](../roles/fast-worker.md) (`high`, or `medium`
+    [worker](../core/delegation.md) making scoped changes, a [fast worker](../core/delegation.md) (`high`, or `medium`
     where an objective check catches misses), investigation and research (far stronger factual recall and
     non-hallucination than budget peers `Muse Ember 1.1` `25.0%` recall and `DeepSeek-V4.1-Flash` `35.8%`
-    non-hallucination), long-document or media extraction, and cross-family [review](../roles/reviewer.md) of
+    non-hallucination), long-document or media extraction, and cross-family [review](../core/verification.md) of
     non-Gemini work — subject to `local/Laima/setup.md` eligibility and a same-task trial. Raise to `xhigh` only on an
     observed `high` miss: on AA it costs `1.7x` for `+5` points. Hold it off open planning, hard debugging and
     security-boundary work (Neon High/xHigh and GPT-6.3 Astra High score `57`–`59` on AA v5.1), and off review of
@@ -128,12 +128,12 @@ and times live in § Comparison):
   - *GLM-5.3 (`2026-12-19` addendum):* text-only `753B` open-weight MoE post-trained for long-horizon software
     engineering and white-box vulnerability discovery (`AA-Omniscience 32.3%` accuracy / `61.1%` non-hallucination at
     `max`; `AA-LCR 79.7%`; `0%` Z.ai API error rate). Shines as an independent cross-family
-    [reviewer](../roles/reviewer.md), structured code/security auditor or cross-family
-    [advisor](../roles/advisor.md) at `high` (raised `max`) alongside Google, Anthropic, Meta or DeepSeek authors —
-    where its non-hallucination balance beats `Muse Ember 1.1`'s weak recall (`25.0%`) and
-    `DeepSeek-V4.1-Flash-1214`'s low non-hallucination (`35.8%`). On a curated flat-rate subscription lane with EU/US
-    ZDR (such as OpenCode Go's `$200/mo` allowance denominator on the `$10` plan), it also fits routine/scoped
-    text-only builds, investigations and 1-wave fallback [lead](../roles/lead.md) duty when frontier pools are short.
+    [reviewer](../core/verification.md) or structured code/security auditor at `high` (raised `max`) alongside Google,
+    Anthropic, Meta or DeepSeek authors — where its non-hallucination balance beats `Muse Ember 1.1`'s weak recall
+    (`25.0%`) and `DeepSeek-V4.1-Flash-1214`'s low non-hallucination (`35.8%`). On a curated flat-rate subscription lane
+    with EU/US ZDR (such as OpenCode Go's `$200/mo` allowance denominator on the `$10` plan), it also fits
+    routine/scoped text-only builds, investigations and 1-wave fallback [lead](../core/delegation.md) duty when frontier
+    pools are short.
     Limitations: at direct list rates (`$1.40/$4.40/$0.26`), it costs `12.6x`–`20x` Ember (`130x` on cache read) and
     `3.7x`–`4.7x` DeepSeek Flash peak while trailing both on AA coding (`Terminal-Bench 4.1 40.9%` vs `54.0%`/`53.0%`;
     `FrontierCode 2.0 21.6%` vs `29.7%`/`28.4%`) and running `~2.5x` slower (`93.2 tok/s` vs `233`–`245 tok/s`). Its

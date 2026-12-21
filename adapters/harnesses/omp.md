@@ -27,7 +27,7 @@ omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking 
   `<provider>/<id>:<level>` also work *(read, not run)*.
 - Pass `--thinking` every time: CLI values are `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `persistent`
   and `auto` (`omp --help`), subject to `omp models` for that model. Cap on a tier/fallback; hold an unsupported
-  explicit user pick ([When a row does not hold](../../.agents/skills/launch/reference.md#when-a-row-does-not-hold)).
+  explicit user pick ([fallbacks](../../.agents/skills/launch/reference.md#recovery-workspaces-and-fallbacks)).
   Without it, saved state, a preset or `thinking.defaultLevel` applies. `off` wire behavior depends on
   `compat.reasoningDisableMode` (§ Gotchas).
 - `<uuid>` is your fresh lowercase UUID (§ Session id). Omit `@` before the brief path (`@file` expands into the

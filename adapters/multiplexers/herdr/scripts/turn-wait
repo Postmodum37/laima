@@ -9,8 +9,8 @@
 # status, finished, unreadable, no status, or the text started no turn in 30 s; a text is not sent to a terminal
 # that is working, in error or without status. 124: still running after TURN_WAIT_MAX seconds (default 1800).
 # 2: usage, or hc or jq is missing. Another code: hc refused the send. Every exit but 0 says why on stderr.
-# Callers: the Herdr adapter, gotchas.md and SKILL.md beside this folder, and docs/testing.md; change its arguments or
-# exits together with them.
+# Callers: the Herdr adapter, gotchas.md and SKILL.md beside this folder; change its arguments or exits together
+# with them.
 t=$1
 max=${TURN_WAIT_MAX:-1800}
 die() { echo "turn-wait: $2" >&2; exit "$1"; }

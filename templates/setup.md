@@ -26,7 +26,6 @@ ask. A row for one step of a role is optional. A project note may pin a row for 
 | worker | | | |
 | fast-worker | | | |
 | <optional: role (step, and when it applies), such as worker (investigate, bounded sweep) or worker (research, bounded gatherer)> | <e.g. small/low-tier, medium effort for bounded gatherers> | <e.g. single high-effort slice retry on coverage or citation miss> | |
-| advisor (on request) | <prefer a permitted provider different from the main session> | | |
 | reviewer | <chosen against the author of the plan or change: ...> | | |
 
 - **Pools:** <optional: a named list of routes that several rows share, with any limit the user set on it>

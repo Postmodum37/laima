@@ -13,7 +13,7 @@ no database, nothing running when you close the tab.
 you -> Laima (coordinator)
          |  briefs workers, checks reports
          v
-  lead / worker / fast-worker / reviewer / advisor
+  lead / worker / fast-worker / reviewer
          |
          v
   your projects  -- lessons -->  local/ (your private vault)
@@ -135,7 +135,7 @@ with one provider a review runs in a fresh session, and with several a reviewer 
 provider. Each adapter holds its `Version checked:` line and the deep mechanics.
 
 `set-up` lists a harness or multiplexer without an adapter (tmux, Zellij, …) as found and unusable
-until one is written — see the [authoring guide](docs/authoring.md#adapter-document).
+until one is written — see the [authoring guide](docs/authoring.md#checklists).
 
 ### Harnesses
 
@@ -167,51 +167,37 @@ against the facts, and closes the task only when they show it done: a commit, a 
 result, the file as it stands. Everything is written down when it happens — a record per task beyond a
 quick answer, one log file per day in `local/`.
 
-### Workflows, actions and roles
+### Workflows, roles and verification
 
-A role is what kind of session it is, an action is what kind of job it does, and a workflow orchestrates
-sessions and actions into a sequence: who carries each step, who receives each handoff, where you approve.
-Judgment that several steps share (briefing, code search, delegation, verification, handoffs) lives in `guides/`.
+Laima's declarative layer lives in three files under `core/`: [`workflows.md`](core/workflows.md) (the seven
+task workflows and their `Done when`), [`delegation.md`](core/delegation.md) (roles, preview, model-routing
+pass-through, briefing and handoffs) and [`verification.md`](core/verification.md) (evidence standards and
+independent review).
 
 | Workflow | Use when |
 |---|---|
-| [Answer](workflows/answer.md) | A short answer that leaves a decision or follow-up worth a record. |
-| [Incident](workflows/incident.md) | Delay causes harm: impact and relief before cause. |
-| [Investigate](workflows/investigate.md) | You want to know what is happening in your code, systems or logs, and why; it stops at a recommendation. |
-| [Research](workflows/research.md) | You want to know what is known outside your projects. |
-| [Build](workflows/build.md) | A change, clear enough to brief: build, separate review, verify, ship. |
-| [Planned build](workflows/planned-build.md) | Design first: plan, your approval, a fresh build session, separate review, ship. |
-| [Review](workflows/review.md) | You want existing work judged: a pull request, your own change, a plan or a design. |
-
-| Action | Use when |
-|---|---|
-| [Triage](actions/triage.md) | Delay causes harm: establish impact and relief before deep diagnosis. |
-| [Explore](actions/explore.md) | The next decision depends on what exists. |
-| [Investigate](actions/investigate.md) | You want to know what is happening in your code, systems or logs, and why. |
-| [Research](actions/research.md) | You want to know what is known outside your projects: documentation, the web, other projects. |
-| [Plan](actions/plan.md) | A change needs its design agreed before it is made. |
-| [Build](actions/build.md) | You want a change made. |
-| [Review](actions/review.md) | Work is judged in a separate session: a pull request, a change, a plan or a design. |
-| [Verify](actions/verify.md) | A result needs its evidence checked. |
-| [Ship](actions/ship.md) | A verified change is delivered within its grant. |
-
-### Roles
+| Answer | A short answer that leaves a decision or follow-up worth a record. |
+| Incident | Delay causes harm: impact and relief before cause. |
+| Investigate | You want to know what is happening in your code, systems or logs, and why; stops at a recommendation. |
+| Research | You want to know what is known outside your projects. |
+| Build | A change, clear enough to brief: build, separate review, verify, ship. |
+| Planned build | Design first: plan, your approval, a fresh build session, separate review, ship. |
+| Review | You want existing work judged: a pull request, your own change, a plan or a design. |
 
 | Role | Purpose |
 |---|---|
-| [Lead](roles/lead.md) | Owns a multi-step task end to end: works itself or delegates to child sessions within its brief's bounds, verifies them and releases them. |
-| [Worker](roles/worker.md) | Owns one bounded result: an investigation, research note, plan or change. |
-| [Fast worker](roles/fast-worker.md) | Finishes a mechanical slice with an objective check. |
-| [Reviewer](roles/reviewer.md) | Judges work it did not make; finds what is wrong or risky, does not fix. |
-| [Advisor](roles/advisor.md) | On request, follows a named session while its next decision can still change. |
+| Lead | Owns a multi-step task end to end: works itself or delegates to child sessions within its brief's bounds, verifies them and releases them. |
+| Worker | Owns one bounded result: an investigation, research note, plan or change. |
+| Fast worker | Finishes a mechanical slice with an objective check. |
+| Reviewer | Judges work it did not make; finds what is wrong or risky, does not fix. |
 
 Workers run in your project's workspace under its instructions (and nothing of Laima's); the brief carries
 the task context and points to any extra rules a harness does not load on its own. A Lead also reads Laima's
-workflows, guides, actions and roles directly, and the vault files its brief points to once its model is
-cleared for them. Without asking, Laima launches sessions, creates workspaces and — where user rules,
-project instructions or the project note confirm a branch-and-PR workflow — commits, pushes a branch and
-opens a pull request. Only on your word does she merge or deploy; your rules or a project note can widen or
-narrow that ([`AGENTS.md`](AGENTS.md) § Authority).
+`core/` files directly, and the vault files its brief points to once its model is cleared for them. Without
+asking, Laima launches sessions, creates workspaces and — where user rules, project instructions or the
+project note confirm a branch-and-PR workflow — commits, pushes a branch and opens a pull request. Only on
+your word does she merge or deploy; your rules or a project note can widen or narrow that
+([`AGENTS.md`](AGENTS.md) § Authority).
 
 ### Walk through a pull request review
 
@@ -232,18 +218,16 @@ If you ask for two providers, a primary reviewer and a second reviewer on the ot
 same pin, and only the primary can post on a pull request. Right before any prompt to post, the posting is
 settled against the pull request's current head and your latest review — settled means no prompt,
 open means you are asked — and nothing is posted without your yes. Any code change or merge follows its
-own project rules. See the [review action](actions/review.md).
+own project rules. See [`core/verification.md`](core/verification.md).
 
 ## What is where
 
 - [`AGENTS.md`](AGENTS.md): how Laima works, written for her — the entry point to understand or change her.
-- [`persona.md`](persona.md), `workflows/`, `guides/`, `actions/`, `roles/`, `adapters/`, `docs/`,
-  `templates/`: the tracked core.
-- `.agents/skills/`: the eight tracked skills — `authoring` (create or edit a core file), `consolidate`
+- [`persona.md`](persona.md), `core/`, `adapters/`, `docs/`, `templates/`: the tracked core.
+- `.agents/skills/`: the seven tracked skills — `authoring` (create or edit a core file), `consolidate`
   (file what closed tasks taught and fold old logs), `finish` (close a task when its last step reports),
   `hygiene` (audit context bloat, startup pruning and tool drift), `launch` (start, resume or adopt a
-  session), `preview` (show how a task would be split, staffed and briefed, and start it only on your
-  word), `set-up` (first run and repairs) and `wrap-up` (end the day, check nothing is dropped, opt-in
+  session), `set-up` (first run and repairs) and `wrap-up` (end the day, check nothing is dropped, opt-in
   retrospective) — plus their helper `scripts/`. `.claude/skills/` holds a relative symlink to each skill
   folder for harnesses that look there.
 - `adapters/harnesses/` and `adapters/multiplexers/`: one file per supported tool, with optional
@@ -253,9 +237,10 @@ own project rules. See the [review action](actions/review.md).
   clone is trusted.
 - `templates/`: starter files `set-up` copies into a new vault (`index.md`, `persona.md`, `registry.md`,
   `setup.md`, `user.md`).
-- `docs/`: the [authoring guide](docs/authoring.md), [testing guide](docs/testing.md),
-  [architecture](docs/architecture/README.md), [structure map](docs/architecture/structure.md) of where
-  each kind of file lives in the core and vault, and [decision records](docs/architecture/decisions/README.md).
+- `docs/`: the [authoring guide](docs/authoring.md), [architecture](docs/architecture/README.md),
+  [structure map](docs/architecture/structure.md) of where each kind of file lives in the core and vault,
+  and [decision records](docs/architecture/decisions/README.md).
+- `tests/`: unit tests for core helper scripts.
 - Model selection: [routing guide](docs/model-routing.md) for choosing a model and effort,
   [December 2026 report](docs/model-routing-2026-12.md) for model profiles, billing and findings, and
   [benchmark comparison and addenda](docs/model-routing-2026-12.md#comparison) for the benchmark data and
@@ -270,26 +255,15 @@ own project rules. See the [review action](actions/review.md).
 
 ## Testing and verification
 
-The tracked core includes deterministic lints, unit tests and isolated behavioral harnesses (run from the
-clone root):
+The tracked core includes deterministic lints and unit tests for its helper scripts (run from the clone root):
 
 ```sh
 .agents/skills/authoring/scripts/check-core --files-only           # core invariants, wrap and leak checks
 .agents/skills/authoring/scripts/check-core --range main..HEAD     # same, plus commit messages in range
 .agents/skills/wrap-up/scripts/check-vault --vault local --include-archive --structure
 .agents/skills/hygiene/scripts/measure-context                     # startup and skill-description byte totals
-docs/testing/laima-eval                                            # 5-gate fitness scoreboard
+python3 -B -m unittest discover -s tests                           # unit tests for core helper scripts
 ```
-
-- `laima-eval` runs five gates in one command: core invariants (`check-core`), startup and skill-description
-  byte budgets (`measure-context`), vault lint (`check-vault` + `open-tasks` on a live vault or an ephemeral
-  `make-fixture` vault), unit tests under `docs/testing/scripts/` (the core twelve on every run, plus any
-  module the change touches; `--all-tests` runs every retained module), and skill `cases.md` lint (add
-  `--triggers` for opt-in trigger classification).
-- `docs/testing/laima-replay` runs portable Core-Alone dual-slot A/B behavioral verification against the
-  golden scenarios in [`docs/testing/evals/`](docs/testing/evals/README.md).
-- Manual throwaway-slot scenarios (`docs/testing/make-fixture`) and when each check applies are documented
-  in [`docs/testing.md`](docs/testing.md).
 
 ## Making her yours
 

@@ -3,8 +3,8 @@
 Issues and pull requests are welcome. Laima is instructions that agent sessions follow, so a change to one of her
 files changes how every user's sessions behave, and a test of it costs model sessions. This file says what a
 contribution needs before you open a pull request: that it belongs in the core, that it fits what Laima is for, and
-that you have run it. How to write a file is in `docs/authoring.md` and how to test one in `docs/testing.md`; this
-file points to them rather than repeating them, so that each rule has one place to change.
+that you have run it. How to write and check a file is in `docs/authoring.md`; this file points to it rather than
+repeating it, so that each rule has one place to change.
 
 If you make the change with Laima herself, her `authoring` skill walks through the writing rules and the checks.
 What it does not do is decide whether the change should leave your machine; the three sections below are for that.
@@ -52,35 +52,31 @@ user's setup comes first. A pull request that fits can answer yes to each of the
   that does not.
 - **Does it work for any harness and multiplexer?** The general files describe the work; an adapter says how one
   tool does it. A change made and run on one tool says which, so that a reader does not take it to hold for all.
-- **Does it stay out of the user's setup?** Laima adds nothing to global configuration or to a project's files,
-  and prescribes no way of making or shipping a change; those belong to the user and the project.
+- **Does it stay out of the user's setup?** Laima keeps its own setup and state out of global configuration and
+  project files, and prescribes no way of making or shipping a change; those belong to the user and the project.
 - **Does it keep Laima what she is?** She is not a service, a sandbox or guard, a notification system, an inbox,
   a voice that posts for the user, or an installer. A change that moves her toward one of these is a change of
   direction: open an issue. A hook, guard or check that enforces a rule is the user's decision, proposed only
   after an incident.
 
-## Test it by hand
+## Verify your change
 
-Laima is tested by running her, because what has to work is what a model does with the files, on the tools people
-use. Before you open the pull request, test the change yourself:
+Laima is verified by running the checks that apply and exercising the change on the tools people use:
 
-- **Run what applies to your change.** `docs/testing.md` § When to test says which runs count; a run whose failure
-  would change nothing is skipped.
-  - A general file (the root `AGENTS.md`, `persona.md`, a workflow, a role, a guide, an action, a template): the
-    check from `docs/authoring.md` § Checks the harnesses ship that shows your harness loads it, and the scenarios in
-    `docs/testing.md` that use the file, in a throwaway copy on your real multiplexer.
-  - A skill: the same, plus one start case and one near miss from its `cases.md`, and its `Verified:` line names
-    the harness versions you ran it on (`authoring` step 6).
-  - An adapter: its headings walked on the tool it is about (`docs/testing.md` § The adapters), and its
-    `Version checked:` line moved to the version you ran.
-  - The README or a guide for people: no run; check that each thing it states holds.
+- **Run what applies to your change.**
+  - Core invariants: `.agents/skills/authoring/scripts/check-core --files-only` (and `--range main..HEAD` for commit
+    messages).
+  - Helper scripts: `python3 -B -m unittest discover -s tests`.
+  - A general file (`AGENTS.md`, `persona.md`, workflow, role, guide, action, template) or a skill: the harness load
+    check from `docs/authoring.md` § Checks, and a real run on the case from your miss. For a skill, update its
+    `Verified:` line with the harness versions you checked (`authoring` step 5).
+  - An adapter: walk the affected headings on the tool it is about, and move its `Version checked:` line to the
+    version you ran.
+  - The README or a guide for people: check that each thing it states holds.
 - **Use the tools you have.** One harness and one multiplexer is enough for a change to the general files. An
-  adapter can only be tested on its own tool, so a change to the Rex adapter needs Rex.
+  adapter can only be checked on its own tool, so a change to the Rex adapter needs Rex.
 - **Use the model the role runs on.** A change to how Laima's own session behaves runs on the capable model the
-  README asks for her own session; a worker role's on the model you would give that role. A smaller model
-  is a probe: a failure only there is a limit to note, not a defect (`docs/testing.md` § Which model).
-- **Load the core alone where your harness allows** (`docs/testing.md` § Core alone), because your own global
-  instructions and skills can hide a gap in the core. Where you cannot, say so.
+  README asks for her own session; a worker role's on the model you would give that role.
 
 ## The commit message
 

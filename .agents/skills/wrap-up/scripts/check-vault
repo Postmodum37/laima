@@ -31,7 +31,8 @@ ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 NON_DELIVERY_WORKFLOWS = frozenset({"investigate", "research", "review", "answer"})
 # actions/ files that change nothing: a record whose actions: lists only these delivers no change.
 READ_ONLY_ACTIONS = frozenset({"explore", "investigate", "research", "review", "plan", "verify"})
-# Roles retired when roles/ moved to five postures; set-up § After a core update maps their rows.
+# Roles retired when core moved to four postures; set-up § After a core update maps their rows.
+CORE_ROLES = ("fast-worker", "lead", "reviewer", "worker")
 RETIRED_ROLES = {
     "builder": "worker",
     "planner": "worker (plan)",
@@ -140,7 +141,12 @@ def default_roles_dir() -> Optional[Path]:
     parents = Path(__file__).resolve().parents
     if len(parents) <= 4:
         return None
-    return parents[4] / "roles"
+    repo = parents[4]
+    if (repo / "roles").is_dir():
+        return repo / "roles"
+    if (repo / "core" / "delegation.md").is_file():
+        return repo / "core" / "delegation.md"
+    return None
 
 
 def lstat_or_none(path: Path, follow: bool = False) -> Optional[os.stat_result]:
@@ -772,26 +778,31 @@ def _is_md_separator_row(cells: List[str]) -> bool:
 
 
 def check_missing_role_rows(
-    vault: Path, roles_dir: Path, findings: List[Finding]
+    vault: Path, roles_source: Path, findings: List[Finding]
 ) -> None:
-    """Warn when Laima/setup.md has a ## Roles table that omits a core role file."""
-    if not roles_dir.is_dir():
-        return
+    """Warn when Laima/setup.md has a ## Roles table that omits a core role."""
     setup_md = vault / "Laima" / "setup.md"
     if linked(vault, setup_md, findings) or not setup_md.is_file():
         return
 
-    try:
-        core_roles = sorted(
-            entry.stem.lower()
-            for entry in roles_dir.iterdir()
-            if entry.is_file()
-            and entry.suffix == ".md"
-            and not entry.name.startswith(".")
-            and entry.name != "AGENTS.md"
-        )
-    except OSError as exc:
-        findings.append(Finding("ERROR", str(roles_dir), "incomplete-scan", str(exc)))
+    if roles_source.is_dir():
+        try:
+            core_roles = sorted(
+                entry.stem.lower()
+                for entry in roles_source.iterdir()
+                if entry.is_file()
+                and entry.suffix == ".md"
+                and not entry.name.startswith(".")
+                and entry.name != "AGENTS.md"
+            )
+        except OSError as exc:
+            findings.append(Finding("ERROR", str(roles_source), "incomplete-scan", str(exc)))
+            return
+        role_hint = lambda r: f"roles/{r}.md"
+    elif roles_source.is_file():
+        core_roles = list(CORE_ROLES)
+        role_hint = lambda _r: "core/delegation.md"
+    else:
         return
     if not core_roles:
         return
@@ -886,7 +897,7 @@ def check_missing_role_rows(
                     "WARN",
                     rel,
                     "missing-role-row",
-                    f'core role "{role}" (roles/{role}.md) has no row in "## Roles"; run set-up § After a core update',
+                    f'core role "{role}" ({role_hint(role)}) has no row in "## Roles"; run set-up § After a core update',
                 )
             )
 

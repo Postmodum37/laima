@@ -22,10 +22,10 @@ The fact or lesson in a sentence or two, then the detail.
 **Applies when:** the situation in which to recall it.
 ```
 
-- **Belongs elsewhere:** a fact a project's own files hold (read them); a fact about one project's workings
-  (`projects/`); the story of one task, its plan and its research (its task folder); a decision that spans tasks
-  (`design/`); a preference of the user (`user.md`).
-- A note enters through the `consolidate` skill, at the delivery of research (`actions/research.md`), or
+- **Belongs elsewhere:** a shared project fact that belongs in the project's own files (read or update its
+  `AGENTS.md`); a personal or Laima operating fact about one project (`projects/`); the story of one task, its plan
+  and its research (its task folder); a decision that spans tasks (`design/`); a preference of the user (`user.md`).
+- A note enters through the `consolidate` skill, at the delivery of research (`core/workflows.md`), or
   when the user says "remember this". Log `promoted`.
 - **Linking (supersedes any generic comment in `local/Laima/index.md`):** every note needs a link or it is lost. Link a
   cross-project note from `local/Laima/index.md` § Knowledge. Link a single-project note (such as research only one

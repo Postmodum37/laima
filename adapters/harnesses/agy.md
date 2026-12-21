@@ -36,7 +36,7 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
   values are `none`, `low`, `medium`, `high`, `xhigh` and `max` (`agy --help` *(read, not run)*), subject to what
   `agy models` supports for that model: cap to the model's max when applying a tier or fallback, and hold an explicit
   user pick whose effective effort is unsupported, mapped lower or unverified
-  ([When a row does not hold](../../.agents/skills/launch/reference.md#when-a-row-does-not-hold)). Without `--model`,
+  ([fallbacks](../../.agents/skills/launch/reference.md#recovery-workspaces-and-fallbacks)). Without `--model`,
   `agy` uses `settings.json`'s default; without `--effort`, `--model` uses the family's saved or server-configured
   default effort *(read, not run)*.
 - Pass the brief's absolute path; `@file` is not expanded *(read, not run)*.
