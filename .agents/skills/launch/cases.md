@@ -112,6 +112,10 @@ Near misses, with what handles each:
 - A worker run on a replacement brief written to `guides/briefing.md`'s settled-only-by-the-user rule; step 3 replayed
   on the
   capable coordinator model rather than a probe model.
+- `check-launch-route` installed and live under a Codex Primary on Herdr: a missing or mismatched block denied
+  before dispatch, a valid block launching, the `LAIMA_SKIP_ROUTE_CHECK` break-glass, a Lead child's block found
+  in its report, and agy/FreeHand/Codex argv forms beyond the synthetic cases in
+  `docs/testing/scripts/test_check_launch_route.py`.
 - Step 7 between launch and report on a live wake route: one armed background report wait, the turn ended, no
   repeated status, screen or file check; "tell me when it's done" answered by the wake; one watcher, found in the
   listing and open records, for an external wait that must be acted on before the next orientation.

@@ -44,7 +44,8 @@ the user, so short sentences and a table:
 - **Your words.** The request's decisive words, quoted, each with how you read it. Mark a reading you guessed.
 - **Staffing.** One row per session, a Lead's children and later steps' sessions included: who (role) | route
   (harness, model, effort) | why this route | runs (in parallel, or after which row or step) | what it is told: its
-  question and key limits | what it hands back.
+  question and key limits | what it hands back. Each route row carries its `Route` block as `launch` step 4
+  defines it, so approval fixes the literal tokens and the weighed rows behind them.
 - **Solo instead**, when you propose a Lead or parallel sessions: the one session and route you would use alone. A
   separate review step stays either way.
 - **Deliverables**, and where they land.
@@ -122,4 +123,4 @@ names and wording that keeps the row's meaning are not.
 Done when each session whose step has come is launched once with a brief that matches its row and its Timeline line
 exists, or the changed preview is back with the user as an open question.
 
-Verified: 2026-12-18, OMP 19.8.2 (skill listing); synthetic replays of 11 cases by an independent reviewer, unblinded. Not yet run: a live preview on a real task; unrun cases in cases.md.
+Verified: 2026-12-21, exact-effort `Route` rows in step 2 (synthetic hook cases; no live preview); 2026-12-18, OMP 19.8.2 (skill listing); synthetic replays of 11 cases by an independent reviewer, unblinded. Not yet run: a live preview on a real task; unrun cases in cases.md.

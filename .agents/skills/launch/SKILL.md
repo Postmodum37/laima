@@ -51,6 +51,12 @@ coordinator.
    with a brief plus step 1 launch flags for this harness (e.g. a second folder, on resume too), placed where
    that adapter says (after the binary if unspecified). Use configured access unless overridden or restricted.
    Read-only authority limits actions, not sandbox settings; planning never grants implementation.
+   Pass model and effort explicitly every launch. Before dispatch write this
+   start's single `Route` block in the record (preview block when previewed):
+   literal `chosen` tokens, `Weighed` exact rows or `no-aa-row@<effort>` +
+   `pilot=`/`nearest-aa=`, a `Dropped` constraint, or a carve-out. Installed
+   `check-launch-route` denies missing/mismatched blocks pre-dispatch;
+   `LAIMA_SKIP_ROUTE_CHECK="<reason>"` prefix breaks glass once.
    Naming/collisions/grouping/tagging/folder: [`reference.md`](reference.md#starting-a-session-naming-and-grouping);
    trust-prompt/typed-only first command: [`reference.md`](reference.md#deferred-brief-and-typed-first-launches).
    Done when the session is started under its task name/tag where intended; step 6 verifies placement/flags.
@@ -188,4 +194,4 @@ To resume a closed session from its recorded id, follow
 To track a session the user started themselves, follow
 [`.agents/skills/launch/reference.md`](reference.md#adopt-a-session-the-user-started).
 
-Verified: 2026-12-17, OMP 19.7.0 (meta/muse-ember-1.1) on Orca 1.4.311: steps 1 and 3 replayed before/after on a bounded fix, a conflicting-evidence investigation and a checkpoint replacement; Claude Code 2.1.349 (folder-workspace start, held `ask`); Codex 0.178.0 on Herdr hc 0.1.23. Not yet run: action-first steps 1 and 3, the report block's slug stems and Report to Primary on a live launch; unrun cases in cases.md.
+Verified: 2026-12-21, `check-launch-route` synthetic hook cases (Python 3.10; no live launch); 2026-12-17, OMP 19.7.0 (meta/muse-ember-1.1) on Orca 1.4.311: steps 1 and 3 replayed before/after on a bounded fix, a conflicting-evidence investigation and a checkpoint replacement; Claude Code 2.1.349 (folder-workspace start, held `ask`); Codex 0.178.0 on Herdr hc 0.1.23. Not yet run: a live installed-hook launch, action-first steps 1 and 3, the report block's slug stems and Report to Primary on a live launch; unrun cases in cases.md.
