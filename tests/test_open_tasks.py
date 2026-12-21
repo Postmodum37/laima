@@ -317,6 +317,77 @@ class OpenTasksTests(unittest.TestCase):
         proc = self.run_open(str(self.work / "nope"))
         self.assertNotEqual(proc.returncode, 0)
 
+    def test_orient_combines_summary_waiting_and_log_tail(self) -> None:
+        yesterday = (self.now - timedelta(days=1)).strftime("%Y-%m-%d")
+        today = self.now.strftime("%Y-%m-%d")
+        tomorrow = (self.now + timedelta(days=1)).strftime("%Y-%m-%d")
+        asked_early = stamp(self.now - timedelta(hours=2))
+        asked_late = stamp(self.now - timedelta(hours=1))
+
+        self.write_record(
+            "2020-06-01-due-wait",
+            {"due": yesterday, "needs_user": asked_late, "sessions": '["claude:s1"]'},
+        )
+        self.write_record(
+            "2020-06-02-open-wait",
+            {"needs_user": asked_early},
+        )
+        self.write_record(
+            "2020-06-03-future-wait",
+            {"not_before": tomorrow, "needs_user": asked_early},
+        )
+        self.write_record(
+            "2020-06-04-parked",
+            {"needs_user": asked_early},
+            body="## Follow-ups\nparked: user resumes later\n",
+        )
+
+        # No log yet -> Today's log reports none.
+        proc0 = self.run_open("--orient", str(self.work))
+        self.assertEqual(proc0.returncode, 0, proc0.stderr)
+        self.assertIn("## Open tasks\n", proc0.stdout)
+        self.assertIn("2020-06-01-due-wait", proc0.stdout)
+        self.assertIn("sessions [\"claude:s1\"]", proc0.stdout)
+        self.assertIn("parked: user resumes later", proc0.stdout)
+        self.assertIn("## Waiting on you\n2020-06-01-due-wait\n2020-06-02-open-wait\n", proc0.stdout)
+        self.assertIn(f"## Today's log ({today})\nnone\n", proc0.stdout)
+
+        # Log with >20 lines -> tails last 20 lines and notes total count.
+        log_dir = self.work.parent / "Laima" / "log"
+        log_dir.mkdir(parents=True)
+        log_lines = [f"# {today}", ""] + [f"- 10:{i:02d} [[laima]] set-up — entry {i}" for i in range(1, 25)]
+        (log_dir / f"{today}.md").write_text("\n".join(log_lines) + "\n", encoding="utf-8")
+
+        proc1 = self.run_open("--orient", str(self.work))
+        self.assertEqual(proc1.returncode, 0, proc1.stderr)
+        self.assertIn(f"## Today's log ({today}, last 20 of 26 lines)\n", proc1.stdout)
+        self.assertNotIn("entry 4\n", proc1.stdout)
+        self.assertIn("entry 5\n", proc1.stdout)
+        self.assertIn("entry 24\n", proc1.stdout)
+
+    def test_orient_quiet_vault_still_shows_today_log_and_refuses_symlink(self) -> None:
+        today = self.now.strftime("%Y-%m-%d")
+        log_dir = self.work.parent / "Laima" / "log"
+        log_dir.mkdir(parents=True)
+        log_file = log_dir / f"{today}.md"
+        log_file.write_text(f"# {today}\n\n- 09:00 [[laima]] wrap-up — quiet\n", encoding="utf-8")
+
+        proc = self.run_open("--orient", str(self.work))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(f"## Open tasks\nno task records in {self.work}\n", proc.stdout)
+        self.assertIn("## Waiting on you\nnone\n", proc.stdout)
+        self.assertIn("- 09:00 [[laima]] wrap-up — quiet\n", proc.stdout)
+
+        # Symlinked daily log is refused without leaking its contents.
+        secret = self.work.parent / "secret.md"
+        secret.write_text("SECRET-CANARY\n", encoding="utf-8")
+        log_file.unlink()
+        log_file.symlink_to(secret)
+        bad = self.run_open("--orient", str(self.work))
+        self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+        self.assertIn("refusing symlink", bad.stderr)
+        self.assertNotIn("SECRET-CANARY", bad.stdout)
+
 
 def proc_text(lines: List[str]) -> str:
     return "\n".join(lines)

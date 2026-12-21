@@ -2,9 +2,10 @@
 # Lists the open task records in local/work/ from their frontmatter, most pressing first. A record is
 # a flat <id>.md or the <id>.md inside a real task folder <id>/; the folder's other files are not records.
 # A task folder that is a symlink (dangling too) or lacks its record, and an id found in both layouts, are errors.
-# Usage: open-tasks [--needs-user|--summary] [DIR]. --needs-user lists active pending decisions (skipping
-# future `not_before` and `parked:` records under `## Follow-ups`), due first then oldest asked.
+# Usage: open-tasks [--needs-user|--summary|--orient] [DIR]. --needs-user lists active pending decisions
+# (skipping future `not_before` and `parked:` records under `## Follow-ups`), due first then oldest asked.
 # --summary adds byte sizes, session references and park triggers.
+# --orient combines --summary, --needs-user, and the last 20 lines of today's daily log in one call.
 # All modes identify records by filename, without .md.
 # A record is open while `closed` is empty. Nothing is stored: each state is worked out from
 # `not_before`, `due` and `waiting_on` against the clock. Runs from any folder. Outside quotes, a trailing
@@ -13,18 +14,14 @@
 # `~` and `""` read as empty. The default scan lists empty records and records with missing frontmatter as unreadable.
 # A scan or read error leaves available results on stdout, reports the error on stderr and exits nonzero.
 mode=default
-if [ "${1:-}" = "--summary" ]; then
-  mode=summary
-  shift
-fi
 needs_user_only=0
-if [ "$mode" = default ] && [ "${1:-}" = "--needs-user" ]; then
-  needs_user_only=1
-  shift
-  export LC_ALL=C
-fi
+case "${1:-}" in
+  --summary) mode=summary; shift ;;
+  --orient)  mode=orient; shift; export LC_ALL=C ;;
+  --needs-user) needs_user_only=1; shift; export LC_ALL=C ;;
+esac
 if [ "$#" -gt 1 ]; then
-  printf '%s\n' 'Usage: open-tasks [--needs-user|--summary] [DIR]' >&2
+  printf '%s\n' 'Usage: open-tasks [--needs-user|--summary|--orient] [DIR]' >&2
   exit 2
 fi
 dir=${1:-}
@@ -32,6 +29,9 @@ if [ -z "$dir" ]; then
   root=$(CDPATH= cd "$(dirname "$0")/../../../.." && pwd) || exit 1
   dir=$root/local/work
 fi
+while [ "$dir" != "/" ] && [ "${dir%/}" != "$dir" ]; do
+  dir=${dir%/}
+done
 # Give find a path it cannot mistake for an expression.
 case $dir in
   /*) scan_dir=$dir ;;
@@ -110,23 +110,30 @@ function fence_close(line, ch, n, s, m) {
   return (substr(s, m + 1) ~ /^[ \t]*$/)
 }
 
-function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_key, ask_key, acts, steps) {
+function emit_needs_user(prefix, f, name, due, grp, due_key, ask_key) {
+  grp = (due != "" ? "1" : "2")
+  due_key = parse_date_or_datetime(due)
+  if (due_key == "" && due != "") { due_key = due; gsub(/\t/, " ", due_key) }
+  ask_key = parse_datetime(f["needs_user"])
+  if (ask_key == "") ask_key = parse_date_or_datetime(f["opened"])
+  if (ask_key == "" && name ~ /^[0-9][0-9][0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(-|$)/) {
+    ask_key = substr(name, 1, 10) " 99:99"
+  }
+  if (ask_key == "") ask_key = "9999-99-99 99:99"
+  printf "%s%s\t%s\t%s\t%s\n", prefix, grp, due_key, ask_key, name
+}
+
+function list_record(f, name, parked, nb, due, w, rank, state, detail, acts, steps) {
   if (f["closed"] != "") return
   sub(/\.md$/, "", name)
   nb = f["not_before"]; due = f["due"]; w = f["waiting_on"]
   if (needs_user_only) {
     if (f["needs_user"] == "" || parked || (nb != "" && nb > now)) return
-    grp = (due != "" ? "1" : "2")
-    due_key = parse_date_or_datetime(due)
-    if (due_key == "" && due != "") { due_key = due; gsub(/\t/, " ", due_key) }
-    ask_key = parse_datetime(f["needs_user"])
-    if (ask_key == "") ask_key = parse_date_or_datetime(f["opened"])
-    if (ask_key == "" && name ~ /^[0-9][0-9][0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(-|$)/) {
-      ask_key = substr(name, 1, 10) " 99:99"
-    }
-    if (ask_key == "") ask_key = "9999-99-99 99:99"
-    printf "%s\t%s\t%s\t%s\n", grp, due_key, ask_key, name
+    emit_needs_user("", f, name, due)
     return
+  }
+  if (mode == "orient" && f["needs_user"] != "" && !parked && (nb == "" || nb <= now)) {
+    emit_needs_user("U\t", f, name, due)
   }
   if (due != "" && substr(due, 1, 10) < today)       { rank = 1; state = "overdue" }
   else if (due != "" && substr(due, 1, 10) == today) { rank = 2; state = "due-today" }
@@ -138,7 +145,7 @@ function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_
   if (nb != "")  detail = detail "  not before " nb
   if (due != "") detail = detail "  due " due
   if (w != "")   detail = detail "  waiting on " w
-  if (mode == "summary") {
+  if (mode == "summary" || mode == "orient") {
     detail = detail "  " size " B"
     if (f["sessions"] != "" && f["sessions"] != "[]") detail = detail "  sessions " f["sessions"]
     if (parked) detail = detail "  " trigger
@@ -147,7 +154,7 @@ function list_record(f, name, parked, nb, due, w, rank, state, detail, grp, due_
   acts = f["actions"]; sub(/^\[[ \t]*/, "", acts); sub(/[ \t]*\]$/, "", acts)
   steps = f["workflow"]
   if (acts != "") steps = steps (steps != "" ? " " : "") "[" acts "]"
-  printf "%d %-10s %s  %s, %s%s\n", rank, state, name, f["project"], steps, detail
+  printf "%s%d %-10s %s  %s, %s%s\n", (mode == "orient" ? "S\t" : ""), rank, state, name, f["project"], steps, detail
 }
 
 function read_error(file) {
@@ -200,7 +207,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
       list_key = ""
     }
   }
-  if (seen == 2 && result > 0 && f["closed"] == "" && (mode == "summary" ||
+  if (seen == 2 && result > 0 && f["closed"] == "" && (mode == "summary" || mode == "orient" ||
       (needs_user_only && f["needs_user"] != "" && (f["not_before"] == "" || f["not_before"] <= now)))) {
     in_followups = 0; in_fence = 0; in_comment = 0
     while ((result = (getline line < file)) > 0) {
@@ -238,7 +245,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
   } else if (seen == 2) {
     list_record(f, name, parked)
   } else if (!needs_user_only) {
-    print "9 unreadable  " file (result == 0 && !seen ? "  (empty file)" : "  (no frontmatter block)")
+    printf "%s9 unreadable  %s%s\n", (mode == "orient" ? "S\t" : ""), file, (result == 0 && !seen ? "  (empty file)" : "  (no frontmatter block)")
   }
 }
 
@@ -251,6 +258,55 @@ NF {
 }
 END { exit (failed ? 1 : 0) }
 ') || status=$?
+
+if [ "$mode" = orient ]; then
+  today=${now%% *}
+  summary=$(printf '%s\n' "$records" | awk -F '\t' '$1 == "S" { print substr($0, 3) }' | sort | cut -c3-) || exit $?
+  waiting=$(printf '%s\n' "$records" | awk -F '\t' '$1 == "U" { print substr($0, 3) }' | sort | cut -f4-) || exit $?
+  printf '## Open tasks\n'
+  if [ -n "$summary" ]; then
+    printf '%s\n' "$summary"
+  elif [ "$status" = 0 ]; then
+    printf 'no task records in %s\n' "$dir"
+  fi
+  printf '\n## Waiting on you\n'
+  if [ -n "$waiting" ]; then
+    printf '%s\n' "$waiting"
+  else
+    printf 'none\n'
+  fi
+  abs_dir=$(CDPATH= cd "$scan_dir" 2>/dev/null && pwd) || abs_dir=
+  if [ -n "$abs_dir" ]; then
+    vault_dir=$(dirname "$abs_dir")
+    laima_dir=$vault_dir/Laima
+    log_dir=$laima_dir/log
+    log_file=$log_dir/$today.md
+    if [ -L "$laima_dir" ] || [ -L "$log_dir" ] || [ -L "$log_file" ]; then
+      printf 'open-tasks: refusing symlink in log path %s\n' "$log_file" >&2
+      status=1
+      printf '\n## Today'\''s log (%s)\nnone\n' "$today"
+    elif [ -s "$log_file" ] && [ -f "$log_file" ]; then
+      if total_lines=$(awk 'END { print NR }' "$log_file"); then
+        if [ "$total_lines" -gt 20 ]; then
+          printf '\n## Today'\''s log (%s, last 20 of %s lines)\n' "$today" "$total_lines"
+          start_line=$((total_lines - 19))
+        else
+          printf '\n## Today'\''s log (%s)\n' "$today"
+          start_line=1
+        fi
+        awk -v s="$start_line" 'NR >= s' "$log_file" || status=1
+      else
+        status=1
+        printf '\n## Today'\''s log (%s)\nnone\n' "$today"
+      fi
+    else
+      printf '\n## Today'\''s log (%s)\nnone\n' "$today"
+    fi
+  else
+    printf '\n## Today'\''s log (%s)\nnone\n' "$today"
+  fi
+  exit "$status"
+fi
 
 if [ -z "$records" ]; then
   if [ "$status" = 0 ] && [ "$needs_user_only" = 0 ]; then

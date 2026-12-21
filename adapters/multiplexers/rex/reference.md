@@ -41,7 +41,7 @@ session, tab and block is back with the same ids, labels and layout, so the ids 
 the right blocks. The earlier screen and scrollback are gone. What runs in each block depends on its program. A
 Claude Code session comes back in the same block and the same conversation, started again by Rex from the command
 its hook reported; that needs `rex skill status` to show the Claude Code hook `current`. Its environment is that
-of a new terminal, and its background commands, including the receipt wait, are gone.
+of a new terminal, and its background commands are gone.
 Every other harness, Codex included, comes back as a shell in the folder it was in *(read, not run)*.
 `rex block call -s <session-id> -b <block-id> program_resume_records` shows what a block would resume:
 `chosen: true` with `trusted: true` names the command a restart runs. The Mac app starts its server again by
@@ -49,14 +49,14 @@ itself within half a minute. Rex's docs describe the same for a reboot and a log
 app should end nothing, since the server is a process of its own; the docs do not say so for the Mac app, and it
 is not verified.
 
-So your own block normally comes back with you in it, in this conversation: list your sessions, collect published
-reports (`launch` step 7), arm the wait again where your harness keeps one, and carry on. Only when your block holds
+So your own block normally comes back with you in it, in this conversation: list your sessions, collect reports
+(`launch` step 7), and carry on. Only when your block holds
 a shell do you run again by being resumed from your session id. A block that did not resume looks like a session
 whose harness left: `process` shows a shell as its program and `program_status` has no record.
 
 Per open task, check each recorded block separately. A Claude Code worker that came back needs no relaunch.
 Message it to carry on if its turn was cut. For an owned worker that came back as a shell and is still needed,
-follow `launch` § Resume a closed session with its original folder and flags and the next brief's report block.
+follow `launch` § Resume or adopt with its original folder and flags and the next brief's report block.
 Open and record the replacement tab in the task session before closing the old shell block, so closing the last
 block cannot remove the session during recovery *(read, not run)*. The user restarts any adopted block. When a
 conversation cannot be resumed, launch a fresh worker of that role with a brief built from the record.

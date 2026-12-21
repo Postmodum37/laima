@@ -45,12 +45,11 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 MODES: Dict[str, Tuple[str, ...]] = {
     "plain": (),
     "archive": ("--include-archive",),
-    "reconcile": ("--reconcile",),
     "all-logs": ("--all-logs",),
 }
 EVERY = tuple(MODES)
-ARCHIVE = ("archive", "reconcile")
-LAIMA = ("plain", "archive", "reconcile", "all-logs")
+ARCHIVE = ("archive",)
+LAIMA = ("plain", "archive", "all-logs")
 # Vault entry to replace by a link, and the modes whose scan covers it and so must name it and fail.
 CASES: Dict[str, Sequence[str]] = {
     "Laima": EVERY,

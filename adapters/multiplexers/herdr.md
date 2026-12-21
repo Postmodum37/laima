@@ -79,7 +79,7 @@ Splits, hidden-helper panes and adopting user tabs (`laima.adopted=1`):
 ### Lead helpers
 
 As Lead (`core/delegation.md`), launch helpers by the steps above using your own verified address as `laima.owner` and
-direct numbered report routes to you. Independent reviewers stay peers (`--no-parent`). Use a child
+direct report routes to you. Independent reviewers stay peers (`--no-parent`). Use a child
 (`--parent "$HC_TERMINAL_ID" --no-notify --outlive-parent`, verifying `.parent == $owner and .notify == false and
 .die_with_parent == false`) only when your live tab is in the helper's space and an external supervisor covers lifecycle
 if you stop ([lifecycle checks](herdr/reference.md#task-lifecycle-checks)); otherwise use peers. Surface unresolved

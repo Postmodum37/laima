@@ -13,7 +13,7 @@ core_rev: <short-sha>  # optional; Laima core commit last synced (absent default
 
 ## Roles
 Which harness, model and effort each role's session runs on; the `launch` skill reads this section at every
-launch, and its § Which harness, model and effort says how a row is chosen. For choosing models, efforts,
+launch, and its § Model routing says how a row is chosen. For choosing models, efforts,
 escalation criteria and fallbacks from available providers, see `docs/model-routing.md`. Each cell is
 `harness, model, effort`, or a pool: several such routes separated by `;`, or the name of a pool listed under the
 table, any of which the role may run on. The last column lists fallbacks in order (`a -> b`), or says to hold or
@@ -43,15 +43,12 @@ ask. A row for one step of a role is optional. A project note may pin a row for 
 ## Own workflows
 One line per file in `local/Laima/workflows/`: its name and when to use it.
 
-## Own guides, actions and roles
-One line per file in `local/Laima/{guides,actions,roles}/`: its name and when to use it.
-
 ## Workspaces
-- Task folders: `local/work/<task-id>/`, one per task, for its record, briefs, reports, messages and plans
+- Task folders: `local/work/<task-id>/`, one per task, for its record, briefs, reports and plans
   (`local/work/AGENTS.md`). Where a task makes its change is the project's to say: its own instructions, or its
   note's § Workspaces.
 - Staging folders: `<folder>/<task-id>/` (e.g. `~/.local/state/laima/tasks/<task-id>/`), outside Laima, where
-  `project: none` sessions start and sessions without vault paths write (`launch` step 2); `set-up` step 12 says
+  `project: none` sessions start and sessions without vault paths write (`launch` step 2); `set-up` step 6 says
   where to place `<folder>`.
 - Staging workspace: the multiplexer workspace registered over `<folder>` and its selector, or `none`.
 

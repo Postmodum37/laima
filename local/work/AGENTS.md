@@ -15,16 +15,12 @@ what it proves.
   in their brief.
 - **Older flat records:** keep legacy `local/work/<id>.md` unconverted, staging briefs/reports in its staging
   folder (`local/Laima/setup.md` § Workspaces).
-- **Staged copies** (`launch` step 7, `finish` step 3): copy a staging file into the task folder only when the
-  destination is free, identical, or a `report-*.md` that extends the existing copy unchanged; on any other
-  difference keep both and ask:
-
-  ```sh
-  sh -c 'test -f "$1" && test ! -L "$1" && test ! -L "$2" && { test ! -e "$2" || cmp -s "$1" "$2" || { case "${2##*/}" in report-*.md) test -f "$2" && n=$(($(wc -c < "$2"))) && head -c "$n" "$1" | cmp -s - "$2" ;; *) false ;; esac; }; } && cp -- "$1" "$2" && cmp -s "$1" "$2"' copy "$staged" "$dst"
-  ```
+- **Staged copies** (`launch` step 7, `finish` step 3): copy a staging file into the task folder
+  (`cp -- "$staged" "$dst"`) only when `$dst` does not exist, matches `$staged` (`cmp -s`), or is a `report-*.md`
+  whose existing bytes are an unchanged prefix of `$staged`; on any other difference keep both and ask.
 - **Unfinished writes:** `*.tmp` or `.<name>.md.*` (interrupted writes) are git-ignored (`local/.gitignore`).
-  After the session ends, salvage any missing content into the record and remove the temp file; `check-vault` and
-  `wrap-up` reject closed folders containing one.
+  After the session ends, salvage any missing content into the record and remove the temp file; `check-vault`
+  rejects closed folders containing one (`wrap-up` step 3 checks before step 4 archives).
 - **One id, one place:** duplicate flat/folder ids, missing `<id>.md`, or symlinked folders fail `check-vault`;
   stop and ask before moving anything.
 
@@ -63,8 +59,8 @@ What happened, with commands/results and where the change lives (files, commit, 
 ## Follow-ups
 ```
 
-- **Status:** empty `closed` means open; check live work in the multiplexer. List open work with
-  `.agents/skills/wrap-up/scripts/open-tasks` and pending decisions with `open-tasks --needs-user`.
+- **Status:** empty `closed` means open; check live work in the multiplexer. Use
+  `.agents/skills/wrap-up/scripts/open-tasks` (`--orient` at startup, `--needs-user` for pending decisions).
 - **User questions (`needs_user`):** before sending a question, write it verbatim under `## Questions and answers`
   and set `needs_user` (plus `due` if it has a deadline) in the same edit. Record answers verbatim, update or
   clear `needs_user` and recompute `due` as choices settle (clear `needs_user` if the question was never sent or

@@ -10,7 +10,7 @@ description: Use when the user ends the day, asks for a wrap-up or a check that 
 On a combined request, run steps 1–10 and apply that reference to listed conversations only.
 
 1. **Inspect sessions and tasks:** list all sessions (multiplexer adapter § See all sessions), including unlabelled user
-   sessions. Run `.agents/skills/wrap-up/scripts/open-tasks --summary` and `--needs-user`. Pair sessions to open records
+   sessions. Run `.agents/skills/wrap-up/scripts/open-tasks --orient`. Pair sessions to open records
    by recorded ids and Timeline addresses; expand only records that need action or look uncertain.
    Done when every session and open record is accounted for.
 2. **Reconcile each open record:** collect missing reports (`launch` step 7), check worker holds/releases (`finish` step
@@ -18,27 +18,21 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
    `needs_user` cues for asked unanswered questions. Run `finish` on completed unclosed tasks, advance overdue/due-today
    work within authority, flag stalled or unreadable records, and mention untagged user sessions without touching them.
    Done when every open record has a current disposition.
-3. **Check vault integrity:** run `.agents/skills/wrap-up/scripts/check-vault --reconcile` (with
-   `--tasks-dir <staging folders>`; add `--since YYYY-MM-DD` only when the prior wrap-up through that day was clean and
-   no older log/archive changed). Verify every finding firsthand without rewriting history; repair authorized record or
-   index errors (mark added lines `(added at wrap-up)`), leaving `needs-archive` and same-inode `duplicate-id` to step
-   4, and rerun after repairs. Check cross-task brief references before deleting any flagged stale staging folder.
+3. **Check vault integrity:** run `.agents/skills/wrap-up/scripts/check-vault --include-archive` (with
+   `--tasks-dir <staging folders>`). Verify every finding firsthand without rewriting history; repair authorized record
+   or index errors (mark added lines `(added at wrap-up)`), leaving `needs-archive` to step 4, and rerun after repairs.
+   Check cross-task brief references before deleting any flagged stale staging folder.
    Done when repairs are verified and findings are listed.
-4. **Archive** closed records in `local/work/` outside `archive/` without an ID conflict (skip if none). Create
-   `local/work/archive/<closed YYYY-MM>/`:
-   - Task folder (`src=local/work/<id>`, `dst=local/work/archive/<YYYY-MM>/<id>`, no trailing slash):
+4. **Archive** closed records in `local/work/` outside `archive/` without an ID conflict or unfinished writes (verified
+   in step 3; skip if none). Create `local/work/archive/<closed YYYY-MM>/` and move each closed task folder without
+   overwriting (`src=local/work/<id>`, `dst=local/work/archive/<YYYY-MM>/<id>`):
 
    ```sh
-   sh -c 'test -d "$1" && test ! -L "$1" && test -f "$1/${1##*/}.md" && test ! -L "$1/${1##*/}.md" && test "${1##*/}" = "${2##*/}" && test ! -e "$2" && test ! -L "$2" && test ! -e "$2.md" && test ! -L "$2.md" && u=$(find "$1" \( -name "*.tmp" -o -name ".*.md.*" \) -print) && test -z "$u" && mv -- "$1" "$2" && test ! -e "$1" && test -d "$2" && test ! -L "$2" && test ! -e "$2/${1##*/}"' archive "$src" "$dst"
+   test ! -e "$dst" && test ! -e "$dst.md" && mv -- "$src" "$dst"
    ```
 
-   - Older flat record (links before unlinking so history is never overwritten):
-
-   ```sh
-   sh -c 'test -f "$1" && test ! -L "$1" && test ! -d "$2" && test ! -e "${2%.md}" && test ! -L "${2%.md}" && ! { test "$(dirname -- "$1")" -ef "$(dirname -- "$2")" && test "$(basename -- "$1")" = "$(basename -- "$2")"; } && { { test -f "$2" && test ! -L "$2" && test "$1" -ef "$2"; } || ln "$1" "$2"; } && test "$1" -ef "$2" && unlink "$1" && test ! -e "$1" && test -f "$2"' archive "$src" "$dst"
-   ```
-
-   On failure stop for that record, keep both copies and report the paths. Done when moves verify.
+   For any legacy flat `<id>.md` record, move it into the month folder only when neither `$dst` nor `${dst%.md}`
+   exists. On failure stop for that record, keep both copies and report the paths. Done when moves verify.
 5. **Consolidate** (`consolidate` skill) when there are closed/archived records since `consolidated` (or an explicit
    memory request), or an unarchived daily log month > 30 days past; otherwise skip and leave `index.md` untouched.
 6. **Refresh decisions:** re-run `open-tasks --needs-user` if any record changed in steps 2–5; otherwise reuse step 1.

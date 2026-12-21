@@ -85,8 +85,7 @@ Needs: <decision or "nothing">'
   submitting drafts or dialogs, and accepts items for unloaded threads.
 - If a recipient is known only by terminal, verify its foreground PID and open rollout (`lsof -a -p <pid> -Fn | grep
   '^n.*/rollout-.*\.jsonl$' | sort -u`) matches the pinned UUID before enqueueing (never select by recency or type
-  `/status` into a shared prompt; see [multiple rollouts](codex/reference.md#disambiguating-multiple-rollouts) and
-  [idle daemon client](codex/reference.md#idle-daemon-client)).
+  `/status` into a shared prompt; see [multiple rollouts](codex/reference.md#disambiguating-multiple-rollouts)).
 - Bypass senders run `codex queue` unasked; sandboxed senders may prompt for approval *(read, not run)*.
 
 ## Remaining usage

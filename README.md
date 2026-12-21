@@ -151,7 +151,7 @@ until one is written — see the [authoring guide](docs/authoring.md#checklists)
 
 | Tool | Limits |
 |---|---|
-| [Herdr](https://github.com/herdrdev/herdr-app) · [adapter](adapters/multiplexers/herdr.md) | Suggested first run; some harnesses wait on report publication. |
+| [Herdr](https://github.com/herdrdev/herdr-app) · [adapter](adapters/multiplexers/herdr.md) | Suggested first run; direct reporting via `hc send` or Codex queue. |
 | [Rex](https://www.superlogical.com/rex/docs/installation) · [adapter](adapters/multiplexers/rex.md) | Live Codex/Claude Code sessions run; notification/reboot paths read, not run; paste is not draft-safe. |
 | [cmux](https://github.com/manaflow-ai/cmux) · [adapter](adapters/multiplexers/cmux.md) | Smoke tests incl. a request-to-finish fixture; start in a cmux terminal. |
 | [Orca](https://github.com/stablyai/orca) · [adapter](adapters/multiplexers/orca.md) | Supervised workers/native-chat coordinator run; reboot recovery, supervised ask/reply, bot handoff not yet run. |
@@ -265,10 +265,9 @@ python3 -B -m unittest discover -s tests                           # unit tests 
   for each role: your setup file (see the [model routing reference](docs/model-routing.md) when choosing
   models and efforts across available providers). Rules for one project: a note in your projects folder.
   All live under `local/Laima/`; the persona, user and setup files are seeded by `set-up` from `templates/`.
-- A workflow, guide, action, role or skill of your own lives in the vault too, so it survives core updates.
-  A guide, action or role named like a core file layers over it (`local/Laima/{guides,actions,roles}/`);
-  workflows (`local/Laima/workflows/`) and skills (`local/Laima/skills/my-*`) only add under new names.
-  Where each goes is in [Core or local](docs/authoring.md#core-or-local).
+- A workflow or skill of your own lives in the vault too, so it survives core updates: custom workflows in
+  `local/Laima/workflows/` and skills in `local/Laima/skills/my-*` (adjust core rules in `user.md` or a
+  project note). Where each goes is in [Core or local](docs/authoring.md#core-or-local).
 - Notes of your own beside hers: keep the folder in `local/` as a plain folder, list it in your user
   file with who writes there and how, and she reads it and writes there only as that line says.
 - The core changes through her `authoring` skill, for a miss that happened or because you ask.

@@ -9,7 +9,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -19,9 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "scripts"
 OPEN_TASKS = SCRIPTS / "open-tasks"
 LOG_EVENT = SCRIPTS / "log-event"
-WRAP_UP = REPO_ROOT / ".agents" / "skills" / "wrap-up" / "SKILL.md"
 SET_UP = REPO_ROOT / ".agents" / "skills" / "set-up" / "SKILL.md"
-WORK_GUIDE = REPO_ROOT / "local" / "work" / "AGENTS.md"
 FIXED_NOW = "2026-12-03 18:05"
 
 
@@ -49,27 +46,6 @@ def log_event(vault: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def archive_commands() -> tuple:
-    """The folder and flat archive commands, as wrap-up step 4 gives them."""
-    blocks = re.findall(r"```sh\n\s*(sh -c .*?)\n\s*```", WRAP_UP.read_text(encoding="utf-8"), re.S)
-    folder = [b for b in blocks if "mv --" in b]
-    flat = [b for b in blocks if "ln " in b]
-    assert len(folder) == 1 and len(flat) == 1, blocks
-    return folder[0], flat[0]
-
-
-def staged_copy_command() -> str:
-    """The staged-copies command, as local/work/AGENTS.md § The task folder gives it."""
-    blocks = re.findall(r"```sh\n\s*(sh -c .*? copy .*?)\n\s*```", WORK_GUIDE.read_text(encoding="utf-8"), re.S)
-    assert len(blocks) == 1, blocks
-    return blocks[0]
-
-
-def run_staged_copy(src, dst) -> subprocess.CompletedProcess:
-    command = staged_copy_command().replace('"$staged"', '"$1"').replace('"$dst"', '"$2"')
-    return subprocess.run(["/bin/sh", "-c", command, "x", str(src), str(dst)], text=True, capture_output=True)
-
-
 def close_record(rec: Path, day: str = "2026-12-03 17:00") -> None:
     text = rec.read_bytes()
     text = re.sub(rb"(?m)^closed:[^\r\n]*", b"closed: " + day.encode(), text)
@@ -83,14 +59,6 @@ def core_update_gitignore_patterns() -> list:
     lines = [line for line in section.splitlines() if "`local/.gitignore`" in line]
     assert lines, "set-up § After a core update no longer brings local/.gitignore up to date"
     return [p for line in lines for p in re.findall(r"`([^`]+)`", line) if p != "local/.gitignore"]
-
-
-def run_archive(command: str, src, dst) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        ["/bin/sh", "-c", command.replace('"$src"', '"$1"').replace('"$dst"', '"$2"'), "x", str(src), str(dst)],
-        text=True,
-        capture_output=True,
-    )
 
 
 class OpenTasksFolderTests(unittest.TestCase):
@@ -128,7 +96,7 @@ class OpenTasksFolderTests(unittest.TestCase):
             elsewhere.mkdir(parents=True)
             (elsewhere / "2026-12-04-link.md").write_text("---\nid: 2026-12-04-link\nclosed:\n---\n", encoding="utf-8")
             (work / "2026-12-04-link").symlink_to(elsewhere)
-            for args in ((), ("--needs-user",)):
+            for args in ((), ("--needs-user",), ("--orient",)):
                 res = open_tasks(*args, str(work))
                 self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
                 self.assertIn("duplicate task id", res.stderr)
@@ -146,7 +114,7 @@ class CheckVaultFolderTests(unittest.TestCase):
             evidence = month / "2026-11-29-done"
             evidence.mkdir()
             (evidence / "report-worker.md").write_text("Evidence only", encoding="utf-8")
-            res = _run_vault(root, "--include-archive", "--reconcile")
+            res = _run_vault(root, "--include-archive")
             self.assertIn("OK (0 errors", res.stdout, res.stdout)
             (month / "2026-11-29-done.md").unlink()
             res = _run_vault(root, "--include-archive")
@@ -162,7 +130,7 @@ class CheckVaultFolderTests(unittest.TestCase):
             folder.mkdir()
             (month / "2026-11-29-done.md").rename(folder / "2026-11-29-done.md")
             (folder / "report-worker.md").write_text("---\nid: x\n---\n", encoding="utf-8")
-            res = _run_vault(root, "--include-archive", "--reconcile")
+            res = _run_vault(root, "--include-archive")
             self.assertIn("OK (0 errors", res.stdout, res.stdout)
             self.assertNotIn("2026-12-03-active", res.stdout)
             self.assertNotIn("task-folder", res.stdout)
@@ -188,12 +156,11 @@ class CheckVaultFolderTests(unittest.TestCase):
             target = root / "outside" / "2026-12-04-link"
             target.mkdir(parents=True)
             (work / "2026-12-04-link").symlink_to(target)
-            for args in ((), ("--reconcile",)):
-                res = _run_vault(root, *args)
-                self.assertEqual(res.returncode, 1, res.stdout)
-                self.assertEqual(res.stdout.count("duplicate-id"), 1, res.stdout)
-                self.assertIn("work/2026-12-04-orphan: task-folder", res.stdout)
-                self.assertIn("work/2026-12-04-link: task-folder — task folder is a symlink", res.stdout)
+            res = _run_vault(root)
+            self.assertEqual(res.returncode, 1, res.stdout)
+            self.assertEqual(res.stdout.count("duplicate-id"), 1, res.stdout)
+            self.assertIn("work/2026-12-04-orphan: task-folder", res.stdout)
+            self.assertIn("work/2026-12-04-link: task-folder — task folder is a symlink", res.stdout)
             self.assertTrue((work / "2026-12-04-orphan" / "report-worker.md").is_file())
 
     def test_closed_folder_needs_archive_and_archive_month(self) -> None:
@@ -266,68 +233,8 @@ class LogEventFolderTests(unittest.TestCase):
             self.assertFalse((root / "Laima/log/2026-12-03.md").read_text(encoding="utf-8").count("answered — x"))
 
 
-class ArchiveCommandTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.folder_cmd, self.flat_cmd = archive_commands()
-        self._tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self._tmp.name)
-        _make_clean_vault(self.root)
-        self.work = self.root / "work"
-        self.rec = to_folder(self.work, "2026-12-03-active")
-        self.month = self.work / "archive/2026-12"
-        self.month.mkdir()
-
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
-
-    def test_folder_moves_whole(self) -> None:
-        src, dst = self.work / "2026-12-03-active", self.month / "2026-12-03-active"
-        res = run_archive(self.folder_cmd, src, dst)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertFalse(src.exists())
-        self.assertEqual(
-            sorted(p.name for p in dst.iterdir()),
-            ["2026-12-03-active.md", "brief-worker.md", "notes.md", "plan.md", "report-worker.md"],
-        )
-
-    def test_existing_target_is_never_replaced(self) -> None:
-        src, dst = self.work / "2026-12-03-active", self.month / "2026-12-03-active"
-        for make in (lambda: dst.mkdir(), lambda: dst.write_text("history\n")):
-            make()
-            res = run_archive(self.folder_cmd, src, dst)
-            self.assertNotEqual(res.returncode, 0)
-            self.assertTrue(self.rec.is_file())
-            self.assertFalse((dst / "2026-12-03-active").exists() if dst.is_dir() else False)
-            dst.rmdir() if dst.is_dir() else dst.unlink()
-
-    def test_refuses_symlink_missing_record_wrong_name_and_trailing_slash(self) -> None:
-        src = self.work / "2026-12-03-active"
-        link = self.work / "2026-12-05-link"
-        link.symlink_to(src)
-        cases = [
-            (link, self.month / "2026-12-05-link"),
-            (src, self.month / "2026-12-03-other"),
-            (str(src) + "/", self.month / "2026-12-03-active"),
-        ]
-        empty = self.work / "2026-12-06-empty"
-        empty.mkdir()
-        cases.append((empty, self.month / "2026-12-06-empty"))
-        for case_src, case_dst in cases:
-            res = run_archive(self.folder_cmd, case_src, case_dst)
-            self.assertNotEqual(res.returncode, 0, case_src)
-            self.assertFalse(case_dst.exists(), case_dst)
-        self.assertTrue(self.rec.is_file())
-
-    def test_flat_command_still_archives_older_records(self) -> None:
-        src, dst = self.work / "2026-12-02-parked.md", self.month / "2026-12-02-parked.md"
-        res = run_archive(self.flat_cmd, src, dst)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertTrue(dst.is_file())
-        self.assertFalse(src.exists())
-
-
 class UnfinishedWriteTests(unittest.TestCase):
-    """A .tmp or log-event temp stays out of commits and archives; live writers are left alone."""
+    """A .tmp or log-event temp stays out of commits and fails check-vault once closed; live writers are left alone."""
 
     def test_closed_folder_with_unfinished_write_is_an_error_open_one_is_not(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -359,21 +266,6 @@ class UnfinishedWriteTests(unittest.TestCase):
             res = _run_vault(root, "--include-archive")
             self.assertIn("2026-11-29-done/2026-11-29-done.md: unfinished-write", res.stdout)
 
-    def test_archive_refuses_folder_with_unfinished_write_and_keeps_it(self) -> None:
-        folder_cmd, _ = archive_commands()
-        for name in ("report-worker.md.tmp", ".2026-12-03-active.md.abc123"):
-            with tempfile.TemporaryDirectory() as td:
-                root = Path(td)
-                _make_clean_vault(root)
-                work = root / "work"
-                rec = to_folder(work, "2026-12-03-active")
-                (rec.parent / name).write_text("draft\n", encoding="utf-8")
-                dst = work / "archive/2026-11/2026-12-03-active"
-                res = run_archive(folder_cmd, rec.parent, dst)
-                self.assertNotEqual(res.returncode, 0, name)
-                self.assertFalse(dst.exists())
-                self.assertEqual((rec.parent / name).read_text(encoding="utf-8"), "draft\n")
-
     def test_vault_gitignore_keeps_unfinished_writes_out_of_history(self) -> None:
         text = SET_UP.read_text(encoding="utf-8")
         seed = re.search(r"seed it with (.*?) so editor noise", text, re.S)
@@ -400,7 +292,7 @@ class UnfinishedWriteTests(unittest.TestCase):
 
 
 class DiscoveryVisibilityTests(unittest.TestCase):
-    """Dangling links, stray archived files, symlinked months and unreadable folders are never silently skipped."""
+    """Dangling links, symlinked months and unreadable folders are never silently skipped."""
 
     def test_dangling_symlinks_are_errors_in_every_mode(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -412,27 +304,17 @@ class DiscoveryVisibilityTests(unittest.TestCase):
             (month / "2026-11-29-bad.md").symlink_to(root / "gone2.md")
             (work / "2026-12-03-dangling-dir").symlink_to(root / "gone-dir")
             (month / "2026-11-28-dangling-archdir").symlink_to(root / "gone-dir2")
-            for args in (("--include-archive",), ("--include-archive", "--reconcile")):
-                res = _run_vault(root, *args)
-                self.assertEqual(res.returncode, 1, res.stdout)
-                self.assertIn("work/2026-12-03-dangling-flat.md: incomplete-scan", res.stdout)
-                self.assertIn("work/archive/2026-11/2026-11-29-bad.md: incomplete-scan", res.stdout)
-                self.assertIn("work/2026-12-03-dangling-dir: task-folder", res.stdout)
-                self.assertIn("work/archive/2026-11/2026-11-28-dangling-archdir: task-folder", res.stdout)
+            res = _run_vault(root, "--include-archive")
+            self.assertEqual(res.returncode, 1, res.stdout)
+            self.assertIn("work/2026-12-03-dangling-flat.md: incomplete-scan", res.stdout)
+            self.assertIn("work/archive/2026-11/2026-11-29-bad.md: incomplete-scan", res.stdout)
+            self.assertIn("work/2026-12-03-dangling-dir: task-folder", res.stdout)
+            self.assertIn("work/archive/2026-11/2026-11-28-dangling-archdir: task-folder", res.stdout)
             (work / "2026-12-03-dangling-flat.md").unlink()
-            for args in ((), ("--needs-user",)):
+            for args in ((), ("--needs-user",), ("--orient",)):
                 res = open_tasks(*args, str(work))
                 self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
                 self.assertIn("2026-12-03-dangling-dir", res.stderr)
-
-    def test_stray_archived_markdown_fails_reconcile(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            _make_clean_vault(root)
-            (root / "work/archive/2026-11/stray.md").write_text("no frontmatter\n", encoding="utf-8")
-            res = _run_vault(root, "--reconcile")
-            self.assertEqual(res.returncode, 1, res.stdout)
-            self.assertIn("work/archive/2026-11/stray.md: record-identity", res.stdout)
 
     def test_symlinked_archive_month_is_an_error_and_not_followed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -444,12 +326,11 @@ class DiscoveryVisibilityTests(unittest.TestCase):
             (outside / "2026-10-01-elsewhere.md").write_text("broken\n", encoding="utf-8")
             (vault / "work/archive/2026-10").symlink_to(outside)
             (vault / "work/archive/2026-09").symlink_to(root / "missing")
-            for args in (("--include-archive",), ("--reconcile",)):
-                res = _run_vault(vault, *args)
-                self.assertEqual(res.returncode, 1, res.stdout)
-                self.assertIn("work/archive/2026-10: archive-path — month folder is a symlink", res.stdout)
-                self.assertIn("work/archive/2026-09: archive-path — month folder is a symlink", res.stdout)
-                self.assertNotIn("elsewhere", res.stdout)
+            res = _run_vault(vault, "--include-archive")
+            self.assertEqual(res.returncode, 1, res.stdout)
+            self.assertIn("work/archive/2026-10: archive-path — month folder is a symlink", res.stdout)
+            self.assertIn("work/archive/2026-09: archive-path — month folder is a symlink", res.stdout)
+            self.assertNotIn("elsewhere", res.stdout)
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads unreadable folders")
     def test_unreadable_task_folder_reports_without_crashing(self) -> None:
@@ -462,7 +343,7 @@ class DiscoveryVisibilityTests(unittest.TestCase):
             rec = to_folder(work, "2026-12-04-locked")
             rec.parent.chmod(0)
             try:
-                res = _run_vault(root, "--reconcile")
+                res = _run_vault(root)
                 self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
                 self.assertNotIn("Traceback", res.stderr)
                 self.assertIn("work/2026-12-04-locked: incomplete-scan", res.stdout)
@@ -513,74 +394,6 @@ class StagingOutsideVaultTests(unittest.TestCase):
             self.assertEqual(res.returncode, 1, res.stdout)
             self.assertIn("tasks/2026-11-29-done: staging-alias", res.stdout)
             self.assertNotIn("stale-task-dir", res.stdout)
-
-
-class ArchiveLayoutCollisionTests(unittest.TestCase):
-    def test_neither_layout_archives_over_the_other(self) -> None:
-        folder_cmd, flat_cmd = archive_commands()
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            _make_clean_vault(root)
-            work, month = root / "work", root / "work/archive/2026-11"
-            rec = to_folder(work, "2026-12-03-active")
-            (month / "2026-12-03-active.md").write_text("history\n", encoding="utf-8")
-            res = run_archive(folder_cmd, rec.parent, month / "2026-12-03-active")
-            self.assertNotEqual(res.returncode, 0)
-            self.assertTrue(rec.is_file())
-            self.assertFalse((month / "2026-12-03-active").exists())
-            (month / "2026-12-02-parked").mkdir()
-            res = run_archive(flat_cmd, work / "2026-12-02-parked.md", month / "2026-12-02-parked.md")
-            self.assertNotEqual(res.returncode, 0)
-            self.assertTrue((work / "2026-12-02-parked.md").is_file())
-            self.assertFalse((month / "2026-12-02-parked.md").exists())
-
-
-class StagedCopyTests(unittest.TestCase):
-    """A staged report may extend its task-folder copy; nothing else replaces a differing file."""
-
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        root = Path(self._tmp.name)
-        self.staging, self.folder = root / "staging", root / "folder"
-        self.staging.mkdir()
-        self.folder.mkdir()
-
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
-
-    def pair(self, name: str, staged: str, kept: Optional[str]):
-        src, dst = self.staging / name, self.folder / name
-        src.write_text(staged, encoding="utf-8")
-        if kept is not None:
-            dst.write_text(kept, encoding="utf-8")
-        return src, dst
-
-    def test_new_identical_and_extended_report_come_in(self) -> None:
-        r1 = "# Report\n\n## 2026-12-03 10:00\n\nfirst\n"
-        r2 = r1 + "\n## 2026-12-03 10:30\n\nsecond\n"
-        for name, staged, kept in (
-            ("plan.md", "# Plan\n", None),
-            ("brief-worker.md", "brief\n", "brief\n"),
-            ("report-worker.md", r2, r1),
-        ):
-            src, dst = self.pair(name, staged, kept)
-            res = run_staged_copy(src, dst)
-            self.assertEqual(res.returncode, 0, (name, res.stderr))
-            self.assertEqual(dst.read_text(encoding="utf-8"), staged)
-
-    def test_rewritten_shorter_or_non_report_difference_is_refused(self) -> None:
-        r1 = "# Report\n\n## 2026-12-03 10:00\n\nfirst\n"
-        for name, staged, kept in (
-            ("report-worker.md", "# Report\n\n## 2026-12-03 10:00\n\nrewritten\n## r2\n", r1),
-            ("report-worker.md", "# Report\n", r1),
-            ("brief-worker.md", "brief\nmore\n", "brief\n"),
-            ("plan.md", "# Plan v2\n", "# Plan\n"),
-        ):
-            src, dst = self.pair(name, staged, kept)
-            res = run_staged_copy(src, dst)
-            self.assertNotEqual(res.returncode, 0, name)
-            self.assertEqual(dst.read_text(encoding="utf-8"), kept, name)
-            self.assertEqual(src.read_text(encoding="utf-8"), staged, name)
 
 
 if __name__ == "__main__":

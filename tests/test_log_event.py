@@ -625,7 +625,7 @@ class LogEventTests(unittest.TestCase):
                 self.assertEqual(self.run_log(TASK, "opened", "demo").returncode, 0)
                 result = self.run_log(TASK, "finished", f"{outcome}: demo", *suffix)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                check = self.run_check_vault("--strict", "--reconcile", "--include-archive")
+                check = self.run_check_vault("--strict", "--include-archive")
                 self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
                 self.log.unlink()
 
@@ -844,10 +844,7 @@ class LogRecoveryTests(unittest.TestCase):
             self.log.read_text(encoding="utf-8"), "- 10:00 [[laima]] set-up — 40% left\n"
         )
 
-        detected = self.run_check_vault("--reconcile")
-        self.assertEqual(detected.returncode, 1, detected.stdout + detected.stderr)
-        self.assertIn("missing-opened", detected.stdout)
-        self.assertEqual(self.run_check_vault("--strict", "--reconcile").returncode, 1)
+        self.assertNotIn(f"[[{TASK}]] opened", self.log.read_text(encoding="utf-8"))
 
         record_after_fault = self.record.read_bytes()
         repair = self.run_log(TASK, "opened", "build the demo", clock_now="2026-12-03 18:06")
@@ -860,7 +857,7 @@ class LogRecoveryTests(unittest.TestCase):
             "- 10:00 [[laima]] set-up — 40% left\n"
             f"- 18:06 [[{TASK}]] opened — build the demo\n",
         )
-        clean = self.run_check_vault("--strict", "--reconcile")
+        clean = self.run_check_vault("--strict")
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         self.assertIn("OK (0 errors, 0 warnings)", clean.stdout)
 
@@ -914,7 +911,7 @@ class LogRecoveryTests(unittest.TestCase):
             "# 2026-12-04\n\n"
             f"- 00:01 [[{TASK}]] handed-off — work passed; released t42\n",
         )
-        check = self.run_check_vault("--strict", "--reconcile")
+        check = self.run_check_vault("--strict")
         self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
     def test_same_minute_repeats_are_both_written(self) -> None:

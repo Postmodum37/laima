@@ -16,7 +16,7 @@ what the session did instead, and the harness, model and multiplexer it ran on. 
 met is turned down, because every line is read in every session that loads it and a line that changes nothing
 thins the attention left for the rest (`docs/authoring.md` § Writing rules).
 
-Open an issue before you build a new part (a skill, workflow, guide, action, role, script or folder) or a change to
+Open an issue before you build a new part (a skill, workflow, script or folder) or a change to
 what Laima is for (README § Why and § What Laima is not). The issue settles whether it fits before you spend sessions
 on it. A fix to existing lines, and an adapter for a harness or multiplexer the core does not support yet, can go
 straight to a pull request.
@@ -27,8 +27,8 @@ The core is the same for every user; everything about you, your projects and you
 which never leaves your machine. A change belongs in the core only when it passes all of these:
 
 - **A stranger would hit the same miss.** If a line in your `local/Laima/user.md`, a note in `local/Laima/projects/`,
-  or a workflow, guide, action, role or skill of your own would settle it, it is local, and `local/Laima/AGENTS.md`
-  § Local workflows, guides, actions, roles and skills says where it goes. A core change you need only for
+  or a workflow or skill of your own would settle it, it is local, and `local/Laima/AGENTS.md`
+  § Local workflows and skills says where it goes. A core change you need only for
   your own setup is a cost to everyone else.
 - **Every line is true for a stranger who cloned the repository.** It names no person, employer, project or path
   that exists on one machine (`docs/authoring.md` § Core or local; verified by `check-core`).
@@ -66,7 +66,7 @@ Laima is verified by running the checks that apply and exercising the change on 
   - Core invariants: `.agents/skills/authoring/scripts/check-core --files-only` (and `--range main..HEAD` for commit
     messages).
   - Helper scripts: `python3 -B -m unittest discover -s tests`.
-  - A general file (`AGENTS.md`, `persona.md`, workflow, role, guide, action, template) or a skill: the harness load
+  - A general file (`AGENTS.md`, `persona.md`, `core/*.md`, template) or a skill: the harness load
     check from `docs/authoring.md` § Checks, and a real run on the case from your miss. For a skill, update its
     `Verified:` line with the harness versions you checked (`authoring` step 5).
   - An adapter: walk the affected headings on the tool it is about, and move its `Version checked:` line to the

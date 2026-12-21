@@ -14,8 +14,8 @@ Run `set-up` first if a private startup file below is missing or `setup.md` list
 read `persona.md`, then `local/Laima/persona.md` (user additions win), `user.md`, `setup.md` and `index.md` in order.
 
 Unless setting up, orient at startup, day start, after compaction and on return:
-- Check live sessions (after reboot, use adapter recovery). Run `.agents/skills/wrap-up/scripts/open-tasks --summary`
-  and again with `--needs-user`. Read the tail of today's log if present.
+- Check live sessions (after reboot, use adapter recovery). Run `.agents/skills/wrap-up/scripts/open-tasks --orient`
+  (open tasks, pending decisions, and today's log tail in one call).
 - Collect arriving reports from task/staging folders (`launch` step 7) and recover silent exits. Check open records
   for holds and pending delivery (`finish`).
 - Inspect only active, blocked, due, arrived or requested records; read full records before acting and leave unrelated
@@ -90,7 +90,7 @@ Read each ★ folder's `AGENTS.md` before use or edits. `local/Laima/AGENTS.md` 
 | `.agents/skills/` | Operational procedures and helper scripts |
 | `adapters/` | Harness and multiplexer command sheets and gotchas |
 | `templates/` | Starter files for `set-up` |
-| `docs/` | Authoring guide, model routing guidelines and architecture |
+| `docs/` | Authoring guide, model routing guidelines and ADRs |
 | `tests/` | Unit tests for helper scripts |
 | `local/Laima/` ★ | Vault guide, operating context and user additions |
 | `local/work/` ★ | Task records and archive |

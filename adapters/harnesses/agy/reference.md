@@ -49,5 +49,4 @@ jq -rR 'fromjson? | select(.timestamp > (now-30*86400)*1000 and .type != "slash_
   (`WaitMsBeforeAsync`, 500 to 10000 ms), then turns it into a background task and ends the call; the task's result
   arrives later as a message. Pressing Esc during the call, or running `manage_task kill` on a task, ends the command
   with SIGKILL so its traps do not run. Escaping a turn leaves a background task running, and a task that finishes
-  after an interrupted turn starts no turn: its message waits for the next input. Seen under Herdr; the Herdr
-  companion skill's `scripts/child-run` stops its child after such a SIGKILL.
+  after an interrupted turn starts no turn: its message waits for the next input.

@@ -3,8 +3,7 @@
 
 Usage:
   check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--roles-dir <dir>]
-              [--log-days <N>] [--all-logs] [--include-archive]
-              [--reconcile [--since YYYY-MM-DD]] [--strict]
+              [--log-days <N>] [--all-logs] [--include-archive] [--strict]
 
 Exit codes:
   0  0 errors (and 0 warnings under --strict)
@@ -15,7 +14,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime
+from datetime import datetime
 import os
 import re
 import stat
@@ -70,11 +69,6 @@ PENDING_ID_RE = re.compile(
 UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
-OUTCOME_LABEL_RE = re.compile(
-    r"(?i:(delivered|answered|failed|dropped))"
-    r"(?:\s+\([a-z][a-z-]* (?:agy|claude|codex|freehand|omp):[^\s()]+\))?"
-    r"(?=$|[:;]|\s+(?:--|—|→)\s)"
-)
 CLOCK_ENV_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
 MD_SEP_CELL_RE = re.compile(r"^:?-{1,}:?$")
 ROLE_CELL_RE = re.compile(r"^[`*_]*([A-Za-z0-9][A-Za-z0-9_-]*)[`*_]*(?:[ \t]*\([^)]*\)[`*_]*)*[ \t]*$")
@@ -659,176 +653,10 @@ def detect_archive_info(path: Path, vault_root: Optional[Path]) -> Tuple[bool, O
     return False, None
 
 
-def valid_day(day: str) -> bool:
-    try:
-        return date.fromisoformat(day).isoformat() == day
-    except ValueError:
-        return False
-
-
-def reconcile(vault: Path, findings: List[Finding], since: str) -> None:
-    work, logs = vault / "work", vault / "Laima/log"
-    records = {}
-    events = {}
-    covered: Set[str] = set()
-    touched: Set[str] = set()
-
-    def location(path: Path) -> str:
-        return path.relative_to(vault).as_posix()
-
-    def entries(folder: Path) -> List[Path]:
-        if linked(vault, folder, findings):
-            return []
-        try:
-            return sorted(folder.iterdir())
-        except FileNotFoundError:
-            if folder == work:
-                findings.append(Finding("ERROR", location(folder), "incomplete-scan", "missing directory"))
-            return []
-        except OSError as exc:
-            findings.append(Finding("ERROR", location(folder), "incomplete-scan", str(exc)))
-            return []
-
-    def inventory(folder: Path, pattern: re.Pattern):
-        paths = entries(folder)
-        for month in [] if folder.is_symlink() else entries(folder / "archive"):
-            if month.is_dir():
-                if not valid_day(month.name + "-01"):
-                    findings.append(Finding("ERROR", location(month), "archive-path", "expected YYYY-MM"))
-                paths.extend(entries(month))
-            elif month.suffix == ".md":
-                findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
-                paths.append(month)
-        for path in paths:
-            if not pattern.fullmatch(path.name) or linked(vault, path, findings):
-                continue
-            if not path.is_file():
-                findings.append(Finding("ERROR", location(path), "incomplete-scan", "expected a file"))
-                continue
-            try:
-                yield path, path.read_text(encoding="utf-8").splitlines()
-            except (OSError, UnicodeError) as exc:
-                findings.append(Finding("ERROR", location(path), "incomplete-scan", str(exc)))
-
-    def work_records():
-        if not work.is_dir():
-            entries(work)
-            return
-        archive = work / "archive"
-        if archive.is_symlink():
-            findings.append(Finding("ERROR", location(archive), "archive-path", "archive folder is a symlink"))
-        paths = [(path, False) for path in task_records(vault, work, findings)]
-        for month in [] if archive.is_symlink() else entries(archive):
-            if month.is_symlink():
-                findings.append(Finding("ERROR", location(month), "archive-path", "month folder is a symlink"))
-            elif month.is_dir():
-                if not valid_day(month.name + "-01"):
-                    findings.append(Finding("ERROR", location(month), "archive-path", "expected YYYY-MM"))
-                paths.extend((path, True) for path in task_records(vault, month, findings))
-                paths.extend((path, True) for path in entries(month) if path.suffix == ".md" and not path.name[:1].isdigit())
-            elif month.suffix == ".md":
-                findings.append(Finding("ERROR", location(month), "archive-path", "missing month folder"))
-                paths.append((month, True))
-        for path, archived in paths:
-            if linked(vault, path, findings):
-                continue
-            try:
-                yield path, archived, path.read_text(encoding="utf-8").splitlines()
-            except (OSError, UnicodeError) as exc:
-                findings.append(Finding("ERROR", location(path), "incomplete-scan", str(exc)))
-
-    for path, archived, lines in work_records():
-        loc = location(path)
-        fields, _, _ = parse_frontmatter(lines)
-        if not fields or not fields.get("id"):
-            findings.append(Finding("ERROR", loc, "record-identity", "cannot establish task id"))
-            continue
-        task = fields["id"]
-        opened, closed = fields.get("opened", "")[:10], fields.get("closed", "")[:10]
-        if not valid_day(opened) or (closed and not valid_day(closed)):
-            findings.append(Finding("ERROR", loc, "record-identity", "missing opened or invalid lifecycle date"))
-        if not archived or not closed or max(opened, closed) >= since:
-            touched.add(task)
-        if task != path.stem:
-            findings.append(Finding("ERROR", loc, "record-identity", f"unexpected id {task}"))
-        if task in records:
-            findings.append(Finding("ERROR", loc, "duplicate-id", f"{task} also in {records[task][0]}"))
-            continue
-        records[task] = loc, fields
-
-    incomplete: Set[str] = set()
-    for path, lines in inventory(logs, DAILY_LOG_NAME_RE):
-        for number, line in enumerate(lines, 1):
-            if not line.strip() or line.startswith("#"):
-                continue
-            match = LOG_LINE_RE.fullmatch(line)
-            where = f"{location(path)}:{number}"
-            if (
-                not match
-                or match[1][:2] > "23"
-                or match[1][3:] > "59"
-                or match[3] not in VALID_EVENTS
-                or re.search(r"""['"]""", match[2])
-            ):
-                incomplete.add(path.stem)
-                if path.stem >= since:
-                    findings.append(Finding("WARN", where, "log-coverage", "invalid event or time"))
-                continue
-            covered.add(path.stem)
-            hhmm, task, event, detail = match.groups()
-            if task == "laima":
-                continue
-            if path.stem >= since:
-                touched.add(task)
-                if task not in records:
-                    findings.append(Finding("ERROR", where, "orphan-task", task))
-            if event in ("opened", "finished", "dropped"):
-                events.setdefault(task, []).append((path.stem, (hhmm, number), where, event, detail))
-
-    for task, (loc, fields) in records.items():
-        if task not in touched:
-            continue
-        history = sorted(events.get(task, []))
-        opened, closed = fields.get("opened", "")[:10], fields.get("closed", "")[:10]
-        for kind, day in (("opened", opened), ("terminal", closed)):
-            matches = [row for row in history if (row[3] == "opened") == (kind == "opened")]
-            if len(matches) > 1:
-                findings.append(Finding("ERROR", loc, f"duplicate-{kind}", ", ".join(row[2] for row in matches)))
-            if kind == "opened" and not valid_day(day):
-                continue
-            if kind == "terminal" and not day:
-                if matches:
-                    findings.append(Finding("ERROR", loc, "open-terminal", matches[0][2]))
-                continue
-            if not matches:
-                if day not in covered or day in incomplete:
-                    findings.append(Finding("WARN", loc, "log-coverage", f"{kind}: incomplete daily evidence for {day!r}"))
-                else:
-                    findings.append(Finding("ERROR", loc, f"missing-{kind}", day))
-            for actual, _, where, event, detail in matches:
-                if actual != day:
-                    findings.append(Finding("ERROR", where, "event-date", f"{task}: expected {kind} on {day}"))
-                if event == "opened":
-                    continue
-                outcome = fields.get("outcome", "")
-                label = OUTCOME_LABEL_RE.match(detail)
-                if (event == "dropped") != (outcome == "dropped") or (
-                    event == "finished" and label and label[1].lower() != outcome
-                ):
-                    findings.append(Finding("ERROR", where, "outcome-conflict", f"{task}: record says {outcome!r}"))
-                elif event == "finished" and not label:
-                    findings.append(Finding("WARN", where, "unknown-outcome", f"{task}: no explicit outcome"))
-        if history and history[0][3] != "opened" and any(row[3] == "opened" for row in history):
-            findings.append(Finding("ERROR", loc, "event-order", "terminal precedes opening"))
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="check-vault", description="Check Laima vault records, roles, staging and logs.")
     parser.add_argument("--vault", help="Vault root directory (default: <repo>/local).")
-    scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--reconcile", action="store_true", help="Reconcile task IDs and lifecycle events across daily logs.")
-    scope.add_argument("--record", help="Check a single task record file (skips log and index scan).")
-    parser.add_argument("--since", metavar="YYYY-MM-DD", help="With --reconcile, check histories touched since this day inclusive.")
+    parser.add_argument("--record", help="Check a single task record file (skips log and index scan).")
     parser.add_argument("--log-days", type=int, default=2, help="Scan the most recent N daily logs (default: 2).")
     parser.add_argument("--all-logs", action="store_true", help="Scan every unarchived daily log.")
     parser.add_argument("--include-archive", action="store_true", help="Also check archived records under work/archive/<YYYY-MM>/.")
@@ -842,8 +670,6 @@ def main(argv: List[str]) -> int:
     args = build_parser().parse_args(argv)
     if args.log_days < 0:
         return die_usage("--log-days must be >= 0")
-    if args.since is not None and (not args.reconcile or not valid_day(args.since)):
-        return die_usage("--since requires --reconcile and a date YYYY-MM-DD")
     if args.tasks_dir is not None and args.record:
         return die_usage("--tasks-dir cannot be used with --record")
     if args.roles_dir is not None and args.record:
@@ -894,13 +720,21 @@ def main(argv: List[str]) -> int:
         else:
             roles_dir = default_roles_dir()
 
+        seen_ids: Dict[str, str] = {}
         for entry in task_records(vault, work_dir, findings):
-            check_record(entry, entry.relative_to(vault).as_posix(), now, False, None, findings)
+            rel = entry.relative_to(vault).as_posix()
+            seen_ids[entry.stem] = rel
+            check_record(entry, rel, now, False, None, findings)
 
         if args.include_archive:
             for month_dir in archive_months(vault, work_dir, findings):
                 for entry in task_records(vault, month_dir, findings):
-                    check_record(entry, entry.relative_to(vault).as_posix(), now, True, month_dir.name, findings)
+                    rel = entry.relative_to(vault).as_posix()
+                    if entry.stem in seen_ids:
+                        findings.append(Finding("ERROR", rel, "duplicate-id", f"{entry.stem} also in {seen_ids[entry.stem]}"))
+                    else:
+                        seen_ids[entry.stem] = rel
+                    check_record(entry, rel, now, True, month_dir.name, findings)
 
         index_md = laima_dir / "index.md"
         if not linked(vault, index_md, findings) and index_md.is_file():
@@ -917,12 +751,6 @@ def main(argv: List[str]) -> int:
             selected = log_files if args.all_logs else (log_files[-args.log_days :] if args.log_days > 0 else [])
             for log_path in selected:
                 check_daily_log(log_path, log_path.relative_to(vault).as_posix(), findings)
-
-        if args.reconcile:
-            try:
-                reconcile(vault, findings, args.since or "")
-            except (OSError, UnicodeError) as exc:
-                findings.append(Finding("ERROR", str(vault), "incomplete-scan", str(exc)))
 
         if roles_dir is not None:
             check_missing_role_rows(vault, roles_dir, findings)

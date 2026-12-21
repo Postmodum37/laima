@@ -18,8 +18,8 @@ below were checked against herdr-core v0.1.21 (`1b0393f`) and herdr-app v0.1.16 
 ## Task lifecycle checks
 
 At turn start and wake, match `hc ls` to recorded addresses and collect reports (`launch` step 7). Use background waits
-only where the receiving harness wakes on completion (Claude Code, agy, OMP); in Codex use the numbered queue and
-session checks. Keep the publish/wake route armed separately.
+only for non-reporting sessions where the receiving harness wakes on completion (Claude Code, agy, OMP); in Codex use
+`codex queue` and session checks.
 
 - **Single non-reporting agent (e.g. test session):** run `turn-wait` in the background (for headless runs that exit,
   use `hc wait` instead — `turn-wait` treats exit as error):
@@ -35,7 +35,7 @@ session checks. Keep the publish/wake route armed separately.
   ```
   On completion, reconcile recorded targets and rearm only for active/starting work with fresh turn counts.
 - **Blocks, errors and lost Leads:** escalate blocks under `AGENTS.md` § Authority; read errors via
-  `hc get "$address" --json | jq -r '.status.msg // empty'`; check numbered files first on stop/exit, and read screens
+  `hc get "$address" --json | jq -r '.status.msg // empty'`; check `report-*.md` files first on stop/exit, and read screens
   only for missing reports, dialogs, unclear errors or statusless live terminals. If a Lead exits, reconcile its launch
   log against `hc ls --all` (including `parent: null` peers) and task reports, preserving held sessions.
 

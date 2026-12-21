@@ -58,10 +58,9 @@ The README lists every flag and the tests pass.
 
 def archive_folder_command() -> str:
     """The folder archive command exactly as wrap-up step 4 gives it."""
-    blocks = re.findall(r"```sh\n\s*(sh -c .*?)\n\s*```", (WRAP_UP / "SKILL.md").read_text(encoding="utf-8"), re.S)
-    folder = [b for b in blocks if "mv --" in b]
-    assert len(folder) == 1, blocks
-    return folder[0].replace('"$src"', '"$1"').replace('"$dst"', '"$2"')
+    blocks = re.findall(r"```sh\n\s*(test ! -e .*?mv -- .*?)\n\s*```", (WRAP_UP / "SKILL.md").read_text(encoding="utf-8"), re.S)
+    assert len(blocks) == 1, blocks
+    return 'src="$1"; dst="$2"; ' + blocks[0]
 
 
 def snapshot(root: Path) -> Dict[str, bytes]:
@@ -201,6 +200,9 @@ class TaskLifeReplay(unittest.TestCase):
         v.edit_record("needs_user:\n", f'needs_user: "{TODAY} 10:20 - rename --words?"\n')
         v.log_event("10:20", "asked", "rename --words to --count?", timeline="question relayed to the user")
         self.assertEqual(v.listed("--needs-user"), 1)
+        orient = "\n".join(v.open_tasks("--orient"))
+        self.assertIn(f"## Waiting on you\n{TASK}", orient)
+        self.assertIn("rename --words to --count?", orient)
 
         # User answers: record verbatim, clear cue; leaves --needs-user while task stays open.
         v.edit_record(
@@ -239,16 +241,21 @@ class TaskLifeReplay(unittest.TestCase):
         self.assertEqual(ready.returncode, 0, ready.stdout)
         self.assertIn("needs-archive", ready.stdout)
 
-        # wrap-up step 4: move folder whole, then check clean with archive and reconcile.
+        # wrap-up step 4: move folder whole (refuses existing target), then check clean with archive.
         before = snapshot(v.folder)
         month = v.work / "archive" / TODAY[:7]
         month.mkdir()
         dst = month / TASK
+        (month / f"{TASK}.md").write_text("collision\n", encoding="utf-8")
+        refused = subprocess.run(["/bin/sh", "-c", archive_folder_command(), "x", str(v.folder), str(dst)], text=True, capture_output=True)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertTrue(v.folder.exists())
+        (month / f"{TASK}.md").unlink()
         moved = subprocess.run(["/bin/sh", "-c", archive_folder_command(), "x", str(v.folder), str(dst)], text=True, capture_output=True)
         self.assertEqual(moved.returncode, 0, moved.stderr)
         self.assertFalse(v.folder.exists())
         self.assertEqual(snapshot(dst), before, "the archive is not the folder as it was")
-        final = v.check_vault("--include-archive", "--reconcile", "--strict")
+        final = v.check_vault("--include-archive", "--strict")
         self.assertEqual(final.returncode, 0, final.stdout)
         self.assertEqual(v.listed(), 0)
 
@@ -279,25 +286,21 @@ class TaskLifeReplay(unittest.TestCase):
         v.edit_record("outcome:\n", "outcome: failed\n")
         v.log_event("10:05", "finished", "failed: the build fails", timeline="finished: failed")
 
-        # Closed with unfinished write: check-vault fails and archive refuses without changing anything.
-        held = v.check_vault()
+        # Closed with unfinished write: wrap-up step 3 (check-vault) blocks archiving until settled.
+        held = v.check_vault("--include-archive")
         self.assertEqual(held.returncode, 1, held.stdout)
         self.assertIn("report-work.md.tmp", held.stdout)
-        month = v.work / "archive" / TODAY[:7]
-        month.mkdir()
-        before = snapshot(v.vault)
-        refused = subprocess.run(["/bin/sh", "-c", archive_folder_command(), "x", str(v.folder), str(month / TASK)], text=True, capture_output=True)
-        self.assertNotEqual(refused.returncode, 0)
-        self.assertEqual(snapshot(v.vault), before, "a refused archive changed the vault")
 
-        # Salvage into the record and remove the temp file, then archive succeeds.
+        # Salvage into the record and remove the temp file, then check-vault clears and archive succeeds.
         v.edit_record("## Outcome\n", '## Outcome\nUnfinished report-work.md.tmp held: "Blocked: build fails."\n')
         unfinished.unlink()
+        month = v.work / "archive" / TODAY[:7]
+        month.mkdir()
         before = snapshot(v.folder)
         moved = subprocess.run(["/bin/sh", "-c", archive_folder_command(), "x", str(v.folder), str(month / TASK)], text=True, capture_output=True)
         self.assertEqual(moved.returncode, 0, moved.stderr)
         self.assertEqual(snapshot(month / TASK), before)
-        final = v.check_vault("--include-archive", "--reconcile", "--strict")
+        final = v.check_vault("--include-archive", "--strict")
         self.assertEqual(final.returncode, 0, final.stdout)
 
 

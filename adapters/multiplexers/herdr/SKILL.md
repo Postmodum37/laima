@@ -33,17 +33,11 @@ then read `.sessionId` in `~/.claude/sessions/<pid>.json`. Touch only terminals 
 | Peer in a new tab without switching the view | `hc run --bg --no-parent --label herdr.space=<sp>` | Peer in an unnamed tab. Rename by tab ID after mapping the address. |
 | Child the user should see now | `herdr-app do terminal.keep --terminal <t> --place tab` | Shows its tab and keeps its parent and lifetime. |
 | Child in a new tab without switching the view | `hc label <t> herdr.space=<sp>`, or set the label on launch | Shows it as your child, with its lifetime unchanged. |
-| Long command with visible parentage and a shell result | `scripts/child-run <name> [--env VAR]... -- <command>` | Child with merged stdout/stderr and the command's exit code when it ends. |
 
 If `terminal.keep` initially cannot see the address, retry once `herdr-app ls` lists it under its parent's
 `sub_agents`, which lists direct children only. For a child that can outlive its parent, see [Lifetime and
 recovery](reference.md#lifetime-and-recovery). For a failed program lookup, or bare commands failing inside a
 launched program, see [Gotchas](gotchas.md) for the PATH it inherits.
-
-Run `child-run` in your harness's background. It passes PATH and the named environment variables. Give the command
-noninteractive auth since it can still open its TTY despite empty stdin. Stopping the waiting call stops its child.
-agy backgrounds shell calls after at most 10 s. See the [script header](scripts/child-run) for cancellation,
-signals, spool recovery and PID edge cases.
 
 ## Agent launch: permissions and plan
 
