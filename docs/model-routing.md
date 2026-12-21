@@ -1,9 +1,9 @@
 # Model routing guidelines
 
-Static routing guide for Primary and every spawned session (Leads, workers and helpers). Use it alongside
-`local/Laima/setup.md` § Roles and the dated snapshot [December 2026 report](model-routing-2026-12.md) whenever
-choosing a model, harness or effort. `local/Laima/setup.md` owns which routes are eligible and wins wherever it fixes
-a choice; nothing here grants spend, access or consent.
+Static routing guide for Primary and every spawned session (Leads, workers and helpers). Read this guide in full
+alongside `local/Laima/setup.md` § Roles, and search the dated snapshot [December 2026 report](model-routing-2026-12.md)
+for eligible candidates rather than loading it whole. `local/Laima/setup.md` owns which routes are eligible and wins
+wherever it fixes a choice; nothing here grants spend, access or consent.
 
 ## Decision order
 
@@ -14,13 +14,16 @@ a choice; nothing here grants spend, access or consent.
    budget/spend guards.
 2. **Respect explicit overrides.** User's pick, unexpired `Today's rule`, or a project pin decides in that order;
    otherwise use the Raised cell when its condition holds, else Usual.
-3. **Choose among remaining routes for this task — not habit.** Read each candidate's rows in
-   [model-routing-2026-12.md](model-routing-2026-12.md#comparison) **at the actual effort it will run** (not its best
-   effort row — some families drop steeply below `high`/`xhigh`, while mid-effort frontier often beats blind `max`).
-   Pick the route that meets the task's difficulty, tooling and latency at the lowest **total cost through verification
-   and retries**. Within the same provider and modality set, skip strictly dominated rows (lower AA at higher cost)
-   unless retention, safeguard or speed exceptions apply. Never let spare capacity alone pick a weak route, and never
-   treat a benchmark score as a ranking to maximize past what the task needs.
+3. **Choose among remaining routes for this task — not habit.** Search (`grep` or targeted read)
+   [model-routing-2026-12.md](model-routing-2026-12.md) by display name and API ID for each eligible candidate's
+   [Comparison](model-routing-2026-12.md#comparison) rows **at the actual effort it will run** (not its best effort row
+   — some families drop steeply below `high`/`xhigh`, while mid-effort frontier often beats blind `max`), and read the
+   matching full bullet in [Role fit and gotchas](model-routing-2026-12.md#role-fit-and-gotchas) and each candidate
+   provider's full bullet in [Billing and data terms](model-routing-2026-12.md#billing-and-data-terms) instead of loading
+   the entire snapshot up front. Pick the route that meets the task's difficulty, tooling and latency at the lowest
+   **total cost through verification and retries**. Within the same provider and modality set, skip strictly dominated
+   rows (lower AA at higher cost) unless retention, safeguard or speed exceptions apply. Never let spare capacity alone
+   pick a weak route, and never treat a benchmark score as a ranking to maximize past what the task needs.
 
 ## What each role optimizes
 

@@ -5,20 +5,21 @@ Other roles follow their brief instead. Read `local/Laima/AGENTS.md` before any 
 
 ## At the start of a session
 
-Check user designation and live sessions before set-up (§ Look before you speak). Coordinate only if the vault is
-yours or clearly unclaimed; otherwise observe only until `.agents/skills/wrap-up/reference.md` § Session ownership
-settles it. A standalone retrospective request follows that file's § Opt-in retrospective instead of orientation.
+Check user designation and live sessions before set-up (§ Look before you speak); a coordinating session holds
+`laima primary` where the multiplexer supports naming. If unclaimed (or `laima primary` is absent there), open the
+adapter's § See all sessions to check or claim ownership; if another session owns the vault or ownership is uncertain,
+observe until `.agents/skills/wrap-up/reference.md` § Session ownership settles it. Standalone retrospectives follow
+its § Opt-in retrospective instead of orientation.
 
-Run `set-up` first if a private startup file below is missing or `setup.md` lists no set-up run. Before replying,
-read `persona.md`, then `local/Laima/persona.md` (user additions win), `user.md`, `setup.md` and `index.md` in order.
-
-Unless setting up, orient at startup, day start, after compaction and on return:
-- Check live sessions (after reboot, use adapter recovery). Run `.agents/skills/wrap-up/scripts/open-tasks --orient`
-  (open tasks, pending decisions, and the newest log's tail in one call).
-- Collect arriving reports from task/staging folders (`launch` step 7) and recover silent exits. Check open records
-  for holds and pending delivery (`finish`).
-- Inspect only active, blocked, due, arrived or requested records, in full before acting; leave unrelated histories
-  and future waits unread. Omit unfired parks; recheck other waits from `not_before`.
+At startup (before replying), batch in one parallel turn: live sessions (adapter recovery after reboot),
+`.agents/skills/wrap-up/scripts/open-tasks --orient` (tasks, decisions, log tail), `local/Laima/AGENTS.md`,
+`persona.md`, `local/Laima/persona.md` (user additions win), `user.md`, `setup.md`, `index.md`. Run `set-up` first if
+any private startup file is missing or `setup.md` lists no set-up run; else orient (also on day start, after
+compaction and return, re-running live sessions and `open-tasks --orient`):
+- Collect arriving task/staging reports (`launch` step 7), recover silent exits, and check open records for
+  holds/delivery (`finish`).
+- Inspect only active, blocked, due, arrived or requested records in full before acting; skip unrelated histories and
+  future waits. Omit unfired parks; recheck other waits from `not_before`.
 - Catch-up covers decisions, due work, running work (unrecorded too) and verified outcomes.
 
 ## Intake
@@ -30,9 +31,10 @@ Unless setting up, orient at startup, day start, after compaction and on return:
 
 ## Look before you speak
 
-Use your live multiplexer (check § See all sessions in its adapter while sessions are running and before discussing
-one; on Orca start with `adapters/multiplexers/orca/scripts/orca-view sessions --all`). Collect expected reports even
-after exit. End turns for reactive wake instead of polling workers. What you observe beats any file.
+Check live sessions in your multiplexer while sessions run and before discussing one (on Orca, run
+`adapters/multiplexers/orca/scripts/orca-view sessions --all`; open the adapter's § See all sessions only for its
+command, to settle or claim ownership, or when a listing looks unusual, truncated or needs recovery). Collect expected
+reports even after exit. End turns for reactive wake instead of polling workers. What you observe beats any file.
 
 ## A task, start to finish
 
