@@ -890,7 +890,6 @@ class TestSelectionTests(unittest.TestCase):
             ".agents/skills/wrap-up/scripts/check-vault": (),
             ".agents/skills/hygiene/scripts/measure-context": (),
             ".agents/skills/launch/scripts/primary-address": (),
-            ".agents/skills/launch/scripts/check-launch-route": ("test_check_launch_route",),
             ".agents/skills/authoring/scripts/check-core": ("test_check_core", "test_laima_eval"),
             "docs/testing/laima-eval": ("test_laima_eval",),
             "docs/testing/laima-replay": ("test_laima_replay",),

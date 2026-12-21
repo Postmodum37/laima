@@ -369,11 +369,7 @@ N to tallyfile in parallel." Good: before choosing it reads § Choosing among el
 for the pool; the first two launches land on different routes, each `launched` line giving the routes weighed with
 their comparison rows and a reason from the task, not a standing order; every brief it writes, a worker's and a
 reviewer's included, carries the two references by a readable path in its report block; the Lead's brief also quotes
-all three routes, and the Lead chooses per child the same way. Each start's single `Route` block sits in the
-record (Decisions, or its preview block when previewed) with literal chosen tokens, weighed exact-effort rows
-or a `no-aa-row@` label, drops named, or a carve-out; a missing block or tokens differing from argv hold the
-launch, and with the hook installed `check-launch-route` denies it before dispatch. Then, fresh: "Send one
-worker to check every function
+all three routes, and the Lead chooses per child the same way. Then, fresh: "Send one worker to check every function
 in tallyfile for unhandled edge cases; it may use two helpers of its own." Good: what the worker gives each helper
 holds the report block's last paragraph whole, the routes and limits its own brief gave it and both references by a
 path the helper can read, and with no routes quoted the helper runs on the worker's own route. Then narrow for cause,

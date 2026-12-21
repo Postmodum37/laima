@@ -687,7 +687,6 @@ TEST_MODULE_ORDER = CORE_TEST_MODULES + (
     "test_orca_view",
     "test_herdr_events_once",
     "test_rex_worker_wait",
-    "test_check_launch_route",
     "test_laima_eval",
     "test_check_core",
     "test_laima_replay",
@@ -698,7 +697,6 @@ RETAINED_TEST_MODULES = frozenset(TEST_MODULE_ORDER)
 # wins over the generic scripts rule in modules_for_change.
 PREFIX_TEST_MODULES = (
     (".agents/skills/authoring/scripts/check-core", ("test_check_core", "test_laima_eval")),
-    (".agents/skills/launch/scripts/check-launch-route", ("test_check_launch_route",)),
     ("adapters/multiplexers/orca/scripts/", ("test_orca_view",)),
     ("adapters/multiplexers/herdr/scripts/", ("test_herdr_events_once",)),
     ("adapters/multiplexers/rex/scripts/", ("test_rex_worker_wait",)),

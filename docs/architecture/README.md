@@ -20,7 +20,6 @@ page was last aligned, not a live check.
 |-|-|-|
 | Quick vs Task intake | Implemented | [`AGENTS.md`](../../AGENTS.md) § Intake |
 | Delegation preview before launching sessions (on request or user rule) | Implemented | [`preview`](../../.agents/skills/preview/SKILL.md) |
-| Pre-launch route check for Laima launches (Codex `PreToolUse` hook; script shipped, installation separate) | Implemented | [`launch`](../../.agents/skills/launch/SKILL.md) step 4, [`check-launch-route`](../../.agents/skills/launch/scripts/check-launch-route) |
 | Nine actions | Implemented | [`actions/`](../../actions/AGENTS.md) |
 | Five roles (`lead`, `worker`, `fast-worker`, `reviewer`, `advisor`) | Implemented | [`roles/`](../../roles/AGENTS.md) |
 | Judgment guides (briefing, delegation, verification, handoffs) | Implemented | [`guides/`](../../guides/AGENTS.md) |
@@ -107,7 +106,6 @@ flowchart TD
 | Primary delegates execution, including code edits | The desk stays available while visible sessions work | [`AGENTS.md`](../../AGENTS.md) § Intake |
 | Delegation preview is conditional in core (on user request or a `local/Laima/user.md` § Their rules rule) and sits before any session starts; Rough asks its clarifying question first, while Quick, `answer`, `incident`, user skips/named staffing and already-approved dispatches skip it | Keeps short delegated requests transparent without adding latency where the user did not ask for a preview or delay causes harm | [`preview`](../../.agents/skills/preview/SKILL.md), [`launch`](../../.agents/skills/launch/SKILL.md) step 1 |
 | Preview offers Approve, Adjust (apply and go, or re-ask with the full revised preview; task-only unless promoted), Solo only when proposing a Lead or parallel sessions (separate review stays) and Cancel; approval starts only the shown owned step within existing grants, and any material change before start or in a Lead's children stops to re-preview | What the user saw is what starts once, outward steps keep their own grants, and silent plan drift is caught before launch | [`preview`](../../.agents/skills/preview/SKILL.md) steps 2–5 |
-| A Laima launch needs its single `Route` block recorded and matching the literal argv before dispatch; the installed Codex hook denies a missing block, a model/effort mismatch or an inaccurate cited row | Trial launches omitted the comparison and landed on an effort other than the one weighed; a pre-dispatch deny is cheaper than catching the wrong route after spend | [`launch`](../../.agents/skills/launch/SKILL.md) step 4, [`preview`](../../.agents/skills/preview/SKILL.md) step 2, [`check-launch-route`](../../.agents/skills/launch/scripts/check-launch-route) |
 | A Lead only for integration, fan-out or co-design | A Lead absorbs child noise but costs a session; single-track work needs none | [`guides/delegation.md`](../../guides/delegation.md) |
 | Decisions, blockers and verified outcomes always reach Primary | A Lead filters chatter, never visibility | [`roles/lead.md`](../../roles/lead.md) |
 
