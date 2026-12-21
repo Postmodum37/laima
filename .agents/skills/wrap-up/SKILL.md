@@ -49,5 +49,3 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
 10. **Tell the user**, in order: **Waiting on you**, pending deliveries, what comes due tomorrow, running sessions,
     archived tasks, consolidation summary, unresolved vault findings, and core git status. Omit unfired parks and
     skipped no-op steps.
-
-Verified: 2026-12-21, Codex 0.179.0, OMP 19.7.0.

@@ -39,5 +39,3 @@ Runs on explicit request or when `wrap-up` step 5 finds unprocessed closures or 
      explicit memory request (or set `never` once if missing/malformed with zero closures); leave untouched on no-ops.
 
 Done when triggered steps are recorded and only actual promotions, repairs, proposals and folded months are reported.
-
-Verified: 2026-12-21, Codex 0.178.0, OMP 19.7.0.

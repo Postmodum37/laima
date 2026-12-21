@@ -60,7 +60,6 @@ Run `.agents/skills/authoring/scripts/check-core --files-only` before committing
 - Frontmatter has `name` (matches folder) and `description` (< 1,024 chars, opening with "Use when" in user words,
   describing triggers only, never summarizing steps).
 - Steps end on checkable completion criteria; stays comfortably under Claude Code's 20,000-char compaction window.
-- Ends with `Verified: YYYY-MM-DD, <harness> <version>.` (concise, no sprawling backlog).
 
 ### Adapter (`adapters/harnesses/<tool>.md`, `adapters/multiplexers/<tool>.md`)
 - Directly under title: `Version checked:`, `Release notes:`, `Tool guide:`. Leave option lists to `--help` / `--skill`.

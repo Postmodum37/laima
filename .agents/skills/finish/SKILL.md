@@ -49,5 +49,3 @@ delivery is verified.
 7. **Log and commit vault:** log `finished` (starting with `<outcome>:`) or `dropped` with evidence. If `local/.git`
    exists, commit the vault: `git -C local add -A && git -C local commit -qm "<task-id> <outcome>"`.
 8. **Tell the user** what was delivered and where (avoid repeating outcomes already delivered verbatim).
-
-Verified: 2026-12-21, Codex 0.178.0, OMP 19.7.0.

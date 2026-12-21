@@ -82,5 +82,3 @@ child or helper brief you write (copy both files side by side if the recipient c
 
 See [`reference.md`](reference.md#resume-or-adopt) to resume a closed session from its id or adopt a user-started
 session.
-
-Verified: 2026-12-21, OMP 19.7.0, Claude Code 2.1.349, Codex 0.178.0.

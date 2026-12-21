@@ -29,5 +29,3 @@ harnesses.
    Done when safe edits are applied and risky items are ranked with measured savings and tradeoffs.
 4. **Verify and record:** recheck syntax (`jq`, TOML/YAML), symlinks, live harness diagnostics (`check-core` if core
    changed), and record before/after sizes and backups in the task record.
-
-Verified: 2026-12-21, Codex 0.179.0, OMP 19.7.0.

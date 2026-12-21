@@ -76,7 +76,7 @@ and which harness and model runs each role — and it is safe to re-run. Before 
 creates: a private `local/` folder (a git repository of its own, never pushed) inside the clone, and a
 staging folder outside the clone for sessions with no project or without vault access. Give Laima's own
 session a capable model: in a fixture, a small model skipped the task record and did the worker's work
-itself, and `set-up` warns about that choice.
+itself.
 
 - **Update:** `git pull`. Git ignores your private files in `local/` (except the five core `AGENTS.md`
   guides), so your vault is untouched; then ask her to run `set-up` after a core update. (Upgrading from pre-v0.3.0
@@ -116,8 +116,7 @@ She is built on four goals:
   service: she drafts the message and hands it to you.
 - **Not an installer.** She adds nothing to your global configuration (beyond a harness's own record
   of a folder she trusted) or to your projects' files. One exception is cmux's own: in a cmux terminal
-  its `agy` wrapper adds cmux's hooks to your Antigravity CLI configuration, and `set-up` asks you once
-  whether to keep them.
+  its `agy` wrapper adds cmux's hooks to your Antigravity CLI configuration.
 
 ### How Laima differs
 

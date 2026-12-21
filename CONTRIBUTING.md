@@ -67,8 +67,7 @@ Laima is verified by running the checks that apply and exercising the change on 
     messages).
   - Helper scripts: `python3 -B -m unittest discover -s tests`.
   - A general file (`AGENTS.md`, `persona.md`, `core/*.md`, template) or a skill: the harness load
-    check from `docs/authoring.md` § Checks, and a real run on the case from your miss. For a skill, update its
-    `Verified:` line with the harness versions you checked (`authoring` step 5).
+    check from `docs/authoring.md` § Checks, and a real run on the case from your miss.
   - An adapter: walk the affected headings on the tool it is about, and move its `Version checked:` line to the
     version you ran.
   - The README or a guide for people: check that each thing it states holds.

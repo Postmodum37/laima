@@ -294,10 +294,6 @@ def check_skill_md_text(loc: str, name: str, text: str, findings: List[Finding])
         elif len(desc) >= SKILL_DESC_LIMIT:
             findings.append(Finding("ERROR", loc, "skill-description-len", f"description is {len(desc)} chars (must be < {SKILL_DESC_LIMIT})"))
 
-    non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    if not non_empty or not re.match(r"^Verified:\s+\S", non_empty[-1]):
-        findings.append(Finding("ERROR", loc, "skill-verified", 'last non-empty line must start with "Verified: "'))
-
 
 def check_folder_map_parity(repo: Path, root_agents: Path, findings: List[Finding]) -> None:
     text = root_agents.read_text(encoding="utf-8", errors="replace")

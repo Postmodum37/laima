@@ -44,12 +44,11 @@ Run the applicable checks from `docs/authoring.md` § Checks:
 
 Done when: applicable checks pass and any unrun check is reported with its reason.
 
-## 5. Update `Verified:` / `Version checked:`
+## 5. Update an adapter's `Version checked:`
 
-Skills end with a concise `Verified:` line (`YYYY-MM-DD, <harness> <version>.`); adapters carry `Version checked:` under
-their title (bump only once step 4 checked that version's changes). Other files carry neither.
+Adapters carry `Version checked:` under their title; bump it only once step 4 checked that version's changes.
 
-Done when: metadata matches what step 4 checked.
+Done when: the line matches what step 4 checked.
 
 ## 6. Commit locally
 
@@ -57,5 +56,3 @@ Commit core files in the Laima folder using `CONTRIBUTING.md` § The commit mess
 private names). Keep the commit local until the user approves publishing. Tell the user what changed and why.
 
 Done when: `.agents/skills/authoring/scripts/check-core` exits 0, diff/message are clean, and the user is told.
-
-Verified: 2026-12-21, Codex 0.173.0, Claude Code 2.1.330, OMP 19.7.0.

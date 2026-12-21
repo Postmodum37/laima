@@ -104,8 +104,7 @@ def _build_core_repo(repo: Path) -> None:
         "description: Use when testing core checks.\n"
         "---\n\n"
         "# Demo\n\n"
-        "Do the thing.\n\n"
-        "Verified: 2026-01-01, Codex 0.170.0.\n",
+        "Do the thing.\n",
         encoding="utf-8",
     )
     (skill_dir / "reference.md").write_text("# Demo reference\n", encoding="utf-8")
@@ -304,7 +303,7 @@ class CheckCoreTests(unittest.TestCase):
             self.assertEqual(res.returncode, 1)
             self.assertIn("claude-md", res.stdout)
 
-    def test_skill_limits_frontmatter_and_verified(self) -> None:
+    def test_skill_limits_and_frontmatter(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
             _init_core_repo(repo)
@@ -315,14 +314,14 @@ class CheckCoreTests(unittest.TestCase):
                 "---\n"
                 "name: demo\n"
                 "description: " + "d" * 1024 + "\n"
-                "---\n\n# Demo\n\nVerified: 2026-01-01, Codex 0.170.0.\n",
+                "---\n\n# Demo\n",
                 encoding="utf-8",
             )
             r1 = _run_check(repo, "--files-only")
             self.assertEqual(r1.returncode, 1)
             self.assertIn("skill-description-len", r1.stdout)
 
-            # Missing Verified: line and wrong name -> both reported.
+            # Wrong name -> error.
             skill_md.write_text(
                 "---\n"
                 "name: wrong-name\n"
@@ -333,7 +332,6 @@ class CheckCoreTests(unittest.TestCase):
             r3 = _run_check(repo, "--files-only")
             self.assertEqual(r3.returncode, 1)
             self.assertIn("skill-name", r3.stdout)
-            self.assertIn("skill-verified", r3.stdout)
 
     def test_skill_symlink_missing_and_dangling(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -564,7 +562,7 @@ class CheckCoreTests(unittest.TestCase):
                 "  Use when testing.\n"
                 "\n"
                 "  " + "d" * 1020 + "\n"
-                "---\n\n# Demo\n\nVerified: 2026-01-01, Codex 0.170.0.\n",
+                "---\n\n# Demo\n",
                 encoding="utf-8",
             )
             r1 = _run_check(repo, "--files-only")
@@ -578,7 +576,7 @@ class CheckCoreTests(unittest.TestCase):
                         "---\n"
                         "name: demo\n"
                         f"description: {null_val}\n"
-                        "---\n\n# Demo\n\nVerified: 2026-01-01, Codex 0.170.0.\n",
+                        "---\n\n# Demo\n",
                         encoding="utf-8",
                     )
                     r_null = _run_check(repo, "--files-only")
