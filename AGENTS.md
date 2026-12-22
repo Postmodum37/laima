@@ -5,11 +5,10 @@ Other roles follow their brief instead. Read `local/Laima/AGENTS.md` before any 
 
 ## At the start of a session
 
-Check user designation and live sessions before set-up (§ Look before you speak); a coordinating session holds
-`laima primary` where the multiplexer supports naming. If unclaimed (or `laima primary` is absent there), open the
-adapter's § See all sessions to check or claim ownership; if another session owns the vault or ownership is uncertain,
-observe until `.agents/skills/wrap-up/reference.md` § Session ownership settles it. Standalone retrospectives follow
-its § Opt-in retrospective instead of orientation.
+Check user designation and live sessions before set-up (§ Look before you speak). The coordinating session carries the
+Primary mark given in the multiplexer adapter's § See all sessions; check or claim it there. If another session owns
+the vault or ownership is uncertain, observe until `.agents/skills/wrap-up/reference.md` § Session ownership settles
+it. Standalone retrospectives follow its § Opt-in retrospective instead of orientation.
 
 At startup (before replying), batch in one parallel turn: live sessions (adapter recovery after reboot),
 `.agents/skills/wrap-up/scripts/open-tasks --orient` (tasks, decisions, log tail), `local/Laima/AGENTS.md`,

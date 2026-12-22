@@ -9,8 +9,7 @@ Tool guide: `cmux --skill`, `cmux help <topic>` and `cmux <command> --help`
 cmux is a macOS terminal app driven via `cmux`. A session runs in one terminal surface of a workspace (sidebar entry).
 Shared pitfalls live in [`cmux/gotchas.md`](cmux/gotchas.md); companion non-Laima skill is `cmux/SKILL.md`.
 `*(read, not run)*` marks facts from cmux docs at `v0.65.2` only. Run inside a cmux terminal (default cmux answers no
-other process); your address is `$CMUX_SURFACE_ID` (UUID for this app run). At session start, pin your workspace title:
-`cmux workspace rename "$CMUX_WORKSPACE_ID" --title laima` *(read, not run)*.
+other process); your address is `$CMUX_SURFACE_ID` (UUID for this app run).
 
 ## Start a task session
 
@@ -48,6 +47,10 @@ cmux tree --workspace <ref> --json --id-format both | jq -r '.windows[].workspac
   | select((.ref? // "") | startswith("surface:")) | select(.type == "terminal") | [.ref, .id] | @tsv'
 cmux rpc surface.input_state '{"surface_id":"<surface-uuid>"}'
 ```
+
+The coordinating workspace is titled `laima primary`. When checking session ownership, look for that title first (same
+`tree --all`, `select(.title == "laima primary")`). If no live workspace has it and the vault is yours, take it with
+`cmux workspace rename "$CMUX_WORKSPACE_ID" --title "laima primary"`; on handover, rename the old one *(read, not run)*.
 
 Always pass `--id-format both` (otherwise `id` fields are `null`) and read worker surfaces from under their workspace
 (not top-level `caller`/`active`). Per surface, `input_state` shows:

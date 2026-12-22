@@ -14,15 +14,7 @@ pitfalls and `herdr/SKILL.md` for work outside Laima's task steps.
 Give each session its own background tab. Laima launches peers (`--no-parent`), including independent reviewers, so they
 keep direct alerts and stay out of child waits. Include [Lead helpers](#lead-helpers) in a Lead's brief.
 
-Set `laima.owner` to the verified immediate supervisor's address. Only the designated coordinator sets
-`laima.role=primary` (first check `hc ls --json --label laima.role=primary`; if another live address holds it, stop and
-report the conflict):
-
-```sh
-hc label "$HC_TERMINAL_ID" laima.role=primary --json | jq -e '.labels["laima.role"] == "primary"'
-# On handoff:
-hc label "$HC_TERMINAL_ID" laima.role= --json | jq -e '.labels | has("laima.role") | not'
-```
+Set `laima.owner` to the verified immediate supervisor's address.
 
 Pick the space from `local/Laima/setup.md` § Multiplexer (default: your own `labels."herdr.space"` from `hc get
 "$HC_TERMINAL_ID" --json`). Look up the space fresh in `herdr-app ls` (by `folder` for a repo rule, using the main
@@ -91,6 +83,16 @@ absent from `hc ls --all` before reporting completion.
 ```sh
 hc ls --all --json --label laima=1                # all tagged sessions, finished included
 hc ls --all --json --label laima.task=<task-id>   # one task's sessions
+```
+
+The coordinating session carries the label `laima.role=primary`. When checking session ownership, look for it first:
+`hc ls --json --label laima.role=primary`. If another live address holds it, stop and report the conflict. Only the
+designated coordinator sets it, on its own terminal:
+
+```sh
+hc label "$HC_TERMINAL_ID" laima.role=primary --json | jq -e '.labels["laima.role"] == "primary"'
+# On handoff:
+hc label "$HC_TERMINAL_ID" laima.role= --json | jq -e '.labels | has("laima.role") | not'
 ```
 
 Use plain `hc ls` for all live sessions including untagged ones. Lead disappearance recovery:

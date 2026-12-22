@@ -64,9 +64,9 @@ Run `.agents/skills/authoring/scripts/check-core --files-only` before committing
 ### Adapter (`adapters/harnesses/<tool>.md`, `adapters/multiplexers/<tool>.md`)
 - Directly under title: `Version checked:`, `Release notes:`, `Tool guide:`. Leave option lists to `--help` / `--skill`.
 - Answers the fixed headings in order so `§` pointers hold across adapters:
-  - Multiplexers: starting a task session with tags; seeing all sessions; waiting on the user; how you learn a session
-    finished (including worker report block); what you are not told; reading a session; messaging it; closing it; user
-    notifications; after a reboot; gotchas.
+  - Multiplexers: starting a task session with tags; seeing all sessions (with the Primary mark and how to claim it);
+    waiting on the user; how you learn a session finished (including worker report block); what you are not told; reading
+    a session; messaging it; closing it; user notifications; after a reboot; gotchas.
   - Harnesses: launch with a brief; instruction files loaded; session id; resume; transcripts/folders worked in; how a
     worker reports back; remaining usage; gotchas.
 - Present-tense operational facts only (no test counts or history); facts not live-tested carry *(read, not run)*.
