@@ -75,10 +75,7 @@ Under Orca supervised workers, use the preamble's `worker_done`/`ask` route. Whe
 queue, pass the recipient's verified thread UUID (`$CODEX_THREAD_ID` for your own thread):
 
 ```sh
-codex queue --thread '<recipient UUID>' --message='[report <task-id> <slug>] done | blocked | question
-<short summary>
-Evidence: <checks>; Report: <report file>
-Needs: <decision or "nothing">'
+codex queue --thread '<recipient UUID>' --message='<short report>'
 ```
 
 - The queue command takes neither `--no-daemon` nor `--resume`, works while the target thread is busy without

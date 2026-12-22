@@ -125,10 +125,7 @@ or `hc send --force` only within authority.
   recipient's `$HC_TERMINAL_ID`:
 
 ```sh
-hc send '<recipient address>' '[report <task-id> <slug>] done | blocked | question
-<short summary>
-Evidence: <checks>; Report: <report file>
-Needs: <decision or "nothing">'
+hc send '<recipient address>' '<short report>'
 ```
 
 `hc send` natively tags `<hc from="t23 <name>">…</hc>`, refuses `blocked` (exit 9), and holds up to 60s during active
