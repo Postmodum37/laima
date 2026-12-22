@@ -48,7 +48,7 @@ The request in the user's words (deciding clauses verbatim).
 Task-specific verification criteria and project definition of done.
 ## Timeline
 - 14:05 opened
-- 14:12 worker launched (claude:<id>, address t7)
+- 14:12 work launched (worker, t7, claude-code, <model>, <effort>, <folder>, report-work.md)
 ## Questions and answers
 - 15:02 Q: <what you asked>  A (15:40): "<the user's words>"
 ## Decisions

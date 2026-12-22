@@ -61,9 +61,9 @@ Always pass `/usr/bin/env PATH="$PATH"` so the launched harness and its tools in
 3. Require one new single-terminal tab match, then rename: `herdr-app do tab.rename --id <tab-id> --name <name>`.
 4. If you created the space, close its opening shell (`hc kill <t> && hc rm <t>`) only after step 2 finds the new tab
    (on failed launch, close it only if its screen shows a bare empty prompt).
-5. Optional adjacency: to place a peer beside a single phase primary in the same space without shifting focus (verified
-   on herdr-app 0.1.21 for background left-moves), confirm both tabs in one `herdr-app ls`, skip if already adjacent,
-   shared, settled or active, and run `herdr-app do tab.move --id <new-tab-id> --index <target>` once.
+5. Optional adjacency: to place a peer beside the session whose work it reviews in the same space without shifting focus
+   (verified on herdr-app 0.1.21 for background left-moves), confirm both tabs in one `herdr-app ls`, skip if already
+   adjacent, shared, settled or active, and run `herdr-app do tab.move --id <new-tab-id> --index <target>` once.
 
 Splits, hidden-helper panes and adopting user tabs (`laima.adopted=1`):
 [`herdr/reference.md`](herdr/reference.md#helper-panes-watching-worker-helpers-and-adoption).

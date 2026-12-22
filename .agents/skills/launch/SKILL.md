@@ -61,7 +61,7 @@ Follow `docs/model-routing.md` § Decision order. Two steps belong to the launch
 Fill with task id, slug, absolute report path (`<report file>`), native recipient delivery from the recipient's
 multiplexer adapter § How you learn a session finished, and readable absolute paths for `<routing guide>`
 (`docs/model-routing.md`) and `<comparison>` (the dated snapshot linked from `docs/model-routing.md`; copy both whole
-into staging if the recipient cannot read core).
+into staging if the session you brief cannot read core).
 
 ```
 When done, blocked, or needing a decision: write your full report to <report file> (append a new dated section

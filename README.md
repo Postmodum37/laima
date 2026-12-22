@@ -215,8 +215,8 @@ uses an invented project to show how a pull request review flows.
 3. Laima checks the posted comment and reviewed head, tells you the outcome, and records it. She keeps
    the reviewer open while you use its tab, then closes it.
 
-If you ask for two providers, a primary reviewer and a second reviewer on the other provider review the
-same pin, and only the primary can post on a pull request. Right before any prompt to post, the posting is
+If you ask for two providers, a first reviewer and a second reviewer on the other provider review the
+same pin, and only the first can post on a pull request. Right before any prompt to post, the posting is
 settled against the pull request's current head and your latest review — settled means no prompt,
 open means you are asked — and nothing is posted without your yes. Any code change or merge follows its
 own project rules. See [`core/verification.md`](core/verification.md).
