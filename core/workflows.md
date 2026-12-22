@@ -45,9 +45,9 @@ differ). User workflows registered in `local/Laima/setup.md` § Own workflows wo
 ## Planned build (`planned-build`)
 - **Use when:** the design needs agreement first, or the user asks for a plan before building.
 - **Steps:**
-  1. One read-only `worker` (or a `lead` for co-design) writes `plan.md` in the task folder: outcome, smallest viable
-     approach, tradeoffs, risks, distinguishing checks and open decisions. For risky changes, review the pinned plan
-     with a separate `reviewer` first.
+  1. One read-only `worker` (or a `lead` for co-design) writes `plan.md` in the task folder: outcome, what the user
+     would still hit with no change, the smallest approach that fixes that, tradeoffs, risks, distinguishing checks and
+     open decisions. For risky changes, review the pinned plan with a separate `reviewer` first.
   2. Primary checks the plan against the user's answers and asks for approval. Stop here until approved; planning
      grants no implementation.
   3. Start a fresh build session from the approved plan and recorded decisions, then follow `build` steps 2–3.
