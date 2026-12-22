@@ -36,6 +36,7 @@ default).
 |-|-|-|-|
 | `promptSuggestionEnabled` | `true` | `false` | After a turn the session's model is asked to guess the user's next prompt. Each request is small, but nobody reads it in a worker session. |
 | `awaySummaryEnabled` | on | `false` | From three turns on, a session left in the background for 3 minutes asks the model for a recap. |
+| `syncClaudeAiSkills` | unset (syncs) | `false`, unless the user wants those skills in the terminal | With a claude.ai sign-in, the descriptions of the skills enabled there load into every session, workers included: 15 of them cost about 4K tokens. |
 | `skipDangerousModePermissionPrompt` | unset | `true`, by the user | Without it the first bypass launch on a machine stops at a warning before the brief. The user reads and accepts that warning once in their own `claude --dangerously-skip-permissions`, which writes the key. |
 
 **Usage credits** (plan accounts) keep sessions running past the plan's limit for extra money, and without a monthly
