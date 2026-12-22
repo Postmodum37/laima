@@ -66,24 +66,38 @@ class OpenTasksTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return [ln for ln in proc.stdout.splitlines() if ln.strip()]
 
-    def test_prints_workflow_then_differing_actions(self) -> None:
-        cases = (
-            ("2026-12-01-new-style", "actions: [plan, build]", "demo, [plan, build]"),
-            ("2026-12-01-old-style", "workflow: investigate", "demo, investigate"),
-            ("2026-12-01-both", "workflow: build\nactions: [investigate]", "demo, build [investigate]"),
-            ("2026-12-01-block", "workflow: build\nactions:\n  - investigate\n  - plan", "demo, build [investigate, plan]"),
-        )
-        for tid, line, shown in cases:
-            self.write_record(
+    def test_old_records_with_an_actions_line_read_cleanly(self) -> None:
+        # Records written before the field was dropped keep their actions: line; every script ignores it.
+        def run(script: str, *args: str) -> subprocess.CompletedProcess:
+            return subprocess.run([str(SCRIPT.parent / script), *args], text=True, capture_output=True)
+
+        (self.work.parent / "Laima" / "log").mkdir(parents=True)
+        for n, line in enumerate(("actions: [investigate, plan]", "actions:\n  - investigate\n  - plan")):
+            tid = f"2026-12-01-old-{n}"
+            record = self.write_record(
                 tid,
                 raw=(
-                    f"---\nid: {tid}\nproject: demo\n{line}\nopened: 2026-12-01 10:00\n"
-                    "closed:\noutcome:\nsessions: []\n---\n"
+                    f"---\nid: {tid}\nproject: demo\nworkflow: build\n{line}\nopened: 2026-12-01 10:00\n"
+                    "closed:\noutcome:\nsessions:\n  - agent:1\n---\n## Timeline\n- 10:00 opened\n"
                 ),
             )
-        lines = self.default_lines()
-        for tid, _line, shown in cases:
-            self.assertTrue(any(tid in ln and shown in ln for ln in lines), lines)
+            with self.subTest(line=line):
+                shown = [ln for ln in self.default_lines() if tid in ln]
+                self.assertEqual([ln.split(tid)[1].strip() for ln in shown], ["demo, build"])
+                summary = self.run_open("--summary", str(self.work)).stdout
+                self.assertRegex(summary, rf"{tid}  demo, build .*sessions agent:1\n")
+                logged = run("log-event", "--vault", str(self.work.parent), "--timeline", "worker checked", tid, "handed-off", "done")
+                self.assertEqual(logged.returncode, 0, logged.stderr)
+                text = record.read_text(encoding="utf-8")
+                self.assertIn(f"\n{line}\n", text)
+                self.assertIn("worker checked", text)
+                closed = text.replace("closed:\noutcome:", "closed: 2026-12-01 11:00\noutcome: delivered")
+                for state, rules in ((text, []), (closed, ["needs-archive"])):
+                    record.write_text(state, encoding="utf-8")
+                    check = run("check-vault", "--record", str(record))
+                    self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+                    found = [ln.split(".md: ")[1].split(" ")[0] for ln in check.stdout.splitlines()[:-1]]
+                    self.assertEqual(found, rules, check.stdout)
 
     def test_summary_lists_open_sizes_and_real_parks_without_history(self) -> None:
         task = "2020-01-01-one"

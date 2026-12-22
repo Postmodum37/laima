@@ -55,7 +55,6 @@ CASES: Dict[str, Sequence[str]] = {
     "Laima": EVERY,
     "work": EVERY,
     "Laima/index.md": LAIMA,
-    "Laima/setup.md": LAIMA,
     "Laima/log": LAIMA,
     "Laima/log/2026-12-03.md": LAIMA,
     "work/2026-12-02-parked.md": EVERY,

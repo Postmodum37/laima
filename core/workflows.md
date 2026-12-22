@@ -1,7 +1,7 @@
 # Workflows
 
-Pick the workflow whose **Use when** fits the request and record its name in `workflow:` (`actions:` only when steps
-differ). User workflows registered in `local/Laima/setup.md` § Own workflows work the same way.
+Pick the workflow whose **Use when** fits the request and record its name in `workflow:`. User workflows
+registered in `local/Laima/setup.md` § Own workflows work the same way.
 
 ## Answer (`answer`)
 - **Use when:** Primary can answer directly in a few minutes and the answer leaves a decision or follow-up worth

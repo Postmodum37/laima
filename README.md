@@ -162,8 +162,8 @@ prompt handling have narrower coverage.
 
 ## How she works
 
-A task is one thing you asked for. She answers a quick lookup herself; otherwise she picks the workflow and
-actions it needs, hands the work to one worker or to a Lead who owns it end to end, checks each report
+A task is one thing you asked for. She answers a quick lookup herself; otherwise she picks the workflow
+it needs, hands the work to one worker or to a Lead who owns it end to end, checks each report
 against the facts, and closes the task only when they show it done: a commit, a pull request, a test
 result, the file as it stands. Everything is written down when it happens — a record per task beyond a
 quick answer, one log file per day in `local/`.

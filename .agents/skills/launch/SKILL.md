@@ -1,6 +1,6 @@
 ---
 name: launch
-description: Use when an action needs a worker, Lead or reviewer session started, when a closed session must be resumed from its id, or when the user asks you to track a session they started (adopt).
+description: Use when a task needs a worker, Lead or reviewer session started, when a closed session must be resumed from its id, or when the user asks you to track a session they started (adopt).
 ---
 
 # Launch

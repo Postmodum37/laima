@@ -126,7 +126,7 @@ function emit_needs_user(prefix, f, name, due, grp, due_key, ask_key, cue) {
   printf "%s%s\t%s\t%s\t%s%s  %s\n", prefix, grp, due_key, ask_key, name, (due != "" ? "  due " due : ""), cue
 }
 
-function list_record(f, name, parked, nb, due, w, rank, state, detail, acts, steps) {
+function list_record(f, name, parked, nb, due, w, rank, state, detail) {
   if (f["closed"] != "") return
   sub(/\.md$/, "", name)
   nb = f["not_before"]; due = f["due"]; w = f["waiting_on"]
@@ -153,11 +153,7 @@ function list_record(f, name, parked, nb, due, w, rank, state, detail, acts, ste
     if (f["sessions"] != "" && f["sessions"] != "[]") detail = detail "  sessions " f["sessions"]
     if (parked) detail = detail "  " trigger
   }
-  # The workflow, then any actions: that differ from its steps, in brackets.
-  acts = f["actions"]; sub(/^\[[ \t]*/, "", acts); sub(/[ \t]*\]$/, "", acts)
-  steps = f["workflow"]
-  if (acts != "") steps = steps (steps != "" ? " " : "") "[" acts "]"
-  printf "%s%d %-10s %s  %s, %s%s\n", (mode == "orient" ? "S\t" : ""), rank, state, name, f["project"], steps, detail
+  printf "%s%d %-10s %s  %s, %s%s\n", (mode == "orient" ? "S\t" : ""), rank, state, name, f["project"], f["workflow"], detail
 }
 
 function read_error(file) {
@@ -185,7 +181,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
     if (line ~ /^---[ \t]*$/) {
       if (++seen == 2) break
     } else if (list_key != "" && line ~ /^[ \t]+-[ \t]*[^ \t]/) {
-      # A block-list item of actions: or sessions:, joined as the inline form would read.
+      # A block-list item of sessions:, joined as the inline form would read.
       item = line; sub(/^[ \t]+-[ \t]*/, "", item); sub(/[ \t]+$/, "", item)
       f[list_key] = (f[list_key] == "" ? item : f[list_key] ", " item)
     } else if (line ~ /^[a-z_]+:/) {
@@ -205,7 +201,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
       if (val ~ /^".*"$/ || val ~ /^\047.*\047$/) val = substr(val, 2, length(val) - 2)
       if (val == "null" || val == "Null" || val == "NULL" || val == "~") val = ""
       f[key] = val
-      list_key = ((key == "actions" || key == "sessions") && val == "") ? key : ""
+      list_key = (key == "sessions" && val == "") ? key : ""
     } else if (line !~ /^[ \t]*$/) {
       list_key = ""
     }

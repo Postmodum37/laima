@@ -20,7 +20,7 @@ updated: YYYY-MM-DD
 ## Relates to            other projects or single-project knowledge notes, and when to read them
 ## Issues                where work comes from and how it is tracked
 ## Done means            definition of done, reviewer, and how changes ship
-## Workflow and harness  workflow, actions, harness, or model overrides and why
+## Workflow and harness  workflow, harness, or model overrides and why
 ## Workspaces            branch/worktree rules, concurrency, and heavy commands
 ## Authority             grants or restrictions beyond defaults
 ## Obligations           standing duties for work here

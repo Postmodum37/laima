@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Laima vault safety invariants: task records, symlinks, daily logs, roles and staging.
+"""Check Laima vault safety invariants: task records, symlinks, daily logs and staging.
 
 Usage:
   check-vault [--vault <dir>] [--record <path>] [--tasks-dir <dir>] [--log-days <N>]
@@ -20,18 +20,10 @@ import re
 import stat
 import sys
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Dict, List, NamedTuple, Optional, Tuple
 
 VALID_OUTCOMES = frozenset({"delivered", "answered", "dropped", "failed"})
 NON_DELIVERY_WORKFLOWS = frozenset({"investigate", "research", "review", "answer"})
-READ_ONLY_ACTIONS = frozenset({"explore", "investigate", "research", "review", "plan", "verify"})
-CORE_ROLES = ("fast-worker", "lead", "reviewer", "worker")
-RETIRED_ROLES = {
-    "builder": "worker",
-    "planner": "worker (plan)",
-    "investigator": "worker (investigate)",
-    "researcher": "worker (research)",
-}
 VALID_EVENTS = frozenset(
     {
         "opened",
@@ -71,8 +63,6 @@ PENDING_ID_RE = re.compile(
 UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
-MD_SEP_CELL_RE = re.compile(r"^:?-{1,}:?$")
-ROLE_CELL_RE = re.compile(r"^[`*_]*([A-Za-z0-9][A-Za-z0-9_-]*)[`*_]*(?:[ \t]*\([^)]*\)[`*_]*)*[ \t]*$")
 
 
 class Finding(NamedTuple):
@@ -214,13 +204,6 @@ def valid_date(value: str) -> bool:
     return True
 
 
-def parse_actions(raw: str) -> List[str]:
-    raw = raw.strip()
-    if raw.startswith("[") and raw.endswith("]"):
-        raw = raw[1:-1]
-    return [part.strip().strip("'\"").lower() for part in raw.split(",") if part.strip().strip("'\"")]
-
-
 def parse_frontmatter(lines: List[str]) -> Tuple[Optional[Dict[str, str]], bool, int]:
     if not lines or not re.match(r"^---[ \t]*$", lines[0]):
         return None, False, 0
@@ -229,7 +212,7 @@ def parse_frontmatter(lines: List[str]) -> Tuple[Optional[Dict[str, str]], bool,
         return None, False, 0
 
     fields: Dict[str, str] = {}
-    list_items: Dict[str, List[str]] = {"sessions": [], "actions": []}
+    list_items: Dict[str, List[str]] = {"sessions": []}
     in_list: Optional[str] = None
     for line in lines[1:end_idx]:
         if in_list:
@@ -265,8 +248,6 @@ def parse_frontmatter(lines: List[str]) -> Tuple[Optional[Dict[str, str]], bool,
         if key in list_items and val == "":
             in_list = key
 
-    if list_items["actions"] and not fields.get("actions"):
-        fields["actions"] = ", ".join(list_items["actions"])
     if list_items["sessions"]:
         fields["sessions"] = ", ".join(list_items["sessions"])
     sessions_raw = fields.get("sessions", "").strip()
@@ -318,13 +299,6 @@ def check_record(
     closed = fields.get("closed", "")
     outcome = fields.get("outcome", "")
     workflow = fields.get("workflow", "").strip().lower()
-    actions = parse_actions(fields.get("actions", ""))
-    if actions:
-        non_delivery = all(a in READ_ONLY_ACTIONS for a in actions)
-        steps_label = f'actions "{", ".join(actions)}"'
-    else:
-        non_delivery = workflow in NON_DELIVERY_WORKFLOWS
-        steps_label = f'workflow "{workflow}"'
     worktree = fields.get("worktree", "")
     needs_user = fields.get("needs_user", "")
 
@@ -333,9 +307,9 @@ def check_record(
             findings.append(Finding("ERROR", rel, "closed-outcome", "closed record is missing outcome"))
         elif outcome not in VALID_OUTCOMES:
             findings.append(Finding("ERROR", rel, "invalid-outcome", f'outcome "{outcome}" not in delivered|answered|dropped|failed'))
-        elif not is_archived and non_delivery and outcome == "delivered":
+        elif not is_archived and workflow in NON_DELIVERY_WORKFLOWS and outcome == "delivered":
             findings.append(
-                Finding("WARN", rel, "workflow-outcome-mismatch", f'{steps_label} closed with outcome "delivered" (expected answered, dropped, or failed)')
+                Finding("WARN", rel, "workflow-outcome-mismatch", f'workflow "{workflow}" closed with outcome "delivered" (expected answered, dropped, or failed)')
             )
         if worktree:
             findings.append(Finding("ERROR", rel, "closed-worktree", f'closed record still lists worktree "{worktree}"'))
@@ -448,106 +422,6 @@ def check_record(
         )
 
 
-def _split_md_table_row(line: str) -> List[str]:
-    stripped = line.strip()
-    if stripped.startswith("|"):
-        stripped = stripped[1:]
-    if stripped.endswith("|"):
-        stripped = stripped[:-1]
-    return [cell.strip() for cell in stripped.split("|")]
-
-
-def _is_md_separator_row(cells: List[str]) -> bool:
-    return bool(cells) and all(bool(MD_SEP_CELL_RE.match(c)) for c in cells)
-
-
-def check_missing_role_rows(vault: Path, findings: List[Finding]) -> None:
-    setup_md = vault / "Laima" / "setup.md"
-    if linked(vault, setup_md, findings) or not setup_md.is_file():
-        return
-
-    rel = setup_md.relative_to(vault).as_posix()
-    try:
-        raw = setup_md.read_text(encoding="utf-8", errors="replace")
-    except OSError as exc:
-        findings.append(Finding("ERROR", rel, "incomplete-scan", str(exc)))
-        return
-    lines = [ln.rstrip("\r") for ln in raw.splitlines()]
-    _, _, body_start = parse_frontmatter(lines)
-
-    in_roles = in_fence = in_comment = False
-    fch, flen = "", 0
-    roles_lines: List[str] = []
-    for line in lines[body_start:]:
-        if in_fence:
-            if is_fence_close(line, fch, flen):
-                in_fence = False
-            continue
-        if in_comment:
-            if "-->" in line:
-                in_comment = False
-            continue
-        fm = FENCE_OPEN_RE.match(line)
-        if fm and not (fm.group(1)[0] == "`" and "`" in fm.group(2)):
-            in_fence, fch, flen = True, fm.group(1)[0], len(fm.group(1))
-            continue
-        if re.match(r"^ {0,3}<!--", line):
-            in_comment = "-->" not in line
-            continue
-        if re.match(r"^##[ \t]+Roles([ \t]+#+)?[ \t]*$", line):
-            in_roles = True
-            continue
-        if re.match(r"^##?[ \t]+", line):
-            if in_roles:
-                break
-            continue
-        if in_roles:
-            roles_lines.append(line)
-
-    table_start = next(
-        (
-            idx + 2
-            for idx in range(len(roles_lines) - 1)
-            if roles_lines[idx].lstrip().startswith("|")
-            and roles_lines[idx + 1].lstrip().startswith("|")
-            and _is_md_separator_row(_split_md_table_row(roles_lines[idx + 1]))
-        ),
-        None,
-    )
-    if table_start is None:
-        return
-
-    present_roles: Set[str] = set()
-    for line in roles_lines[table_start:]:
-        if not line.lstrip().startswith("|"):
-            break
-        cells = _split_md_table_row(line)
-        m = ROLE_CELL_RE.match(cells[0]) if cells else None
-        if m:
-            present_roles.add(m.group(1).lower())
-
-    for role in sorted(present_roles):
-        if role in RETIRED_ROLES:
-            findings.append(
-                Finding(
-                    "WARN",
-                    rel,
-                    "legacy-role-row",
-                    f'retired role "{role}" still has a row in "## Roles" (now "{RETIRED_ROLES[role]}"); run set-up § After a core update',
-                )
-            )
-    for role in CORE_ROLES:
-        if role not in present_roles:
-            findings.append(
-                Finding(
-                    "WARN",
-                    rel,
-                    "missing-role-row",
-                    f'core role "{role}" (core/delegation.md) has no row in "## Roles"; run set-up § After a core update',
-                )
-            )
-
-
 def overlaps(path: Path, other: Path) -> bool:
     try:
         target = other.stat()
@@ -646,7 +520,7 @@ def detect_archive_info(path: Path, vault_root: Optional[Path]) -> Tuple[bool, O
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="check-vault", description="Check Laima vault records, roles, staging and logs.")
+    parser = argparse.ArgumentParser(prog="check-vault", description="Check Laima vault records, staging and logs.")
     parser.add_argument("--vault", help="Vault root directory (default: <repo>/local).")
     parser.add_argument("--record", help="Check a single task record file (skips log and index scan).")
     parser.add_argument("--log-days", type=int, default=2, help="Scan the most recent N daily logs (default: 2).")
@@ -733,8 +607,6 @@ def main(argv: List[str]) -> int:
             selected = log_files if args.all_logs else (log_files[-args.log_days :] if args.log_days > 0 else [])
             for log_path in selected:
                 check_daily_log(log_path, log_path.relative_to(vault).as_posix(), findings)
-
-        check_missing_role_rows(vault, findings)
 
         if tasks_dir is not None:
             check_stale_task_dirs(vault, tasks_dir, findings)

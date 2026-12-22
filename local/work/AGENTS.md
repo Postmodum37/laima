@@ -29,7 +29,6 @@ what it proves.
 id: 2026-01-31-fix-login
 project: <registry name, or none>
 workflow: build
-actions:            # optional: actions when they differ from the workflow's steps
 opened: 2026-01-31 14:05
 not_before:         # next check or wait-until: YYYY-MM-DD or YYYY-MM-DD HH:MM
 due:                # deadline, if any
