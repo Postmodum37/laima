@@ -13,7 +13,8 @@ run)* marks unverified facts.
 
 ## Launch with a brief
 
-Orca has no FreeHand agent id, so launch in a terminal tab (`orca.md` § Terminal tab (fallback)):
+Orca has no FreeHand agent id, so always launch in a terminal tab (`orca.md` § Terminal tab (fallback)), never as a
+supervised worker:
 
 ```sh
 freehand --provider openai-responses --model <id> --effort <level> \
