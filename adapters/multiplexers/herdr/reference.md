@@ -19,7 +19,7 @@ below were checked against herdr-core v0.1.21 (`1b0393f`) and herdr-app v0.1.16 
 
 At turn start and wake, match `hc ls` to recorded addresses and collect reports (`launch` step 7). Use background waits
 only for non-reporting sessions where the receiving harness wakes on completion (Claude Code, agy, OMP); in Codex use
-`codex queue` and session checks.
+`codex queue` and session checks, and in pi a worker's `hc send` report and session checks.
 
 - **Single non-reporting agent (e.g. test session):** run `turn-wait` in the background (for headless runs that exit,
   use `hc wait` instead — `turn-wait` treats exit as error):

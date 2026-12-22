@@ -47,6 +47,7 @@ providers, and omitted defaults vary by harness. Pass effort explicitly on every
 | [Codex CLI](../adapters/harnesses/codex.md#launch-with-a-brief) | `-c model_reasoning_effort=<level>` (Orca: `--effort`) | `~/.codex/models_cache.json` | Levels vary by model (`low`–`persistent`). |
 | [Antigravity CLI](../adapters/harnesses/agy.md#launch-with-a-brief) | `--model <id> --effort <level>` | `agy --help`; `agy models` | Pass unsuffixed model ID when setting `--effort`. |
 | [OMP](../adapters/harnesses/omp.md#launch-with-a-brief) | `--thinking <level>` (Orca: `--effort`) | `omp --help`; `omp models` | Helper `modelRoles` stay separate unless pinned. |
+| [pi](../adapters/harnesses/pi.md#launch-with-a-brief) | `--thinking <level>` | `pi --help`; footer after start | Unknown or unsupported levels run at another one; read it back. |
 | [FreeHand](../adapters/harnesses/freehand.md#launch-with-a-brief) | `--effort <level>` | `freehand --help`; `freehand check` | Exits 2 on unsupported efforts. |
 
 - **Tier-derived or fallback effort:** cap at the eligible model's maximum supported level.

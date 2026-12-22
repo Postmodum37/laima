@@ -44,7 +44,7 @@ hc run --bg --json --no-parent --name <name> --cwd <session-folder> \
 Always pass `/usr/bin/env PATH="$PATH"` so the launched harness and its tools inherit your shell's PATH
 ([server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-the-servers-path-not-yours); for preset collisions, see
 [presets](herdr/gotchas.md#a-preset-named-like-a-program-starts-in-its-place)). `<name>` is unique, 1–32 chars of
-`a-z 0-9 - _`, no project prefix. For statusless commands (OMP `-p`, pollers), wrap with
+`a-z 0-9 - _`, no project prefix. For statusless commands (OMP or pi `-p`, pollers), wrap with
 `'<Laima>/adapters/multiplexers/herdr/scripts/report-working' <app> -- <argv>`
 ([headless runs](herdr/reference.md#a-headless-run-or-watcher-in-agents)).
 
@@ -119,7 +119,7 @@ or `hc send --force` only within authority.
 ## How you learn a session finished
 
 - **Local Codex recipient:** write `<report file>`, then [queue the short report](../harnesses/codex.md#how-a-worker-reports-back).
-- **Claude Code, agy or OMP recipient:** write `<report file>`, then send the short report via `hc send` to the
+- **Claude Code, agy, OMP or pi recipient:** write `<report file>`, then send the short report via `hc send` to the
   recipient's `$HC_TERMINAL_ID`:
 
 ```sh

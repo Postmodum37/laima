@@ -144,6 +144,7 @@ until one is written — see the [authoring guide](docs/authoring.md#checklists)
 | [Codex CLI](https://github.com/openai/codex) · [adapter](adapters/harnesses/codex.md) | Worker and scoped coordinator use run; delivery varies with prompt and multiplexer. |
 | [Antigravity CLI](https://antigravity.google) (`agy`) · [adapter](adapters/harnesses/agy.md) | Worker and plain-`agy` coordinator use run; default-permission path unverified. |
 | [OMP](https://github.com/can1357/oh-my-pi) (`omp`) · [adapter](adapters/harnesses/omp.md) | Worker use run (Orca and terminal, cloud and local models); coordinator use and default-permission path unverified. |
+| [pi](https://github.com/earendil-works/pi) (`pi`) · [adapter](adapters/harnesses/pi.md) | Worker use run under Herdr with one cloud model; coordinator use only on a throwaway copy with a small model; no approvals, sandbox or subagents. |
 | [FreeHand](https://github.com/microsoft/FreeHand) (`freehand`) · [adapter](adapters/harnesses/freehand.md) | Worker and lead use in an Orca terminal tab run; no approvals or sandbox; coordinator, ACP and other multiplexers unverified. |
 
 ### Multiplexers
