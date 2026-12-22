@@ -953,6 +953,75 @@ class CheckVaultTests(unittest.TestCase):
             res_arch = _run_vault(vault, "--include-archive", "--strict")
             self.assertEqual(res_arch.returncode, 0, msg=res_arch.stdout + res_arch.stderr)
 
+    def test_orca_address_in_sessions_checked_unless_archived(self) -> None:
+        bad_values = [
+            'sessions: ["agy:ctx_08dad310514b"]',
+            'sessions: ["claude-code:ctx_690f8668f7f4"]',
+            'sessions: ["dispatch:ctx_690f8668f7f4"]',
+            'sessions: ["ctx_690f8668f7f4"]',
+            'sessions: ["orca_session_id:e41c3cc7-21bb-4290-bf80-5573bfc69d8e"]',
+            'sessions: ["agy:orca_session_id:e41c3cc7-21bb-4290-bf80-5573bfc69d8e"]',
+            'sessions: ["structworker_fc851244-7b68-463a-bbd9-39bfbae603a5"]',
+            'sessions: ["term_1a2b3c"]',
+            'sessions: ["codex:term_1a2b3c"]',
+            "sessions:\n  - omp:ctx_062884c0cb98",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            vault = Path(td)
+            _make_clean_vault(vault)
+            rec = vault / "work" / "2026-12-03-orca-addr.md"
+            for sess in bad_values:
+                for closed_block in ("closed:\noutcome:", "closed: 2026-12-03 11:00\noutcome: delivered"):
+                    with self.subTest(sessions=sess, closed=bool("2026" in closed_block)):
+                        _write_record(
+                            rec,
+                            "---\n"
+                            "id: 2026-12-03-orca-addr\n"
+                            "workflow: build\n"
+                            "opened: 2026-12-03 10:00\n"
+                            f"{closed_block}\n"
+                            "worktree:\n"
+                            f"{sess}\n"
+                            "---\n"
+                            "## Timeline\n- 10:00 opened\n## Questions and answers\n## Follow-ups\n",
+                        )
+                        res = _run_vault(None, "--record", str(rec))
+                        self.assertEqual(res.returncode, 1, msg=res.stdout + res.stderr)
+                        self.assertIn("orca-address-in-sessions", res.stdout)
+
+            # Valid session ids (including words containing "term_"), blank entries, and open id pending stay clean.
+            _write_record(
+                rec,
+                "---\n"
+                "id: 2026-12-03-orca-addr\n"
+                "workflow: build\n"
+                "opened: 2026-12-03 10:00\n"
+                "closed:\noutcome:\nworktree:\n"
+                'sessions: [" ", "", "agy:878b16e0-a68b-4a04-bf5e-bd664f77f2da", "codex:longterm_abc", "omp:id pending"]\n'
+                "---\n"
+                "## Timeline\n- 10:00 opened\n## Questions and answers\n## Follow-ups\n",
+            )
+            ok_res = _run_vault(None, "--record", str(rec))
+            self.assertEqual(ok_res.returncode, 0, msg=ok_res.stdout + ok_res.stderr)
+            rec.unlink()
+
+            # Archived record with Orca address stays exempt.
+            _write_record(
+                vault / "work" / "archive" / "2026-11" / "2026-11-20-orca-legacy.md",
+                "---\n"
+                "id: 2026-11-20-orca-legacy\n"
+                "workflow: build\n"
+                "opened: 2026-11-20 10:00\n"
+                "closed: 2026-11-20 11:00\n"
+                "outcome: delivered\n"
+                "worktree:\n"
+                'sessions: ["agy:ctx_08dad310514b", "term_1a2b3c"]\n'
+                "---\n"
+                "## Timeline\n- 10:00 opened\n",
+            )
+            arch_res = _run_vault(vault, "--include-archive", "--strict")
+            self.assertEqual(arch_res.returncode, 0, msg=arch_res.stdout + arch_res.stderr)
+
     def test_tasks_dir_flags_stale_closed_task_folders(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

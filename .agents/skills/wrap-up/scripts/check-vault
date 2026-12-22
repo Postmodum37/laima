@@ -60,6 +60,7 @@ NEGATIVE_LAUNCH_RE = re.compile(r"\b(?:no|not|never|nothing|none|without)\b[^.;,
 PENDING_ID_RE = re.compile(
     r"\b(?:brief pending|id pending|session id pending|pending id|pending session id)\b", re.IGNORECASE
 )
+ORCA_ADDRESS_RE = re.compile(r"^(?:ctx_|dispatch:|orca_session_id:|structworker_|term_)")
 UNFINISHED_TEMP_RE = re.compile(r"^\..+\.md\..+$")
 DAILY_LOG_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
 LOG_LINE_RE = re.compile(r"^- (\d{2}:\d{2}) \[\[([^\]]+)\]\] ([a-z-]+) — (.+)$")
@@ -255,6 +256,13 @@ def parse_frontmatter(lines: List[str]) -> Tuple[Optional[Dict[str, str]], bool,
     return fields, sessions_non_empty, end_idx + 1
 
 
+def session_entries(raw: str) -> List[str]:
+    s = raw.strip()
+    if s.startswith("[") and s.endswith("]"):
+        s = s[1:-1]
+    return [clean for part in s.split(",") if (clean := part.strip().strip('"').strip("'").strip())]
+
+
 def scan_placeholder_times(rel: str, lines: List[str], findings: List[Finding]) -> None:
     for idx, line in enumerate(lines, 1):
         m = PLACEHOLDER_TIME_RE.search(line)
@@ -394,6 +402,19 @@ def check_record(
 
     if closed and not is_archived and PENDING_ID_RE.search(fields.get("sessions", "")):
         findings.append(Finding("ERROR", rel, "pending-id-closed", "closed record still has a pending session id in frontmatter sessions"))
+    if not is_archived:
+        for entry in session_entries(fields.get("sessions", "")):
+            token = entry.split()[0]
+            bare = re.sub(r"^[a-z0-9-]+:", "", token, count=1) if ":" in token else token
+            if ORCA_ADDRESS_RE.match(token) or ORCA_ADDRESS_RE.match(bare):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        rel,
+                        "orca-address-in-sessions",
+                        f'frontmatter sessions lists Orca address "{entry}" instead of <harness>:<session id>',
+                    )
+                )
 
     unanswered_q = abandoned_q + batch_open_q
     if needs_user:
