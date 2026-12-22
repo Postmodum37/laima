@@ -105,7 +105,8 @@ Read each ★ folder's `AGENTS.md` before use or edits. `local/Laima/AGENTS.md` 
 | Start, resume or adopt a session | `launch` |
 | Deliver, release workers, close or drop | `finish` |
 | Day end, reconciliation or opt-in retrospective | `wrap-up` |
-| Promote lessons or fold old logs | `consolidate` |
+| File closed-task lessons or fold old logs | `consolidate` |
+| Find local rules and lessons that belong in core | `promote` |
 | Audit context bloat or tool drift | `hygiene` |
 | Any core file edit | `authoring` |
 

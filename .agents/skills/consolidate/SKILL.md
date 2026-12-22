@@ -27,7 +27,8 @@ Runs on explicit request or when `wrap-up` step 5 finds unprocessed closures or 
    - Cross-project lesson → `local/Laima/knowledge/` with one line in `local/Laima/index.md` § Knowledge.
    - Cross-task architecture/setup decision → `local/Laima/design/` with one line in `local/Laima/index.md` § Design.
    - Recurring project code issue catchable by linter/typecheck/test → propose a Build follow-up linking both reviews.
-   - Recurring Laima core issue → tell the user; core changes only through `authoring` (two-strike bar).
+   - Recurring Laima core issue → tell the user; core changes only through `authoring` (two-strike bar). Going through
+     the whole vault for what belongs in core is `promote`, on the user's request.
    Log `promoted` for promotions (`local/Laima/log/AGENTS.md`), pointing at the source task.
 4. **Repair stale notes** for touched projects: correct or delete invalidated lines in `registry.md`, project notes,
    `setup.md` and `knowledge/` (merging overlaps and updating `index.md` links).

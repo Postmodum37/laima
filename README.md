@@ -223,12 +223,12 @@ own project rules. See [`core/verification.md`](core/verification.md).
 
 - [`AGENTS.md`](AGENTS.md): how Laima works, written for her — the entry point to understand or change her.
 - [`persona.md`](persona.md), `core/`, `adapters/`, `docs/`, `templates/`: the tracked core.
-- `.agents/skills/`: the seven tracked skills — `authoring` (create or edit a core file), `consolidate`
+- `.agents/skills/`: the eight tracked skills — `authoring` (create or edit a core file), `consolidate`
   (file what closed tasks taught and fold old logs), `finish` (close a task when its last step reports),
   `hygiene` (audit context bloat, startup pruning and tool drift), `launch` (start, resume or adopt a
-  session), `set-up` (first run and repairs) and `wrap-up` (end the day, check nothing is dropped, opt-in
-  retrospective) — plus their helper `scripts/`. `.claude/skills/` holds a relative symlink to each skill
-  folder for harnesses that look there.
+  session), `promote` (find local rules and lessons that belong in the core), `set-up` (first run and
+  repairs) and `wrap-up` (end the day, check nothing is dropped, opt-in retrospective) — plus their helper
+  `scripts/`. `.claude/skills/` holds a relative symlink to each skill folder for harnesses that look there.
 - `adapters/harnesses/` and `adapters/multiplexers/`: one file per supported tool, with optional
   `reference.md` detail; multiplexers also carry `gotchas.md`, helper `scripts/` where needed, and for
   Herdr and cmux a companion skill beside the adapter.
@@ -269,7 +269,8 @@ python3 -B -m unittest discover -s tests                           # unit tests 
   project note). Where each goes is in [Core or local](docs/authoring.md#core-or-local).
 - Notes of your own beside hers: keep the folder in `local/` as a plain folder, list it in your user
   file with who writes there and how, and she reads it and writes there only as that line says.
-- The core changes through her `authoring` skill, for a miss that happened or because you ask.
+- The core changes through her `authoring` skill, for a miss that happened or because you ask. `promote` goes
+  through your vault for what would help every user, and moves only what you pick.
 - Herdr or cmux know-how in your other sessions too: link the multiplexer companion skill under
   `adapters/multiplexers/<multiplexer>/` into `~/.claude/skills/<multiplexer>` and
   `~/.agents/skills/<multiplexer>` (Rex and Orca ship their own skills). Those sessions then read the core
