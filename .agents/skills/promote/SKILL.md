@@ -52,6 +52,8 @@ Keep it only when all hold:
 - It passes `CONTRIBUTING.md` § Core or local and § Fit with Laima's goals.
 - A guardrail meets the two-strike bar (`docs/authoring.md` § Writing rules) with cases from separate tasks. A fact
   about a tool needs one observed case and the version it was seen on.
+- Open each case: core's gap caused it, and this wording would have changed what the session did. A case caused by the
+  user's own rule, skill or brief does not count.
 - Current core still misses it. Search core for the topic, then its history
   (`git log -i -G'<word>|<word>' --oneline -- . ':!tests'`) for a line that was there and was removed: it returns only
   for a miss dated after the removal, and until then is rejected as waiting for one.
@@ -66,12 +68,18 @@ costs them. For each:
 
 - general wording, ready to paste, and its core home (file and §);
 - what it replaces or deletes in core;
-- source and dated cases;
+- source and dated cases, and what core's history shows: never there, or removed in which commit;
 - what happens to the local copy: deleted, or cut to the part that is this user's choice.
 
-Below the list, name in one line each the candidates that passed but did not fit, the stale local lines from step 2,
-and the kinds of thing rejected and why. Then give every candidate that passed a ledger line, `queued` if it did not
-fit, and set `reviewed` to this run's start time:
+Below the list, name in one line each the candidates that passed but did not fit, those waiting for a miss (say when a
+local copy has been preventing one, since the quiet then proves nothing), the stale local lines from step 2, and the
+kinds of thing rejected and why.
+
+Before the user sees it, have a fresh `reviewer` cleared for the vault open every case and tool fact and try to turn
+each candidate down, then correct the report.
+
+Give every candidate that still passes a ledger line, `queued` if it did not fit, and set `reviewed` to this run's
+start time:
 
     - YYYY-MM-DD <topic> — queued | proposed | promoted <core commit> | turned down: <why> — [[task-id]]
 
