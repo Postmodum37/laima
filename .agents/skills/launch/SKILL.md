@@ -39,8 +39,9 @@ recipient and records them in its report instead of Primary's record.
    `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before moving on.
    Done when record, log and check pass.
 6. **Verify startup:** read the worker's screen (multiplexer adapter § Read a session), surface dialogs per `AGENTS.md`
-   § Authority, confirm directory/flags/brief receipt, resolve any `id pending` and re-run step 5's `check-vault`. Log a
-   failed start as `failed`. Done when startup is verified.
+   § Authority, confirm directory/flags/brief receipt, resolve any `id pending` via harness adapter § Session id (never
+   a dispatch or terminal address) and re-run step 5's `check-vault`. Log a failed start as `failed`. Done when startup
+   is verified.
 7. **Go on and collect:** end your turn or work on other tasks (never poll). On wake, turn start or compaction, check
    task and staging folders for new or updated `report-*.md`, verify arriving reports against live evidence
    (`core/verification.md`), record handoffs on Timeline and today's log, and copy staged reports into the task folder

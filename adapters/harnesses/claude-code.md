@@ -44,7 +44,8 @@ Keep workspace parent folders free of instruction files, and use external worktr
 
 Generate with `uuidgen | tr 'A-Z' 'a-z'`, pass `--session-id`, and record `claude:<uuid>`. For running/user sessions,
 read `sessionId` and `cwd` from `~/.claude/sessions/<pid>.json` (`<pid>` from the multiplexer, e.g. Herdr
-`foreground.pid`).
+`foreground.pid`). Under Orca supervised launch, run `adapters/multiplexers/orca/scripts/orca-view session-id
+<dispatchId>` after turn 1.
 
 ## Resume from a session id
 

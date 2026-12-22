@@ -604,6 +604,239 @@ class OrcaViewTests(unittest.TestCase):
         self.assertIn("--run", proc.stderr)
         self.assertEqual(self.calls(), [])
 
+    def _write_transcript(self, name: str, lines: List[Dict[str, Any]]) -> Path:
+        fp = self.tmp / name
+        fp.write_text("\n".join(json.dumps(row) for row in lines) + "\n", encoding="utf-8")
+        return fp
+
+    def _worker_show_fixture(
+        self,
+        dispatch_id: str,
+        task_id: Optional[str],
+        *,
+        agent: Optional[str] = "antigravity",
+        orca_sid: Optional[str] = "orca-sid-1",
+        follow_up_of: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        effects = [{"kind": "terminal", "sessionId": orca_sid}] if orca_sid else []
+        start_opts = {"agent": agent} if agent else {}
+        return {
+            "ok": True,
+            "result": {
+                "dispatch": {"id": dispatch_id, "taskId": task_id, "followUpOf": follow_up_of},
+                "worker": {"effects": effects, "startOptions": start_opts},
+            },
+        }
+
+    def _search_hit(self, agent: str, session_id: str, fp: Path, orca_sid: Optional[str] = None) -> Dict[str, Any]:
+        hit: Dict[str, Any] = {"agent": agent, "sessionId": session_id, "source": {"filePath": str(fp)}}
+        if orca_sid:
+            hit["structuredSession"] = {"sessionId": orca_sid}
+        return hit
+
+    def _preamble(self, task_id: str, orca_sid: Optional[str], dispatch_id: str = "ctx_1") -> str:
+        sid_line = f"Your Orca session ID is: orca_session_id:{orca_sid}\n" if orca_sid else ""
+        return (
+            "You are working inside Orca, a multi-agent IDE. You are a dispatched worker.\n"
+            f"Your task ID is: {task_id}\n"
+            f"{sid_line}"
+            f"orca orchestration send --type worker_done --task-id {task_id} --dispatch-id {dispatch_id}\n"
+            "\n=== TASK ===\nDo the work.\n"
+        )
+
+    def test_session_id_matches_all_harness_formats_and_skips_coordinator(self) -> None:
+        preamble = self._preamble("task_abc", "orca-1")
+        cases = [
+            ("antigravity", "agy", "s-agy", [{"type": "USER_INPUT", "content": f"<USER_REQUEST>\n{preamble}</USER_REQUEST>"}, {"type": "PLANNER_RESPONSE"}]),
+            ("omp", "omp", "s-omp", [{"type": "session"}, {"type": "message", "message": {"role": "user", "content": [{"type": "text", "text": preamble}]}}, {"type": "message", "message": {"role": "assistant"}}]),
+            ("claude", "claude", "s-cl", [{"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": preamble}]}}, {"type": "assistant"}]),
+            ("codex", "codex", "s-cx", [
+                {"type": "session_meta"},
+                {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "# AGENTS.md instructions for /tmp"}]}},
+                {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": preamble}]}},
+                {"type": "response_item", "payload": {"type": "message", "role": "assistant"}},
+            ]),
+        ]
+        coord = self._write_transcript("coord.jsonl", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nHey Laima\n</USER_REQUEST>"},
+            {"type": "PLANNER_RESPONSE"},
+            {"type": "USER_INPUT", "content": f"<USER_REQUEST>\n{preamble}\n</USER_REQUEST>"},
+        ])
+        for agent, prefix, sid, lines in cases:
+            with self.subTest(agent=agent):
+                self.log.unlink(missing_ok=True)
+                fp = self._write_transcript(f"{agent}.jsonl", lines)
+                self.write_fixtures({
+                    "orchestration worker-show --dispatch ctx_1 --full --environment local --json": self._worker_show_fixture("ctx_1", "task_abc", agent=agent, orca_sid="orca-1"),
+                    f"search --query task_abc --limit 100 --debug --agent {agent} --environment local --json": {
+                        "ok": True,
+                        "result": {
+                            "hits": [
+                                self._search_hit("antigravity", "s-coord", coord, "orca-coord"),
+                                self._search_hit(agent, sid, fp, "orca-1" if agent != "omp" else None),
+                            ],
+                            "debug": {"route": "phrase"},
+                            "page": {"cursor": None, "hasMore": False},
+                        },
+                    },
+                })
+                proc = self.run_view("session-id", "ctx_1")
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(
+                    json.loads(proc.stdout),
+                    {"dispatchId": "ctx_1", "agent": agent, "session": f"{prefix}:{sid}", "transcript": str(fp)},
+                )
+
+    def test_session_id_no_match_retries_fresh_and_exits_nonzero(self) -> None:
+        coord = self._write_transcript("coord-only.jsonl", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\nCheck task_miss\n</USER_REQUEST>"},
+            {"type": "PLANNER_RESPONSE"},
+        ])
+        search_resp = {
+            "ok": True,
+            "result": {
+                "hits": [self._search_hit("antigravity", "s-coord", coord, "orca-coord")],
+                "debug": {"route": "or"},
+                "page": {"cursor": "next-ignored", "hasMore": True},
+            },
+        }
+        self.write_fixtures({
+            "orchestration worker-show --dispatch ctx_miss --full --environment local --json": self._worker_show_fixture("ctx_miss", "task_miss", agent="antigravity", orca_sid="orca-miss"),
+            "search --query task_miss --limit 100 --debug --agent antigravity --environment local --json": search_resp,
+            "search --query task_miss --limit 100 --debug --agent antigravity --fresh --environment local --json": search_resp,
+        })
+        proc = self.run_view("session-id", "ctx_miss")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("no transcript preamble matches task_miss", proc.stderr)
+        calls = self.calls()
+        self.assertEqual(len(calls), 3)
+        self.assertIn("--fresh", calls[2])
+
+    def test_session_id_two_matches_is_ambiguous(self) -> None:
+        preamble = self._preamble("task_dup", "orca-dup", "ctx_dup")
+        fp1 = self._write_transcript("dup1.jsonl", [{"type": "USER_INPUT", "content": preamble}])
+        fp2 = self._write_transcript("dup2.jsonl", [{"type": "USER_INPUT", "content": preamble}])
+        self.write_fixtures({
+            "orchestration worker-show --dispatch ctx_dup --full --environment local --json": self._worker_show_fixture("ctx_dup", "task_dup", agent="antigravity", orca_sid="orca-dup"),
+            "search --query task_dup --limit 100 --debug --agent antigravity --environment local --json": {
+                "ok": True,
+                "result": {
+                    "hits": [
+                        self._search_hit("antigravity", "sid-a", fp1, "orca-dup"),
+                        self._search_hit("antigravity", "sid-b", fp2, "orca-dup"),
+                    ],
+                    "debug": {"route": "phrase"},
+                    "page": {"hasMore": False},
+                },
+            },
+        })
+        proc = self.run_view("session-id", "ctx_dup")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("2 transcripts match task_dup", proc.stderr)
+        self.assertIn("agy:sid-a", proc.stderr)
+        self.assertIn("agy:sid-b", proc.stderr)
+
+    def test_session_id_fresh_retry_finds_new_worker_and_followup_chain(self) -> None:
+        preamble = self._preamble("task_root", "orca-root", "ctx_root")
+        fp = self._write_transcript("root.jsonl", [{"type": "USER_INPUT", "content": preamble}])
+        self.write_fixtures({
+            "orchestration worker-show --dispatch ctx_fu2 --full --environment local --json": self._worker_show_fixture("ctx_fu2", "task_fu2", agent=None, orca_sid=None, follow_up_of="ctx_fu1"),
+            "orchestration worker-show --dispatch ctx_fu1 --full --environment local --json": self._worker_show_fixture("ctx_fu1", "task_fu1", agent=None, orca_sid=None, follow_up_of="ctx_root"),
+            "orchestration worker-show --dispatch ctx_root --full --environment local --json": self._worker_show_fixture("ctx_root", "task_root", agent="antigravity", orca_sid="orca-root"),
+            "search --query task_root --limit 100 --debug --agent antigravity --environment local --json": {
+                "ok": True,
+                "result": {"hits": [], "debug": {"route": "or"}, "page": {"hasMore": False}},
+            },
+            "search --query task_root --limit 100 --debug --agent antigravity --fresh --environment local --json": {
+                "ok": True,
+                "result": {"hits": [self._search_hit("antigravity", "sid-root", fp, "orca-root")], "debug": {"route": "phrase"}, "page": {"hasMore": False}},
+            },
+        })
+        proc = self.run_view("session-id", "ctx_fu2")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(
+            json.loads(proc.stdout),
+            {
+                "dispatchId": "ctx_fu2",
+                "rootDispatchId": "ctx_root",
+                "agent": "antigravity",
+                "session": "agy:sid-root",
+                "transcript": str(fp),
+            },
+        )
+
+    def test_session_id_multi_reports_all_and_exits_nonzero_on_partial_failure(self) -> None:
+        preamble = self._preamble("task_ok", "orca-ok", "ctx_ok")
+        fp = self._write_transcript("ok.jsonl", [{"type": "USER_INPUT", "content": preamble}])
+        self.write_fixtures({
+            "orchestration worker-show --dispatch ctx_ok --full --environment local --json": self._worker_show_fixture("ctx_ok", "task_ok", agent="antigravity", orca_sid="orca-ok"),
+            "search --query task_ok --limit 100 --debug --agent antigravity --environment local --json": {
+                "ok": True,
+                "result": {"hits": [self._search_hit("antigravity", "sid-ok", fp, "orca-ok")], "debug": {"route": "phrase"}, "page": {"hasMore": False}},
+            },
+            "orchestration worker-show --dispatch ctx_gone --full --environment local --json": {
+                "__rc__": 1,
+                "body": {"ok": False, "error": {"code": "dispatch_not_found", "message": "not found"}},
+            },
+        })
+        proc = self.run_view("session-id", "ctx_ok", "ctx_gone")
+        self.assertEqual(proc.returncode, 1)
+        data = json.loads(proc.stdout)
+        self.assertEqual(len(data["sessions"]), 2)
+        self.assertEqual(data["sessions"][0]["session"], "agy:sid-ok")
+        self.assertIn("dispatch_not_found", data["sessions"][1]["error"])
+        self.assertIn("1/2 unresolved", proc.stderr)
+
+    def test_session_id_ignores_brief_quoting_other_preamble_and_missing_task_marker(self) -> None:
+        quoted = self._preamble("task_w", "orca-w", "ctx_w")
+        reviewer_prompt = self._preamble("task_r", "orca-r", "ctx_r") + f"\nReview this prompt:\n{quoted}"
+        reviewer_fp = self._write_transcript("reviewer.jsonl", [{"type": "USER_INPUT", "content": reviewer_prompt}])
+        no_marker = self._preamble("task_w", "orca-w", "ctx_w").split("=== TASK ===", 1)[0]
+        no_marker_fp = self._write_transcript("nomarker.jsonl", [{"type": "USER_INPUT", "content": no_marker}])
+        search_resp = {
+            "ok": True,
+            "result": {
+                "hits": [
+                    self._search_hit("antigravity", "s-reviewer", reviewer_fp),
+                    self._search_hit("antigravity", "s-nomarker", no_marker_fp),
+                ],
+                "debug": {"route": "phrase"},
+                "page": {"hasMore": False},
+            },
+        }
+        self.write_fixtures({
+            "orchestration worker-show --dispatch ctx_w --full --environment local --json": self._worker_show_fixture("ctx_w", "task_w", agent="antigravity", orca_sid="orca-w"),
+            "search --query task_w --limit 100 --debug --agent antigravity --environment local --json": search_resp,
+            "search --query task_w --limit 100 --debug --agent antigravity --fresh --environment local --json": search_resp,
+        })
+        proc = self.run_view("session-id", "ctx_w")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("no transcript preamble matches task_w", proc.stderr)
+
+    def test_session_id_attached_terminal_worker_without_orca_session_id(self) -> None:
+        term_fp = self._write_transcript("term.jsonl", [{"type": "USER_INPUT", "content": self._preamble("task_t", None, "ctx_t")}])
+        other_fp = self._write_transcript("other.jsonl", [{"type": "USER_INPUT", "content": self._preamble("task_t", None, "ctx_t2")}])
+        self.write_fixtures({
+            "orchestration worker-show --dispatch ctx_t --full --environment local --json": self._worker_show_fixture("ctx_t", "task_t", agent=None, orca_sid=None),
+            "search --query task_t --limit 100 --debug --environment local --json": {
+                "ok": True,
+                "result": {
+                    "hits": [
+                        self._search_hit("antigravity", "s-other", other_fp),
+                        self._search_hit("antigravity", "s-term", term_fp),
+                    ],
+                    "debug": {"route": "phrase"},
+                    "page": {"hasMore": False},
+                },
+            },
+        })
+        proc = self.run_view("session-id", "ctx_t")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(
+            json.loads(proc.stdout),
+            {"dispatchId": "ctx_t", "agent": "antigravity", "session": "agy:s-term", "transcript": str(term_fp)},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

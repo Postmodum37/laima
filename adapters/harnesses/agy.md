@@ -42,15 +42,15 @@ when needed.
 
 ## Session id
 
-Minted at turn 1 and saved per folder in `~/.gemini/antigravity-cli/cache/last_conversations.json` (check both passed
-cwd and `pwd -P`):
+Under Orca supervised launch, the cache below never updates; run `adapters/multiplexers/orca/scripts/orca-view session-id
+<dispatchId>` after turn 1. Elsewhere, read `~/.gemini/antigravity-cli/cache/last_conversations.json` (passed cwd and
+`pwd -P`) before launch and after turn 1:
 
 ```sh
 jq -r --arg d "<folder>" '.[$d] // empty' ~/.gemini/antigravity-cli/cache/last_conversations.json
 ```
 
-Read before launch and after turn 1; once changed, record `agy:<id>` (launch one `agy` per folder at a time so ids do
-not collide).
+Record `agy:<id>` once changed (one `agy` per folder at a time).
 
 ## Resume from a session id
 
@@ -59,12 +59,14 @@ agy --dangerously-skip-permissions --conversation <session-id> --model <model> -
   -i "<what changed and what is wanted now>"
 ```
 
-Run in the original folder with its mode/model/effort flags. Never `-c`.
+Run in the original folder with its mode/model/effort flags. Never `-c`. Sessions whose transcript is under
+Orca's `agy-sessions` folder cannot be opened with `agy --conversation` (only `agy acp` accepts `--app-data-dir`); resume
+them in Orca instead (e.g. `orchestration send --to dispatch:<id>`).
 
 ## Transcripts
 
-`~/.gemini/antigravity-cli/brain/<session-id>/.system_generated/logs/transcript.jsonl` (and `transcript_full.jsonl`; no
-documented retention cap). **Folders worked in** (`set-up`):
+`~/.gemini/antigravity-cli/brain/<session-id>/.system_generated/logs/transcript.jsonl` (and `transcript_full.jsonl`;
+under Orca, use the path from § Session id; no documented retention cap). **Folders worked in** (`set-up`):
 [`agy/reference.md`](agy/reference.md#folders-worked-in-for-set-up).
 
 ## How a worker reports back

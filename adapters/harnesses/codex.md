@@ -35,8 +35,9 @@ nothing above git root—name any parent rules, local overlays or subfolder `AGE
 
 ## Session id
 
-Note UTC time before launch (`date -u +%Y-%m-%dT%H:%M:%S`), then after turn 1 find non-subagent rollouts newer than the
-brief matching `pwd -P` and timestamp:
+Under Orca supervised launch, run `adapters/multiplexers/orca/scripts/orca-view session-id <dispatchId>` after turn 1.
+Elsewhere, note UTC time before launch (`date -u +%Y-%m-%dT%H:%M:%S`), then after turn 1 find non-subagent rollouts
+newer than the brief matching `pwd -P` and timestamp:
 
 ```sh
 find ~/.codex/sessions -name 'rollout-*.jsonl' -newer <brief-file> -exec sh -c 'for f; do head -n1 "$f"; done' sh {} + \

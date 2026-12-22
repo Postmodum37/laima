@@ -60,14 +60,7 @@ Generate lowercase UUID (`uuidgen | tr 'A-Z' 'a-z'`), pass `--session-id <uuid>`
 `<agent dir>/sessions/<cwd-slug>/<UTC timestamp>_<session id>.jsonl` (`"type":"session"` line holds `id`, `cwd`,
 `timestamp`). Live-process check: `omp session lease --json -- <id>...` *(read, not run)*.
 
-Under Orca supervised launch, find the id after turn 1 via unique brief phrase:
-
-```sh
-orca search --query '<distinctive phrase from the brief>' --agent omp --path '<session folder>' --json \
-  | jq -r '.result.hits[] | [.sessionId, .source.filePath] | @tsv'
-```
-
-Fallback: diff the session folder before/after launch and match `"type":"session"` `cwd` + `timestamp`.
+Under Orca supervised launch, run `adapters/multiplexers/orca/scripts/orca-view session-id <dispatchId>` after turn 1.
 
 ## Resume from a session id
 

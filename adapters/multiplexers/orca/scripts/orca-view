@@ -7,7 +7,8 @@ auto-expands truncated list responses, and emits compact single-line JSON.
 
 Usage:
   orca-view sessions [--task <task-id>|--all] [--run <run-id>] [--dispatch <id> ...]
-  orca-view worker   <dispatch-id> [<dispatch-id> ...]
+  orca-view worker     <dispatch-id> [<dispatch-id> ...]
+  orca-view session-id <dispatch-id> [<dispatch-id> ...] [--fresh]
   orca-view workers  [--run <run-id>] [--terminal-state <state>] [--limit <n>] [--cursor <c>]
   orca-view read     <dispatch-id> [--limit <n>] [--max-chars <n>] [--source auto|transcript] [--cursor <c>]
   orca-view terminals [--task <task-id>] [--all]
@@ -24,10 +25,15 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 COMMAND_TIMEOUT = 30
 TAG_PREFIX = "[laima task="
+HARNESS_PREFIX = {"antigravity": "agy", "claude": "claude", "omp": "omp", "codex": "codex"}
+PREAMBLE_START = "You are working inside Orca, a multi-agent IDE. You are a dispatched worker."
+MAX_FOLLOW_UP_HOPS = 16
+MAX_SEARCH_PAGES = 10
 
 
 class OrcaError(Exception):
@@ -200,6 +206,192 @@ def cmd_worker(args: argparse.Namespace) -> Any:
         for d in args.dispatches
     ]
     return rows[0] if len(rows) == 1 else {"workers": rows}
+
+
+def extract_text_parts(content: Any) -> List[str]:
+    if isinstance(content, str):
+        return [content]
+    if isinstance(content, list):
+        return [b["text"] for b in content if isinstance(b, dict) and isinstance(b.get("text"), str)]
+    return []
+
+
+def opening_user_texts(path: Path) -> List[str]:
+    """Return user-role texts before the first assistant/model turn."""
+    texts: List[str] = []
+    try:
+        with path.open(encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                kind = obj.get("type")
+                if kind in ("PLANNER_RESPONSE", "assistant"):
+                    break
+                if kind == "USER_INPUT" and isinstance(obj.get("content"), str):
+                    texts.append(obj["content"])
+                elif kind in ("user", "message"):
+                    msg = obj.get("message")
+                    if isinstance(msg, dict):
+                        role = msg.get("role")
+                        if role == "assistant":
+                            break
+                        if role == "user":
+                            texts.extend(extract_text_parts(msg.get("content")))
+                elif kind == "response_item":
+                    pl = obj.get("payload")
+                    if isinstance(pl, dict):
+                        role = pl.get("role")
+                        if role == "assistant" or pl.get("type") in ("function_call", "custom_tool_call"):
+                            break
+                        if pl.get("type") == "message" and role == "user":
+                            texts.extend(extract_text_parts(pl.get("content")))
+    except OSError:
+        return []
+    return texts
+
+
+def matches_worker_preamble(texts: List[str], task_id: str, orca_sid: Optional[str], root_dispatch_id: str) -> bool:
+    task_line = f"Your task ID is: {task_id}"
+    sid_line = f"Your Orca session ID is: orca_session_id:{orca_sid}" if orca_sid else None
+    dispatch_re = re.compile(rf"(?<![\w-])--dispatch-id[ \t]+{re.escape(root_dispatch_id)}(?![\w-])")
+    for raw in texts:
+        s = raw.replace("\r\n", "\n").strip()
+        if s.startswith("<USER_REQUEST>"):
+            s = s[len("<USER_REQUEST>") :].lstrip()
+        if not s.startswith(PREAMBLE_START):
+            continue
+        parts = re.split(r"(?m)^=== TASK ===[ \t]*$", s, maxsplit=1)
+        if len(parts) < 2:
+            continue
+        preamble = parts[0]
+        lines = [ln.strip() for ln in preamble.splitlines()]
+        if task_line not in lines or not dispatch_re.search(preamble):
+            continue
+        if sid_line is None or sid_line in lines:
+            return True
+    return False
+
+
+def resolve_root_dispatch(dispatch_id: str) -> Tuple[Dict[str, Any], str]:
+    cur = dispatch_id
+    seen = set()
+    for _ in range(MAX_FOLLOW_UP_HOPS):
+        if cur in seen:
+            raise OrcaError(1, f"followUpOf cycle involving {cur}")
+        seen.add(cur)
+        res = run_orca(["orchestration", "worker-show", "--dispatch", cur, "--full"])
+        disp = res.get("dispatch") if isinstance(res.get("dispatch"), dict) else {}
+        follow_up = disp.get("followUpOf")
+        if not follow_up:
+            return res, str(disp.get("id") or cur)
+        cur = str(follow_up)
+    raise OrcaError(1, f"followUpOf chain exceeded {MAX_FOLLOW_UP_HOPS} hops from {dispatch_id}")
+
+
+def search_worker_matches(
+    task_id: str,
+    agent: Optional[str],
+    orca_sid: Optional[str],
+    root_dispatch_id: str,
+    *,
+    fresh: bool,
+) -> List[Dict[str, str]]:
+    found: Dict[Tuple[str, str], Dict[str, str]] = {}
+    cursor: Optional[str] = None
+    for _ in range(MAX_SEARCH_PAGES):
+        cli = ["search", "--query", task_id, "--limit", "100", "--debug"]
+        if agent:
+            cli.extend(["--agent", agent])
+        if fresh:
+            cli.append("--fresh")
+        if cursor:
+            cli.extend(["--cursor", cursor])
+        res = run_orca(cli)
+        for hit in res.get("hits") or []:
+            if not isinstance(hit, dict):
+                continue
+            source = hit.get("source") if isinstance(hit.get("source"), dict) else {}
+            fp_raw = source.get("filePath")
+            hit_agent = str(hit.get("agent") or "")
+            hit_sid = str(hit.get("sessionId") or "")
+            if not fp_raw or not hit_agent or not hit_sid:
+                continue
+            structured = hit.get("structuredSession")
+            if orca_sid and isinstance(structured, dict) and structured.get("sessionId") and structured["sessionId"] != orca_sid:
+                continue
+            fp = Path(str(fp_raw))
+            if not fp.is_file():
+                continue
+            if matches_worker_preamble(opening_user_texts(fp), task_id, orca_sid, root_dispatch_id):
+                prefix = HARNESS_PREFIX.get(hit_agent, hit_agent)
+                found[(hit_agent, hit_sid)] = {
+                    "agent": hit_agent,
+                    "session": f"{prefix}:{hit_sid}",
+                    "transcript": str(fp),
+                }
+        debug = res.get("debug") if isinstance(res.get("debug"), dict) else {}
+        page = res.get("page") if isinstance(res.get("page"), dict) else {}
+        if debug.get("route") == "or" or not page.get("hasMore") or not page.get("cursor"):
+            break
+        cursor = str(page["cursor"])
+    return list(found.values())
+
+
+def resolve_session_id(dispatch_id: str, *, fresh: bool = False) -> Dict[str, Any]:
+    root_res, root_id = resolve_root_dispatch(dispatch_id)
+    disp = root_res.get("dispatch") if isinstance(root_res.get("dispatch"), dict) else {}
+    worker = root_res.get("worker") if isinstance(root_res.get("worker"), dict) else {}
+    proj = root_res.get("projection") if isinstance(root_res.get("projection"), dict) else {}
+    task_id = disp.get("taskId") or disp.get("task_id") or proj.get("taskId")
+    if not task_id:
+        raise OrcaError(1, f"no taskId for {root_id}")
+    start_opts = worker.get("startOptions") if isinstance(worker.get("startOptions"), dict) else {}
+    agent = str(start_opts["agent"]) if start_opts.get("agent") else None
+    effects = worker.get("effects") if isinstance(worker.get("effects"), list) else []
+    sids = sorted({str(e["sessionId"]) for e in effects if isinstance(e, dict) and e.get("sessionId")})
+    if not sids:
+        residuals = worker.get("residualResources") if isinstance(worker.get("residualResources"), list) else []
+        sids = sorted({str(e["sessionId"]) for e in residuals if isinstance(e, dict) and e.get("sessionId")})
+    if len(sids) > 1:
+        raise OrcaError(1, f"multiple Orca session ids for {root_id}: {', '.join(sids)}")
+    orca_sid = sids[0] if sids else None
+
+    matches = search_worker_matches(str(task_id), agent, orca_sid, root_id, fresh=fresh)
+    if not matches and not fresh:
+        matches = search_worker_matches(str(task_id), agent, orca_sid, root_id, fresh=True)
+    if len(matches) == 0:
+        raise OrcaError(1, f"no transcript preamble matches {task_id}")
+    if len(matches) > 1:
+        cands = ", ".join(m["session"] for m in matches)
+        raise OrcaError(1, f"{len(matches)} transcripts match {task_id}: {cands}")
+    out: Dict[str, Any] = {"dispatchId": dispatch_id}
+    if root_id != dispatch_id:
+        out["rootDispatchId"] = root_id
+    out.update(matches[0])
+    return out
+
+
+def cmd_session_id(args: argparse.Namespace) -> Tuple[Any, int]:
+    if len(args.dispatches) == 1:
+        return resolve_session_id(args.dispatches[0], fresh=args.fresh), 0
+    rows: List[Dict[str, Any]] = []
+    unresolved = 0
+    for d in args.dispatches:
+        try:
+            rows.append(resolve_session_id(d, fresh=args.fresh))
+        except OrcaError as exc:
+            unresolved += 1
+            rows.append({"dispatchId": d, "error": str(exc)})
+    if unresolved:
+        print(f"orca-view: {unresolved}/{len(rows)} unresolved", file=sys.stderr)
+    return {"sessions": rows}, 1 if unresolved else 0
 
 
 def cmd_workers(args: argparse.Namespace) -> Dict[str, Any]:
@@ -449,6 +641,10 @@ def build_parser() -> argparse.ArgumentParser:
     w = sub.add_parser("worker", help="Compact concise worker-show for one or more dispatches")
     w.add_argument("dispatches", nargs="+", metavar="dispatch-id")
 
+    sid = sub.add_parser("session-id", help="Resolve dispatch id(s) to <harness>:<session id> and transcript path")
+    sid.add_argument("dispatches", nargs="+", metavar="dispatch-id")
+    sid.add_argument("--fresh", action="store_true", help="Wait for Orca search index reconciliation on first lookup")
+
     wl = sub.add_parser("workers", help="Compact worker-list with scope and nextCursor")
     wl.add_argument("--run")
     wl.add_argument("--terminal-state")
@@ -485,6 +681,14 @@ def main(argv: List[str]) -> int:
         parser.error("--match must contain a model name or substring")
     if args.command == "sessions" and args.terminal_state and not args.run:
         parser.error("sessions --terminal-state filters the workers of a run; pass --run <run-id> too")
+    if args.command == "session-id":
+        try:
+            out, code = cmd_session_id(args)
+        except OrcaError as exc:
+            print(f"orca-view: {exc}", file=sys.stderr)
+            return exc.code
+        print(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
+        return code
     handlers = {
         "sessions": cmd_sessions,
         "worker": cmd_worker,
