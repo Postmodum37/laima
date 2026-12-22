@@ -29,6 +29,8 @@ omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking 
 - **Helper models:** `--model` sets the main model only; helpers keep `config.yml` / preset `modelRoles`. Pin helper
   roles at launch via `--preset` + per-role flags (or `--config <overlay.yml>`). Subagents never think harder than
   their parent unless their floor is higher or tagged `^model:level` *(read, not run)*.
+- **New profile:** its setup screens open before the first prompt and the brief waits unread; start it with
+  `OMP_SKIP_SETUP=1` in the environment.
 - **Single-model local servers:** verify server health, loaded model and context before launch.
 
 Under Orca supervised workers:
