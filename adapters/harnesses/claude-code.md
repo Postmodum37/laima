@@ -98,9 +98,9 @@ resets; a hit extra-usage spend cap counts as running short). For API-key accoun
   sender tag (`<hc from=…>`), not the harness label.
 - **Background waits & sleep:** critical memory pressure can silently kill background commands of a 30m-idle session
   *(read, not run)*. Long `sleep` moves to background at the 2m Bash timeout—run waits in background or not at all.
-- **Modes & Code Mode:** omitting a mode flag uses default permissions; first bypass launch on a machine needs a
-  one-time user accept. Plan mode blocks at an approval dialog—launch planners normally. Sessions started with
-  `Code Mode (experimental)` must resume with it and lack Chrome/computer-use tools.
+- **Modes & Code Mode:** omitting a mode flag uses default permissions. The first bypass launch on a machine stops at
+  a warning only the user may accept. Plan mode blocks at an approval dialog—launch planners normally. Sessions started
+  with `Code Mode (experimental)` must resume with it and lack Chrome/computer-use tools.
 - **Settings precedence:** `claude doctor` validates schema (ignores unknown frontmatter fields silently). Single-value
   keys take highest layer (managed > `--settings` > `settings.local.json` > `settings.json` > user), except user
   `disableAllHooks`, `disableSkillShellExecution` and `"skipWebFetchPreflight": false` beat project `settings.json`.

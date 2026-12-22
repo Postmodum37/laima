@@ -76,6 +76,14 @@ Run `.agents/skills/authoring/scripts/check-core --files-only` before committing
 - When bumping `Version checked:`, re-verify changed headings and record what ran in the commit message (`authoring`
   step 5).
 
+### Harness setup file (`adapters/harnesses/<tool>/setup.md`)
+- Read by `set-up` § Harness setup files only, so nothing a launch needs lives here, and the adapter repeats none of it.
+- `Version checked:` under the title, then **Install and update** (the official way, and one that works when a package
+  mirror holds versions back), **Sign in** (which plans or keys the provider allows on this route, and a check that shows
+  no secret or account) and **Suggested settings** (default, suggested value, why, how to check and undo).
+- A setting earns its line only when leaving it alone costs money, safety or a working background session. An empty part
+  is fine. Link general tips; aim for under 50 lines.
+
 ## Core or local
 
 Everything tracked is core (everything outside `local/`, plus the five `local/**/AGENTS.md` guides). Before saving:

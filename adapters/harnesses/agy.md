@@ -94,5 +94,4 @@ Details: [`agy/reference.md`](agy/reference.md#usage-details-and-session-spend).
   custom primary agent wrapper. `/exit` or closing the tab ends the session.
 - **Orca native chat `schedule`:** never use `agy`'s built-in `schedule` in Orca native chat (leaves `Working...` active
   and blocks incoming prompts); terminal `agy` is unaffected.
-- Status/OSC 7501, consumer terms and 10s background-task behavior:
-  [`agy/reference.md`](agy/reference.md#extended-gotchas).
+- Status/OSC 7501 and 10s background-task behavior: [`agy/reference.md`](agy/reference.md#extended-gotchas).

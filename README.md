@@ -114,9 +114,10 @@ She is built on four goals:
   relies on that; each adapter says what it covers.
 - **Not an inbox, and not a voice of yours.** She takes work from you and never posts to a chat
   service: she drafts the message and hands it to you.
-- **Not an installer.** She adds nothing to your global configuration (beyond a harness's own record
-  of a folder she trusted) or to your projects' files. One exception is cmux's own: in a cmux terminal
-  its `agy` wrapper adds cmux's hooks to your Antigravity CLI configuration.
+- **Not an installer without your yes.** She asks before she installs, updates or changes a harness, and
+  adds nothing else to your global configuration (beyond a harness's own record of a folder she trusted)
+  or to your projects' files. One exception is cmux's own: in a cmux terminal its `agy` wrapper adds
+  cmux's hooks to your Antigravity CLI configuration.
 
 ### How Laima differs
 
@@ -231,8 +232,9 @@ own project rules. See [`core/verification.md`](core/verification.md).
   repairs) and `wrap-up` (end the day, check nothing is dropped, opt-in retrospective) — plus their helper
   `scripts/`. `.claude/skills/` holds a relative symlink to each skill folder for harnesses that look there.
 - `adapters/harnesses/` and `adapters/multiplexers/`: one file per supported tool, with optional
-  `reference.md` detail; multiplexers also carry `gotchas.md`, helper `scripts/` where needed, and for
-  Herdr and cmux a companion skill beside the adapter.
+  `reference.md` detail; harnesses also carry a `setup.md` (install, sign-in and suggested settings);
+  multiplexers also carry `gotchas.md`, helper `scripts/` where needed, and for Herdr and cmux a
+  companion skill beside the adapter.
 - [`.codex/config.toml`](.codex/config.toml): Codex defaults for Laima's own session, loaded once the
   clone is trusted.
 - `templates/`: starter files `set-up` copies into a new vault (`index.md`, `persona.md`, `registry.md`,

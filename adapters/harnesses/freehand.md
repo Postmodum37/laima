@@ -21,7 +21,8 @@ freehand --provider openai-responses --model <id> --effort <level> \
 ```
 
 - First non-subcommand arg is the interactive initial prompt (`-p "<task>" --json` runs headless and exits).
-- **ChatGPT plan route:** `freehand login`, confirm `freehand status` shows ChatGPT plan + `openai-responses`, and omit
+- **ChatGPT plan route:** confirm `freehand status | sed 's/ as .*//'` (hides the account) shows ChatGPT
+  plan + `openai-responses`, and omit
   `--api-base`/`--api-key-env`. Verify post-turn in session `config.json` (`auth: auto`) and `.state/meta.json`
   (`auth: chatgpt`). Never pair explicit `auth: chatgpt` with a custom `--api-base` *(read, not run)*.
 - **Custom base:** pass `--api-key-env <VAR>` explicitly (no fallback to default provider env vars) and the final URL
@@ -93,7 +94,7 @@ find "$home/sessions" -maxdepth 2 -name session.json -type f -exec jq -r .cwd {}
 
 - **As worker:** plain-terminal report block (`orca.md` § How you learn a session finished). FreeHand has no native file
   tool—instruct literal single-quoted heredoc writes (`cat <<'EOF' > '<path>'`) so the shell never expands report text.
-  Sends run unasked (compatible with the env-scrub policy below).
+  Sends run unasked.
 - **As Lead over Orca supervised children:** check `run-current`, record child Run/task/dispatch ids beside
   `freehand:<id>`, note `--worktree current` picks the Orca workspace rather than FreeHand's cwd, and collect mail
   manually next turn via `check` (`--peek` first)—no auto-wake is established.
@@ -107,15 +108,11 @@ tokens/API estimates (`.state/meta.json` holds per-session counts). On a shared 
 ## Gotchas
 
 - **Credential routing:** never combine explicit `auth: chatgpt` with a custom `--api-base` *(read, not run)*.
-- **Environment scrub:** set `"shell_environment_policy": {"ignore_default_excludes": false}` in global `config.json`
-  to strip `*KEY*`/`*SECRET*`/`*TOKEN*` from bash calls (preserves `ORCA_TERMINAL_HANDLE` and Orca mail; not a sandbox).
 - **Global `hooks.pre_bash`:** inspects raw command text including heredocs (a tripwire, not a boundary *(read, not
   run)*).
 - **Session limits:** interactive sessions start uncapped (`max_turns`/`max_cost_usd` in global config do not apply;
-  edit session `config.json` while idle). Set `cache_keepalive_s: 0` to stop 240s Anthropic keepalive pings *(read, not
-  run)*.
+  edit session `config.json` while idle).
 - **Quitting:** after collecting the report and confirming the idle screen, send Ctrl-D (`orca terminal send --terminal
   <handle> --text $'\x04' --json`), verify a shell prompt, then close the tab.
-- **Titles & MCP:** sessions auto-title with one small model call unless `"session_titles": "off"`. MCP servers come
-  only from global `freehand mcp add` (final URLs, no redirects; invoked via `freehand mcp tools`/`call` in bash *(read,
-  not run)*).
+- **MCP:** servers come only from global `freehand mcp add` (final URLs, no redirects; invoked via `freehand mcp
+  tools`/`call` in bash *(read, not run)*).

@@ -53,10 +53,10 @@ The goals are in the README (§ Why, the four goals and § What Laima is not) an
   tool does it. A change made and run on one tool says which, so that a reader does not take it to hold for all.
 - **Does it stay out of the user's setup?** Laima keeps its own setup and state out of global configuration and
   project files, and prescribes no way of making or shipping a change; those belong to the user and the project.
-- **Does it keep Laima what she is?** She is not a service, a sandbox or guard, a notification system, an inbox,
-  a voice that posts for the user, or an installer. A change that moves her toward one of these is a change of
-  direction: open an issue. A hook, guard or check that enforces a rule is the user's decision, proposed only
-  after an incident.
+- **Does it keep Laima what she is?** She is not a service, a sandbox or guard, a notification system, an inbox, a
+  voice that posts for the user, or an installer without the user's yes. A change that moves her toward one of
+  these is a change of direction: open an issue. A hook, guard or check that enforces a rule is the user's
+  decision, proposed only after an incident.
 
 ## Verify your change
 

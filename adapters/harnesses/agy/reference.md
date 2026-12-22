@@ -40,11 +40,6 @@ jq -rR 'fromjson? | select(.timestamp > (now-30*86400)*1000 and .type != "slash_
   ([Orca § See all sessions](../../multiplexers/orca.md#see-all-sessions)). `agy` also reports state to terminals by
   OSC 7501 *(read, not run)*. What its question dialog and permission prompts look like is not known: read the screen
   when it shows `blocked`.
-- **Google account terms:** Google's FAQ permits running the unmodified `agy` through its supported interfaces: behind a
-  third-party UI (for example over ACP), in headless mode, or as a tool or subagent of another harness. It prohibits
-  using its entitlements or credentials (such as OAuth tokens) in other software, modifying or bypassing the runtime,
-  using `agy` as a raw model proxy, and sharing or pooling one person's entitlement; violations can suspend Antigravity
-  access (https://antigravity.google/docs/faq, checked 2026-12-22). Laima runs the unmodified `agy` as its own session.
 - **10 s `WaitMsBeforeAsync` and SIGKILL on background tasks:** `agy`'s shell tool waits at most 10 s for a command
   (`WaitMsBeforeAsync`, 500 to 10000 ms), then turns it into a background task and ends the call; the task's result
   arrives later as a message. Pressing Esc during the call, or running `manage_task kill` on a task, ends the command

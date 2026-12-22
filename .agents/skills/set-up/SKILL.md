@@ -6,8 +6,8 @@ description: Use when local/ is missing a file or on a first run, when the user 
 # Set-up
 
 Detect, ask, then write. Safe to re-run: create what is missing, update only changed answers, preserve user edits.
-Set-up writes inside `local/`, creates the staging folder and links user skills (`my-*`); it never edits project repos,
-global harness settings or core files. Reads only; never open or print secrets.
+Set-up writes inside `local/`, creates the staging folder and links user skills (`my-*`); it never edits project repos
+or core files, and changes a harness only as § Harness setup files allows. Reads only; never open or print secrets.
 
 ## First run or repair
 
@@ -37,7 +37,7 @@ global harness settings or core files. Reads only; never open or print secrets.
    `core/delegation.md` and `docs/model-routing.md` for `Laima`, `lead`, `worker`, `fast-worker`, `reviewer`, plus
    `Raise when`, `Running short`, review independence and spend guards — mark unconfirmed choices
    `(inferred, not confirmed)`), staging folder outside Laima and project repos (e.g. `~/.local/state/laima/tasks/`),
-   staging workspace, and tools found.
+   staging workspace, and tools found. Then follow § Harness setup files for each harness the user keeps.
 7. **Finish:** if anything changed, update `updated` and `core_rev` (`git rev-parse --short HEAD`) in `setup.md`,
    update `index.md`, log `set-up`, update `Set-up runs`, and commit `local/` if `local/.git` exists.
 
@@ -49,7 +49,25 @@ Done when `local/.git` and startup files exist, core `git status` shows no priva
   `Not asked yet` in `setup.md`, and ask next run.
 - **Add, change or stop tracking a project:** run steps 5 and 7 for that project. Before stopping tracking, settle open
   tasks, remove its registry lines and move its note to `local/Laima/projects/archive/`.
-- **Tools changed:** run steps 1 and 6, flagging adapters whose `Version checked:` is older than installed versions.
+- **Tools changed:** run steps 1 and 6 for the tools that changed, flagging adapters and their setup files whose
+  `Version checked:` is older than the installed version.
+
+## Harness setup files
+
+`adapters/harnesses/<tool>/setup.md` holds a harness's install and update steps, sign-in and suggested settings. Read it
+here only, never at launch:
+
+1. Compare the installed version with the newest release (the adapter's `Release notes:`), and run the file's sign-in
+   check and the check for each suggested setting. A missing file or key means the default. Read settings by key and
+   leave credential files closed.
+2. Show the user one list per harness: what differs, the suggested value, why, and the command that changes it. Leave out
+   what already matches. Say that these settings are global and change their own sessions too. A value they set
+   themselves may be deliberate: ask before calling it wrong.
+3. Install, update or change a setting only on the user's yes to that item. Sign-ins, sign-outs and warnings meant for
+   the user they do themselves. Record a declined suggestion in `setup.md` § Harnesses so the next run does not raise it
+   again.
+
+Done when each checked harness has its list, or "nothing differs", and nothing changed without a yes.
 
 ## After a core update
 
