@@ -4,7 +4,8 @@
 
 Match proof to consequence. Establish **expected**, **observed** and **how to check**.
 - For code changes, inspect the actual diff (`git diff --name-status <base> <head>`, `git status --short`), verify
-  required checks ran on that exact head, and exercise the caller on a case a plausible wrong solution fails.
+  required checks ran on that exact head and how many tests they really ran (a cached, skipped or empty run also
+  passes), and exercise the caller on a case a plausible wrong solution fails.
 - Read primary evidence firsthand rather than trusting summaries, confidence or votes. Distinguish observed results
   from inference, skipped checks, blocked access or pending runs.
 - When reports disagree, align pins, inputs and environment and run the distinguishing check. Keep dissent visible when
