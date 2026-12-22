@@ -21,6 +21,9 @@ claude --dangerously-skip-permissions --session-id <uuid> --model <model> --effo
 - `--model` and `--effort` (`low`, `medium`, `high`, `xhigh`, `max`) come from `setup.md`; `<uuid>` is your fresh id.
 - Keep it interactive (`-p` exits after one turn). Pass extra flags right after `claude`—`--add-dir <dirs...>` consumes
   trailing args and swallows the prompt if placed last *(read, not run)*.
+- **Helper models:** a subagent with no model in its call or its definition runs on the session's model, so a costly
+  session gets costly helpers. `CLAUDE_CODE_SUBAGENT_MODEL=<model>` at launch changes that default, except for the
+  built-in Explore and Plan agents *(read, not run)*.
 - `--advisor <model>` (undocumented in `--help`) enables the experimental server-side advisor per session without
   writing user settings; each advisor call reads the transcript uncached at the advisor's rate (`DISABLE_TELEMETRY`
   blocks it; `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` disables it *(read, not run)*).
