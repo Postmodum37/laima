@@ -32,25 +32,27 @@ registered in `local/Laima/setup.md` § Own workflows work the same way.
 ## Build (`build`)
 - **Use when:** the user wants a change and the approach is clear enough to brief.
 - **Steps:**
-  1. One `worker` (or a `lead` for parallel pieces or integration) implements the smallest clean change in the assigned
+  1. Before briefing, Primary names what happens with no change and the simplest way that is not new code: an existing
+     tool, a setting, or the owner changing their side. If that is enough, propose it instead.
+  2. One `worker` (or a `lead` for parallel pieces or integration) implements the smallest clean change in the assigned
      workspace, confirms base and delivery limit, runs required checks and exercises the result as a user would. When
      the change alters project structure, commands, conventions or invariants documented in the project's `AGENTS.md`
      (or instruction file), update that file in the same change; report unrelated project traps as proposed edits.
-  2. Separate fresh `reviewer` on the pinned head; the author fixes blocking issues, and later changes to the head are
+  3. Separate fresh `reviewer` on the pinned head; the author fixes blocking issues, and later changes to the head are
      reviewed as `core/verification.md` § Independent review says.
-  3. Primary verifies the diff and checks in place, then delivers within `AGENTS.md` § Authority (project rules and
+  4. Primary verifies the diff and checks in place, then delivers within `AGENTS.md` § Authority (project rules and
      `finish`).
 - **Done when:** the verified, reviewed change is delivered to the authorized stage and `finish` has run.
 
 ## Planned build (`planned-build`)
 - **Use when:** the design needs agreement first, or the user asks for a plan before building.
 - **Steps:**
-  1. One read-only `worker` (or a `lead` for co-design) writes `plan.md` in the task folder: outcome, what the user
-     would still hit with no change, the smallest approach that fixes that, tradeoffs, risks, distinguishing checks and
-     open decisions. For risky changes, review the pinned plan with a separate `reviewer` first.
+  1. One read-only `worker` (or a `lead` for co-design) writes `plan.md` in the task folder: outcome, the answers to
+     `build` step 1, the smallest approach that fixes the rest, tradeoffs, risks, distinguishing checks and open
+     decisions. For risky changes, review the pinned plan with a separate `reviewer` first.
   2. Primary checks the plan against the user's answers and asks for approval. Stop here until approved; planning
      grants no implementation.
-  3. Start a fresh build session from the approved plan and recorded decisions, then follow `build` steps 2–3.
+  3. Start a fresh build session from the approved plan and recorded decisions, then follow `build` steps 2–4.
 - **Done when:** the approved design is built, reviewed, verified and delivered as `build` says.
 
 ## Review (`review`)

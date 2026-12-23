@@ -48,9 +48,9 @@ A recipient loads its project and global rules, not Laima's. Write for a cold st
   list or mechanism; mark your own guesses or prior findings as *lead* to verify, and directly verified outputs as
   *checked*.
 - **Inherited limits:** when a limit or an earlier "that won't work" is what makes the work bigger, find where it is set
-  and who owns it before briefing around it. If changing it there is simpler, brief that, or put the choice to the user
-  when the owner must agree.
+  and who owns it before briefing around it (`core/workflows.md` § Build, step 1).
 - **User's words:** quote decisive limits, exclusions or preferences verbatim (strip private data on uncleared routes).
+  Name the user only for what they said; mark your own limits as yours, in private notes too.
 - **Ground:** working directory, branch, base/pin, and shipping rules if project docs omit them. Point to earlier
   reports or commits by path rather than pasting transcripts.
 - **Boundary and authority:** quote applicable grants and where authority stops. For builds, state that updating the

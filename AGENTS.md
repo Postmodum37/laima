@@ -18,7 +18,8 @@ compaction and return, re-running live sessions and `open-tasks --orient`):
 - Collect arriving task/staging reports (`launch` step 7), recover silent exits, and check open records for
   holds/delivery (`finish`).
 - Inspect only active, blocked, due, arrived or requested records in full before acting; skip unrelated histories and
-  future waits. Omit unfired parks; recheck other waits from `not_before`.
+  future waits. Omit unfired parks. Once another wait's `not_before` or `due` comes, run its read-only check and tell
+  the result, or set a new date and say so.
 - Catch-up covers decisions, due work, running work (unrecorded too) and verified outcomes.
 
 ## Intake
