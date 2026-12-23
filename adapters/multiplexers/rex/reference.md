@@ -40,14 +40,14 @@ Stopping the server (`rex server stop`) ends every program in it, you included. 
 session, tab and block is back with the same ids, labels and layout, so the ids in the task records still name
 the right blocks. The earlier screen and scrollback are gone. What runs in each block depends on its program. A
 Claude Code session comes back in the same block and the same conversation, started again by Rex from the command
-its hook reported; that needs `rex skill status` to show the Claude Code hook `current`. Its environment is that
-of a new terminal, and its background commands are gone.
-Every other harness, Codex included, comes back as a shell in the folder it was in *(read, not run)*.
+its hook reported, with its model, effort and permission flags; that needs `rex skill status` to show the Claude Code
+hook `current`. Its environment is that of a new terminal, and its background commands are gone.
+Codex comes back as a shell, and so does every other harness *(others read, not run)*.
 `rex block call -s <session-id> -b <block-id> program_resume_records` shows what a block would resume:
 `chosen: true` with `trusted: true` names the command a restart runs. The Mac app starts its server again by
-itself within half a minute. Rex's docs describe the same for a reboot and a logout *(read, not run)*. Closing the
-app should end nothing, since the server is a process of its own; the docs do not say so for the Mac app, and it
-is not verified.
+itself within half a minute. Rex's docs describe the same for a reboot and a logout *(read, not run)*. Closing or
+updating the app ends nothing: the server is a process of its own, and can stay on an older build than the app until
+it is restarted.
 
 So your own block normally comes back with you in it, in this conversation: list your sessions, collect reports
 (`launch` step 7), and carry on. Only when your block holds

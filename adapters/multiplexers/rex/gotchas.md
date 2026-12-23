@@ -9,7 +9,8 @@ skill in Laima, since a second skill named `rex` would clash with the one Rex in
 
 `rex` is on the PATH only in Rex's own terminals; elsewhere it is
 `~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex`.
-The path holds spaces: put it in double quotes.
+The path holds spaces: put it in double quotes. `/Applications/Rex.app/Contents/MacOS/rex` is not the command: on a
+case-insensitive disk it starts a second copy of the app in the user's sight.
 
 ## A block outside your own Rex session needs `-s`
 

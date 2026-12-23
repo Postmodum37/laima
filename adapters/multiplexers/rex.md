@@ -1,6 +1,6 @@
 # Rex adapter
 
-Version checked: rex 1.0.1 (API revision 31) with Rex for Mac 1.0.0 (2275)
+Version checked: rex 1.1.0-preview.2 (API revision 64) with Rex for Mac 1.0.2 (2512)
 
 Release notes: the `#changelog` channel of the Rex Discord, which the community MCP server also serves (https://www.superlogical.com/rex/docs/community/community-mcp.md); docs index https://www.superlogical.com/rex/docs.md
 
@@ -34,8 +34,6 @@ Tag every launched block and record both `S` and `B` on the Timeline:
 rex block rename -s <S> <B> "laima task=<task-id> <role>"
 ```
 
-- Prepend `Keep the Rex session name <subject>.` to the initial/resume prompt (a Rex start hook can rename the shared
-  sidebar entry; hook compliance unverified).
 - `--interactive` loads shell PATH; `--keep-open` preserves label and screen on exit. Block labels cap at 128 chars.
 - To adopt a user block, inspect without label filter, tag `laima task=<task-id> adopted`, and record as adopted.
 
@@ -76,8 +74,8 @@ rex send -s <session-id> -b <block-id> "$(printf '\033[200~%s\033[201~' '<answer
 
 - **Local Codex recipient:** write `<report file>`, then [queue the short report](../harnesses/codex.md#how-a-worker-reports-back).
 - **Claude Code, agy or OMP recipient:** write `<report file>`, capture the recipient block (`rex capture`), and if the
-  main prompt is idle and clear (no user draft, dialog or picker) send the short report via § Message a session's
-  bracketed paste; if occupied or blocked, leave `<report file>` and stop.
+  main prompt is idle and clear (no user draft, dialog or picker) send the short report via § Message a session; if
+  occupied or blocked, leave `<report file>` and stop.
 
 Any terminal paste types into input — return any preceding user text
 (`rex/gotchas.md` § A send types after any draft at the prompt). End your turn while waiting. Non-reporting wait:
@@ -95,12 +93,11 @@ Inspect unreported stops on your next turn by listing workers and capturing stal
 ## Message a session
 
 Prefer the Codex queue when the recipient is Codex. For a terminal prompt send, verify `program_status` (pause on
-`blocked`) and capture a clear main prompt with no dialog, picker or draft, then send bracketed paste + CR as one
-operation (limit ~64 KB; tag with `[laima <task-id>] <text>` or `[report <task-id> <slug>] ...`; unverified on
-agy — re-read screen):
+`blocked`) and capture a clear main prompt with no dialog, picker or draft, then paste and submit in one operation (tag
+with `[laima <task-id>] <text>` or `[report <task-id> <slug>] ...`; unverified on agy — re-read screen):
 
 ```sh
-[ -n "$m" ] && ! printf '%s' "$m" | grep -q "$(printf '\033')" && rex send -s <session-id> -b <block-id> "$(printf '\033[200~%s\033[201~\r' "$m")"
+rex send --submit -s <session-id> -b <block-id> "$m"
 ```
 
 ## Close a session
@@ -123,7 +120,7 @@ Claude Code lead holding an active wait can still show `working` and skip finish
 ## After a reboot
 
 `rex server stop` ends all programs; on restart, sessions/tabs/blocks return with the same ids. Claude Code resumes its
-conversation without background commands; other harnesses return as shells *(read, not run)*. Recover via
+conversation with its flags, without background commands; Codex returns as a shell. Recover via
 [`rex/reference.md`](rex/reference.md#after-a-reboot).
 
 ## Gotchas
