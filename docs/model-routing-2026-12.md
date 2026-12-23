@@ -38,8 +38,8 @@ Rates are Standard API USD per 1M tokens (input / output / cache read) before cl
 | Meta | Muse Wonder 1.0 (`muse-wonder-1.0`) | 1M | Text, image, audio, video, PDF | `minimal`–`max` (`max`; `Wonder Full` has no API ID) | $4 / $20 / $0.20 |
 | Meta | Muse Glimmer 1.5 (`Muse-Glimmer-1.5-30B`, Apache 2.0) | 1M+ | Text, image, video | `low`, `medium`, `high`, `xhigh` (`xhigh`; local self-host) | Local ($0.30 / $1.20 / $0.04 OpenRouter) |
 | Mistral | Mistral 5 Flash (`mistral-5-flash`, Public Preview) | 1M / 256K | Text, image | `low`, `high` (default), `max` (mandatory reasoning; no `none`/`med`/`xhigh`) | $0.21 / $0.60 / $0.025 |
-| Z.ai | GLM-5.3 (`glm-5.3`, open-weight, custom license) | 1M / 128K (131K OpenCode Go) | Text only | `low`, `high`, `max` (`max`; forced reasoning; Coding Plan aliases `med`->`high`, `xhigh`->`max`) | $1.40 / $4.40 / $0.26 |
-| Z.ai | GLM-5.4 (`glm-5.4`, proprietary) | 1M / 128K | Text, image, PDF | `low`, `high`, `max` (`max`; forced reasoning) | $1.40 / $4.40 / $0.26 |
+| Z.ai | GLM-5.3 (`glm-5.3`, open-weight, custom license) | 1M / 128K | Text only | `low`, `high`, `max` (`max`; forced reasoning; Coding Plan aliases `med`->`high`, `xhigh`->`max`) | $1.40 / $4.40 / $0.26 |
+| Z.ai | GLM-5.4 (`glm-5.4`, open-weight, custom license) | 1M / 128K | Text, image, video, PDF (no video on OpenCode Go) | `low`, `high`, `max` (`max`; forced reasoning; Coding Plan aliases `med`->`high`, `xhigh`->`max`) | $1.40 / $4.40 / $0.26 |
 
 ## Comparison
 
@@ -66,7 +66,7 @@ Compare candidates at the **actual effort they will run**, not their peak row.
 | Mistral 5 Flash | Max (Mistral API) | 40 | $0.83 | 7.4 | `10.7x` Ember cost, weaker AA coding (`TB 4.1 44.4%`, `FC 2.0 24.9%`); no AA High row |
 | Muse Wonder 1.0 | High / Max | 41 / 44 | n/a / $6.95 | n/a / 12.4 | Poor API value (`~57x` Ember token rates for +0–3 AA pts) |
 
-### AA v5.1 snapshot (`2026-12-18` .. `2026-12-21`; Claude 5.6 speed `2026-12-23` — not comparable with v5.0.2)
+### AA v5.1 snapshot (`2026-12-18` .. `2026-12-23` — not comparable with v5.0.2)
 
 AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Compare rows only inside this table.
 
@@ -85,8 +85,8 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
 | DeepSeek V4.1 Flash 1214 (Max, DS API) | 38 | 53.0% | 28.4% | 38.8% / 35.8% | $0.97 | 16.8m (233 tok/s) |
 | Muse Ember 1.1 (Max, Meta) | 37 | 54.0% | 29.7% | 25.0% / 75.8% | $0.0882 | 8.2m (245 tok/s) |
 | Mistral 5 Flash (Max) | 37 | 44.4% | 24.9% | 36.7% / 54.9% | $0.99 | 9.8m |
-| GLM-5.4 (Max, Z.ai) | 37 | 46.5% | 28.2% | 26.0% / 88.1% | — | 95.5 tok/s |
-| GLM-5.3 (Max / Low, Z.ai) | n/a | 40.9% / 34.8% | 21.6% / 12.7% | 32.3% / 61.1% vs 31.9% / 36.8% | — | 93.2 / 87.3 tok/s |
+| GLM-5.4 (Max / High / Low, Z.ai) | 37 / n/a / 27 | 46.5% / 37.4% / 33.8% | 28.2% / 24.3% / 16.2% | 26.0%/88.1% (Max), 35.1%/48.0% (High), 31.8%/46.1% (Low) | $6.62 / — / $3.47 | 14.5m / — / 9.2m (100.5 tok/s, 42.2s TTFAT Max) |
+| GLM-5.3 (Max / Low, Z.ai) | n/a | 40.9% / 34.8% | 21.6% / 12.7% | 32.3% / 61.1% vs 31.9% / 36.8% | — | 95.9 / 82.0 tok/s |
 | Muse Glimmer 1.5 (xHigh, 29.6B dense local) | 31 | 34.8% | 26.2% | 20.9% / 66.1% | Local | 74.5k out tok/task |
 | Qwen4-35B-A3B (xHigh, 35B/3B MoE local) | 24 | 21.2% | 16.1% | 18.9% / 79.6% | Local | 279k out tok/task |
 
@@ -118,10 +118,26 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
 - **Mistral 5 Flash local OMP pilot (`2026-12-18`):** all 5 arms (`mistral-high/max`, `ember-high/xhigh`,
   `deepseek-high`) scored `18/18` on bounded tasks, but Mistral lagged sharply on multi-file edits (`726.5s` summed at
   `high` / `1,143.5s` at `max` vs `255.0s` `ember-high` and `207.9s` `deepseek-high`) at `3.1x`–`4.6x` Ember list cost.
-- **GLM-5.3 host variance & effort cliff:** Never run reviews/audits at `low` (non-hallucination drops `61.1% -> 36.8%`,
-  `FC 2.0` `21.6% -> 12.7%`). High-fidelity hosts (`0%` AA errors): Nebius FP4 (`99.3%`), Supernova FP4 (`99.2%`),
-  Modal (`99.1%`), Z.ai (`98.5%`), Fireworks (`97.1%`–`98.5%`). Avoid Scaleway (`67.2%`), LithosAI (`73.3%`), FriendliAI
-  (`76.6%`) and Parasail (`21.2%` errors).
+- **GLM-5.4 vs GLM-5.3 & effort cliff (`2026-12-23`):** At `max`, `glm-5.4` beats `glm-5.3` on most shared AA v5.1
+  evals (`TB 4.1` `46.5%` vs `40.9%`, `FC 2.0` `28.2%` vs `21.6%`, `Briefcase` `1652` vs `1491`, `HLE-Diamond` `36.9%`
+  vs `17.9%`, `Omniscience` non-hallucination `88.1%` vs `61.1%`, net `+17.2` vs `+6.0`) and adds vision/PDF (`MMMU-Pro
+  79.4%`), though factual accuracy drops (`32.3% -> 26.0%`) via stronger abstention. *Effort cliff:* dropping `glm-5.4`
+  below `max` collapses non-hallucination (`88.1% -> 48.0%` at `high`, `46.1%` at `low`) and coding (`TB 4.1` `-9.1`
+  pts at `high`, `-12.6` at `low`; `AA 27` at `low`)—run reviews/coding at `max` only (and avoid `glm-5.3` at `low`:
+  `61.1% -> 36.8%` non-hallucination, `FC 2.0` `21.6% -> 12.7%`). *API cost & leaderboards:* `$0.26/M` cache reads push
+  `glm-5.4` Max to `$6.62/task` (`$5.80` cache reads across `22.6M` input tokens), costing more than higher-scoring APIs
+  (`Opus 5.6 High` `$2.12`, `Astra High` `$2.39`, `Helium High` `$2.28`, `Sol High` `$0.65`, `DeepSeek Flash Max`
+  `$0.97`); on Vals Index (`56.09%`, `#28/41`, `$6.39`) and Arena Agent/Coding (`#34` `1,132` / `#35` `1,149`, off
+  frontier), it trails `DeepSeek Flash` (`61.46%` Vals; `#30`/`#28` Arena) and `Mistral 5 Flash` (`60.25%` Vals;
+  `#31`/`#30` Arena), and trailed `glm-5.3` on the earlier Dec 8 Vals Index (`56.17%` vs `58.40%`, `25%` cheaper) as
+  well as Vals Legal/Finance (`74.71%`/`60.51%` vs `76.89%`/`61.41%`) while running faster.
+- **GLM-5.4 / GLM-5.3 host variance (`2026-12-23`):** All 12 AA-tested `glm-5.4` hosts match reference accuracy
+  (`97.7%–102.9%`), unlike `glm-5.3` (high-fidelity `0%`-error hosts: Nebius `99.3%`, Supernova `99.2%`, Modal `99.1%`,
+  Z.ai `98.5%`, Fireworks standard `97.1%`; avoid Scaleway `67.2%`, LithosAI Ultra Chat `73.3%`, FriendliAI `76.6%`;
+  watch Parasail `4.7%` errors). On `glm-5.4`, `Systalyze` (`394.9 tok/s`, `3.7m`, `0%` errors; not OpenRouter ZDR) and
+  `Modal` (`357.0 tok/s`, `4.1m`, `0%` errors, OpenRouter ZDR) are `~3.5x–4x` faster than Z.ai (`100.5 tok/s`, `2.3%`
+  errors), and `Mistral` (`$4.71/task`, `$0.18/M` cache read, OpenRouter ZDR) cuts cost `29%`; watch elevated errors on
+  `Crusoe` (`4.0%`), `Multiverse` (`4.0%`, accuracy untested) and `Baseten` (`3.1%`).
 - **Local hardware fit:** Glimmer 1.5 (29.6B dense) beats Qwen4-35B-A3B sharply on AA v5.1 (`31` vs `24`) with `3.7x`
   fewer output tokens, but decode collapses if weights spill to RAM: 4-bit (`15.7–16.4 GB`) needs `24 GB+` VRAM /
   `32 GB+` unified memory; on `16 GB` GPUs test 2/3-bit quants (`12.4–14.1 GB`) vs Qwen4 MoE (tolerates RAM spill).
@@ -134,8 +150,8 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
   `frontier_llm`/`cryptanalysis` fallbacks or Briefcase/GDPval-sensitive knowledge work, and to `gpt-6.3-astra` for
   recurring `cyber`/`bio` fallbacks since Opus 5.5 shares those blocks) / `claude-fable-5-2` High, `gemini-4-neon`
   High/xHigh (flat 1M native audio/video/Office + strong non-hallucination). Always pass `--effort` explicitly for Opus
-  5.6 (API/Claude Code default `medium`, Orca reports `high`). Hold `gemini-helium` and `glm-5.3` off open architecture,
-  security-boundary planning and multi-wave orchestration when frontier routes are available.
+  5.6 (API/Claude Code default `medium`, Orca reports `high`). Hold `gemini-helium`, `glm-5.4` and `glm-5.3` off open
+  architecture, security-boundary planning and multi-wave orchestration when frontier routes are available.
 - **Everyday scoped builds, investigation & research:** `gpt-6.2-sol` Med/High (cheapest high-scoring coding workhorse),
   `claude-sonnet-5-6` Med/High (explicit `--effort`; narrow targeted fallback, not a general replacement for Opus 5.6,
   Astra or Helium—`Xhigh`/`Max` are dominated by Opus 5.6 Low/High, and Vals AI flags weaker strict-rule checklists and
@@ -147,8 +163,12 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
 - **Bounded work, parallel sweeps & extraction:** `muse-ember-1.1` High/Max (lowest verified task cost, flat 1M
   multimodal; weak `25.0%` factual recall—back with objective checks or stronger verifier) and `deepseek-flash` High/Max
   (MIT open-weight, vision, off-peak half price; verify host fidelity—AA errors up to `31%`, low `35.8%`
-  non-hallucination). `glm-5.3` High (raised Max) fits text-only cross-family code/security review and curated flat-rate
-  ZDR lanes (OpenCode Go) where non-hallucination matters more than speed (`~2.5x` slower than Ember/DeepSeek).
+  non-hallucination). `glm-5.4` Max replaces `glm-5.3` on Z.ai Coding Plan (`1.5x` larger quota; verify individual plan
+  data terms before private code), direct API (ZDR by agreement) or OpenRouter ZDR hosts, and multimodal (image/PDF) or
+  high-non-hallucination (`88.1%`) third-family code/security review—run at `max` only (see effort cliff above; watch
+  "marathon thinking" loops and `$6.62/task` API cache-read cost vs cheaper higher-scoring peers). Keep `glm-5.3`
+  (High/Max) for text-only bulk lanes on OpenCode Go, where `glm-5.4`'s lower denominator burns far faster (see
+  Billing); reserve `opencode-go/glm-5.4` for short, low-cache multimodal or high-non-hallucination slices.
 - **Triage & local privacy-first lanes:** `gpt-6-luna` / `claude-haiku-5-5` for cheap classification/triage.
   `Muse-Glimmer-1.5-30B` for local zero-marginal-cost coding/multimodal when VRAM fits; keep verification on tools and
   primary files (`20.9%` Omniscience accuracy).
@@ -190,12 +210,21 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
 - **Mistral:** `mistral-5-flash` Public Preview is excluded from Mistral ZDR, and OpenRouter's contributor endpoint
   trains (`verifiedZdr: false` on both OpenRouter endpoints). Keep private repo/vault work off Public Preview until GA
   ZDR is verified. Multi-turn reasoning must replay `ThinkChunk`.
-- **Z.ai (`GLM-5.3`):** Direct API (`$1.40/$4.40/$0.26`, Singapore DPA, no training, ZDR by separate agreement) enforces
-  reasoning (`low`/`high`/`max`). OpenCode Go (`opencode-go/glm-5.3`) provides EU/US ZDR (`0` days retention) with a
-  `$200/mo` base denominator (`13.3x` slower burn than `glm-5.4`'s `$15/mo`), **but** `$0.26/M` cached-read burns
-  `22x`–`43x` more Go allowance per cached token than DeepSeek Flash—avoid `>50`-turn cache-heavy loops on Go. Keep
-  private code off unverified OpenRouter FP4 endpoints.
+- **Z.ai (`GLM-5.4` / `GLM-5.3`):** Direct API (`$1.40/$4.40/$0.26` for both; Singapore DPA, no Business API model
+  training except abuse/safety/submitted feedback, ZDR by separate agreement) enforces reasoning (`low`/`high`/`max`;
+  `clear_thinking: false` default on all endpoints starting with `glm-5.4`). *GLM Coding Plan* (`$18+/mo`): opposite of
+  OpenCode Go—`glm-5.4` grants `1.5x` more quota than `glm-5.3` (`4.6/1.1/16` vs `6.9/1.7/24` multipliers; `0.5x`
+  off-peak outside Mon–Fri `14:00–18:00 UTC+8`), and aliases `med->high`, `xhigh->max`, disabled `->low` (individual
+  Coding Plan training/retention terms unconfirmed; check before private code). *OpenCode Go* (`1M` context / `131K` max
+  output, EU/US ZDR `0` days retention, `training: false` for both): `opencode-go/glm-5.3` has a `$200/mo` base
+  denominator (`$400` Go Plus, `$205` Go Teams) vs `opencode-go/glm-5.4`'s `$15/mo` (`$60` Go Plus, `$20` Go Teams—`13.3x`
+  faster burn on base Go, `6.7x` Go Plus, `10.25x` Go Teams; no video input on Go). Both bill `$0.26/M` cached reads
+  (`glm-5.3` burns `22x`–`43x` more Go allowance per cached token than DeepSeek Flash; `glm-5.4` burns `289x`–`578x`
+  more, or `1.73%` of monthly base Go per 1M cached tokens)—avoid `>50`-turn cache-heavy loops on Go. *OpenRouter:*
+  `z-ai/glm-5.4` has 10 verified ZDR endpoints (incl. `Mistral`/`Baseten` `$0.18/M` cache read, `Modal`, `Nebius`,
+  `Bedrock`); `Z.AI` and `Alibaba` are non-ZDR. Keep private code off unverified `glm-5.3` OpenRouter FP4 endpoints.
 
 *Scope note:* Snapshot covers published provider docs, AA v5.0.2/v5.1, Vals AI, Arena and OpenRouter/OpenCode Go
-catalogs as of `2026-12-16`..`2026-12-23` (Claude 5.6 speed, Arena, Vals AI, retention and safeguards refreshed
-`2026-12-23`). Verify live account eligibility, active ZDR/telemetry settings and harness model catalogs before dispatch.
+catalogs as of `2026-12-16`..`2026-12-23` (Claude 5.6 and GLM-5.4/5.3 benchmarks, OpenCode Go, Z.ai and OpenRouter terms
+refreshed `2026-12-23`). Verify live account eligibility, active ZDR/telemetry settings and harness model catalogs
+before dispatch.

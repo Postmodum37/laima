@@ -53,8 +53,8 @@ providers, and omitted defaults vary by harness. Pass effort explicitly on every
 
 - **Tier-derived or fallback effort:** cap at the eligible model's maximum supported level.
 - **Explicitly requested effort:** verify the exact harness, host and model actually deliver it (not an alias that
-  clamps lower, e.g. `deepseek-flash` mapping `xhigh` to `high`, or `glm-5.3` Coding Plan aliasing `medium` to `high`).
-  If unsupported or mapped lower, hold and ask instead of silently capping.
+  silently remaps it, e.g. `deepseek-flash` clamping `xhigh` to `high`, or Z.ai Coding Plan aliasing `medium` to
+  `high`). If unsupported or remapped, hold and ask instead of silently capping.
 
 ## Capacity, host fidelity and fallback
 
