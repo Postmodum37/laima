@@ -39,7 +39,7 @@ reports even after exit. End turns for reactive wake instead of polling workers.
 
 1. **Open:** pick a workflow (`core/workflows.md`), create the task folder and record (`local/work/AGENTS.md`), and
    log `opened`.
-2. **Route and dispatch:** plan staffing and briefs (`core/delegation.md`). Choose every model and effort, previews,
+2. **Route and dispatch:** plan sessions and briefs (`core/delegation.md`). Choose every model and effort, previews,
    children and helpers included, by `docs/model-routing.md` with `local/Laima/setup.md`, and pass that guide and its
    dated snapshot in every brief. Dispatch via `launch` in visible sessions the user can watch (permitted own-harness
    helpers for non-review work are exempt).

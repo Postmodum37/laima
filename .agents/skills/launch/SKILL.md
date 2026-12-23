@@ -11,7 +11,7 @@ recipient and records them in its report instead of Primary's record.
 ## Steps
 
 1. **Read ground and pick route:** check the workflow step (`core/workflows.md`), record Done when, Decisions and
-   grants. Show a preview and wait if requested or required (`core/delegation.md` § Preview before launching). Choose
+   grants. Show the preview, and wait when required (`core/delegation.md` § Preview before launching). Choose
    solo worker or Lead (`core/delegation.md`), check project registry/note and project instructions, and select the
    harness, model and effort via § Model routing below. Settle independent review route and delivery authority before
    launching a build.

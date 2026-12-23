@@ -1,6 +1,6 @@
 # Delegation, roles and briefing
 
-Read when choosing roles, routing models, previewing staffing, or writing a brief.
+Read when choosing roles, routing models, previewing a launch, or writing a brief.
 
 ## Roles
 
@@ -24,14 +24,14 @@ deploy) that must wake you before the next orientation, run one `fast-worker` wa
 
 ## Preview before launching
 
-Show a short one-screen preview and wait for approval before starting any session when the user asks how you would
-split or staff a task, or when `local/Laima/user.md` asks for a preview. Skip it when the user says to start now,
-names the staffing, or during an incident.
+Show a preview of every launch, in two or three lines for one small session: outcome and boundary, user's key
+constraints, one row per session (role, harness/model/effort and why, order, brief summary), solo alternative if
+proposing parallel sessions, deliverables, and outward steps with their grant or approval gate.
 
-Include: outcome and boundary, user's key constraints, one row per session (role, harness/model/effort and why,
-parallel/sequential order, brief summary), solo alternative if proposing parallel sessions, deliverables, and outward
-steps with their grant or approval gate. Record the preview as an open question in the task record (`needs_user`, log
-`asked`). On approval, launch what was approved; if route, split, scope or authority materially changes, ask again.
+Show it first and wait when the user asks how you would split a task, or when `local/Laima/user.md` asks for that.
+In every other case, during an incident, and when the user says to start now or names the sessions, show it as they
+start. Record a preview that waits as an open question (`needs_user`, log `asked`) and launch what was approved; if
+route, split, scope or authority materially changes, ask again.
 
 ## Model routing (mandatory for Primary and every spawned session)
 
