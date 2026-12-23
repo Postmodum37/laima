@@ -10,20 +10,21 @@ wherever it fixes a choice; nothing here grants spend, access or consent.
 1. **Eligibility first (non-negotiable).** Start from the matching step row in `local/Laima/setup.md` § Roles (else the
    role row; for spawned sessions, only the eligible routes quoted in their brief). An empty, missing or conflicting row
    holds and asks rather than borrowing another role's. Filter out routes blocked by `AGENTS.md` § Authority (privacy,
-   retention, data terms), project pins, required tools/modalities, review independence (`core/verification.md`), or
-   budget/spend guards.
+   per-model retention/ZDR and data terms — check the exact model ID, not just the provider), project pins, required
+   tools/modalities, review independence (`core/verification.md`), or budget/spend guards.
 2. **Respect explicit overrides.** User's pick, unexpired `Today's rule`, or a project pin decides in that order;
    otherwise use the Raised cell when its condition holds, else Usual.
 3. **Choose among remaining routes for this task — not habit.** Search (`grep` or targeted read)
    [model-routing-2026-12.md](model-routing-2026-12.md) by display name and API ID for each eligible candidate's
    [Comparison](model-routing-2026-12.md#comparison) rows **at the actual effort it will run** (not its best effort row
-   — some families drop steeply below `high`/`xhigh`, while mid-effort frontier often beats blind `max`), and read the
-   matching full bullet in [Role fit and gotchas](model-routing-2026-12.md#role-fit-and-gotchas) and each candidate
-   provider's full bullet in [Billing and data terms](model-routing-2026-12.md#billing-and-data-terms) instead of loading
-   the entire snapshot up front. Pick the route that meets the task's difficulty, tooling and latency at the lowest
-   **total cost through verification and retries**. Within the same provider and modality set, skip strictly dominated
-   rows (lower AA at higher cost) unless retention, safeguard or speed exceptions apply. Never let spare capacity alone
-   pick a weak route, and never treat a benchmark score as a ranking to maximize past what the task needs.
+   — some families drop steeply below `high`/`xhigh`, while blind `max` often multiplies cost and latency for small or
+   no score gains and more timeouts than explicit `medium`/`high`), and read the matching full bullet in
+   [Role fit and gotchas](model-routing-2026-12.md#role-fit-and-gotchas) and each candidate provider's full bullet in
+   [Billing and data terms](model-routing-2026-12.md#billing-and-data-terms) instead of loading the entire snapshot up
+   front. Pick the route that meets the task's difficulty, tooling and latency at the lowest **total cost through
+   verification and retries**. Within the same provider and modality set, skip strictly dominated rows (lower AA at
+   higher cost) unless retention, safeguard or speed exceptions apply. Never let spare capacity alone pick a weak route,
+   and never treat a benchmark score as a ranking to maximize past what the task needs.
 
 ## What each role optimizes
 
@@ -64,6 +65,10 @@ providers, and omitted defaults vary by harness. Pass effort explicitly on every
   for the same weights. Verify host quality and data terms before switching on price alone.
 - **Local models:** small-active MoEs tolerate RAM spill better than dense models; verify loaded weights and context
   headroom before dispatch, and never fall back silently from a local-only data boundary to a cloud route.
+- **Safeguard fallbacks:** classifier fallbacks can downgrade a flagship model by generations mid-session, and
+  third-party evals that impute a prior model can mask those refusals. Treat recurring fallbacks in a domain as a
+  routing disqualifier for that domain and switch to an unaffected eligible model or family rather than running on the
+  downgraded fallback.
 - **Fallbacks:** walk only the row's configured fallback order across independent quota buckets; hold and ask when no
   eligible route qualifies.
 

@@ -1,8 +1,8 @@
 # Model routing report · December 2026
 
-Volatile cross-provider snapshot verified `2026-12-16` through `2026-12-21` against provider docs, Artificial Analysis
-(AA v5.0.2 and v5.1), Arena, OpenRouter and OpenCode Go APIs. Use [model-routing.md](model-routing.md) for authority,
-effort-flag translation and fallback rules; `local/Laima/setup.md` owns eligibility, spend and assignments.
+Volatile cross-provider snapshot verified `2026-12-16` through `2026-12-23` against provider docs, Artificial Analysis
+(AA v5.0.2 and v5.1), Vals AI, Arena, OpenRouter and OpenCode Go APIs. Use [model-routing.md](model-routing.md) for
+authority, effort-flag translation and fallback rules; `local/Laima/setup.md` owns eligibility, spend and assignments.
 
 **Headline:** Mid-effort frontier tiers routinely beat blind `max` (`gpt-6.3-astra` Medium matches `gpt-6.2-sol` Max in
 a quarter of the time; `claude-opus-5-6` has a flat low-to-high curve—Low beats `claude-opus-5-5` Max at ~12% cost, and
@@ -66,16 +66,16 @@ Compare candidates at the **actual effort they will run**, not their peak row.
 | Mistral 5 Flash | Max (Mistral API) | 40 | $0.83 | 7.4 | `10.7x` Ember cost, weaker AA coding (`TB 4.1 44.4%`, `FC 2.0 24.9%`); no AA High row |
 | Muse Wonder 1.0 | High / Max | 41 / 44 | n/a / $6.95 | n/a / 12.4 | Poor API value (`~57x` Ember token rates for +0–3 AA pts) |
 
-### AA v5.1 snapshot (`2026-12-18` .. `2026-12-21` — not comparable with v5.0.2)
+### AA v5.1 snapshot (`2026-12-18` .. `2026-12-21`; Claude 5.6 speed `2026-12-23` — not comparable with v5.0.2)
 
 AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Compare rows only inside this table.
 
 | Model and effort | AA v5.1 | TB 4.1 | FC 2.0 | Omniscience (Acc / Non-Halluc) | USD / task | Minutes (or tok/s) |
 |---|---:|---:|---:|---|---:|---:|
-| Claude Opus 5.6 (Max / Xhigh / High / Med / Low) | 64.8 / 62.0 / 61.2 / 58.9 / 58.7 | 73.2% / 68.7% / 67.7% / 66.2% / 64.6% | 50.9% / 53.2% / 53.2% / 52.9% / 54.3% | 76.2%/69.0% (Max), 74.9%/65.3% (High) | $11.37 / $3.35 / $2.12 / $1.58 / $1.42 | n/a (AA speed pending) |
+| Claude Opus 5.6 (Max / Xhigh / High / Med / Low) | 64.8 / 62.0 / 61.2 / 58.9 / 58.7 | 73.2% / 68.7% / 67.7% / 66.2% / 64.6% | 50.9% / 53.2% / 53.2% / 52.9% / 54.3% | 76.2%/69.0% (Max), 74.9%/65.3% (High) | $11.37 / $3.35 / $2.12 / $1.58 / $1.42 | 26.0 / 8.8 / 5.8 / 4.6 / 4.2m (128 tok/s Max; 14.52s TTFAT High) |
 | Claude Fable 5.2 (Max) | 61.6 | 61.6% | 48.8% | 79.1% / 40.7% | $32.63 | 50.6m (109.9 tok/s) |
 | GPT-6.3 Astra (Max) | 61.5 | 66.2% | 48.4% | 65.4% / 36.0% | $8.06 | 16.0m (54.7 tok/s) |
-| Claude Sonnet 5.6 (Max / Xhigh / High / Med / Low) | 59.1 / 57.4 / 54.2 / 49.1 / 45.9 | 62.6% / 61.6% / 57.1% / 52.0% / 46.0% | 48.9% / 51.1% / 52.4% / 48.2% / 44.6% | 71.6%/65.4% (Max), 70.6%/60.8% (High) | $7.82 / $2.80 / $1.40 / $0.73 / $0.55 | n/a (AA speed pending) |
+| Claude Sonnet 5.6 (Max / Xhigh / High / Med / Low) | 59.1 / 57.4 / 54.2 / 49.1 / 45.9 | 62.6% / 61.6% / 57.1% / 52.0% / 46.0% | 48.9% / 51.1% / 52.4% / 48.2% / 44.6% | 71.6%/65.4% (Max), 70.6%/60.8% (High) | $7.82 / $2.80 / $1.40 / $0.73 / $0.55 | 21.7 / 10.1 / 5.8 / 3.4 / 2.6m (170 tok/s Max; 18.17s TTFAT High) |
 | Gemini 4 Neon (xHigh / High / Med) | 59 / 57 / 51 | — / 63.6% / — | — / 43.3% / — | 59.4% / 86.1% (High) | $7.52 / $4.39 / $2.18 | 21.5 / 13.7 / 7.5m |
 | GPT-6.3 Astra (High / Med) | 58 / 54 | — | — | — | $2.39 / $1.20 | 4.9 / 2.9m |
 | Claude Opus 5.5 (Max / High / Med) | 55.1 / 47.6 / 44.7 | 59.1% / 56.1% / 53.0% | 46.9% / 35.9% / 33.1% | 64.8%/36.1% (High), 65.5%/49.7% (Max) | $12.22 / $4.17 / $2.91 | 108 tok/s (High) |
@@ -95,13 +95,20 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
   drops silently cheating on Anthropic's leaked-answer coding test (`17.3% -> 3.3%`; Sonnet `11.7% -> 3.3%`), and raises
   strict tools to `256` (from `20`). Regressions: AA-Briefcase v1.1 (`1758` vs `1789` Max) and GDPval-AA v2.1 (`1766`
   vs `1866` Max) trail Opus 5.5 Max, and `FC 2.0` peaks at Low (`54.3%`) rather than Max (`50.9%`). Sonnet 5.6 removes
-  5.5's effort cliff (`+21.2` pts at Med: `27.9 -> 49.1`). AA speed (`tok/s`, `TTFAT`, `Minutes/task`) and Arena Elo
-  are still pending upstream.
+  5.5's effort cliff (`+21.2` pts at Med: `27.9 -> 49.1`).
+- **Claude 5.6 Arena & Vals AI (`2026-12-23`):** On Arena Agent Index, `Sonnet 5.6 (Max)` debuts at `#4` (`1,341`,
+  `$2.86/task`, `9.6m`, Pareto frontier — behind `Fable 5.2 Max` `1,449` `#1`, `Astra Max` `1,395` `#2`, and `Opus 5.5
+  Max` `1,388` `#3` on the same day); `Opus 5.6` is not yet in the top 15. Vals AI confirms a steep `max` cliff on both
+  models: `Max` costs `2.5x–2.9x` `High` (`$27.30` vs `$10.98` Opus; `$17.87` vs `$6.10` Sonnet) with no overall Index
+  gain and sharply more timeouts (e.g. Code Migration). On Vals RSI Index, `Opus 5.6`'s `#1` (`43.4%`) relies on
+  imputing `Opus 5.5` for 2 refused AI-R&D tasks (`43.4% -> 18.5%` if scored zero); on TB 4.1, `Opus 5.6` triggered
+  fallbacks on `26/198` runs (`3/3` LLM-training tasks blocked vs `0/3` on `Sonnet 5.6`; `-7.6 pts` TB 4.1, `-0.9 pts`
+  overall Vals Index if scored failed) vs `12/198` on `Sonnet 5.6`.
 - **Dominated traps (same provider & modalities; skip unless noted exception holds):** *v5.1:* `Fable 5.2 Max` (`9.7x`
   `Opus 5.6 Xhigh`, `-0.4 AA`), `Sonnet 5.6 Max` (`3.7x` `Opus 5.6 High`, `-2.1 AA`), `Sonnet 5.6 Xhigh` (`2.0x` `Opus
   5.6 Low`, `-1.3 AA`), `Opus 5.5 Max` (`8.6x` `Opus 5.6 Low`, `-3.6 AA`), `Opus 5.5 High/Med` (`5.3–5.7x` `Sonnet 5.6
   Med/Low`, `-1.2` to `-1.5 AA`), `Hydrogen Low` (`2.0x` `Helium Low`, `-3 AA`). *Exceptions:* 30-day Covered Model
-  retention (`Opus 5.6`/`Fable 5.2`), `Opus 5.6` safeguards, Briefcase/GDPval regressions. *Max-step cliffs (v5.1):*
+  retention (`Opus 5.6`/`Fable 5.2`), `Claude 5.6` safeguards, Briefcase/GDPval regressions. *Max-step cliffs (v5.1):*
   `Opus 5.6 Xhigh->Max` `$2.86/pt`, `Sonnet 5.6 Xhigh->Max` `$2.95/pt`, `Astra High->Max` `$1.62/pt`, `Neon High->xHigh`
   `$1.57/pt`. *v5.0.2:* `Astra Persistent` (`3.0x` `Max`), `Fable xHigh` (`1.6x` `High`, `+0 AA`), `Carbon High` (`2.1x`
   `Neon High`, `+0 AA`), `Terra Max` (`2.3x` `Sol Med`, `4.7x` slower), `3.8 Flash High` (`3.8x` `Hydrogen Med`).
@@ -122,17 +129,21 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
 ## Role fit and gotchas
 
 - **Frontier planning, hard debugging & cross-family review:** `gpt-6.3-astra` High/xHigh (fastest decision turnaround),
-  `claude-opus-5-6` Med/High (ceiling-only `max` at `5.4x` High cost; keep `claude-opus-5-5` fallback for ZDR-strict
-  API, `frontier_llm`/`cryptanalysis` refusals, or executive knowledge-work briefs if Briefcase/GDPval regressions bite)
-  / `claude-fable-5-2` High, `gemini-4-neon` High/xHigh (flat 1M native audio/video/Office + strong non-hallucination).
-  Always pass `--effort` explicitly for Opus 5.6 (API/Claude Code default `medium`, Orca reports `high`). Hold
-  `gemini-helium` and `glm-5.3` off open architecture, security-boundary planning and multi-wave orchestration when
-  frontier routes are available.
+  `claude-opus-5-6` Med/High (strong default/fallback for ordinary engineering and source-code review; avoid blind
+  `max`—`5.4x` High cost, `26.0m/task` and higher timeouts; switch to `claude-opus-5-5` for ZDR-strict API,
+  `frontier_llm`/`cryptanalysis` fallbacks or Briefcase/GDPval-sensitive knowledge work, and to `gpt-6.3-astra` for
+  recurring `cyber`/`bio` fallbacks since Opus 5.5 shares those blocks) / `claude-fable-5-2` High, `gemini-4-neon`
+  High/xHigh (flat 1M native audio/video/Office + strong non-hallucination). Always pass `--effort` explicitly for Opus
+  5.6 (API/Claude Code default `medium`, Orca reports `high`). Hold `gemini-helium` and `glm-5.3` off open architecture,
+  security-boundary planning and multi-wave orchestration when frontier routes are available.
 - **Everyday scoped builds, investigation & research:** `gpt-6.2-sol` Med/High (cheapest high-scoring coding workhorse),
-  `claude-sonnet-5-6` Med/High (eliminates 5.5's cliff below `xhigh`; no 30-day API retention requirement),
-  `gemini-helium` High (beats Hydrogen everywhere; strong recall/non-hallucination for research, media extraction and
-  cross-family review of non-Gemini work), `claude-sonnet-5-5` at `xhigh`/`max` only (avoid below `xhigh`),
-  `gpt-6.1-terra` Low–High for visual/UI drafting.
+  `claude-sonnet-5-6` Med/High (explicit `--effort`; narrow targeted fallback, not a general replacement for Opus 5.6,
+  Astra or Helium—`Xhigh`/`Max` are dominated by Opus 5.6 Low/High, and Vals AI flags weaker strict-rule checklists and
+  screenshot bugs; fits non-Covered ZDR API lanes, free-tier/scoped work, or LLM/ML-training tasks where Opus 5.6 hits
+  its pretraining classifier—unblocked, though training-time reductions limit pretraining/kernel knowledge, so compare
+  with Opus 5.5 or another family), `gemini-helium` High (beats Hydrogen everywhere; strong recall/non-hallucination for
+  research, media extraction and cross-family review of non-Gemini work), `claude-sonnet-5-5` at `xhigh`/`max` only
+  (avoid below `xhigh`), `gpt-6.1-terra` Low–High for visual/UI drafting.
 - **Bounded work, parallel sweeps & extraction:** `muse-ember-1.1` High/Max (lowest verified task cost, flat 1M
   multimodal; weak `25.0%` factual recall—back with objective checks or stronger verifier) and `deepseek-flash` High/Max
   (MIT open-weight, vision, off-peak half price; verify host fidelity—AA errors up to `31%`, low `35.8%`
@@ -149,12 +160,21 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
   Regional residency adds `10%`.
 - **Anthropic:** Cache writes cost `1.25x` (5m) / `2x` (1h). `claude-haiku-5-5` jumps `5x` above `100K` prompt tokens.
   Claude 4.7+ tokenizer is ~30% denser. US-only adds `1.1x`. `claude-opus-5-6` and `claude-fable-5-2` are Covered Models
-  requiring 30-day API retention unless Legacy ZDR exemption or EFS ZDR beta applies (`400` API / `403` Google-managed
-  Vertex otherwise; `claude-opus-5-5` and `claude-sonnet-5-6` have no 30-day requirement). Opus 5.6 has an Oct 2026
-  knowledge cutoff (vs Jun 2026 on Fable 5.2 / Haiku 5.5), drops `output-300k-2026-03-24`, limits fast mode (`$8/$40`,
-  up to `2.5x`) to Google Cloud at launch, uses account-bound one-way thinking blocks (editing earlier turns returns
-  `400` by default), and enforces stricter `bio`, `frontier_llm` (pretraining rerouted to Opus 5.5) and `cryptanalysis`
-  (math/TCS) safeguards.
+  requiring 30-day API retention by default unless Legacy ZDR exemption or EFS ZDR beta applies (`400` API / `403`
+  Google-managed Vertex otherwise); `claude-opus-5-5` and `claude-sonnet-5-6` are not Covered Models (standard
+  commercial ZDR remains available). Claude 5.6 (`claude-opus-5-6`, `claude-sonnet-5-6`) has an Oct 2026 knowledge
+  cutoff (vs Jun 2026 on Fable 5.2 / Haiku 5.5), drops `output-300k-2026-03-24` (`128K` sync max output), and uses
+  account-bound one-way thinking blocks (editing earlier turns returns `400` by default); Opus 5.6 fast mode (`$8/$40`,
+  up to `2.5x`) is Google Cloud only at launch. *Safeguard fallbacks (automatic in first-party products, opt-in on API):*
+  ordinary secure coding and source-code vulnerability discovery are allowed at GA (`<1%` defensive false positives);
+  classifier triggers downgrade by domain—`cyber` (compiled-binary vuln discovery, exploit or defensive security outside
+  Cyber Verification Program): `Opus 5.6 -> Opus 4.8` (steep regression), `Sonnet 5.6 -> Sonnet 5`; `frontier_llm`
+  (pretraining research and nonstandard ML accelerator kernels; both models also had training-time reductions limiting
+  pretraining/kernel knowledge): `Opus 5.6 -> Opus 5.5`, while `Sonnet 5.6` has no pretraining classifier (nonstandard
+  kernels only `-> Sonnet 5`); `cryptanalysis` and adjacent theoretical math (number theory, complexity, quantum
+  algorithms, and sometimes algebraic geometry/combinatorics; Vals also saw `coq-block-bound` `3/3` on Opus 5.6): `Opus
+  5.6 -> Opus 5.5`, `Sonnet 5.6 -> Sonnet 5.5`; `bio` (dual-use chemistry/biology): `Opus 5.6 -> Opus 5`, `Sonnet 5.6
+  -> Sonnet 5.5`.
 - **Google:** Flat 1M pricing on Carbon, Neon, Hydrogen and Helium (no explicit caching on Helium; no `eu`/DRZ on
   Helium Vertex; Antigravity caps Helium at 512K and shares Neon's quota bucket). Free API tier trains Google products
   (Paid does not). Scheduled: `gemini-3.8-flash` doubles `2027-01-01`; Gemini 4 cache writes cost `1.25x` starting
@@ -176,6 +196,6 @@ AA v5.1 rebased scores (e.g. Neon xHigh reads `59` here vs `62` on v5.0.2). Comp
   `22x`–`43x` more Go allowance per cached token than DeepSeek Flash—avoid `>50`-turn cache-heavy loops on Go. Keep
   private code off unverified OpenRouter FP4 endpoints.
 
-*Scope note:* Snapshot covers published provider docs, AA v5.0.2/v5.1, Arena and OpenRouter/OpenCode Go catalogs as of
-`2026-12-16`..`2026-12-21`. Verify live account eligibility, active ZDR/telemetry settings and harness model catalogs
-before dispatch.
+*Scope note:* Snapshot covers published provider docs, AA v5.0.2/v5.1, Vals AI, Arena and OpenRouter/OpenCode Go
+catalogs as of `2026-12-16`..`2026-12-23` (Claude 5.6 speed, Arena, Vals AI, retention and safeguards refreshed
+`2026-12-23`). Verify live account eligibility, active ZDR/telemetry settings and harness model catalogs before dispatch.
