@@ -45,7 +45,11 @@ sessions route the same way.
 A recipient loads its project and global rules, not Laima's. Write for a cold start with only what changes the work:
 
 - **Outcome:** task id, slug, role, wanted result, and observable Done when. Brief the result, not a prescribed step
-  list; mark your own guesses or prior findings as *lead* to verify, and directly verified outputs as *checked*.
+  list or mechanism; mark your own guesses or prior findings as *lead* to verify, and directly verified outputs as
+  *checked*.
+- **Inherited limits:** when a limit or an earlier "that won't work" is what makes the work bigger, find where it is set
+  and who owns it before briefing around it. If changing it there is simpler, brief that, or put the choice to the user
+  when the owner must agree.
 - **User's words:** quote decisive limits, exclusions or preferences verbatim (strip private data on uncleared routes).
 - **Ground:** working directory, branch, base/pin, and shipping rules if project docs omit them. Point to earlier
   reports or commits by path rather than pasting transcripts.
