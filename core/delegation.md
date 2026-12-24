@@ -12,7 +12,8 @@ Read when choosing roles, routing models, previewing a launch, or writing a brie
 - **Task Lead (`lead`, slug `lead`):** owns multi-step execution, integration, or fan-out (use a Lead whenever you
   would launch two or more parallel workers). Reads core and brief-named `local/` pointers cleared for its provider;
   launches children on the eligible pools quoted in its brief, verifies each handoff, cleans up children, and returns
-  the integrated result, child summary and open decisions to Primary.
+  the integrated result, child summary and open decisions to Primary. Tell parallel children to escalate immediately
+  if a discovery invalidates a sibling's interface or assumption.
 - **Reviewer (`reviewer`, slug `review`):** independent judgment of a pinned plan or change (`core/verification.md`).
   Read-only except task reports and PR drafts; never repairs code. Only posts PR drafts the user explicitly approved
   for that head.

@@ -21,9 +21,10 @@ substitute.
   check outputs through that pin — without author reasoning or verdicts so judgment stays independent.
 - **Findings:** severity-ordered with location, consequence, evidence and blocking status. Block on concrete harm or
   unmet requirements, not polish. Read changed, removed or skipped tests and challenge unnecessary machinery.
-- **Repairs:** the receiving session verifies serious findings, labels unsupported ones, and briefs repairs to the
-  original author. When the head changes after review by anything other than a clean rebase or non-logic edits, the
-  new diff gets reviewed before shipping; a third round escalates to the user.
+- **Repairs:** the receiving session verifies serious findings against user decisions and scope, labels unsupported
+  or out-of-scope ones, and briefs repairs to the original author. When the head changes after review by anything
+  other than a clean rebase or non-logic edits, the new diff gets reviewed before shipping; a third round escalates
+  to the user.
 - **Disputed runs:** compare pin, command, cwd and relevant inputs before overturning an original result; unmatched
   inputs make a replay inconclusive.
 
