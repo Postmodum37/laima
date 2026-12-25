@@ -24,7 +24,9 @@ delivery is verified.
    any staged briefs, plans or reports into `local/work/<id>/` (`local/work/AGENTS.md` § The task folder,
    staged copies) and settle unfinished writes (`*.tmp`). Move named user deliverables to their destination and record
    their path. Note any recurring brief lesson under Follow-ups as `lesson:`.
-   Done when the record stands on its own and no unique file stays only in staging.
+   Done when the record stands on its own and, if a staging folder exists,
+   `diff -rq <staging folder> local/work/<id>` shows no differing file and no staged-only file except those the record
+   names as dropped.
 4. **Release owned workers:** verify handoffs first. Keep a plan/build author while approval or review repairs are
    pending, a reviewer while PR posting is pending, or any session the user is actively reading/holding (record holds on
    Timeline and recheck on the release event). Close eligible idle/ended owned sessions (multiplexer adapter § Close a

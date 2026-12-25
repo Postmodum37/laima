@@ -17,7 +17,8 @@ registered in `local/Laima/setup.md` § Own workflows work the same way.
      check when alternatives would reverse the recommendation; after two inconclusive checks of the same assumption,
      try a different check instead of repeating the proxy.
   2. Primary verifies the decisive evidence firsthand and delivers findings, uncertainty and a recommendation. A fix
-     needs its own approval and continues as `build` or `planned-build`.
+     needs its own approval; once given, if continuing in the same record, set `workflow:` to `build` or
+     `planned-build` before the first change and follow its steps, review included.
 - **Done when:** the user has evidence-backed findings and a recommendation; outcome `answered`.
 
 ## Research (`research`)
