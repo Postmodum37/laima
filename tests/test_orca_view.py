@@ -1103,7 +1103,13 @@ class OrcaViewTests(unittest.TestCase):
         self.assertEqual(data["sessions"], 7)
         self.assertEqual(data["unreleased"], ["ctx_untagged_child"])
         self.assertEqual(data["superseded"], ["ctx_fu0", "ctx_fu1"])
-        self.assertEqual(data["unowned"], ["ctx_null_orphan", "ctx_untagged_root"])
+        self.assertEqual(
+            data["unowned"],
+            [
+                {"dispatchId": "ctx_null_orphan", "terminalState": None},
+                {"dispatchId": "ctx_untagged_root", "terminalState": "retained"},
+            ],
+        )
         self.assertEqual(len(data["workers"]), 11)
         by_id = {w["dispatchId"]: w for w in data["workers"]}
         self.assertEqual(by_id["ctx_lead"]["title"], long_title)
@@ -1161,6 +1167,151 @@ class OrcaViewTests(unittest.TestCase):
         for bad in (("--cursor", "c1"), ("--limit", "10"), ("--terminal-state", "retained")):
             err = self.run_view("workers", "--run", "run_cur", "--task", "2026-12-26-s", *bad)
             self.assertEqual(err.returncode, 2, err.stderr)
+
+    def test_workers_task_errors_on_empty_match_stalled_paging_and_blank_task(self) -> None:
+        # 1. Empty --task= must fail with OrcaError instead of falling through to unfiltered worker-list.
+        for blank in ("", "   "):
+            with self.subTest(blank=blank):
+                self.log.unlink(missing_ok=True)
+                proc = self.run_view("workers", "--run", "run_err", f"--task={blank}")
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("--task must be a non-empty task id", proc.stderr)
+                self.assertEqual(self.calls(), [])
+
+        # 2. No matching workers for a mistyped task id or wrong Run -> fail loudly naming run & unowned count.
+        self.write_fixtures(
+            {
+                "orchestration worker-list --run run_err --full --environment local --json": {
+                    "ok": True,
+                    "result": {
+                        "workers": [
+                            self._full_worker(
+                                "ctx_real",
+                                "task_real",
+                                terminal_state="retained",
+                                resource={"id": "wtr_1", "endpointIncarnation": "inc_1", "originDispatchId": "ctx_real"},
+                            ),
+                            self._full_worker(
+                                "ctx_stray",
+                                "task_stray",
+                                terminal_state="released",
+                                resource={"id": "wtr_2", "endpointIncarnation": "inc_2", "originDispatchId": "ctx_stray"},
+                            ),
+                        ],
+                        "page": {"hasMore": False, "nextCursor": None},
+                    },
+                },
+                "orchestration task-list --run run_err --full --environment local --json": {
+                    "ok": True,
+                    "result": {
+                        "runId": "run_err",
+                        "tasks": [
+                            {"id": "task_real", "task_title": "lead [laima task=2026-12-26-real]", "parent_id": None},
+                            {"id": "task_stray", "task_title": "untagged-stray", "parent_id": None},
+                        ],
+                    },
+                },
+            }
+        )
+        miss = self.run_view("workers", "--run", "run_err", "--task", "2026-12-26-nosuch")
+        self.assertEqual(miss.returncode, 1, miss.stdout + miss.stderr)
+        self.assertIn("run_err", miss.stderr)
+        self.assertIn("1 unowned", miss.stderr)
+
+        # 3. Stalled pagination (hasMore=true with missing or repeated nextCursor) -> fail loudly.
+        for label, fixtures in (
+            (
+                "missing-cursor",
+                {
+                    "orchestration worker-list --run run_stall --full --environment local --json": {
+                        "ok": True,
+                        "result": {"workers": [], "page": {"hasMore": True, "nextCursor": None}},
+                    }
+                },
+            ),
+            (
+                "repeated-cursor",
+                {
+                    "orchestration worker-list --run run_stall --full --environment local --json": {
+                        "ok": True,
+                        "result": {"workers": [], "page": {"hasMore": True, "nextCursor": "cur_same"}},
+                    },
+                    "orchestration worker-list --run run_stall --full --cursor cur_same --environment local --json": {
+                        "ok": True,
+                        "result": {"workers": [], "page": {"hasMore": True, "nextCursor": "cur_same"}},
+                    },
+                },
+            ),
+        ):
+            with self.subTest(stall=label):
+                self.write_fixtures(fixtures)
+                stalled = self.run_view("workers", "--run", "run_stall", "--task", "2026-12-26-any")
+                self.assertEqual(stalled.returncode, 1, stalled.stdout + stalled.stderr)
+                self.assertIn("pagination stalled", stalled.stderr)
+
+    def test_workers_task_cross_task_session_reuse_prefers_latest_prior_owner(self) -> None:
+        # Session starts on task A (ctx_a), is reused by tagged task B (ctx_b), then gets untagged follow-up ctx_b_fu.
+        workers = [
+            self._full_worker("ctx_a", "task_a", terminal_state=None, resource=None),
+            self._full_worker("ctx_b", "task_b", terminal_state=None, resource=None),
+            self._full_worker(
+                "ctx_b_fu",
+                "task_b_fu",
+                terminal_state="released",
+                resource={
+                    "id": "wtr_shared",
+                    "endpointIncarnation": "structured:inc-reused",
+                    "originDispatchId": "ctx_a",
+                    "ownerDispatchId": "ctx_b_fu",
+                    "priorOwnerDispatchIds": ["ctx_a", "ctx_b"],
+                },
+            ),
+            self._full_worker(
+                "ctx_rel_orphan",
+                "task_rel_orphan",
+                terminal_state="released",
+                resource={
+                    "id": "wtr_rel_orphan",
+                    "endpointIncarnation": "structured:inc-orphan-rel",
+                    "originDispatchId": "ctx_rel_orphan",
+                    "ownerDispatchId": "ctx_rel_orphan",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+        ]
+        tasks = [
+            {"id": "task_a", "task_title": "lead-a [laima task=2026-12-26-task-a]", "parent_id": None},
+            {"id": "task_b", "task_title": "lead-b [laima task=2026-12-26-task-b]", "parent_id": None},
+            {"id": "task_b_fu", "task_title": "Follow-up: repair B", "parent_id": None},
+            {"id": "task_rel_orphan", "task_title": "old-untagged", "parent_id": None},
+        ]
+        self.write_fixtures(
+            {
+                "orchestration worker-list --run run_reuse --full --environment local --json": {
+                    "ok": True,
+                    "result": {"workers": workers, "page": {"hasMore": False, "nextCursor": None}},
+                },
+                "orchestration task-list --run run_reuse --full --environment local --json": {
+                    "ok": True,
+                    "result": {"runId": "run_reuse", "tasks": tasks},
+                },
+            }
+        )
+        proc_b = self.run_view("workers", "--run", "run_reuse", "--task", "2026-12-26-task-b")
+        self.assertEqual(proc_b.returncode, 0, proc_b.stderr)
+        data_b = json.loads(proc_b.stdout)
+        self.assertEqual(data_b["dispatches"], 2)
+        self.assertEqual([w["dispatchId"] for w in data_b["workers"]], ["ctx_b", "ctx_b_fu"])
+        self.assertEqual(data_b["superseded"], ["ctx_b"])
+        # Already-released untagged root stays visible in unowned with its terminalState so callers can dismiss it.
+        self.assertEqual(data_b["unowned"], [{"dispatchId": "ctx_rel_orphan", "terminalState": "released"}])
+
+        proc_a = self.run_view("workers", "--run", "run_reuse", "--task", "2026-12-26-task-a")
+        self.assertEqual(proc_a.returncode, 0, proc_a.stderr)
+        data_a = json.loads(proc_a.stdout)
+        self.assertEqual(data_a["dispatches"], 1)
+        self.assertEqual([w["dispatchId"] for w in data_a["workers"]], ["ctx_a"])
+        self.assertEqual(data_a["superseded"], ["ctx_a"])
 
 
 if __name__ == "__main__":

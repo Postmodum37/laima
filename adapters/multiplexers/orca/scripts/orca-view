@@ -424,10 +424,14 @@ def fetch_full_workers(run_id: str) -> List[Dict[str, Any]]:
         res = run_orca(cli)
         workers.extend(w for w in (res.get("workers") or []) if isinstance(w, dict))
         page = res.get("page") if isinstance(res.get("page"), dict) else {}
-        if page.get("hasMore") is False:
-            return workers
+        has_more = page.get("hasMore")
         next_cursor = page.get("nextCursor")
-        if not next_cursor or str(next_cursor) in seen_cursors:
+        if has_more is False:
+            return workers
+        if has_more is True:
+            if not next_cursor or str(next_cursor) in seen_cursors:
+                raise OrcaError(1, f"worker-list pagination stalled for {run_id}: hasMore=true without a new nextCursor")
+        elif not next_cursor or str(next_cursor) in seen_cursors:
             return workers
         cursor = str(next_cursor)
         seen_cursors.add(cursor)
@@ -503,25 +507,37 @@ def cmd_workers_by_task(run_id: Optional[str], task_id: str) -> Dict[str, Any]:
             origin = str(res["originDispatchId"]) if res.get("originDispatchId") else ""
             owner_d = str(res["ownerDispatchId"]) if res.get("ownerDispatchId") else ""
             priors = [str(p) for p in (res.get("priorOwnerDispatchIds") or []) if p]
-            linked = [d for d in (origin, owner_d, did, *priors) if d]
-            owner = disp_owner.get(origin) if origin else None
-            if not owner:
-                owner = next((disp_owner[d] for d in linked if d in disp_owner), None)
-            if owner:
-                for d in linked:
-                    if d not in disp_owner:
-                        disp_owner[d] = owner
-                        changed = True
+            chain = list(dict.fromkeys(d for d in (origin, *priors, owner_d, did) if d))
+            cur_owner: Optional[str] = None
+            for d in chain:
+                if d in disp_owner:
+                    cur_owner = disp_owner[d]
+                elif cur_owner:
+                    disp_owner[d] = cur_owner
+                    changed = True
                     row = w_by_disp.get(d)
                     if row and row.get("taskId") and str(row["taskId"]) not in task_owner:
-                        task_owner[str(row["taskId"])] = owner
+                        task_owner[str(row["taskId"])] = cur_owner
                         changed = True
+            # Back-fill leading unowned hops only if a later hop carries an owner.
+            if any(d not in disp_owner for d in chain):
+                later_owner = next((disp_owner[d] for d in chain if d in disp_owner), None)
+                if later_owner:
+                    for d in chain:
+                        if d not in disp_owner:
+                            disp_owner[d] = later_owner
+                            changed = True
+                            row = w_by_disp.get(d)
+                            if row and row.get("taskId") and str(row["taskId"]) not in task_owner:
+                                task_owner[str(row["taskId"])] = later_owner
+                                changed = True
 
     matched = [w for w in workers if disp_owner.get(str(w.get("dispatchId") or "")) == task_id]
     incarnations = set()
     unreleased: List[str] = []
     superseded: List[str] = []
-    unowned: List[str] = []
+    unowned: List[Dict[str, Any]] = []
+    seen_unowned = set()
     rows: List[Dict[str, Any]] = []
 
     for w in matched:
@@ -539,8 +555,9 @@ def cmd_workers_by_task(run_id: Optional[str], task_id: str) -> Dict[str, Any]:
         if (ts is None or res is None) and did:
             if did in all_prior_owners:
                 superseded.append(did)
-            else:
-                unowned.append(did)
+            elif did not in seen_unowned:
+                seen_unowned.add(did)
+                unowned.append({"dispatchId": did, "terminalState": ts})
         t_info = tasks_by_id.get(tid) or {}
         title = t_info.get("task_title") or t_info.get("display_name") or ""
         rows.append(
@@ -555,8 +572,12 @@ def cmd_workers_by_task(run_id: Optional[str], task_id: str) -> Dict[str, Any]:
 
     for w in workers:
         did = str(w.get("dispatchId") or "")
-        if did and did not in disp_owner and did not in unowned:
-            unowned.append(did)
+        if did and did not in disp_owner and did not in seen_unowned:
+            seen_unowned.add(did)
+            unowned.append({"dispatchId": did, "terminalState": w.get("terminalState")})
+
+    if not matched:
+        raise OrcaError(1, f"no workers matched task {task_id} in run {run_id} ({len(unowned)} unowned)")
 
     return {
         "task": task_id,
@@ -570,8 +591,11 @@ def cmd_workers_by_task(run_id: Optional[str], task_id: str) -> Dict[str, Any]:
 
 
 def cmd_workers(args: argparse.Namespace) -> Dict[str, Any]:
-    if args.task:
-        return cmd_workers_by_task(args.run, args.task)
+    if args.task is not None:
+        task_id = args.task.strip()
+        if not task_id:
+            raise OrcaError(1, "--task must be a non-empty task id")
+        return cmd_workers_by_task(args.run, task_id)
     cli = ["orchestration", "worker-list"]
     if args.run:
         cli.extend(["--run", args.run])
@@ -859,7 +883,7 @@ def main(argv: List[str]) -> int:
         parser.error("--match must contain a model name or substring")
     if args.command == "sessions" and args.terminal_state and not args.run:
         parser.error("sessions --terminal-state filters the workers of a run; pass --run <run-id> too")
-    if args.command == "workers" and args.task and (args.terminal_state or args.limit is not None or args.cursor):
+    if args.command == "workers" and args.task is not None and (args.terminal_state or args.limit is not None or args.cursor):
         parser.error("workers --task scans the whole run and cannot combine with --terminal-state, --limit or --cursor")
     if args.command == "session-id":
         try:
