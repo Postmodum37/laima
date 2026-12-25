@@ -65,8 +65,10 @@ worker-release --environment local --dispatch <dispatchId>`, with two custody ru
 `dispatch:<old>` (live, settled, or even already closed, which reopens it as `reopened`/`started_fresh` in your Run)
 creates a new `dispatchId` that takes ownership (releasing the old id returns `ownership_transferred`), and
 `worker-release` on an externally created `--terminal` leaves that terminal open (`retained`, `reason:
-"user_requested"`). Use `orca terminal create` whenever you need custom harness arguments, an unregistered folder or
-direct tab/pane close.
+"user_requested"`). Idle non-Home bot side chats are the other exception: `orca bot chats close <chat-id>... [--bot
+<name>]` closes up to 100 with history kept (leaving Home Chat and active, item-linked or group chats open), and `orca
+bot chats open <chat-id>` reopens one *(read, not run)*. Use `orca terminal create` whenever you need custom harness
+arguments, an unregistered folder or direct tab/pane close.
 
 ## A subagent inside your harness acts as you
 

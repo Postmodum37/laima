@@ -66,7 +66,8 @@ visibility, receive unread Run mail, and avoid `consumer_fenced` on follow-ups *
 orca orchestration run-use --environment local --id <runId> --json
 ```
 
-- `run-use` atomically rebinds `<runId>` and unbinds any previous Run *(read, not run)*.
+- `run-use` atomically rebinds `<runId>`, unbinds any previous Run, and reports `previousCoordinator` with its liveness
+  (`live`, `exited`, or `unverifiable`) while still moving the Run *(read, not run)*.
 - Re-hold any relayed `ask` immediately after `run-use` (`orca.md` § Message a session).
 - A supervised worker cannot run `run-use` on its own or an ancestor Run (`--takeover-legacy` is refused)
   *(read, not run)*.
@@ -176,7 +177,7 @@ adapters/multiplexers/orca/scripts/orca-view worker <child>
   (exit 0 done, 2 timeout).
 - `--to @worktree:<id>` only for a workspace the Lead created for its own children; never `@all`/`@idle`.
 - Up to ~4 independent `worker-start` calls can run in parallel (`orca skills get orchestration --reference
-  references/parallel-start.md`). Nesting caps at `nestedWorkerMaxDepth` (default `4`); chat Leads' children inherit
+  parallel-start`). Nesting caps at `nestedWorkerMaxDepth` (default `4`); chat Leads' children inherit
   chat surface *(read, not run)*. Dependent slices (`>=2`): optional `task-create --deps` / `task-list --ready`.
 - A Lead running in an Orca terminal includes the draft-guard block in child briefs with its literal handle.
 
@@ -248,17 +249,18 @@ Free-text: select `Type something.`, send `--text '<answer>'` without `--enter`,
   `orca file open-changed --worktree <selector> --mode diff --json`,
   `orca file diff <path> [--staged] --worktree <selector> --json`,
   `orca file open <path> --line <n> --worktree <selector> --json`.
-- **Browser (pin `--page <id>`):** `snapshot --interactive` -> `snapshot --interactive --delta` (use action
-  `result.effects` before re-snapshotting) -> `screenshot --annotate`, `console --limit 50`, `network --limit 50` ->
-  `pdf`/`full-screenshot`. Check `orca tab annotations [--page <id>] --json` for unsent user notes; `orca cookie
-  sources|import|refresh` for site cookies. Full guide: `orca skills get orca-cli --reference references/browser.md`.
+- **Browser (`orca browser ...`, pin `--page <id>`):** `snapshot --interactive` -> `snapshot --interactive --delta`
+  (use action `result.effects` before re-snapshotting) -> `screenshot --annotate`, `console --limit 50`, `network
+  --limit 50` -> `pdf`/`full-screenshot`. Check `orca browser tab annotations [--page <id>] --json` for unsent user
+  notes; `orca browser cookie sources|import|refresh` for site cookies. Full guide: `orca skills get orca-cli
+  --reference browser`.
 - **Chat visuals (native chat, `$ORCA_CHAT_SCRATCH_DIR` set):** `::orca-visual{file="<name>.html"}` (`<512 KB`,
   `<=8/reply`, allowlisted CDNs only, no runtime network requests, no CDN libs with local images). Use narrowly.
 - **Utilities:** `orca ports [--worktree <selector>] [--all] --json` (`folder:<folderId>` needs `--all`);
-  `orca chat rename [--session <id>] --name "<title>" --json`; `orca workspace cleanup preview|report --json` (never
-  `cleanup run` unsupervised); `orca host list [--include-wsl] --json` (verify remote before promising `--on`);
-  `orca terminal-daemon status --json`; `orca orchestration request-show --environment local --request <id> --json`
-  (`absent` does not prove nothing ran).
+  `orca chat rename [--session <id>] --name "<title>" --json`; `orca workspace cleanup preview|report|rules --json`
+  (never `cleanup run` or `cleanup rules set` unsupervised); `orca host list [--include-wsl] --json` (verify remote
+  before promising `--on`); `orca terminal-daemon status --json`; `orca orchestration request-show --environment local
+  --request <id> --json` (`absent` does not prove nothing ran).
 
 ## Helper bots
 
@@ -266,7 +268,7 @@ Read first (free, does not wake the bot); leave schedules/memory to the user unl
 
 ```sh
 orca bot list --json
-orca bot chats --bot "<bot>" --json
+orca bot chats --bot "<bot>" [--all] --json
 orca automations list --json
 orca automations runs --id <automation-id> --limit 5 --json
 orca agent read <chat-id> --environment local --limit 2 --json   # .result.entries[] keyed by kind
@@ -280,6 +282,7 @@ only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
 - **Ask:** `orca orchestration send --to "bot:<bot>" --type question --subject '<q>' --body-file '<f>' --json`
 - **Hand off (new chat):** `orca orchestration send --to "bot:<bot>" --type handoff --chat new --subject '<t>' --body-file '<f>' --json` *(read, not run)*
 - **Reply to a waiting bot:** `orca orchestration reply --id <message-id> --body-file '<f>' --json` *(read, not run; `--type status` does not wake)*
+- **Close/reopen idle side chats:** `orca bot chats close <chat-id>... --bot "<bot>" --json` / `orca bot chats open <chat-id> --bot "<bot>" --json` *(read, not run; see [chat close rules](gotchas.md#native-chat-tabs-have-no-cli-close-command))*
 - **Re-route bot:** `orca bot set --bot <name> [--agent <a>] [--model <id|default>] [--effort <lvl|default>] --json` *(read, not run; switching agent/model clears incompatible saved fields)*
 
 ## After a reboot
@@ -298,9 +301,9 @@ only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
 
 Run `adapters/multiplexers/orca/scripts/orca-view accounts --provider <name>` (or `accounts --all`; without it,
 providers whose status is not `"ok"` are only named under `omitted`). Fallback: `orca account list --json` (omit
-`--environment`: `invalid_argument`), reading `.result.rateLimits.providers.<name>` (`claude`, `codex`, `antigravity`
-when Orca's Antigravity usage toggle is on, `copilot`, `opencodeGo`, `deepseek`, `gemini`, `grok`, `kimi`, `minimax`,
-`muse`, `cursor`, `zcode`). Fall back to harness adapters only when absent or status is not `"ok"`.
+`--environment`: `invalid_argument`), reading `.result.rateLimits.<name>` (`claude`, `codex`, `antigravity` when
+Orca's Antigravity usage toggle is on, `copilot`, `opencodeGo`, `deepseek`, `gemini`, `grok`, `kimi`, `minimax`,
+`mistralVibe`, `muse`, `cursor`, `zcode`). Fall back to harness adapters only when absent or status is not `"ok"`.
 
 ## Removing a task worktree at finish
 

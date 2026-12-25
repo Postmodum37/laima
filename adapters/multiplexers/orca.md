@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.315
+Version checked: Orca 1.4.323
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -25,7 +25,7 @@ facts.
 ### Supervised worker (default)
 
 ```sh
-# New task worktree: ~/orca/workspaces/<repo>/<name>, branch <prefix>/<name>
+# New task worktree (from repo default base unless --base-branch): ~/orca/workspaces/<repo>/<name>, branch <prefix>/<name>
 orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <name> \
   [--base-branch <ref>] --agent <agent> --model <model> --effort <level> \
   --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
@@ -139,7 +139,8 @@ and read body + report file (return any user draft ahead of the wake:
 delivers inline (`check --environment local --json` consumes unread mail anytime). End the turn for reactive wake; never
 poll. Missing report: `check --environment local --peek --json`, report file, and `orca-view read` / `--screen`
 ([non-reporting wait](orca/reference.md#non-reporting-wait-history-paging-and-session-search)). Lost-track recovery:
-`orca orchestration inbox --environment local --terminal run:<runId> --limit 50 --json`.
+`orca orchestration inbox --environment local --terminal run:<runId> --limit 50 --json` (add `--pending-questions`
+for unanswered worker questions even after `check` handled them).
 
 ## What you are not told
 
@@ -199,8 +200,9 @@ orca orchestration worker-release --environment local --dispatch <dispatchId> --
 ```
 Stop an unsettled worker first with `worker-stop --environment local --dispatch <dispatchId> --json`. On
 `release_unknown`/`stop_unknown`, inspect `orca-view worker <id>` and retry `worker-release` without `--retry-request`
-*(read, not run)*. Use `worker-abandon` only for intentional abandonment. Never run `workspace cleanup run`
-unsupervised. External `--terminal` stays open (`processAction: none`); close it below. Worktree removal at `finish`
+*(read, not run)*. Use `worker-abandon` only to detach without stopping the live process (`worker-stop` cannot stop an
+abandoned worker) *(read, not run)*. Never run `workspace cleanup run` unsupervised. External `--terminal` stays open
+(`processAction: none`); close it below. Worktree removal at `finish`
 step 5: [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-finish).
 
 ### Terminal tab (`terminal create`)
