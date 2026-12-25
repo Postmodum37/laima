@@ -124,8 +124,9 @@ Write '<report file>' first, then check Laima's prompt once:
     orca terminal read --terminal <Laima's handle> --screen --json
 Send only if her agent is at an empty main prompt (no user draft, picker, dialog, or shell prompt). Otherwise leave
 '<report file>' and stop.
-The send:
-    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line incl. report file path>' --report-path '<report file>' --json
+The send (keep `--body` to one plain line — result, main finding, what you need, incl. report path — without
+apostrophes, backslashes, `$`, `%` or backticks):
+    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line>' --report-path '<report file>' --json
 Confirm `"ok": true` in JSON (the terminal-only mailbox warning is expected). If delivery fails or is queued/held,
 leave '<report file>' and stop — do not resend or fall back to `orca terminal send`.
 ```
@@ -135,8 +136,9 @@ leave '<report file>' and stop — do not resend or fall back to `orca terminal 
 Address `orca_session_id:<$ORCA_AGENT_SESSION_ID>`:
 
 ```
-Write '<report file>' first, then send:
-    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line incl. report file path>' --report-path '<report file>' --json
+Write '<report file>' first, then send (keep `--body` to one plain line — result, main finding, what you need, incl.
+report path — without apostrophes, backslashes, `$`, `%` or backticks):
+    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line>' --report-path '<report file>' --json
 Confirm `"ok": true` in JSON. If the send fails or warns delivery is held, leave '<report file>' and stop — do not
 resend or fall back to `orca terminal send`.
 ```
@@ -166,9 +168,9 @@ orca orchestration worker-release --dispatch <child> --json
 adapters/multiplexers/orca/scripts/orca-view worker <child>
 ```
 
-- Hold a child's `ask` before escalating to Laima, and verify `unreleased`/`unowned` are empty via `orca-view workers
-  --run <id> --task <task-id>` before closing (`worker-stop` stops child helpers too; `--keep-open` stays `retained`
-  until released).
+- Hold a child's `ask` before escalating to Laima, and before closing check `orca-view workers --run <id> --task
+  <task-id>` so only the session you are closing, recorded holds, and other tasks' or already released rows remain
+  (`worker-stop` stops child helpers too; `--keep-open` stays `retained` until released).
 - `worker-start --terminal` is refused from a worker seat: use terminal-tab fallback (`orca.md` § Terminal tab) or ask
   Laima.
 - Passive progress: `orca orchestration task-update --note '<status>'` (500 chars, active workers, no `--id`; wakes no

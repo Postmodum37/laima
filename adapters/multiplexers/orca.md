@@ -37,7 +37,8 @@ orca orchestration worker-start --environment local --worktree 'id:<repoId>::<pa
 
 - `--agent` (`orca agent installed --json`), `--model` (`orca-view models [--agent <id>] --match <substr>`) and
   `--effort` (requires `--model`; for Antigravity `xhigh` pass a leveled `--model` without `--effort`) replace harness
-  argv. Settings/surfaces: [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
+  argv. Keep the whole `--task-title` (tag included) within 80 characters so Orca does not truncate the tag.
+  Settings/surfaces: [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
 - Folder-kind repos (`id:<repoId>::<path>`) start at root; name the task subfolder in the brief (`folder:<repoId>` fails
   `selector_not_found`; native groups use `folder:<folderId>`). Creation flags fail on existing selectors.
 - `worker-start` does not pre-check CLI/model. On `failedStage`, recover via `worker-start --environment local
@@ -193,8 +194,9 @@ it. Leave unrecorded tagged tabs and tell the user; close `adopted` only on requ
 
 ### Supervised worker (`worker-start`)
 
-Before closing a Lead or task, check `orca-view workers --run <id> --task <task-id>` so `unreleased` and `unowned` are
-empty. Run with the latest `dispatchId` (including any `follow_up`/`reopened` id):
+Before closing a Lead or task, check `orca-view workers --run <id> --task <task-id>` and account for every
+`unreleased` and `unowned` row: only the session you are closing, recorded holds, and other tasks' or already
+released rows may remain. Run with the latest `dispatchId` (including any `follow_up`/`reopened` id):
 ```sh
 orca orchestration worker-release --environment local --dispatch <dispatchId> --json
 ```
