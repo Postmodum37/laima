@@ -11,8 +11,8 @@ Working files live beside the record under fixed names, one slug per assignment 
 `brief-<slug>.md`, and `report-<slug>.md`. Heavy or private evidence stays where it was made, unless that is
 staging: keep the few files a conclusion rests on; link the rest by path with what it proves.
 - **Links:** tasks by `[[<id>]]`; folder files by relative link (`[build report](report-build.md)`).
-- **Writers:** Primary writes the record; workers write only the report (and a Lead its children's briefs) named
-  in their brief.
+- **Writers:** Primary writes the record; workers write only the report (and a Lead its `plan.md` and children's
+  briefs) named in their brief.
 - **Older flat records:** keep legacy `local/work/<id>.md` unconverted, staging briefs/reports in its staging
   folder (`local/Laima/setup.md` § Workspaces).
 - **Staged copies** (`launch` step 7, `finish` step 3): copy a staging file into the task folder
