@@ -837,6 +837,331 @@ class OrcaViewTests(unittest.TestCase):
             {"dispatchId": "ctx_t", "agent": "antigravity", "session": "agy:s-term", "transcript": str(term_fp)},
         )
 
+    def _full_worker(
+        self,
+        dispatch_id: str,
+        task_id: str,
+        *,
+        parent_task_id: Optional[str] = None,
+        terminal_state: Optional[str] = "released",
+        outcome: Optional[str] = "succeeded",
+        provider: Optional[Dict[str, str]] = None,
+        resource: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        return {
+            "dispatchId": dispatch_id,
+            "taskId": task_id,
+            "terminalState": terminal_state,
+            "resource": resource,
+            "projection": {
+                "dispatchId": dispatch_id,
+                "taskId": task_id,
+                "parent": {"taskId": parent_task_id} if parent_task_id else None,
+                "provider": provider,
+                "outcome": outcome,
+            },
+        }
+
+    def test_workers_task_lineage_pagination_and_classification(self) -> None:
+        # 105 workers across 2 pages (>100-row worker-list --full pagination via result.page.nextCursor).
+        long_title = (
+            "very-long-descriptive-lead-name-exceeding-eighty-characters-before-the-tag-starts "
+            "[laima task=2026-12-25-demo]"
+        )
+        self.assertGreater(len(long_title), 80)
+
+        page1_workers: List[Dict[str, Any]] = [
+            # 1. Tagged Lead root (>80-char title).
+            self._full_worker(
+                "ctx_lead",
+                "task_lead",
+                terminal_state="released",
+                provider={"id": "antigravity", "model": "gemini-4-neon"},
+                resource={
+                    "id": "wtr_lead",
+                    "endpointIncarnation": "structured:inc-lead",
+                    "originDispatchId": "ctx_lead",
+                    "ownerDispatchId": "ctx_lead",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+            # 2. Tagged child.
+            self._full_worker(
+                "ctx_tagged",
+                "task_tagged",
+                parent_task_id="task_lead",
+                terminal_state="released",
+                resource={
+                    "id": "wtr_tagged",
+                    "endpointIncarnation": "structured:inc-tagged",
+                    "originDispatchId": "ctx_tagged",
+                    "ownerDispatchId": "ctx_tagged",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+            # 3. Multi-hop follow-up hop 0 (null state, superseded by ctx_fu2).
+            self._full_worker(
+                "ctx_fu0",
+                "task_fu0",
+                parent_task_id="task_lead",
+                terminal_state=None,
+                resource=None,
+            ),
+            # 4. Multi-hop follow-up hop 1 (null state, superseded by ctx_fu2).
+            self._full_worker(
+                "ctx_fu1",
+                "task_fu1",
+                terminal_state=None,
+                resource=None,
+            ),
+            # 5. Matched null-state row NOT in any priorOwnerDispatchIds -> unowned.
+            self._full_worker(
+                "ctx_null_orphan",
+                "task_null_orphan",
+                parent_task_id="task_lead",
+                terminal_state=None,
+                outcome="failed",
+                resource=None,
+            ),
+            # 6. Reopened session copy 1 (same endpointIncarnation as copy 2 on page 2, distinct resource.id).
+            self._full_worker(
+                "ctx_reopen_a",
+                "task_reopen_a",
+                parent_task_id="task_lead",
+                terminal_state="released",
+                resource={
+                    "id": "wtr_reopen_1",
+                    "endpointIncarnation": "structured:inc-shared",
+                    "originDispatchId": "ctx_reopen_a",
+                    "ownerDispatchId": "ctx_reopen_a",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+            # 7. Untagged root / orphan in the shared Run -> unowned (never silently dropped).
+            self._full_worker(
+                "ctx_untagged_root",
+                "task_untagged_root",
+                terminal_state="retained",
+                outcome="in_progress",
+                resource={
+                    "id": "wtr_orphan",
+                    "endpointIncarnation": "structured:inc-orphan",
+                    "originDispatchId": "ctx_untagged_root",
+                    "ownerDispatchId": "ctx_untagged_root",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+        ]
+        tasks: List[Dict[str, Any]] = [
+            {"id": "task_lead", "task_title": long_title, "parent_id": None},
+            {"id": "task_tagged", "task_title": "child-1 [laima task=2026-12-25-demo]", "parent_id": "task_lead"},
+            {"id": "task_fu0", "task_title": "worker-hop-0", "parent_id": "task_lead"},
+            {"id": "task_fu1", "task_title": "Follow-up: fix test", "parent_id": None},
+            {"id": "task_null_orphan", "task_title": "failed-start", "parent_id": "task_lead"},
+            {"id": "task_reopen_a", "task_title": "reopen-1", "parent_id": "task_lead"},
+            {"id": "task_untagged_root", "task_title": "stray-untagged-worker", "parent_id": None},
+        ]
+
+        # Fill remaining 93 slots of page 1 with an unrelated tagged task so total > 100.
+        for i in range(93):
+            did = f"ctx_other_{i:03d}"
+            tid = f"task_other_{i:03d}"
+            page1_workers.append(
+                self._full_worker(
+                    did,
+                    tid,
+                    terminal_state="released",
+                    resource={
+                        "id": f"wtr_other_{i:03d}",
+                        "endpointIncarnation": f"structured:inc-other-{i:03d}",
+                        "originDispatchId": did,
+                        "ownerDispatchId": did,
+                        "priorOwnerDispatchIds": [],
+                    },
+                )
+            )
+            tasks.append({"id": tid, "task_title": f"other-{i} [laima task=2026-12-25-other]", "parent_id": None})
+
+        # Page 2: untagged child + grandchild, truncated-tag child, follow-up final hop, child of hop 1, reopened copy 2.
+        page2_workers: List[Dict[str, Any]] = [
+            # 8. Untagged child via projection.parent.taskId (no parent_id in task-list).
+            self._full_worker(
+                "ctx_untagged_child",
+                "task_untagged_child",
+                parent_task_id="task_lead",
+                terminal_state="retained",
+                outcome="in_progress",
+                provider={"id": "claude", "model": "claude-opus-5-6"},
+                resource={
+                    "id": "wtr_untagged_child",
+                    "endpointIncarnation": "structured:inc-child",
+                    "originDispatchId": "ctx_untagged_child",
+                    "ownerDispatchId": "ctx_untagged_child",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+            # 9. Grandchild via multi-hop parent walk + truncated tag without closing ].
+            self._full_worker(
+                "ctx_grandchild",
+                "task_grandchild",
+                parent_task_id="task_untagged_child",
+                terminal_state="released",
+                resource={
+                    "id": "wtr_grandchild",
+                    "endpointIncarnation": "structured:inc-grandchild",
+                    "originDispatchId": "ctx_grandchild",
+                    "ownerDispatchId": "ctx_grandchild",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+            # 10. Multi-hop follow-up final hop linking ctx_fu0 and ctx_fu1 via originDispatchId + priorOwnerDispatchIds.
+            self._full_worker(
+                "ctx_fu2",
+                "task_fu2",
+                terminal_state="released",
+                resource={
+                    "id": "wtr_fu2",
+                    "endpointIncarnation": "structured:inc-fu",
+                    "originDispatchId": "ctx_fu0",
+                    "ownerDispatchId": "ctx_fu2",
+                    "priorOwnerDispatchIds": ["ctx_fu0", "ctx_fu1"],
+                },
+            ),
+            # 11. Child spawned from follow-up hop 1 (inherits task via ctx_fu1 -> task_fu1 propagation).
+            self._full_worker(
+                "ctx_fu1_child",
+                "task_fu1_child",
+                parent_task_id="task_fu1",
+                terminal_state="released",
+                resource={
+                    "id": "wtr_fu1_child",
+                    "endpointIncarnation": "structured:inc-fu1-child",
+                    "originDispatchId": "ctx_fu1_child",
+                    "ownerDispatchId": "ctx_fu1_child",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+            # 12. Reopened session copy 2 (distinct resource.id, SAME endpointIncarnation as ctx_reopen_a).
+            self._full_worker(
+                "ctx_reopen_b",
+                "task_reopen_b",
+                parent_task_id="task_lead",
+                terminal_state="released",
+                resource={
+                    "id": "wtr_reopen_2",
+                    "endpointIncarnation": "structured:inc-shared",
+                    "originDispatchId": "ctx_reopen_b",
+                    "ownerDispatchId": "ctx_reopen_b",
+                    "priorOwnerDispatchIds": [],
+                },
+            ),
+        ]
+        tasks.extend(
+            [
+                {"id": "task_untagged_child", "task_title": "review-s1", "parent_id": None},
+                {
+                    "id": "task_grandchild",
+                    "task_title": "long-subchild-name [laima task=2026-12-25-de...",
+                    "parent_id": "task_untagged_child",
+                },
+                {"id": "task_fu2", "task_title": "Follow-up: re-verify", "parent_id": None},
+                {"id": "task_fu1_child", "task_title": "helper-under-fu1", "parent_id": "task_fu1"},
+                {"id": "task_reopen_b", "task_title": "reopen-2", "parent_id": "task_lead"},
+            ]
+        )
+
+        self.write_fixtures(
+            {
+                "orchestration worker-list --run run_big --full --environment local --json": {
+                    "ok": True,
+                    "result": {
+                        "workers": page1_workers,
+                        "page": {"limit": 100, "total": 105, "hasMore": True, "nextCursor": "cur_p2"},
+                    },
+                },
+                "orchestration worker-list --run run_big --full --cursor cur_p2 --environment local --json": {
+                    "ok": True,
+                    "result": {
+                        "workers": page2_workers,
+                        "page": {"limit": 100, "total": 105, "hasMore": False, "nextCursor": None},
+                    },
+                },
+                "orchestration task-list --run run_big --full --environment local --json": {
+                    "ok": True,
+                    "result": {"runId": "run_big", "tasks": tasks, "count": len(tasks)},
+                },
+            }
+        )
+
+        proc = self.run_view("workers", "--run", "run_big", "--task", "2026-12-25-demo")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["task"], "2026-12-25-demo")
+        # 11 demo dispatches (exclude 93 other + 1 untagged root).
+        self.assertEqual(data["dispatches"], 11)
+        # 7 distinct endpointIncarnations (lead, tagged, shared[deduped], child, grandchild, fu, fu1-child).
+        self.assertEqual(data["sessions"], 7)
+        self.assertEqual(data["unreleased"], ["ctx_untagged_child"])
+        self.assertEqual(data["superseded"], ["ctx_fu0", "ctx_fu1"])
+        self.assertEqual(data["unowned"], ["ctx_null_orphan", "ctx_untagged_root"])
+        self.assertEqual(len(data["workers"]), 11)
+        by_id = {w["dispatchId"]: w for w in data["workers"]}
+        self.assertEqual(by_id["ctx_lead"]["title"], long_title)
+        self.assertEqual(by_id["ctx_lead"]["agent"], "antigravity/gemini-4-neon")
+        self.assertEqual(by_id["ctx_untagged_child"]["agent"], "claude/claude-opus-5-6")
+        self.assertEqual(by_id["ctx_null_orphan"]["outcome"], "failed")
+        self.assertIsNone(by_id["ctx_null_orphan"]["terminalState"])
+        self.assertNotIn("ctx_other_000", by_id)
+        self.assertNotIn("ctx_untagged_root", by_id)
+
+    def test_workers_task_unreleased_states_run_current_and_cli_validation(self) -> None:
+        states = ("active", "reclaimable", "retained", "release_pending", "release_unknown", "released")
+        workers = [
+            self._full_worker(
+                f"ctx_{st}",
+                f"task_{st}",
+                terminal_state=st,
+                resource={"id": f"wtr_{st}", "endpointIncarnation": f"inc_{st}", "originDispatchId": f"ctx_{st}"},
+            )
+            for st in states
+        ]
+        tasks = [{"id": f"task_{st}", "task_title": f"{st} [laima task=2026-12-26-s]", "parent_id": None} for st in states]
+        self.write_fixtures(
+            {
+                "orchestration run-current --environment local --json": {"ok": True, "result": {"runId": "run_cur"}},
+                "orchestration worker-list --run run_cur --full --environment local --json": {
+                    "ok": True,
+                    "result": {"workers": workers, "page": {"hasMore": False, "nextCursor": None}},
+                },
+                "orchestration task-list --run run_cur --full --environment local --json": {
+                    "ok": True,
+                    "result": {"runId": "run_cur", "tasks": tasks},
+                },
+            }
+        )
+        proc = self.run_view("workers", "--task", "2026-12-26-s")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["dispatches"], 6)
+        self.assertEqual(data["sessions"], 6)
+        self.assertEqual(
+            data["unreleased"],
+            ["ctx_active", "ctx_reclaimable", "ctx_retained", "ctx_release_pending", "ctx_release_unknown"],
+        )
+        self.assertEqual(data["superseded"], [])
+        self.assertEqual(data["unowned"], [])
+
+        # Missing active run when --run omitted -> exit 1.
+        self.write_fixtures({"orchestration run-current --environment local --json": {"ok": True, "result": {"runId": None}}})
+        no_run = self.run_view("workers", "--task", "2026-12-26-s")
+        self.assertEqual(no_run.returncode, 1)
+        self.assertIn("no active run", no_run.stderr)
+
+        # Incompatible flags with --task -> exit 2.
+        for bad in (("--cursor", "c1"), ("--limit", "10"), ("--terminal-state", "retained")):
+            err = self.run_view("workers", "--run", "run_cur", "--task", "2026-12-26-s", *bad)
+            self.assertEqual(err.returncode, 2, err.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

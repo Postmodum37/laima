@@ -194,7 +194,8 @@ it. Leave unrecorded tagged tabs and tell the user; close `adopted` only on requ
 
 ### Supervised worker (`worker-start`)
 
-Run with the latest `dispatchId` (including any `follow_up`/`reopened` id):
+Before closing a Lead or task, check `orca-view workers --run <id> --task <task-id>` so `unreleased` and `unowned` are
+empty. Run with the latest `dispatchId` (including any `follow_up`/`reopened` id):
 ```sh
 orca orchestration worker-release --environment local --dispatch <dispatchId> --json
 ```

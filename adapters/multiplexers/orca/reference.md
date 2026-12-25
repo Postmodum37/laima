@@ -27,7 +27,7 @@ history):
 ```sh
 adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>|--all] [--run <runId> [--terminal-state retained]] [--dispatch <id> ...]
 adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> ...]
-adapters/multiplexers/orca/scripts/orca-view workers --run <runId> --terminal-state retained
+adapters/multiplexers/orca/scripts/orca-view workers --run <runId> [--task <task-id>|--terminal-state retained]
 adapters/multiplexers/orca/scripts/orca-view read <dispatchId> --limit 5 --max-chars 240
 adapters/multiplexers/orca/scripts/orca-view models [--agent <id>] --match <substr>
 adapters/multiplexers/orca/scripts/orca-view accounts [--provider <name>]
@@ -160,16 +160,15 @@ orca orchestration worker-start --environment local --worktree '<id:<repoId>::<p
 orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <child> \
   --base-branch <base> --agent <agent> --model <model> --effort <level> \
   --task-title "<child> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
-# Lineage, effective brief, release and check:
-orca orchestration worker-show --dispatch <child> --full --json | jq -c '.result.dispatch | {creatorDispatchId, depth}'
+# Effective brief, release and check:
 orca orchestration brief --dispatch <child> --json
 orca orchestration worker-release --dispatch <child> --json
 adapters/multiplexers/orca/scripts/orca-view worker <child>
 ```
 
-- Record every child dispatch (failed starts included), hold a child's `ask` before escalating to Laima, and verify
-  `terminalState: "released"` on release (`worker-stop` stops child helpers too; `--keep-open` stays `retained` until
-  released).
+- Hold a child's `ask` before escalating to Laima, and verify `unreleased`/`unowned` are empty via `orca-view workers
+  --run <id> --task <task-id>` before closing (`worker-stop` stops child helpers too; `--keep-open` stays `retained`
+  until released).
 - `worker-start --terminal` is refused from a worker seat: use terminal-tab fallback (`orca.md` § Terminal tab) or ask
   Laima.
 - Passive progress: `orca orchestration task-update --note '<status>'` (500 chars, active workers, no `--id`; wakes no

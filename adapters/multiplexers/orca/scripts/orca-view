@@ -9,7 +9,7 @@ Usage:
   orca-view sessions [--task <task-id>|--all] [--run <run-id>] [--dispatch <id> ...]
   orca-view worker     <dispatch-id> [<dispatch-id> ...]
   orca-view session-id <dispatch-id> [<dispatch-id> ...] [--fresh]
-  orca-view workers  [--run <run-id>] [--terminal-state <state>] [--limit <n>] [--cursor <c>]
+  orca-view workers  [--run <run-id>] [--task <task-id> | --terminal-state <state> --limit <n> --cursor <c>]
   orca-view read     <dispatch-id> [--limit <n>] [--max-chars <n>] [--source auto|transcript] [--cursor <c>]
   orca-view terminals [--task <task-id>] [--all]
   orca-view models   [--agent <id>] --match <substr>
@@ -30,10 +30,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 COMMAND_TIMEOUT = 30
 TAG_PREFIX = "[laima task="
+TASK_TAG_RE = re.compile(r"\[laima task=([^\s\]]+)(?: |\])")
+UNRELEASED_TERMINAL_STATES = frozenset({"active", "reclaimable", "retained", "release_pending", "release_unknown"})
 HARNESS_PREFIX = {"antigravity": "agy", "claude": "claude", "omp": "omp", "codex": "codex"}
 PREAMBLE_START = "You are working inside Orca, a multi-agent IDE. You are a dispatched worker."
 MAX_FOLLOW_UP_HOPS = 16
 MAX_SEARCH_PAGES = 10
+MAX_WORKER_PAGES = 100
 
 
 class OrcaError(Exception):
@@ -394,7 +397,181 @@ def cmd_session_id(args: argparse.Namespace) -> Tuple[Any, int]:
     return {"sessions": rows}, 1 if unresolved else 0
 
 
+def extract_task_tag(label: Optional[str]) -> Optional[str]:
+    m = TASK_TAG_RE.search(label or "")
+    return m.group(1) if m else None
+
+
+def worker_agent_label(w: Dict[str, Any]) -> Optional[str]:
+    if w.get("agent"):
+        return str(w["agent"])
+    proj = w.get("projection")
+    if isinstance(proj, dict):
+        prov = proj.get("provider")
+        if isinstance(prov, dict) and prov.get("id"):
+            return f"{prov['id']}/{prov['model']}" if prov.get("model") else str(prov["id"])
+    return None
+
+
+def fetch_full_workers(run_id: str) -> List[Dict[str, Any]]:
+    workers: List[Dict[str, Any]] = []
+    cursor: Optional[str] = None
+    seen_cursors = set()
+    for _ in range(MAX_WORKER_PAGES):
+        cli = ["orchestration", "worker-list", "--run", run_id, "--full"]
+        if cursor:
+            cli.extend(["--cursor", cursor])
+        res = run_orca(cli)
+        workers.extend(w for w in (res.get("workers") or []) if isinstance(w, dict))
+        page = res.get("page") if isinstance(res.get("page"), dict) else {}
+        if page.get("hasMore") is False:
+            return workers
+        next_cursor = page.get("nextCursor")
+        if not next_cursor or str(next_cursor) in seen_cursors:
+            return workers
+        cursor = str(next_cursor)
+        seen_cursors.add(cursor)
+    raise OrcaError(1, f"worker-list pagination exceeded {MAX_WORKER_PAGES} pages for {run_id}")
+
+
+def cmd_workers_by_task(run_id: Optional[str], task_id: str) -> Dict[str, Any]:
+    if not run_id:
+        cur = run_orca(["orchestration", "run-current"])
+        run_id = cur.get("runId")
+        if not run_id:
+            raise OrcaError(1, "no active run; pass --run <run-id>")
+    workers = fetch_full_workers(str(run_id))
+    tl = run_orca(["orchestration", "task-list", "--run", str(run_id), "--full"])
+    tasks_by_id: Dict[str, Dict[str, Any]] = {
+        str(t["id"]): t for t in (tl.get("tasks") or []) if isinstance(t, dict) and t.get("id")
+    }
+
+    task_owner: Dict[str, str] = {}
+    parent_task: Dict[str, str] = {}
+    w_by_disp: Dict[str, Dict[str, Any]] = {}
+    all_prior_owners = set()
+
+    for w in workers:
+        did = w.get("dispatchId")
+        if did:
+            w_by_disp[str(did)] = w
+        tid = w.get("taskId")
+        proj = w.get("projection")
+        parent = proj.get("parent") if isinstance(proj, dict) else None
+        if tid and isinstance(parent, dict) and parent.get("taskId"):
+            parent_task[str(tid)] = str(parent["taskId"])
+        res = w.get("resource")
+        if isinstance(res, dict):
+            for pid in res.get("priorOwnerDispatchIds") or []:
+                if pid:
+                    all_prior_owners.add(str(pid))
+
+    for tid, t in tasks_by_id.items():
+        title = t.get("task_title") or t.get("display_name") or ""
+        tag = extract_task_tag(title)
+        if tag:
+            task_owner[tid] = tag
+        if t.get("parent_id"):
+            parent_task.setdefault(tid, str(t["parent_id"]))
+
+    def walk_task_owner(tid: Optional[str]) -> Optional[str]:
+        cur_tid = str(tid) if tid else None
+        seen = set()
+        while cur_tid and cur_tid not in seen:
+            if cur_tid in task_owner:
+                return task_owner[cur_tid]
+            seen.add(cur_tid)
+            cur_tid = parent_task.get(cur_tid)
+        return None
+
+    disp_owner: Dict[str, str] = {}
+    changed = True
+    while changed:
+        changed = False
+        for w in workers:
+            did = str(w["dispatchId"]) if w.get("dispatchId") else ""
+            if did and did not in disp_owner:
+                owner = walk_task_owner(w.get("taskId"))
+                if owner:
+                    disp_owner[did] = owner
+                    changed = True
+        for w in workers:
+            did = str(w["dispatchId"]) if w.get("dispatchId") else ""
+            res = w.get("resource")
+            if not isinstance(res, dict) or not res:
+                continue
+            origin = str(res["originDispatchId"]) if res.get("originDispatchId") else ""
+            owner_d = str(res["ownerDispatchId"]) if res.get("ownerDispatchId") else ""
+            priors = [str(p) for p in (res.get("priorOwnerDispatchIds") or []) if p]
+            linked = [d for d in (origin, owner_d, did, *priors) if d]
+            owner = disp_owner.get(origin) if origin else None
+            if not owner:
+                owner = next((disp_owner[d] for d in linked if d in disp_owner), None)
+            if owner:
+                for d in linked:
+                    if d not in disp_owner:
+                        disp_owner[d] = owner
+                        changed = True
+                    row = w_by_disp.get(d)
+                    if row and row.get("taskId") and str(row["taskId"]) not in task_owner:
+                        task_owner[str(row["taskId"])] = owner
+                        changed = True
+
+    matched = [w for w in workers if disp_owner.get(str(w.get("dispatchId") or "")) == task_id]
+    incarnations = set()
+    unreleased: List[str] = []
+    superseded: List[str] = []
+    unowned: List[str] = []
+    rows: List[Dict[str, Any]] = []
+
+    for w in matched:
+        did = str(w.get("dispatchId") or "")
+        tid = str(w.get("taskId") or "")
+        ts = w.get("terminalState")
+        res = w.get("resource")
+        proj = w.get("projection") if isinstance(w.get("projection"), dict) else {}
+        if isinstance(res, dict) and res:
+            inc = res.get("endpointIncarnation") or res.get("id")
+            if inc:
+                incarnations.add(str(inc))
+        if ts in UNRELEASED_TERMINAL_STATES and did:
+            unreleased.append(did)
+        if (ts is None or res is None) and did:
+            if did in all_prior_owners:
+                superseded.append(did)
+            else:
+                unowned.append(did)
+        t_info = tasks_by_id.get(tid) or {}
+        title = t_info.get("task_title") or t_info.get("display_name") or ""
+        rows.append(
+            {
+                "dispatchId": did or None,
+                "title": title,
+                "agent": worker_agent_label(w),
+                "outcome": w.get("outcome") if w.get("outcome") is not None else proj.get("outcome"),
+                "terminalState": ts,
+            }
+        )
+
+    for w in workers:
+        did = str(w.get("dispatchId") or "")
+        if did and did not in disp_owner and did not in unowned:
+            unowned.append(did)
+
+    return {
+        "task": task_id,
+        "dispatches": len(matched),
+        "sessions": len(incarnations),
+        "unreleased": unreleased,
+        "superseded": superseded,
+        "unowned": unowned,
+        "workers": rows,
+    }
+
+
 def cmd_workers(args: argparse.Namespace) -> Dict[str, Any]:
+    if args.task:
+        return cmd_workers_by_task(args.run, args.task)
     cli = ["orchestration", "worker-list"]
     if args.run:
         cli.extend(["--run", args.run])
@@ -645,8 +822,9 @@ def build_parser() -> argparse.ArgumentParser:
     sid.add_argument("dispatches", nargs="+", metavar="dispatch-id")
     sid.add_argument("--fresh", action="store_true", help="Wait for Orca search index reconciliation on first lookup")
 
-    wl = sub.add_parser("workers", help="Compact worker-list with scope and nextCursor")
+    wl = sub.add_parser("workers", help="Compact worker-list with scope and nextCursor, or lineage view via --task")
     wl.add_argument("--run")
+    wl.add_argument("--task", help="Filter workers in a run to one Laima task via lineage")
     wl.add_argument("--terminal-state")
     wl.add_argument("--limit", type=int)
     wl.add_argument("--cursor")
@@ -681,6 +859,8 @@ def main(argv: List[str]) -> int:
         parser.error("--match must contain a model name or substring")
     if args.command == "sessions" and args.terminal_state and not args.run:
         parser.error("sessions --terminal-state filters the workers of a run; pass --run <run-id> too")
+    if args.command == "workers" and args.task and (args.terminal_state or args.limit is not None or args.cursor):
+        parser.error("workers --task scans the whole run and cannot combine with --terminal-state, --limit or --cursor")
     if args.command == "session-id":
         try:
             out, code = cmd_session_id(args)
