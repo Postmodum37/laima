@@ -37,11 +37,12 @@ route, split, scope or authority materially changes, ask again.
 
 ## Model routing (mandatory for Primary and every spawned session)
 
-Before choosing any harness, model or effort — for a launch, a preview, or the children and helpers a Lead or worker
-spawns — follow `docs/model-routing.md` § Decision order. Pass that guide and the dated snapshot linked from it by
-readable path in the brief of **every new session** allowed to pick routes (`launch` § The report block), with
-eligible routes and limits quoted. A follow-up that resumes the same conversation carries only the change, pin and
-report path; if the receipt says `started_fresh`, send the full brief.
+Before choosing any harness, model or effort — for a launch, a preview, or children and other-route helpers a Lead
+or worker spawns — follow `docs/model-routing.md` § Decision order (leaf helpers staying on their session's own
+route do not re-route). Pass that guide and the dated snapshot linked from it by readable path in the brief of
+**every new session** allowed to pick routes (`launch` § The report block), with eligible routes and limits quoted.
+A follow-up that resumes the same conversation carries only the change, pin and report path; if it starts a fresh
+conversation instead, send the full brief.
 
 ## Writing a brief
 

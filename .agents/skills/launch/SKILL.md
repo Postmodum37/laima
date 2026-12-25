@@ -74,7 +74,8 @@ Short report format:
     Needs: <decision or input needed, or "nothing">
 Send one complete message per handoff and end your turn. <Worker/fast-worker/reviewer: "Start no other agent sessions;
 own-harness subagents for non-review work are allowed." Lead: quote child limits and eligible pools.>
-<Leaf sessions: "Helpers use this session's own route." Sessions allowed to spawn children or other-route helpers:>
+<Leaf sessions: use this line only and omit the routing paragraph below: "Helpers use this session's own route."
+Sessions allowed to spawn children or other-route helpers:>
 Model routing (mandatory): before choosing a model or effort for any session, child or helper you start, pick only from
 the routes this brief allows (or your own route if none are given), and read <routing guide> and your candidates' rows
 in <comparison> first. Pass this routing paragraph, your allowed routes/limits (never wider), and both paths into every

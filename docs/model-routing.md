@@ -1,8 +1,9 @@
 # Model routing guidelines
 
-Static routing guide for Primary and every spawned session (Leads, workers and helpers). Read this guide in full
-alongside `local/Laima/setup.md` § Roles, and search the dated snapshot [December 2026 report](model-routing-2026-12.md)
-for eligible candidates rather than loading it whole. `local/Laima/setup.md` owns which routes are eligible and wins
+Static routing guide for Primary and every session that chooses a route (Leads, workers and other-route helpers;
+leaf helpers staying on their session's own route do not re-route). Read this guide in full alongside
+`local/Laima/setup.md` § Roles, and search the dated snapshot [December 2026 report](model-routing-2026-12.md) for
+eligible candidates rather than loading it whole. `local/Laima/setup.md` owns which routes are eligible and wins
 wherever it fixes a choice; nothing here grants spend, access or consent.
 
 ## Decision order
