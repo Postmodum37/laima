@@ -25,8 +25,7 @@ recipient and records them in its report instead of Primary's record.
      time (cold-path copies: [`reference.md`](reference.md#recovery-and-workspaces)).
    Done when the task (and any staging) folder exists and the workspace location is settled.
 3. **Write the brief** (`core/delegation.md` § Writing a brief) to `brief-<slug>.md` with a task-unique slug (`work`,
-   `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md`, and ending with § The report block
-   (including `docs/model-routing.md` paths and eligible routes).
+   `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md`, and ending with § The report block.
    Done when a cold reader can start and stop at the right boundary from the brief alone.
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with a
    brief. Name it `<task-slug>-<slug>`: the task id without its date, then the brief's slug. Group a task's sessions in
@@ -60,9 +59,9 @@ Follow `docs/model-routing.md` § Decision order. Two steps belong to the launch
 ## The report block
 
 Fill with task id, slug, absolute report path (`<report file>`), native recipient delivery from the recipient's
-multiplexer adapter § How you learn a session finished, and readable absolute paths for `<routing guide>`
-(`docs/model-routing.md`) and `<comparison>` (the dated snapshot linked from `docs/model-routing.md`; copy both whole
-into staging if the session you brief cannot read core).
+multiplexer adapter § How you learn a session finished, and — for sessions allowed to spawn children or other-route
+helpers — readable absolute paths for `<routing guide>` (`docs/model-routing.md`) and `<comparison>` (the dated
+snapshot linked from `docs/model-routing.md`; copy both whole into staging if the session cannot read core).
 
 ```
 When done, blocked, or needing a decision: write your full report to <report file> (append a new dated section
@@ -75,10 +74,12 @@ Short report format:
     Needs: <decision or input needed, or "nothing">
 Send one complete message per handoff and end your turn. <Worker/fast-worker/reviewer: "Start no other agent sessions;
 own-harness subagents for non-review work are allowed." Lead: quote child limits and eligible pools.>
+<Leaf sessions: "Helpers use this session's own route." Sessions allowed to spawn children or other-route helpers:>
 Model routing (mandatory): before choosing a model or effort for any session, child or helper you start, pick only from
 the routes this brief allows (or your own route if none are given), and read <routing guide> and your candidates' rows
 in <comparison> first. Pass this routing paragraph, your allowed routes/limits (never wider), and both paths into every
-child or helper brief you write (copy both files side by side if the recipient cannot read them).
+brief that may spawn children or other-route helpers (copy both files side by side if the recipient cannot read them);
+give leaf briefs only "Helpers use this session's own route."
 ```
 
 ## Resume or adopt

@@ -9,11 +9,12 @@ Read when choosing roles, routing models, previewing a launch, or writing a brie
   paths/revision, open decisions and any held resources.
 - **Fast worker (`fast-worker`, slug `fast`):** mechanical slices or objective checks (inventories, uniform edits,
   watchers). Returns coverage, observed result and exceptions; escalates ambiguity.
-- **Task Lead (`lead`, slug `lead`):** owns multi-step execution, integration, or fan-out (use a Lead whenever you
-  would launch two or more parallel workers). Reads core and brief-named `local/` pointers cleared for its provider;
-  launches children on the eligible pools quoted in its brief, verifies each handoff, cleans up children, and returns
-  the integrated result, child summary and open decisions to Primary. Tell parallel children to escalate immediately
-  if a discovery invalidates a sibling's interface or assumption.
+- **Task Lead (`lead`, slug `lead`):** owns multi-step execution, integration, or fan-out. Before parallel or
+  multi-wave work, it writes `plan.md` with each slice's files, data, ports and dependencies, and keeps each slice's
+  branch, head, review and merge state there so a fresh Lead can continue from it. Reads core and brief-named
+  `local/` pointers cleared for its provider; launches children on the eligible pools quoted in its brief, verifies
+  each handoff, cleans up children, and returns the integrated result, child summary and open decisions to Primary.
+  Tell parallel children to escalate immediately if a discovery invalidates a sibling's interface or assumption.
 - **Reviewer (`reviewer`, slug `review`):** independent judgment of a pinned plan or change (`core/verification.md`).
   Read-only except task reports and PR drafts; never repairs code. Only posts PR drafts the user explicitly approved
   for that head.
@@ -38,8 +39,9 @@ route, split, scope or authority materially changes, ask again.
 
 Before choosing any harness, model or effort — for a launch, a preview, or the children and helpers a Lead or worker
 spawns — follow `docs/model-routing.md` § Decision order. Pass that guide and the dated snapshot linked from it by
-readable path in **every brief**, with the eligible routes and limits quoted (`launch` § The report block), so spawned
-sessions route the same way.
+readable path in the brief of **every new session** allowed to pick routes (`launch` § The report block), with
+eligible routes and limits quoted. A follow-up that resumes the same conversation carries only the change, pin and
+report path; if the receipt says `started_fresh`, send the full brief.
 
 ## Writing a brief
 
@@ -53,12 +55,14 @@ A recipient loads its project and global rules, not Laima's. Write for a cold st
 - **User's words:** quote decisive limits, exclusions or preferences verbatim (strip private data on uncleared routes).
   Name the user only for what they said; mark your own limits as yours, in private notes too.
 - **Ground:** working directory, branch, base/pin, and shipping rules if project docs omit them. Point to earlier
-  reports or commits by path rather than pasting transcripts.
+  reports or commits by path rather than pasting transcripts; put requirements shared across children in `plan.md`
+  and point to the section.
 - **Boundary and authority:** quote applicable grants and where authority stops. For builds, state that updating the
   project's `AGENTS.md` / instruction file for structure, commands, conventions or invariants the change alters is in
   scope; unrelated discoveries are reported, not fixed.
 - **Proof and skills:** required checks, project skills/gates by name, and non-autoloaded rule files by path.
-- **Routes and return:** eligible routes/limits + `docs/model-routing.md` paths, and `launch` § The report block.
+- **Routes and return:** `launch` § The report block (eligible routes/limits and `docs/model-routing.md` paths when
+  spawning children or other-route helpers).
 
 ## Handoffs and checkpoints
 
