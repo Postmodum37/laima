@@ -125,7 +125,7 @@ Write '<report file>' first, then check Laima's prompt once:
 Send only if her agent is at an empty main prompt (no user draft, picker, dialog, or shell prompt). Otherwise leave
 '<report file>' and stop.
 The send:
-    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <slug>]" --body-file '<report file>' --json
+    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line incl. report file path>' --report-path '<report file>' --json
 Confirm `"ok": true` in JSON (the terminal-only mailbox warning is expected). If delivery fails or is queued/held,
 leave '<report file>' and stop — do not resend or fall back to `orca terminal send`.
 ```
@@ -136,7 +136,7 @@ Address `orca_session_id:<$ORCA_AGENT_SESSION_ID>`:
 
 ```
 Write '<report file>' first, then send:
-    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <slug>]" --body-file '<report file>' --json
+    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line incl. report file path>' --report-path '<report file>' --json
 Confirm `"ok": true` in JSON. If the send fails or warns delivery is held, leave '<report file>' and stop — do not
 resend or fall back to `orca terminal send`.
 ```

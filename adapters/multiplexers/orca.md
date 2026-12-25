@@ -120,14 +120,13 @@ Via Orca mail (native chat `orca_session_id:$ORCA_AGENT_SESSION_ID` or terminal 
   [`orca/reference.md`](orca/reference.md#supervised-worker-reporting-to-an-orca-terminal)):
 
 ```
-Write your full report to '<report file>' first. Send it using the `worker_done` command from your Orca preamble
-with `--body-file '<report file>'`, `--outcome succeeded` and `--json` (use `--outcome failed` only if you could
-not finish; finished work with bugs or open questions is `succeeded`). If blocked mid-task on a decision before
-finishing, use the `ask` command from your preamble with `--json` instead of `worker_done`, with the decision and
-'<report file>' in `--question`, then end your turn; Orca wakes you with the answer. If Orca says the question went
-unanswered and to decide it yourself, decide only what this brief leaves to you, say what you chose, and send a
-fresh non-blocking `ask` with the remaining decision and '<report file>' (never `ask --resume <id>`), then end your
-turn. Confirm `"ok": true` in the JSON output; on refusal follow its printed recovery, then stop.
+Write your full report to '<report file>' first (opening with the short report format below). Finish with the
+`worker_done` command from your Orca preamble: `--body` is three plain sentences on one line (result, main finding,
+what you need), quoted as your preamble says, without apostrophes, backslashes, `$`, `%` or backticks, plus
+`--report-path '<report file>'` and `--json`. If blocked on a decision, use the preamble's `ask --json` with the
+decision and '<report file>' in `--question`, then end your turn. If Orca says the question went unanswered and to
+decide it yourself, decide only what this brief leaves to you, say what you chose, and send a fresh non-blocking
+`ask` with the remaining decision (never `ask --resume <id>`).
 ```
 
 - **Plain terminal workers (`terminal create`):** copy the block for your surface from
