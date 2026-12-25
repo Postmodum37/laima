@@ -14,7 +14,8 @@ Match proof to consequence. Establish **expected**, **observed** and **how to ch
 ## Independent review
 
 Code changes and risky plans get a separate, fresh `reviewer` session — independent of every author who wrote or
-guided the work (prefer a different model family when `local/Laima/setup.md` allows). An in-harness pass does not
+guided the work (prefer a different model family when `local/Laima/setup.md` allows). Report author families (Lead
+included) and the reviewer's; call a same-family review "fresh", never "cross-family". An in-harness pass does not
 substitute.
 
 - **Briefing a reviewer:** supply exact base and head (or file identities), requirements, plan, review standards and
@@ -23,8 +24,8 @@ substitute.
   unmet requirements, not polish. Read changed, removed or skipped tests and challenge unnecessary machinery.
 - **Repairs:** the receiving session verifies serious findings against user decisions and scope, labels unsupported
   or out-of-scope ones, and briefs repairs to the original author. When the head changes after review by anything
-  other than a clean rebase or non-logic edits, the new diff gets reviewed before shipping; a third round escalates
-  to the user.
+  other than a clean rebase or non-logic edits, the new diff gets reviewed before shipping. If the review after a
+  second repair still blocks, ask the user.
 - **Disputed runs:** compare pin, command, cwd and relevant inputs before overturning an original result; unmatched
   inputs make a replay inconclusive.
 
