@@ -959,6 +959,8 @@ class CheckVaultTests(unittest.TestCase):
             'sessions: ["claude-code:ctx_690f8668f7f4"]',
             'sessions: ["dispatch:ctx_690f8668f7f4"]',
             'sessions: ["ctx_690f8668f7f4"]',
+            'sessions: ["orca:e41c3cc7-21bb-4290-bf80-5573bfc69d8e"]',
+            'sessions: ["agy:orca:e41c3cc7-21bb-4290-bf80-5573bfc69d8e"]',
             'sessions: ["orca_session_id:e41c3cc7-21bb-4290-bf80-5573bfc69d8e"]',
             'sessions: ["agy:orca_session_id:e41c3cc7-21bb-4290-bf80-5573bfc69d8e"]',
             'sessions: ["structworker_fc851244-7b68-463a-bbd9-39bfbae603a5"]',
