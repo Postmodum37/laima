@@ -1,6 +1,6 @@
 # FreeHand adapter
 
-Version checked: FreeHand 0.1.6
+Version checked: FreeHand 0.2.0
 
 Release notes: https://github.com/microsoft/FreeHand/releases
 
@@ -21,7 +21,9 @@ freehand --provider openai-responses --model <id> --effort <level> \
   "Read <absolute brief path> by itself as your first lookup, then carry it out."
 ```
 
-- First non-subcommand arg is the interactive initial prompt (`-p "<task>" --json` runs headless and exits).
+- First non-subcommand arg is the interactive initial prompt (`-p "<task>" --json` runs headless and exits; startup
+  errors emit a final `result` line with `error_code`, and interrupts emit `status: interrupted` with exit 130
+  *(read, not run)*).
 - **ChatGPT plan route:** confirm `freehand status | sed 's/ as .*//'` (hides the account) shows ChatGPT
   plan + `openai-responses`, and omit
   `--api-base`/`--api-key-env`. Verify post-turn in session `config.json` (`auth: auto`) and `.state/meta.json`
@@ -29,6 +31,8 @@ freehand --provider openai-responses --model <id> --effort <level> \
 - **Custom base:** pass `--api-key-env <VAR>` explicitly (no fallback to default provider env vars) and the final URL
   (no HTTP redirects *(read, not run)*). Smoke-test with `freehand check`.
 - `--effort <level>` exits 2 on unsupported levels before calling the model; always pass it and record launch flags.
+  `persistent` is opt-in only (API-key OpenAI Responses on supported models, up to 24h; not ChatGPT sign-in or custom
+  bases *(read, not run)*).
 - **No approvals/sandbox:** commands run as the user (only global `hooks.pre_bash` gates them). Brief limits are
   unenforced.
 - **Pre-trust owned folders:** an untrusted folder blocks interactive launch (and skips `AGENTS.md`/skills in `-p`
@@ -48,11 +52,11 @@ freehand --provider openai-responses --model <id> --effort <level> \
 ## Instruction files it loads
 
 Injected into the first user message *(read, not run)*:
-- `~/.freehand/AGENTS.md` always; in trusted folders, `AGENTS.md` (else `CLAUDE.md`) from git root to cwd (40k char
-  cap per file; `@` imports stay literal).
-- Skills from `~/.freehand/skills/` and (trusted) git-root/cwd `.agents/skills/` + `.freehand/skills/` (skipping
-  `disable-model-invocation`).
-- Reads nothing from `~/.codex/`, `~/.claude/` or `~/.agents/`—name required global rules in the brief.
+- `~/.freehand/AGENTS.md` always; in trusted folders, `AGENTS.md` (else `CLAUDE.md`, configurable via
+  `instruction_fallbacks` *(read, not run)*) from git root to cwd (40k char cap per file; `@` imports stay literal).
+- Skills from `~/.agents/skills/` (default profile only; setting `FREEHAND_HOME` isolates it), `~/.freehand/skills/`,
+  and (trusted) git-root/cwd `.agents/skills/` + `.freehand/skills/` (skipping `disable-model-invocation`).
+- Reads nothing from `~/.codex/` or `~/.claude/`—name required global rules in the brief.
 
 ## Session id
 
@@ -115,5 +119,5 @@ tokens/API estimates (`.state/meta.json` holds per-session counts). On a shared 
   edit session `config.json` while idle).
 - **Quitting:** after collecting the report and confirming the idle screen, send Ctrl-D (`orca terminal send --terminal
   <handle> --text $'\x04' --json`), verify a shell prompt, then close the tab.
-- **MCP:** servers come only from global `freehand mcp add` (final URLs, no redirects; invoked via `freehand mcp
-  tools`/`call` in bash *(read, not run)*).
+- **MCP:** servers come only from global `freehand mcp add` (final URLs, no redirects; remote OAuth via `freehand mcp
+  login`/`logout`, invoked via `freehand mcp tools`/`call` in bash *(read, not run)*).

@@ -1,6 +1,6 @@
 # FreeHand setup
 
-Version checked: FreeHand 0.1.6
+Version checked: FreeHand 0.2.0
 
 Suggestions for a first install or a tool change (`set-up` § Harness setup files). Launching:
 [`freehand.md`](../freehand.md).
@@ -9,7 +9,8 @@ Suggestions for a first install or a tool change (`set-up` § Harness setup file
 
 - **Install:** `uv tool install --python 3.12 freehand-ai` from PyPI, or the script in the
   [README](https://github.com/microsoft/FreeHand#install), which builds the newest source from GitHub.
-- **Update:** `freehand update` *(read, not run)*. FreeHand is in alpha: read the release notes first.
+- **Update:** `uv tool upgrade freehand-ai`, or `freehand update` *(read, not run)*. FreeHand is in preview: read the
+  release notes first.
 - **When a package mirror holds versions back:** use the script, or
   `uv tool install --python 3.12 git+https://github.com/microsoft/FreeHand@v<version>` *(both read, not run)*. Neither
   has a published checksum.
