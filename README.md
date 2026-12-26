@@ -194,11 +194,12 @@ independent review).
 
 Workers run in your project's workspace under its instructions (and nothing of Laima's); the brief carries
 the task context and points to any extra rules a harness does not load on its own. A Lead also reads Laima's
-`core/` files directly, and the vault files its brief points to once its model is cleared for them. Without
-asking, Laima launches sessions, creates workspaces and — where your rules, the project note or a
-registered project's docs confirm a branch-and-PR workflow — commits, pushes a branch and opens a pull request. Only on
-your word does she merge or deploy; your rules or a project note can widen or narrow that
-([`AGENTS.md`](AGENTS.md) § Authority).
+`core/` files directly, and the vault files its brief points to once its model is cleared for them. For new
+multi-session or consequential tasks, Laima previews the approach and asks before launching; a single
+reversible session starts right away with a short preview. Within that scope she creates workspaces and —
+where your rules, the project note or a registered project's docs confirm a branch-and-PR workflow — commits,
+pushes a branch and opens a pull request. Only on your word does she merge or deploy; your rules or a project
+note can widen or narrow that ([`AGENTS.md`](AGENTS.md) § Authority).
 
 ### Walk through a pull request review
 

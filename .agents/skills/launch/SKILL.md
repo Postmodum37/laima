@@ -10,12 +10,12 @@ recipient and records them in its report instead of Primary's record.
 
 ## Steps
 
-1. **Read ground and pick route:** check the workflow step (`core/workflows.md`), record Done when, Decisions and
-   grants. Show the preview, and wait when required (`core/delegation.md` § Preview before launching). Choose
-   solo worker or Lead (`core/delegation.md`), check project registry/note and project instructions, and select the
-   harness, model and effort via § Model routing below. Settle independent review route and delivery authority before
-   launching a build.
-   Done when the task folder exists and role, route, workspace, skills and gates are settled.
+1. **Read ground, pick route and preview:** check the workflow (`core/workflows.md`), record Done when, Decisions and
+   grants, pick solo worker or Lead (`core/delegation.md`), check project registry/note and instructions, and pick
+   route via § Model routing below (settle review route and delivery authority for builds). Show the preview — pausing
+   with choices when required (`core/delegation.md` § Preview before launching).
+   Done when the task folder exists, role, route, workspace, skills and gates are settled, and any waiting preview is
+   approved.
 2. **Prepare workspace:**
    - **Task folder:** `local/work/<task-id>/` holds record, plans, briefs and reports. Share its paths only with
      sessions cleared for vault data (`AGENTS.md` § Authority, wall 2) whose harness can write there.

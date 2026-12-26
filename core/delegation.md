@@ -26,14 +26,16 @@ deploy) that must wake you before the next orientation, run one `fast-worker` wa
 
 ## Preview before launching
 
-Show a preview of every launch, in two or three lines for one small session: outcome and boundary, user's key
-constraints, one row per session (role, harness/model/effort and why, order, brief summary), solo alternative if
-proposing parallel sessions, deliverables, and outward steps with their grant or approval gate.
+Preview every launch concisely (2–3 lines for one small session): outcome, sessions (role, route and why, order —
+plus a solo option for parallel work), deliverables, and any real boundary or approval gate.
 
-Show it first and wait when the user asks how you would split a task, or when `local/Laima/user.md` asks for that.
-In every other case, during an incident, and when the user says to start now or names the sessions, show it as they
-start. Record a preview that waits as an open question (`needs_user`, log `asked`) and launch what was approved; if
-route, split, scope or authority materially changes, ask again.
+- **Pause with choices** before a new multi-session or consequential task, when asked how to split work, or when
+  `local/Laima/user.md` asks to wait — except during an incident or when the user says to start now or names the
+  sessions: show the preview, record it (`needs_user`, log `asked`), and offer 2–4 approach choices with a
+  recommendation first (`persona.md` § How you speak to the user, Dialogs). Re-ask only if route, split, scope or
+  authority materially changes.
+- **Show as you start** in all other cases (including single reversible sessions, approved follow-up steps and the
+  exceptions above).
 
 ## Model routing (mandatory for Primary and every spawned session)
 
