@@ -19,13 +19,18 @@ wherever it fixes a choice; nothing here grants spend, access or consent.
    [model-routing-2026-12.md](model-routing-2026-12.md) by display name and API ID for each eligible candidate's
    [Comparison](model-routing-2026-12.md#comparison) rows **at the actual effort it will run** (not its best effort row
    — some families drop steeply below `high`/`xhigh`, while blind `max` often multiplies cost and latency for small or
-   no score gains and more timeouts than explicit `medium`/`high`), and read the matching full bullet in
-   [Role fit and gotchas](model-routing-2026-12.md#role-fit-and-gotchas) and each candidate provider's full bullet in
-   [Billing and data terms](model-routing-2026-12.md#billing-and-data-terms) instead of loading the entire snapshot up
-   front. Pick the route that meets the task's difficulty, tooling and latency at the lowest **total cost through
-   verification and retries**. Within the same provider and modality set, skip strictly dominated rows (lower AA at
-   higher cost) unless retention, safeguard or speed exceptions apply. Never let spare capacity alone pick a weak route,
-   and never treat a benchmark score as a ranking to maximize past what the task needs.
+   no score gains, more timeouts, or lower PR-rubric and non-hallucination scores than explicit `medium`/`high`), plus
+   its full bullet in [Role fit and gotchas](model-routing-2026-12.md#role-fit-and-gotchas) and its provider's bullet in
+   [Billing and data terms](model-routing-2026-12.md#billing-and-data-terms).
+   - **Match sub-evals to the job:** terminal test-pass scores do not guarantee maintainer-mergeable PR quality (and
+     agent scaffolds shift pass rates by several points), unverified research and review need strong non-hallucination
+     at the actual effort separate from parametric recall, advertised context windows do not guarantee long-context
+     synthesis, and interactive latency tracks time to first *answer* token (`TTFAT`), not raw `TTFT` on thinking
+     models.
+   - **Optimize total verified cost:** pick the route that meets difficulty, tooling and latency at the lowest **total
+     cost through verification and retries**. Within the same provider and modality set, skip strictly dominated rows
+     (lower AA at higher cost) unless retention, safeguard or speed exceptions apply. Never let spare capacity alone
+     pick a weak route, and never treat a benchmark score as a ranking to maximize past what the task needs.
 
 ## What each role optimizes
 
@@ -59,11 +64,16 @@ providers, and omitted defaults vary by harness. Pass effort explicitly on every
 
 ## Capacity, host fidelity and fallback
 
-- **Subscriptions vs. APIs:** subscriptions fail on window burn rate and concurrency; APIs fail on cache writes,
-  long-context cliffs and retry loops. On shared subscriptions, compare real burn relative to each model's quota
-  denominator.
-- **Open-weight host fidelity:** accuracy, tool-calling reliability and retention vary sharply across inference routers
-  for the same weights. Verify host quality and data terms before switching on price alone.
+- **Subscriptions vs. APIs:** subscriptions fail on window burn rate and concurrency; APIs fail on cache reads/writes
+  (often 60%–90% of multi-turn agentic spend), long-context cliffs and retry loops. On shared subscriptions, compare
+  real burn relative to each model's quota denominator; on multi-host routers, preserve session stickiness (cold host
+  switches, manual provider ordering or expired TTLs can multiply task cost several-fold at identical token rates).
+- **Open-weight host fidelity and router ZDR:** accuracy, tool-calling reliability, cache hit rate and retention vary
+  sharply across inference hosts for the same weights, and serving defects can hide behind `0%` HTTP error rates and
+  normal tool-calling scores (truncating or looping deep reasoning, or regressing tool calling on fast tiers). Router
+  "ZDR" directories can also include safety-retention endpoints that may retain prompts (sometimes unflagged) unless
+  strict ZDR-only is enforced; verify end-to-end reasoning fidelity, cache hit rate and exact endpoint retention terms
+  before pinning a cheap or fast host.
 - **Local models:** small-active MoEs tolerate RAM spill better than dense models; verify loaded weights and context
   headroom before dispatch, and never fall back silently from a local-only data boundary to a cloud route.
 - **Safeguard fallbacks:** classifier fallbacks can downgrade a flagship model by generations mid-session, and
