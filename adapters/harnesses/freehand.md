@@ -6,10 +6,11 @@ Release notes: https://github.com/microsoft/FreeHand/releases
 
 Tool guide: `freehand --help`, `freehand <command> --help`, `freehand doctor`, and repo `docs/` (`usage.md`, `config.md`, `security.md`, `acp.md`)
 
-Minimal harness: one `bash` tool, short `prompt.md`, no plan/todo/subagent tools or built-in review. Keep builds paired
-with a separate `reviewer` (`core/verification.md`). Interactive launch, exact-id resume on stock ChatGPT route,
-file-backed reporting, FreeHand-led Orca children and idle Ctrl-D quit are observed in Orca terminals; *(read, not
-run)* marks unverified facts.
+Minimal harness: `bash` tool (plus interactive `request_user_input`, which asks the user: `◆ … F2 to answer` on screen
+when pending; non-blocking by default, blocks the turn with `wait: true` *(blocking screen read, not run)*), short
+`prompt.md`, no plan/todo/subagent tools or built-in review. Keep builds paired with a separate `reviewer`
+(`core/verification.md`). Interactive launch, exact-id resume on stock ChatGPT route, file-backed reporting,
+FreeHand-led Orca children and idle Ctrl-D quit are observed in Orca terminals; *(read, not run)* marks unverified facts.
 
 ## Launch with a brief
 
@@ -22,22 +23,29 @@ freehand --provider openai-responses --model <id> --effort <level> \
 ```
 
 - First non-subcommand arg is the interactive initial prompt (`-p "<task>" --json` runs headless and exits; startup
-  errors emit a final `result` line with `error_code`, and interrupts emit `status: interrupted` with exit 130
-  *(read, not run)*).
+  errors emit a final `result` line with `error_code` exit 2, and interrupts emit `status: interrupted` exit 130;
+  argparse errors exit 2 without JSON, and a custom `--api-base` skips the startup key check, so a missing key shows up
+  only as the server's 401, exit 1 without `error_code`).
 - **ChatGPT plan route:** confirm `freehand status | sed 's/ as .*//'` (hides the account) shows ChatGPT
   plan + `openai-responses`, and omit
   `--api-base`/`--api-key-env`. Verify post-turn in session `config.json` (`auth: auto`) and `.state/meta.json`
-  (`auth: chatgpt`). Never pair explicit `auth: chatgpt` with a custom `--api-base` *(read, not run)*.
+  (`auth: chatgpt`). Never pair explicit `auth: chatgpt` with a custom `--api-base` (sends the Bearer token to the
+  custom URL; `auth: auto` does not).
 - **Custom base:** pass `--api-key-env <VAR>` explicitly (no fallback to default provider env vars) and the final URL
-  (no HTTP redirects *(read, not run)*). Smoke-test with `freehand check`.
-- `--effort <level>` exits 2 on unsupported levels before calling the model; always pass it and record launch flags.
-  `persistent` is opt-in only (API-key OpenAI Responses on supported models, up to 24h; not ChatGPT sign-in or custom
-  bases *(read, not run)*).
+  (no HTTP redirects: `openai-chat`, `openai-responses` and `anthropic` fail exit 1 on 302 without following).
+  Smoke-test with `freehand check`.
+- On new sessions only, `--effort <level>` exits 2 on unsupported levels before calling the model (`--resume`/`-c`
+  skips the startup check, so ordinary unsupported levels are not rejected locally); always pass it and record launch
+  flags. On `openai-chat`, FreeHand sends the effort level only for built-in hosts/models (`runtime/providers.py`);
+  unlisted endpoints accept `--effort` and save it in session `config.json` without sending it unless set via
+  `request_extra` (verify with `freehand trace <id> --request 1`). `persistent` is opt-in only (API-key OpenAI
+  Responses on supported models, up to 24h; custom bases and `openai-chat` fail pre-call exit 2 `invalid_request` on
+  new sessions, or exit 1 without `error_code` on `--resume`/`-c`; ChatGPT sign-in rejected *(read, not run)*).
 - **No approvals/sandbox:** commands run as the user (only global `hooks.pre_bash` gates them). Brief limits are
   unenforced.
-- **Pre-trust owned folders:** an untrusted folder blocks interactive launch (and skips `AGENTS.md`/skills in `-p`
-  *(read, not run)*). Only for authorized folders (`AGENTS.md` § Authority), while no FreeHand process writes config,
-  key by resolved git top-level (per worktree):
+- **Pre-trust owned folders:** an untrusted folder blocks interactive launch (and skips `AGENTS.md`/skills in `-p`).
+  Only for authorized folders (`AGENTS.md` § Authority), while no FreeHand process writes config, key by resolved git
+  top-level (per worktree):
 
   ```sh
   f=${FREEHAND_HOME:-"$HOME/.freehand"}/config.json
@@ -51,9 +59,9 @@ freehand --provider openai-responses --model <id> --effort <level> \
 
 ## Instruction files it loads
 
-Injected into the first user message *(read, not run)*:
+Injected into the first user message:
 - `~/.freehand/AGENTS.md` always; in trusted folders, `AGENTS.md` (else `CLAUDE.md`, configurable via
-  `instruction_fallbacks` *(read, not run)*) from git root to cwd (40k char cap per file; `@` imports stay literal).
+  `instruction_fallbacks`) from git root to cwd (40k char cap per file; `@` imports stay literal).
 - Skills from `~/.agents/skills/` (default profile only; setting `FREEHAND_HOME` isolates it), `~/.freehand/skills/`,
   and (trusted) git-root/cwd `.agents/skills/` + `.freehand/skills/` (skipping `disable-model-invocation`).
 - Reads nothing from `~/.codex/` or `~/.claude/`—name required global rules in the brief.
@@ -79,14 +87,16 @@ freehand --resume <session-id> "<what changed and what is wanted now>"
 freehand --resume <session-id> -p "<what is wanted now>" --json
 ```
 
-Works from any cwd (executes in the stored `cwd`); keeps provider/endpoint from `config.json` while `--model`/`--effort`
-override for that run *(read, not run)*. Never `-c`, and never open one session from two processes simultaneously.
+Works from any cwd (executes in the stored `cwd`); keeps provider/endpoint from the session's saved `config.json`
+(ignoring CLI `--provider`/`--api-base`/`--api-key-env` and global `config.json`), while `--model`/`--effort`
+override for that run only. `--fork` (with `--resume` / `-p`) creates a new session and leaves the original session's
+files untouched. Never `-c`, and never open one session from two processes simultaneously.
 
 ## Transcripts
 
-`${FREEHAND_HOME:-~/.freehand}/sessions/<id>/` (`log/journal.jsonl`, `messages.json`, `config.json`,
-`.state/meta.json`, `log/outputs/`; raw traces in `trace/<id>/`). `freehand gc` cleans items >30d only when invoked
-*(read, not run)*.
+`${FREEHAND_HOME:-~/.freehand}/sessions/<id>/` (`transcript.json` is the live model transcript, alongside
+`log/journal.jsonl`, `config.json`, `.state/meta.json`, `log/outputs/`; raw traces in `trace/<id>/`). `freehand gc`
+runs only when invoked: trash and tool outputs >30d, orphaned traces at any age.
 
 **Folders worked in** (`set-up`):
 
@@ -112,9 +122,7 @@ tokens/API estimates (`.state/meta.json` holds per-session counts). On a shared 
 
 ## Gotchas
 
-- **Credential routing:** never combine explicit `auth: chatgpt` with a custom `--api-base` *(read, not run)*.
-- **Global `hooks.pre_bash`:** inspects raw command text including heredocs (a tripwire, not a boundary *(read, not
-  run)*).
+- **Global `hooks.pre_bash`:** inspects raw command text including heredocs (a tripwire, not a boundary).
 - **Session limits:** interactive sessions start uncapped (`max_turns`/`max_cost_usd` in global config do not apply;
   edit session `config.json` while idle).
 - **Quitting:** after collecting the report and confirming the idle screen, send Ctrl-D (`orca terminal send --terminal
