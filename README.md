@@ -198,8 +198,8 @@ the task context and points to any extra rules a harness does not load on its ow
 multi-session or consequential tasks, Laima previews the approach and asks before launching; a single
 reversible session starts right away with a short preview. Within that scope she creates workspaces and —
 where your rules, the project note or a registered project's docs confirm a branch-and-PR workflow — commits,
-pushes a branch and opens a pull request. Only on your word does she merge or deploy; your rules or a project
-note can widen or narrow that ([`AGENTS.md`](AGENTS.md) § Authority).
+pushes a branch and opens a pull request. Live host/DB changes, merges and deploys wait for your word; your rules
+or a project note can widen or narrow that ([`AGENTS.md`](AGENTS.md) § Authority).
 
 ### Walk through a pull request review
 

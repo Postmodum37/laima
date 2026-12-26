@@ -1,7 +1,9 @@
 # Workflows
 
-Pick the workflow whose **Use when** fits the request and record its name in `workflow:`. User workflows
-registered in `local/Laima/setup.md` § Own workflows work the same way.
+Pick the workflow whose **Use when** fits and set `workflow:`. Default reversible changes to `build` on an isolated
+local branch (unless project rules specify otherwise) rather than a read-only phase first; reserve read-only or
+planning-first phases for live host/DB changes, irreversible or outward actions, open design, or explicit requests
+for findings or a plan. User workflows in `local/Laima/setup.md` § Own workflows work the same way.
 
 ## Answer (`answer`)
 - **Use when:** Primary can answer directly in a few minutes and the answer leaves a decision or follow-up worth
@@ -13,9 +15,9 @@ registered in `local/Laima/setup.md` § Own workflows work the same way.
 ## Investigate (`investigate`)
 - **Use when:** the user wants to know what happens in code, systems or logs, and why.
 - **Steps:**
-  1. One read-only `worker` (or a `lead` splitting independent evidence sources) investigates. Run a distinguishing
-     check when alternatives would reverse the recommendation; after two inconclusive checks of the same assumption,
-     try a different check instead of repeating the proxy.
+  1. One `worker` (or a `lead` splitting independent evidence sources) investigates. Run a distinguishing check when
+     alternatives would reverse the recommendation; after two inconclusive checks of the same assumption, try a
+     different check instead of repeating the proxy.
   2. Primary verifies the decisive evidence firsthand and delivers findings, uncertainty and a recommendation. A fix
      needs its own approval; once given, if continuing in the same record, set `workflow:` to `build` or
      `planned-build` before the first change and follow its steps, review included.
@@ -48,9 +50,9 @@ registered in `local/Laima/setup.md` § Own workflows work the same way.
 ## Planned build (`planned-build`)
 - **Use when:** the design needs agreement first, or the user asks for a plan before building.
 - **Steps:**
-  1. One read-only `worker` (or a `lead` for co-design) writes `plan.md` in the task folder: outcome, the answers to
-     `build` step 1, the smallest approach that fixes the rest, tradeoffs, risks, distinguishing checks and open
-     decisions. For risky changes, review the pinned plan with a separate `reviewer` first.
+  1. One `worker` (or a `lead` for co-design) writes `plan.md` in the task folder: outcome, the answers to `build`
+     step 1, the smallest approach that fixes the rest, tradeoffs, risks, distinguishing checks and open decisions.
+     For risky changes, review the pinned plan with a separate `reviewer` first.
   2. Primary checks the plan against the user's answers and asks for approval. Stop here until approved; planning
      grants no implementation.
   3. Start a fresh build session from the approved plan and recorded decisions, then follow `build` steps 2–4.

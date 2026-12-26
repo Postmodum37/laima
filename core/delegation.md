@@ -4,9 +4,9 @@ Read when choosing roles, routing models, previewing a launch, or writing a brie
 
 ## Roles
 
-- **Worker (`worker`, slug `work`):** owns one bounded result. Read-only for discovery, research and planning; writes
-  in its assigned workspace for builds up to the stated delivery limit. Hands back result, checked evidence, changed
-  paths/revision, open decisions and any held resources.
+- **Worker (`worker`, slug `work`):** owns one bounded result — discovery, research, planning, or building in its
+  assigned workspace up to the stated delivery limit. Hands back result, checked evidence, changed paths/revision,
+  open decisions and any held resources.
 - **Fast worker (`fast-worker`, slug `fast`):** mechanical slices or objective checks (inventories, uniform edits,
   watchers). Returns coverage, observed result and exceptions; escalates ambiguity.
 - **Task Lead (`lead`, slug `lead`):** owns multi-step execution, integration, or fan-out. Before parallel or
@@ -16,8 +16,7 @@ Read when choosing roles, routing models, previewing a launch, or writing a brie
   each handoff, cleans up children, and returns the integrated result, child summary and open decisions to Primary.
   Tell parallel children to escalate immediately if a discovery invalidates a sibling's interface or assumption.
 - **Reviewer (`reviewer`, slug `review`):** independent judgment of a pinned plan or change (`core/verification.md`).
-  Read-only except task reports and PR drafts; never repairs code. Only posts PR drafts the user explicitly approved
-  for that head.
+  Does not edit tracked repo files; writes its report and PR drafts.
 
 **Solo vs Lead:** default to one `worker` (or `fast-worker`) for single-track work; a later review gate alone does not
 need a Lead. Use a `lead` for parallel fan-out, cross-boundary integration or co-design. For an external wait (CI,
@@ -60,9 +59,11 @@ A recipient loads its project and global rules, not Laima's. Write for a cold st
 - **Ground:** working directory, branch, base/pin, and shipping rules if project docs omit them. Point to earlier
   reports or commits by path rather than pasting transcripts; put requirements shared across children in `plan.md`
   and point to the section.
-- **Boundary and authority:** quote applicable grants and where authority stops. For builds, state that updating the
-  project's `AGENTS.md` / instruction file for structure, commands, conventions or invariants the change alters is in
-  scope; unrelated discoveries are reported, not fixed.
+- **Boundaries:** keep only real boundaries — grants and authority stops (`AGENTS.md` § Authority), one plain line
+  that a reviewer does not edit tracked repo files, and that parallel siblings in one folder write only their own
+  named report. A worker in its own worktree owns that branch freely; omit defensive boilerplate (read-only
+  lockdowns, `/tmp` bans, "propose only" on authorized single-owner edits, unrelated folder lists). For builds,
+  include the instruction-file and unrelated-issues rule (`core/workflows.md` § Build, step 2).
 - **Proof and skills:** required checks, project skills/gates by name, and non-autoloaded rule files by path.
 - **Routes and return:** `launch` § The report block (eligible routes/limits and `docs/model-routing.md` paths when
   spawning children or other-route helpers).
