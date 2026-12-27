@@ -14,8 +14,9 @@ runs.
 
 1. **Read ground, pick route and preview:** check the workflow (`core/workflows.md`), record Done when, Decisions and
    grants, pick solo worker or Lead (`core/delegation.md`), check project registry/note and instructions, and pick
-   route via § Model routing below (settle review route and delivery authority for builds). Show the preview — pausing
-   with choices when required (`core/delegation.md` § Preview before launching).
+   route by `docs/model-routing.md` § Decision order, headroom check included (settle review route and delivery
+   authority for builds). Show the preview — pausing with choices when required (`core/delegation.md` § Preview before
+   launching).
    Done when the task folder exists, role, route, workspace, skills and gates are settled, and any waiting preview is
    approved.
 2. **Prepare workspace:**
@@ -50,14 +51,6 @@ runs.
    (`local/work/AGENTS.md` § The task folder, staged copies). Recovery:
    [`reference.md`](reference.md#recovery-and-workspaces).
    Done when arrivals are verified and recorded.
-
-## Model routing
-
-Follow `docs/model-routing.md` § Decision order. Two steps belong to the launch itself:
-
-- **Headroom:** before paid-pool or `xhigh`/`max` launches, check live headroom (skip only where setup explicitly
-  exempts that route).
-- **Record:** log the chosen route and reason in the record and `launched` event.
 
 ## The report block
 

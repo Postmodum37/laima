@@ -12,7 +12,9 @@ wherever it fixes a choice; nothing here grants spend, access or consent.
    role row; for spawned sessions, only the eligible routes quoted in their brief). An empty, missing or conflicting row
    holds and asks rather than borrowing another role's. Filter out routes blocked by `AGENTS.md` § Authority (privacy,
    per-model retention/ZDR and data terms — check the exact model ID, not just the provider), project pins, required
-   tools/modalities, review independence (`core/verification.md`), or budget/spend guards.
+   tools/modalities, review independence (`core/verification.md`), or budget/spend guards. Before a launch on a paid
+   pool or at `xhigh`/`max`, check the pool's live headroom (multiplexer usage view, else harness adapter § Remaining
+   usage), unless `setup.md` exempts that route.
 2. **Respect explicit overrides.** User's pick, unexpired `Today's rule`, or a project pin decides in that order;
    otherwise use the Raised cell when its condition holds, else Usual.
 3. **Choose among remaining routes for this task — not habit.** Search (`grep` or targeted read)
