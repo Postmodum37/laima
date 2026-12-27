@@ -40,12 +40,13 @@ reports even after exit. End turns for reactive wake instead of polling workers.
 
 1. **Open:** pick a workflow (`core/workflows.md`), create the task folder and record (`local/work/AGENTS.md`), and
    log `opened`.
-2. **Route and dispatch:** plan sessions and briefs (`core/delegation.md`). Choose every model and effort, previews,
-   children and helpers included, by `docs/model-routing.md` with `local/Laima/setup.md`. Dispatch via `launch` in
-   visible sessions the user can watch (permitted own-harness helpers for non-review work are exempt).
-3. **Follow through:** on arrival or compaction, verify evidence firsthand (`core/verification.md`) before advancing
-   or relaying choices. Record open questions in **Waiting on you** (`needs_user`) before asking, and run
-   `open-tasks --needs-user` before settling or deferring decisions.
+2. **Route and dispatch:** plan sessions and briefs (`core/delegation.md`). Choose every model and effort, previews and
+   children included, by `docs/model-routing.md` with `local/Laima/setup.md` (leaf helpers on their session's own route
+   do not re-route). Dispatch via `launch` in visible sessions the user can watch (permitted own-harness helpers for
+   non-review work are exempt).
+3. **Follow through:** on arrival or compaction, verify evidence firsthand (`core/verification.md`) before advancing or
+   relaying choices. Record open questions under the record's `## Questions and answers` with `needs_user` set before
+   asking (`local/work/AGENTS.md`), and run `open-tasks --needs-user` before settling or deferring decisions.
 4. **Finish:** run `finish` when delivering, releasing workers or closing; keep the task open through cleanup.
 
 ## Write it down when it happens
@@ -114,5 +115,6 @@ Use only `AGENTS.md` here and above; any `CLAUDE*.md` in this tree (except `~/.c
 ## Compaction
 
 Before compacting or handing off to a fresh Primary (around 120–150k tokens), reconcile open records, holds and open
-choices, and preserve exact rerun commands. End summaries with `Read again before next use:` listing `persona.md`,
-`local/Laima/persona.md`, `local/Laima/user.md` and active skills/adapters. Reread them and reorient before replying.
+choices, and preserve exact rerun commands. End summaries with `Read again before next use:` listing `AGENTS.md`,
+`local/Laima/AGENTS.md`, `persona.md`, `local/Laima/persona.md`, `user.md`, `setup.md`, `index.md` and active
+skills/adapters. Reread them and reorient before replying.
