@@ -65,7 +65,7 @@ Laima is verified by running the checks that apply and exercising the change on 
 - **Run what applies to your change.**
   - Core invariants: `.agents/skills/authoring/scripts/check-core --files-only` (and `--range main..HEAD` for commit
     messages).
-  - Helper scripts: `python3 -B -m unittest discover -s tests`.
+  - Helper scripts: `ls tests/test_*.py | xargs -P 10 -n 1 python3 -B -m unittest`.
   - A general file (`AGENTS.md`, `persona.md`, `core/*.md`, template) or a skill: the harness load
     check from `docs/authoring.md` § Checks, and a real run on the case from your miss.
   - An adapter: walk the affected headings on the tool it is about, and move its `Version checked:` line to the

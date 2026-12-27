@@ -257,7 +257,7 @@ The tracked core includes deterministic lints and unit tests for its helper scri
 .agents/skills/authoring/scripts/check-core --files-only           # core safety, symlink and leak checks
 .agents/skills/authoring/scripts/check-core --range main..HEAD     # same, plus commit messages in range
 .agents/skills/wrap-up/scripts/check-vault --vault local --include-archive
-python3 -B -m unittest discover -s tests                           # unit tests for core helper scripts
+ls tests/test_*.py | xargs -P 10 -n 1 python3 -B -m unittest       # unit tests for core helper scripts
 ```
 
 ## Making her yours

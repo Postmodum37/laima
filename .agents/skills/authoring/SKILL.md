@@ -39,7 +39,7 @@ Done when: every checklist item holds.
 
 Run the applicable checks from `docs/authoring.md` § Checks:
 - `.agents/skills/authoring/scripts/check-core --files-only`
-- `python3 -B -m unittest discover -s tests` (when helper scripts or script-parsed blocks changed)
+- the unit tests (when helper scripts or script-parsed blocks changed)
 - Harness load check (`/context`, `codex debug prompt-input` or `omp render-system`) and a real case for skills.
 
 Done when: applicable checks pass and any unrun check is reported with its reason.

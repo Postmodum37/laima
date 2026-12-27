@@ -102,7 +102,7 @@ Run what applies from the Laima folder:
 | Command | Run from | Passes when |
 |-|-|-|
 | `.agents/skills/authoring/scripts/check-core --files-only` | Shell | Exits 0 with no errors or warnings |
-| `python3 -B -m unittest discover -s tests` | Shell | Every helper-script unit test passes |
+| `ls tests/test_*.py \| xargs -P 10 -n 1 python3 -B -m unittest` | Shell | Exits 0 with an `OK` from each test module (parallel; `python3 -B -m unittest discover -s tests` runs them in one slower process) |
 | `/context` (or `claude -p "/context all"`) | Claude Code | Root `AGENTS.md` loads, no repo `CLAUDE*.md` shadows it, changed skill appears |
 | `codex debug prompt-input` | Shell | Root `AGENTS.md` appears whole and skills list with descriptions |
 | `omp render-system` | Shell | Root `AGENTS.md` appears whole and skills list with descriptions |
