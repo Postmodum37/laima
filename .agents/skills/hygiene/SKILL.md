@@ -23,7 +23,7 @@ harnesses.
    Done when every proposed edit is verified against live configs and false positives are dropped.
 3. **Back up and apply:** back up any untracked non-git file before editing.
    - **Apply directly (safe, reversible local wins):** broken paths, duplicate copies, clear hook bugs, verified local
-     `local/Laima/` startup trims (Primary only — workers never edit `local/`).
+     `local/Laima/` startup trims (Primary only: `AGENTS.md` § Write it down when it happens).
    - **Propose for approval:** deleting installed skills, pruning harness memories, disabling repo/account MCPs or
      hooks, and any Laima core edit (route core changes through `authoring`).
    Done when safe edits are applied and risky items are ranked with measured savings and tradeoffs.

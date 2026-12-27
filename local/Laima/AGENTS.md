@@ -3,7 +3,7 @@
 Applies across `local/`, siblings included (root `AGENTS.md` requires it).
 
 All private user state and Laima's memory: plain Markdown with frontmatter and `[[wikilinks]]`, never pushed to
-core. Its own git repo (`local/.git`, created by `set-up`), committed by `wrap-up` for undo.
+core. Its own git repo (`local/.git`, created by `set-up`), committed by `set-up`, `finish` and `wrap-up` for undo.
 
 | File | Holds | Written |
 |-|-|-|

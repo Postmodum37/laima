@@ -4,8 +4,9 @@
 
 If another session owns the vault or ownership is uncertain, inspect permitted evidence and observe only — leave
 dispatch, answers, writes and cleanup to the owner. Take over only on explicit user designation and proof the former
-Primary stopped: inspect live sessions, open records and task-folder `report-*.md` files, rebind the prior Orca Run
-with `orca orchestration run-use` if needed, and message any still-running workers with your new address.
+Primary stopped: inspect live sessions, open records and task-folder `report-*.md` files, take over the Primary mark and
+anything else multiplexer adapter § See all sessions hands over, and message any still-running workers with your new
+address.
 
 ## Opt-in retrospective
 
