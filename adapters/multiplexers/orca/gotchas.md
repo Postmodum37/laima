@@ -27,19 +27,19 @@ unsupported *(read, not run)*.
 
 When `--command` replaces the login shell with `exec <program>`, the tab disappears from `orca terminal list` as soon
 as the program exits, `orca terminal read --screen` returns `source: "screen-unavailable"` with an empty tail, and
-`orca terminal wait --for exit` can report `exitCode: 0` with `exitCause.reason: "host_status_unavailable"` even for a
-non-zero exit. Leave the login shell alive (`cd <dir> && <program>`) so that an exited program drops back to the shell
-prompt and its final output stays readable on screen.
+`orca terminal wait --for exit` reports `exitCode: null` with `exitCause.reason: "host_status_unavailable"` when the
+host cannot prove an exit code *(read, not run)*. Leave the login shell alive (`cd <dir> && <program>`) so that an
+exited program drops back to the shell prompt and its final output stays readable on screen.
 
 ## An orchestration wake submits a draft at a terminal prompt
 
 When `orca orchestration send` wakes a terminal agent, Orca pastes a wake line (`You have 1 orchestration message. Run
 orca orchestration check --terminal <handle>.`) into the PTY and presses Enter. Any unsent text sitting at the agent's
 prompt is submitted in front of that wake line as one turn, and `orca terminal read --screen --json` still reports
-`draft: null` for TUI prompt text (the `draft` field tracks Orca's own UI composer only). Orca checks OMP's terminal
-composer before mail delivery so an unsent OMP draft is not submitted *(read, not run)*, while a harness whose
-composer Orca cannot read still carries this risk. Read the target's rendered screen first and send only when its
-prompt is empty; if user text still lands ahead of a wake line, return that text to the user.
+`draft: null` for TUI prompt text (the `draft` field tracks Orca's own UI composer only). Orca checks OMP's and Pi's
+terminal composers and holds user-typed drafts in readable input boxes without a timeout *(read, not run)*, while a
+harness whose composer Orca cannot read still carries this risk. Read the target's rendered screen first and send only
+when its prompt is empty; if user text still lands ahead of a wake line, return that text to the user.
 
 ## Held orchestration mail flushes into the shell if the agent exits
 

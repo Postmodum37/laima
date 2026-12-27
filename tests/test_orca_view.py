@@ -354,6 +354,7 @@ class OrcaViewTests(unittest.TestCase):
                         "activity": "modelWait",
                         "attention": ["needs-check"],
                         "handedOnTo": "ctx_next",
+                        "followedBy": "ctx_latest",
                         "next": "orca orchestration worker-release --dispatch ctx_next",
                         "settings": {"configured": {"model": "gemini-4-neon", "effort": "high"}},
                     },
@@ -365,6 +366,7 @@ class OrcaViewTests(unittest.TestCase):
                         "state": "ready",
                         "liveness": "live",
                         "terminalState": "retained",
+                        "followedBy": None,
                         "autoReleaseAt": "2026-12-19T15:00:00Z",
                     },
                 },
@@ -377,9 +379,11 @@ class OrcaViewTests(unittest.TestCase):
         self.assertEqual(first["waitingOnHuman"], "unknown")
         self.assertEqual(first["activity"], "modelWait")
         self.assertEqual(first["handedOnTo"], "ctx_next")
+        self.assertEqual(first["followedBy"], "ctx_latest")
         self.assertEqual(first["attention"], ["needs-check"])
         self.assertIn("worker-release", first["next"])
         self.assertNotIn("waitingOnHuman", second)
+        self.assertNotIn("followedBy", second)
         self.assertEqual(second["autoReleaseAt"], "2026-12-19T15:00:00Z")
 
     def test_terminals_treats_absent_agent_identity_as_null_and_uses_visual_layout_titles(self) -> None:

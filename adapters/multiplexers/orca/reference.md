@@ -12,11 +12,9 @@ live harness UI) and `activity`. `worker-show --full` exposes `.result.worker.st
 (`mode` is an object `{mode, preferred, reason, detail}`, not a string). `agent installed` can include ids without a
 Laima harness adapter (`gemini`, `copilot`, `claude-agent-teams`).
 
-**Antigravity `xhigh` workaround (upstream `#45701`):** `worker-start --model <family> --effort xhigh` fails with
-`invalid_argument` even when `orca-view models` lists `xhigh`. Pass the leveled `--model` id with no `--effort` (e.g.
-`--agent antigravity --model gemini-4-neon-xhigh`). Caveats: follow-ups inheriting preferences may drop the split
-effort *(read, not run)*, `--on` validates on caller *(read, not run)*, and provider-side effective effort is
-unverified.
+Antigravity `--effort` validates against the execution host's live `agent models` listing (including `xhigh` when
+listed, *(read, not run)*); without a usable listing (such as SSH/WSL, an older remote host, or a non-personal Chat
+login), Orca falls back to `low`/`medium`/`high`.
 
 ## Context efficiency for Primary sessions
 
@@ -38,7 +36,7 @@ Fallback filtered CLI pipelines (`--environment local`):
 
 ```sh
 orca orchestration worker-show --environment local --dispatch <dispatchId> --json | jq -c '.result
-  | {dispatchId, state, liveness, terminalState, waitingOnHuman, activity, attention, handedOnTo, autoReleaseAt, next}'
+  | {dispatchId, state, liveness, terminalState, waitingOnHuman, activity, attention, handedOnTo, followedBy, autoReleaseAt, next}'
 orca worktree ps --agent-wait --environment local --json | jq -c '{truncated: .result.truncated,
   totalCount: .result.totalCount, agents: [.result.worktrees[].agents[]
   | select((.conversationName // "") | contains("[laima task="))

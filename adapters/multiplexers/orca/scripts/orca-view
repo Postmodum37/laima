@@ -124,6 +124,7 @@ def project_worker_show(res: Dict[str, Any]) -> Dict[str, Any]:
         "activity",
         "attention",
         "handedOnTo",
+        "followedBy",
         "autoReleaseAt",
         "progress",
         "progressAge",

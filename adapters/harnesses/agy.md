@@ -25,10 +25,7 @@ agy --dangerously-skip-permissions --model <model> --effort <level> -i "Read <br
 - Bypass is the worker default (`--mode plan` is unused—an upstream issue reports it executes *(read, not run)*).
 - **Model & effort:** direct `agy` CLI takes unsuffixed `--model <family>` plus `--effort` (`none`, `low`, `medium`,
   `high`, `xhigh`, `max`, subject to `agy models`; cap tier/fallback, hold unsupported explicit picks:
-  [effort rules](../../docs/model-routing.md#cross-harness-effort-translation)). Under Orca `worker-start`,
-  `--effort xhigh` fails (`invalid_argument`, `#45701`)—pass the leveled model id without `--effort` (e.g.
-  `--model gemini-4-neon-xhigh`,
-  [`orca/reference.md`](../multiplexers/orca/reference.md#worker-start-settings-and-surfaces)).
+  [effort rules](../../docs/model-routing.md#cross-harness-effort-translation)).
 - Read the folder's current id before launching (§ Session id) and launch only one `agy` session per folder at a time.
 
 ## Instruction files it loads
