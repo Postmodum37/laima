@@ -166,6 +166,37 @@ class OpenTasksTests(unittest.TestCase):
         )
         self.assertNotIn("closed", proc_text(lines))
 
+    def test_malformed_dates_list_first_as_bad_date(self) -> None:
+        bad = ['"2099-01-01', "TBD", "2099-13-45", "2099-02-29", "2099-04-31", "2099-1-1", "2099-01-01 24:00", "2099-01-01 9:00"]
+        good = ["2099-01-01", '"2099-01-01"', "2096-02-29", "2099-01-01 23:59", "2099-01-01 # one space"]
+        self.write_record("2020-01-01-overdue", {"due": "2020-01-01"})
+        for field in ("due", "not_before"):
+            for value in bad + good:
+                with self.subTest(field=field, value=value):
+                    record = self.write_record("2020-01-02-date", {field: value})
+                    lines = self.default_lines()
+                    ids = [ln.split()[1] for ln in lines]
+                    if value in bad:
+                        self.assertEqual(ids, ["2020-01-02-date", "2020-01-01-overdue"])
+                        self.assertTrue(lines[0].startswith("bad-date "), lines[0])
+                        self.assertIn(value, lines[0])
+                    else:
+                        self.assertEqual(ids[0], "2020-01-01-overdue")
+                        self.assertNotIn("bad-date", "\n".join(lines))
+                    check = subprocess.run(
+                        [str(SCRIPT.parent / "check-vault"), "--record", str(record)], text=True, capture_output=True
+                    )
+                    self.assertEqual("invalid-date" in check.stdout, value in bad, check.stdout)
+        self.assertRegex(self.run_open("--summary", str(self.work)).stdout, r"overdue .*2020-01-01-overdue")
+
+    def test_bad_date_shows_in_orient_and_ignores_closed_records(self) -> None:
+        self.write_record("2020-01-01-bad", {"not_before": "soon", "due": "2020-01-01"})
+        self.write_record("2020-01-02-closed", {"due": "TBD", "closed": "2020-01-02", "outcome": "dropped"})
+        proc = self.run_open("--orient", str(self.work))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertRegex(proc.stdout, r"## Open tasks\nbad-date   2020-01-01-bad .*not before soon  due 2020-01-01")
+        self.assertNotIn("closed", proc.stdout)
+
     def test_needs_user_ordering_and_exclusions(self) -> None:
         future = stamp(self.now + timedelta(days=2))
         self.write_record(
