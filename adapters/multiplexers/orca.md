@@ -36,8 +36,8 @@ orca orchestration worker-start --environment local --worktree 'id:<repoId>::<pa
 ```
 
 - `--agent` (`orca agent installed --json`), `--model` (`orca-view models [--agent <id>] --match <substr>`) and
-  `--effort` (requires `--model`) replace harness argv. Keep the whole `--task-title` (tag included) within 80
-  characters so Orca does not truncate the tag. Settings/surfaces:
+  `--effort` (requires `--model`) replace harness argv. `<name>` is `<task-slug>-<slug>` (`launch` step 4). Keep the
+  whole `--task-title` (tag included) within 80 characters so Orca does not truncate the tag. Settings/surfaces:
   [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
 - Folder-kind repos (`id:<repoId>::<path>`) start at root; name the task subfolder in the brief (`folder:<repoId>` fails
   `selector_not_found`; native groups use `folder:<folderId>`). Creation flags fail on existing selectors.

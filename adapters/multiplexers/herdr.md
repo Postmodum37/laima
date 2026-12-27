@@ -35,8 +35,8 @@ hc run --bg --json --no-parent --name <name> --cwd <session-folder> \
 
 Always pass `/usr/bin/env PATH="$PATH"` so the launched harness and its tools inherit your shell's PATH
 ([server PATH](herdr/gotchas.md#hc-run-finds-a-program-on-the-servers-path-not-yours); for preset collisions, see
-[presets](herdr/gotchas.md#a-preset-named-like-a-program-starts-in-its-place)). `<name>` is unique, 1–32 chars of
-`a-z 0-9 - _`, no project prefix. For statusless commands (OMP or pi `-p`, pollers), wrap with
+[presets](herdr/gotchas.md#a-preset-named-like-a-program-starts-in-its-place)). `<name>` is `<task-slug>-<slug>`
+(`launch` step 4), unique, 1–32 chars of `a-z 0-9 - _`. For statusless commands (OMP or pi `-p`, pollers), wrap with
 `'<Laima>/adapters/multiplexers/herdr/scripts/report-working' <app> -- <argv>`
 ([headless runs](herdr/reference.md#a-headless-run-or-watcher-in-agents)).
 

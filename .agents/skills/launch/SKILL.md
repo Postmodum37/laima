@@ -28,9 +28,10 @@ recipient and records them in its report instead of Primary's record.
    `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md`, and ending with § The report block.
    Done when a cold reader can start and stop at the right boundary from the brief alone.
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with a
-   brief. Name it `<task-slug>-<slug>`: the task id without its date, then the brief's slug. Group a task's sessions in
-   the same space or workspace where the multiplexer supports it. When the harness needs a folder-trust prompt or typed
-   input before it can take a brief: [`reference.md`](reference.md#deferred-brief).
+   brief. Name it `<task-slug>-<slug>`: the task id without its date, then the brief's slug; the adapter's section says
+   which fields carry the two parts. Group a task's sessions in the same space or workspace where the multiplexer
+   supports it. When the harness needs a folder-trust prompt or typed input before it can take a brief:
+   [`reference.md`](reference.md#deferred-brief).
    Done when the session is started under its task name/tag.
 5. **Record it:** add Timeline line `- <time> <slug> launched (<role>, <address>, <harness>, <model>, <effort>,
    <folder>, <report>)`, update `sessions` (use `id pending` if minted at first turn), set `branch` or `worktree` when

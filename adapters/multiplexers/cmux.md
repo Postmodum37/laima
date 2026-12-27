@@ -30,8 +30,9 @@ cmux new-split right --workspace <ws-ref> --surface <surface-ref> --command 'cd 
   reads included) with `CMUX_ANTIGRAVITY_HOOKS_DISABLED=1`; follow agy by screen and § Message a session.
 - **Codex hook-trust review:** ask first where user/project relies on it (`cmux/gotchas.md` § cmux's `codex` wrapper
   skips Codex's hook-trust review).
-- `<name>`: `<project>-<name>` (omit prefix for projectless tasks), unique; serves as stable workspace title and
-  message name. Tag via `--description` (cmux has no labels; `--env` is not listed).
+- `<name>`: `<task-slug>-<slug>` (`launch` step 4) of the workspace's first worker, unique; serves as stable workspace
+  title and message name. A later worker in the workspace is told apart by its recorded surface UUID. Tag via
+  `--description` (cmux has no labels; `--env` is not listed).
 - Record workspace UUID and each worker's own surface UUID from command output and live tree (if ambiguous, do not pick
   the first).
 - Adopt user session: `cmux workspace-action --workspace <ref> --action set-description --description "laima

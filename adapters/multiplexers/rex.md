@@ -12,26 +12,26 @@ for [other-session blocks](rex/gotchas.md#a-block-outside-your-own-rex-session-n
 
 ## Start a task session
 
-A task's workers share one Rex session named `<subject>` (task id without date, <=128 chars; add a numeric suffix if
-taken in `rex ls --json`), with each tab named for its role.
+A task's workers share one Rex session named `<task-slug>` (<=128 chars; add a numeric suffix if taken in `rex ls
+--json`), with each tab named `<slug>` (`launch` step 4).
 
 First worker:
 
 ```sh
-rex new <subject> --window <tab> -c <folder> --interactive --keep-open --json -- <harness argv>
+rex new <task-slug> --window <slug> -c <folder> --interactive --keep-open --json -- <harness argv>
 ```
 
 Record `.session_id` (`S`) and `.initial_windows[0].block_ids[0]` (`B`). Additional workers/resumes reuse the task's
 surviving `S` (verify in `rex ls --json`, else use `rex new`):
 
 ```sh
-rex window new -s <S> <tab> --focus=false -c <folder> --interactive --keep-open --json -- <harness argv>
+rex window new -s <S> <slug> --focus=false -c <folder> --interactive --keep-open --json -- <harness argv>
 ```
 
 Tag every launched block and record both `S` and `B` on the Timeline:
 
 ```sh
-rex block rename -s <S> <B> "laima task=<task-id> <role>"
+rex block rename -s <S> <B> "laima task=<task-id> <slug>"
 ```
 
 - `--interactive` loads shell PATH; `--keep-open` preserves label and screen on exit. Block labels cap at 128 chars.
