@@ -1,6 +1,6 @@
 # Claude Code adapter
 
-Version checked: Claude Code 2.1.353
+Version checked: Claude Code 2.1.358
 
 Release notes: https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
 
@@ -59,6 +59,12 @@ Run from the original folder with the original mode/model/effort (if deleted, re
 (`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` disables it *(read, not run)*; on Rex omit the prompt arg and clear the dialog
 first). Claude Code emits no OSC 7577 resume command, so Herdr reboot recovery returns a shell—resume as above
 *(read, not run)*.
+
+## End a session
+
+At an idle, empty prompt press Ctrl-D twice in one send (about a second apart is too slow and only repeats `ctrl+d
+again to exit`), or enter `/exit`. A closed terminal or SIGTERM also ends it cleanly: each way stops its stdio MCP
+servers, but not always a process such a server started itself.
 
 ## Transcripts
 

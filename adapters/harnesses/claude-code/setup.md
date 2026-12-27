@@ -1,6 +1,6 @@
 # Claude Code setup
 
-Version checked: Claude Code 2.1.355
+Version checked: Claude Code 2.1.358
 
 Suggestions for a first install or a tool change (`set-up` § Harness setup files). Launching:
 [`claude-code.md`](../claude-code.md).

@@ -139,6 +139,9 @@ cmux tree --workspace <ref> --json --id-format both | jq -r '.windows[].workspac
   | select((.ref? // "") | startswith("surface:")) | [.ref, .id, .type] | @tsv'
 ```
 
+End the harness first by harness adapter § End a session, sending each key with `cmux send-key --surface <surface-uuid>
+ctrl+d` *(read, not run)*. Read the screen, and close only once it shows the harness has exited (or is stuck):
+
 - Only surface in workspace: `cmux workspace close <ref> --force`.
 - Shared workspace (any other surface, browser or sibling): `cmux close-surface --surface <surface-uuid> --force`
   (fails on the last surface — use `workspace close`).

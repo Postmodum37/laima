@@ -102,6 +102,10 @@ rex send --submit -s <session-id> -b <block-id> "$m"
 
 ## Close a session
 
+End the harness first by harness adapter § End a session, sending each key with `rex send-key -s <session-id> -b
+<block-id> ctrl+d` *(read, not run)*. Read the screen, and close only once it shows the harness has exited (or is
+stuck):
+
 ```sh
 rex block close -s <session-id> <block-id>
 rex block ls -s <session-id> --json

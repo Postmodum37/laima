@@ -71,8 +71,8 @@ session keeps its own.
 
 ## End a session
 
-At `done` or `idle` with an empty prompt, run `hc keys <addr> ctrl+d`, then confirm `state: finished`. It exits 0 and
-prints the resume command. A session ended by `hc kill` can be resumed too.
+At an idle, empty prompt press Ctrl-D once. It exits 0 and prints the resume command. A killed session can be resumed
+too.
 
 ## Transcripts
 

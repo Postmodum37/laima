@@ -69,8 +69,9 @@ vault isolation).
   - Multiplexers: starting a task session with tags; seeing all sessions (with the Primary mark and how to claim it);
     waiting on the user; how you learn a session finished (including worker report block); what you are not told; reading
     a session; messaging it; closing it; user notifications; after a reboot; gotchas.
-  - Harnesses: launch with a brief; instruction files loaded; session id; resume; transcripts/folders worked in; how a
-    worker reports back; remaining usage; gotchas.
+  - Harnesses: launch with a brief; instruction files loaded; session id; resume; ending a session (keys and signals
+    only, since each multiplexer adapter says how to send them); transcripts/folders worked in; how a worker reports
+    back; remaining usage; gotchas.
 - Present-tense operational facts only (no test counts or history); facts not live-tested carry *(read, not run)*.
 - Shared multiplexer pitfalls (needed outside Laima too) live once in `<mux>/gotchas.md`; optional companion skill at
   `<mux>/SKILL.md` (not symlinked in `.claude/skills/`). Move only genuinely cold-path commands to

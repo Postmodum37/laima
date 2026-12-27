@@ -92,6 +92,10 @@ Works from any cwd (executes in the stored `cwd`); keeps provider/endpoint from 
 override for that run only. `--fork` (with `--resume` / `-p`) creates a new session and leaves the original session's
 files untouched. Never `-c`, and never open one session from two processes simultaneously.
 
+## End a session
+
+After collecting the report, press Ctrl-D once at an idle, empty prompt.
+
 ## Transcripts
 
 `${FREEHAND_HOME:-~/.freehand}/sessions/<id>/` (`transcript.json` is the live model transcript, alongside
@@ -125,7 +129,5 @@ tokens/API estimates (`.state/meta.json` holds per-session counts). On a shared 
 - **Global `hooks.pre_bash`:** inspects raw command text including heredocs (a tripwire, not a boundary).
 - **Session limits:** interactive sessions start uncapped (`max_turns`/`max_cost_usd` in global config do not apply;
   edit session `config.json` while idle).
-- **Quitting:** after collecting the report and confirming the idle screen, send Ctrl-D (`orca terminal send --terminal
-  <handle> --text $'\x04' --json`), verify a shell prompt, then close the tab.
 - **MCP:** servers come only from global `freehand mcp add` (final URLs, no redirects; remote OAuth via `freehand mcp
   login`/`logout`, invoked via `freehand mcp tools`/`call` in bash *(read, not run)*).

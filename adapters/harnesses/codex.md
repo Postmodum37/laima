@@ -1,6 +1,6 @@
 # Codex adapter
 
-Version checked: Codex CLI 0.177.4
+Version checked: Codex CLI 0.180.0
 
 Release notes: https://github.com/openai/codex/releases
 
@@ -19,7 +19,8 @@ codex --no-daemon --dangerously-bypass-approvals-and-sandbox -m <model> -c model
 - Pass `--no-daemon` on every launch and resume (Herdr requires it so commands keep their own terminal identity).
 - Bypass is the worker default; otherwise pass `-s <sandbox> -a <approval>`. Brief limits are unenforced under bypass.
   Check model effort support (`low`–`persistent`) in `~/.codex/models_cache.json` (`supported_reasoning_levels`).
-  `-c` is marked deprecated in `--help` but remains the active effort override in terminals (Orca uses `--effort`).
+  Interactive `codex`, `resume` and `fork` refuse `--effort`, so pass `-c model_reasoning_effort=<level>` although
+  `--help` calls `-c` deprecated; `codex exec`, `codex exec resume` and `codex review` take `--effort <level>`.
 - Pass the brief's absolute path in a one-line prompt (`@file` is not expanded); keep it interactive (`codex exec`
   exits after one answer).
 - Add `-c mcp_servers.<name>.enabled=false` for each unused stdio MCP server in `local/Laima/setup.md` so unclean
@@ -62,9 +63,10 @@ run)*.
 
 ## End a session
 
-Before closing the terminal, end Codex cleanly so stdio MCP servers shut down: `hc keys <address> ctrl+c` (once at
-idle; interrupt + wait + press again if mid-turn) and confirm `"state":"finished"` in `hc get <address> --json`. Use
-`hc kill` only if stuck. Never send `/quit` via `hc send`.
+End Codex before closing its terminal: a closed terminal, SIGTERM or SIGKILL stops no stdio MCP server, so any that
+does not quit by itself when its input closes keeps running. At an idle, empty prompt press Ctrl-C once; mid-turn press
+it to interrupt, wait for idle and press again *(mid-turn: read, not run)*. It prints the session id and exits 0. Force the
+terminal closed only if Codex is stuck. Never send `/quit` as a message.
 
 ## Transcripts
 

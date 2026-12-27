@@ -1,6 +1,6 @@
 # Antigravity CLI adapter
 
-Version checked: Antigravity CLI (agy) 1.6.1
+Version checked: Antigravity CLI (agy) 1.6.4
 
 Release notes: `agy changelog` (ahead of https://antigravity.google/docs/changelog)
 
@@ -60,6 +60,11 @@ Run in the original folder with its mode/model/effort flags. Never `-c`. Session
 Orca's `agy-sessions` folder cannot be opened with `agy --conversation` (only `agy acp` accepts `--app-data-dir`); resume
 them in Orca instead (e.g. `orchestration send --to dispatch:<id>`).
 
+## End a session
+
+At an idle, empty prompt press Ctrl-D twice in one send, or enter `/exit`; it exits 0. Closing the terminal also ends
+it.
+
 ## Transcripts
 
 `~/.gemini/antigravity-cli/brain/<session-id>/.system_generated/logs/transcript.jsonl` (and `transcript_full.jsonl`;
@@ -90,7 +95,7 @@ Details: [`agy/reference.md`](agy/reference.md#usage-details-and-session-spend).
 - **Plugins & privacy:** spec-format plugin `hooks.json` runs locally (not shown in `/hooks` *(read, not run)*). Omit
   the signed-in email/plan printed on the start screen from records.
 - **Bypass footer & plain Laima:** footer still displays `auto` under bypass. Run plain `agy` in the Laima clone with no
-  custom primary agent wrapper. `/exit` or closing the tab ends the session.
+  custom primary agent wrapper.
 - **Orca native chat `schedule`:** never use `agy`'s built-in `schedule` in Orca native chat (leaves `Working...` active
   and blocks incoming prompts); terminal `agy` is unaffected.
 - Status/OSC 7501 and 10s background-task behavior: [`agy/reference.md`](agy/reference.md#extended-gotchas).

@@ -1,6 +1,6 @@
 # Codex setup
 
-Version checked: Codex CLI 0.179.0
+Version checked: Codex CLI 0.180.0
 
 Suggestions for a first install or a tool change (`set-up` § Harness setup files). Launching: [`codex.md`](../codex.md).
 

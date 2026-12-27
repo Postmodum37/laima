@@ -209,8 +209,9 @@ step 5: [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-fini
 
 ### Terminal tab (`terminal create`)
 
-1. Run harness orderly exit (Codex: `orca terminal send --environment local --terminal <handle> --text $'\x03' --json`,
-   confirm shell prompt and `agentIdentity` absent/`null`).
+1. End the harness by harness adapter § End a session. Send its keys with `orca terminal send --environment local
+   --terminal <handle> --text $'\x04' --json` (Ctrl-D; Ctrl-C is `$'\x03'`, and `$'\x04\x04'` presses twice), then
+   confirm the shell prompt on `--screen`. `agentIdentity` can still name the harness for a while.
 2. Close synchronously without `--tab`: `orca terminal close --environment local --terminal <handle> --json`
    ([async `--tab` close](orca/gotchas.md#terminal-close---tab-tears-down-the-pty-asynchronously)).
 3. Confirm absence in `orca-view terminals --all`.

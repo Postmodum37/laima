@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.8.6
+Version checked: OMP (oh-my-pi) 19.8.12
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -28,8 +28,9 @@ omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking 
   `adapters/multiplexers/herdr/scripts/report-working omp -- omp -p ...`). Start in the session folder (starting in
   `$HOME` moves to temp unless `--allow-home`/`--cwd`).
 - **Helper models:** `--model` sets the main model only; helpers keep `config.yml` / preset `modelRoles`. Pin helper
-  roles at launch via `--preset` + per-role flags (or `--config <overlay.yml>`). Subagents never think harder than
-  their parent unless their floor is higher or tagged `^model:level` *(read, not run)*.
+  roles at launch via `--preset` + per-role flags (or `--config <overlay.yml>`). While `task.capEffortAtParent` is on
+  (the default), subagents never think harder than their parent unless their floor is higher or tagged `^model:level`
+  *(read, not run)*.
 - **New profile:** its setup screens open before the first prompt and the brief waits unread; start it with
   `OMP_SKIP_SETUP=1` in the environment.
 - **Single-model local servers:** verify server health, loaded model and context before launch.
@@ -72,6 +73,10 @@ omp --approval-mode yolo --model <provider>/<id> --thinking <level> --resume <se
 
 Run in the original folder with the same agent dir/profile (`--restore <id>` recovers crashed sessions interactively;
 never `-c`). For supervised Orca workers, continue via `orchestration send --to dispatch:<dispatchId>`.
+
+## End a session
+
+At an idle, empty prompt press Ctrl-D once, or enter `/exit`; it exits 0. Closing the terminal also ends it.
 
 ## Transcripts
 
@@ -127,5 +132,5 @@ server health and loaded model per `local/Laima/setup.md`.
   without a backend); `retry.modelFallback` and `contextPromotion` can switch models unless disabled in config.
 - **Built-in `ast-grep`, `sg`, `rg` shadowing:** OMP's bash puts built-ins ahead of `PATH`. Verify with `type -a <cmd>`
   and call the absolute binary path when exact installed versions matter.
-- **Compaction / import / exit:** `soft` ignores in-chat format prompts; `handoff` uses the live prompt. `--from-agy`
-  drops subagent transcripts and running background tools. `/exit` ends interactive sessions *(read, not run)*.
+- **Compaction / import:** `soft` ignores in-chat format prompts; `handoff` uses the live prompt. `--from-agy` drops
+  subagent transcripts and running background tools.
