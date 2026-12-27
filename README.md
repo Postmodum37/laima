@@ -41,9 +41,10 @@ its successor so only one session acts on reports and writes the vault.
 
 ## Quick start
 
-Pick one multiplexer first: [Herdr](https://github.com/herdrdev/herdr-app) is recommended for a first
-run; [Orca](https://github.com/stablyai/orca), [cmux](https://github.com/manaflow-ai/cmux) and
-[Rex](https://www.superlogical.com/rex/docs/installation) also work. Start Laima inside that
+Pick one multiplexer first: [Orca](https://github.com/stablyai/orca) and
+[Herdr](https://github.com/herdrdev/herdr-app) are the recommended ones,
+[Rex](https://www.superlogical.com/rex/docs/installation) comes second, and
+[cmux](https://github.com/manaflow-ai/cmux) also works. Start Laima inside that
 multiplexer's terminal (or an Orca Chat tab): cmux runs inside its own terminal under its default
 policy, and Rex needs beta access. Install `git`, `jq` and `python3` (on macOS, e.g.
 `brew install git jq python3`): `jq` and `python3` are used by the adapters and core helper scripts,
@@ -152,10 +153,10 @@ until one is written — see the [authoring guide](docs/authoring.md#checklists)
 
 | Tool | Limits |
 |---|---|
-| [Herdr](https://github.com/herdrdev/herdr-app) · [adapter](adapters/multiplexers/herdr.md) | Suggested first run; direct reporting via `hc send` or Codex queue. |
+| [Orca](https://github.com/stablyai/orca) · [adapter](adapters/multiplexers/orca.md) | Recommended. Supervised workers with ask/reply and native-chat coordinator run; reboot recovery and bot handoff not yet run. |
+| [Herdr](https://github.com/herdrdev/herdr-app) · [adapter](adapters/multiplexers/herdr.md) | Recommended. Direct reporting via `hc send` or Codex queue. |
 | [Rex](https://www.superlogical.com/rex/docs/installation) · [adapter](adapters/multiplexers/rex.md) | Live Codex/Claude Code sessions run; notification/reboot paths read, not run; paste is not draft-safe. |
 | [cmux](https://github.com/manaflow-ai/cmux) · [adapter](adapters/multiplexers/cmux.md) | Smoke tests incl. a request-to-finish fixture; start in a cmux terminal. |
-| [Orca](https://github.com/stablyai/orca) · [adapter](adapters/multiplexers/orca.md) | Supervised workers/native-chat coordinator run; reboot recovery, supervised ask/reply, bot handoff not yet run. |
 
 Those checks cover the named paths. Combined harness and multiplexer behaviour, coordinator recovery and
 prompt handling have narrower coverage.
@@ -206,21 +207,18 @@ or a project note can widen or narrow that ([`AGENTS.md`](AGENTS.md) § Authorit
 You ask, “Review the retry change in the file importer before it merges.” This illustrative walkthrough
 uses an invented project to show how a pull request review flows.
 
-1. Laima opens a task record and pins the reviewer to the pull request head. The reviewer checks that
-   revision in its own tab, drafts findings there (one shows how a retry can upload a file twice), and
-   hands findings and verdict to Laima first.
-2. Laima delivers findings, recommendation and report link in her own conversation before the reviewer
-   prompts you to pick drafts (or respects it if you open the reviewer's tab first). You discuss that
-   finding in the reviewer's tab and approve only its inline comment; the reviewer posts the approved
-   text on the pinned head and sends Laima a second handoff with the link.
-3. Laima checks the posted comment and reviewed head, tells you the outcome, and records it. She keeps
-   the reviewer open while you use its tab, then closes it.
+1. Laima opens a task record and pins a fresh reviewer to the pull request head. The reviewer checks the live
+   head, the pull request's state and your latest review, judges that revision in its own tab, and writes
+   findings and comment drafts (one shows how a retry can upload a file twice) into its report.
+2. Laima confirms the serious findings herself, then gives you the findings, her recommendation and the
+   drafts. You approve one inline comment and drop the rest.
+3. Only the text you approved is posted, on the head you approved it for. Laima checks the posted link, tells
+   you the outcome, records it and closes the reviewer.
 
-If you ask for two providers, a first reviewer and a second reviewer on the other provider review the
-same pin, and only the first can post on a pull request. Right before any prompt to post, the posting is
-settled against the pull request's current head and your latest review — settled means no prompt,
-open means you are asked — and nothing is posted without your yes. Any code change or merge follows its
-own project rules. See [`core/verification.md`](core/verification.md).
+If you ask for two providers, two reviewers on different harnesses start from the same facts. The first runs the
+shared checks and collects the second report, and Laima confirms both before she gives you a verdict. Nothing is
+posted without your yes, and any code change or merge follows its own project rules. See
+[`core/verification.md`](core/verification.md).
 
 ## What is where
 

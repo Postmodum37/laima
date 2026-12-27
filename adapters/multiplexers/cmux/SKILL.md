@@ -111,4 +111,4 @@ and quitting alone. Check `gotchas.md` § `overloaded` never ran; `timeout` may 
 - `cmux docs <topic>` links to `main`; use tag `v<installed version>` for installed behavior.
 - Hibernation stops off-screen idle agents with a placeholder; `cmux agent wake <s>` resumes in place *(read, not run)*.
 
-Verified: 2026-12-14, Codex 0.177.4 on Herdr 0.1.23; 2026-11-21, Claude Code 2.1.330 and Codex 0.171.0 on cmux 0.65.2.
+Verified: 2026-11-21, Claude Code 2.1.330 and Codex 0.171.0 on cmux 0.65.2.
