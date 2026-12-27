@@ -71,7 +71,7 @@ Omit `exec` so exits leave `--screen` readable
 [terminal tabs](orca/reference.md#terminal-tab-details),
 [splits/adoption](orca/reference.md#split-panes-sidebar-cards-and-adoption),
 [lead children](orca/reference.md#lead-launched-children),
-[delivery/browser/utilities](orca/reference.md#delivery-files-browser-ladder-visuals-and-workspace-utilities).
+[delivery/browser/utilities](orca/reference.md#delivery-files-browser-visuals-and-workspace-utilities).
 
 ## See all sessions
 
@@ -103,8 +103,9 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> .
 | `orphaned: true` | Async `--tab` teardown or detached PTY; recheck shortly |
 | Handle absent from `terminal list` | Closed, exited via `exec`, or sleeping *(read, not run)* |
 
-Launch headroom: `orca-view accounts --provider <name>`
-([details](orca/reference.md#account-usage-before-a-launch)).
+**Launch headroom:** `orca-view accounts --provider <name>`, where `<name>` is `claude`, `codex`, `antigravity` (while
+Orca's Antigravity usage toggle is on) or another that `--all` lists. Use harness adapter § Remaining usage only when
+the provider is absent or its status is not `"ok"`.
 
 ## Waiting on the user
 
@@ -204,8 +205,7 @@ Stop an unsettled worker first with `worker-stop --environment local --dispatch 
 `release_unknown`/`stop_unknown`, inspect `orca-view worker <id>` and retry `worker-release` without `--retry-request`
 *(read, not run)*. Use `worker-abandon` only to detach without stopping the live process (`worker-stop` cannot stop an
 abandoned worker) *(read, not run)*. Never run `workspace cleanup run` unsupervised. External `--terminal` stays open
-(`processAction: none`); close it below. Worktree removal at `finish`
-step 5: [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-finish).
+(`processAction: none`); close it below.
 
 ### Terminal tab (`terminal create`)
 
@@ -215,6 +215,16 @@ step 5: [`orca/reference.md`](orca/reference.md#removing-a-task-worktree-at-fini
 2. Close synchronously without `--tab`: `orca terminal close --environment local --terminal <handle> --json`
    ([async `--tab` close](orca/gotchas.md#terminal-close---tab-tears-down-the-pty-asynchronously)).
 3. Confirm absence in `orca-view terminals --all`.
+
+### Task worktree (`finish` step 5)
+
+```sh
+orca worktree rm --environment local --worktree <selector> --delete-branch --json
+```
+
+Run it from outside the worktree, after its sessions are released: it refuses `current`/`active` and stops any session
+still inside, even without `--force` *(read, not run)*. Check `result.branchDeleted`: if Orca cannot prove a squash or
+rebase merge, run `git branch -D` once `finish` step 5 confirms it landed.
 
 ## What the user is notified of without you
 

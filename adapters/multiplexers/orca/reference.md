@@ -20,17 +20,7 @@ login), Orca falls back to `low`/`medium`/`high`.
 
 Prefer `adapters/multiplexers/orca/scripts/orca-view` over raw `--json` dumps (raw `worktree ps`, `worktree list`,
 `worker-list`, `agent models`, `account list`, `worker-show --full` and large `worker-read` calls bloat conversation
-history):
-
-```sh
-adapters/multiplexers/orca/scripts/orca-view sessions [--task <id>|--all] [--run <runId> [--terminal-state retained]] [--dispatch <id> ...]
-adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> ...]
-adapters/multiplexers/orca/scripts/orca-view workers --run <runId> [--task <task-id>|--terminal-state retained]
-adapters/multiplexers/orca/scripts/orca-view read <dispatchId> --limit 5 --max-chars 240
-adapters/multiplexers/orca/scripts/orca-view models [--agent <id>] --match <substr>
-adapters/multiplexers/orca/scripts/orca-view accounts [--provider <name>]
-adapters/multiplexers/orca/scripts/orca-view current
-```
+history). `orca-view --help` lists its views.
 
 Fallback filtered CLI pipelines (`--environment local`):
 
@@ -155,16 +145,18 @@ A Lead launches children as supervised workers so `ask`, `worker_done` and escal
 # Read-only child (Lead's workspace or registered folder):
 orca orchestration worker-start --environment local --worktree '<id:<repoId>::<path>>' \
   --agent <agent> --model <model> --effort <level> \
-  --task-title "<child> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
+  --task-title "<name> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
 # Writing child (own worktree cut from Lead's base):
-orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <child> \
+orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <name> \
   --base-branch <base> --agent <agent> --model <model> --effort <level> \
-  --task-title "<child> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
+  --task-title "<name> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
 # Effective brief, release and check:
-orca orchestration brief --dispatch <child> --json
-orca orchestration worker-release --dispatch <child> --json
-adapters/multiplexers/orca/scripts/orca-view worker <child>
+orca orchestration brief --dispatch <dispatchId> --json
+orca orchestration worker-release --dispatch <dispatchId> --json
+adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
 ```
+
+`<name>` is `<task-slug>-<slug>` as in `launch` step 4, and `<dispatchId>` is what `worker-start` returned.
 
 - Hold a child's `ask` before escalating to Laima, and before closing check `orca-view workers --run <id> --task
   <task-id>` so only the session you are closing, recorded holds, and other tasks' or already released rows remain
@@ -199,18 +191,10 @@ record its handle and close with its worker. On timeout, retry with `--retry-spl
 
 ### Sidebar status cards and PR/issue references
 
-```sh
-orca worktree set --worktree <selector> --comment "<short status>" --workspace-status in-progress|in-review|completed --json
-orca worktree set --worktree <selector> --pr <n> [--issue <n>] --json
-orca worktree create --repo <selector> --name <name> [--pr <n> | --reference <url-or-jira-key>] --json
-orca reference add|list|remove <url> --worktree <selector> --json
-orca reference find <url-or-issue-key> --json
-```
-
-`--reference` cannot combine with `--pr`/`--issue`. For PR open: set `--pr <n> --workspace-status in-review`, check
-`orca bot item list --bot "<bot>" --link <pr-url> --json`, then arm a one-shot watch (`orca automations watch-pr
-<owner/repo#n> --bot "<bot>" --json`; re-arm after it fires). Check custom triggers via `orca automations
-trigger-options [--bot "<bot>"] --source github --json`.
+Commands: `orca skills get orca-cli` (Workspace card), `orca worktree set --help` and `orca reference --help`. When a PR
+opens, set `--pr <n> --workspace-status in-review` on its workspace. `worktree create --reference` cannot combine with
+`--pr`/`--issue`. Before arming `orca automations watch-pr <owner/repo#n> --bot "<bot>"`, check that no bot already
+tracks the PR (`orca bot item list --bot "<bot>" --link <pr-url> --json`); the watch fires once, so re-arm it after.
 
 ### Adopting a user-started session
 
@@ -242,47 +226,31 @@ Free-text: select `Type something.`, send `--text '<answer>'` without `--enter`,
   Searches indexed titles and user/assistant turns (excludes tool output; `--path` is literal). `--fresh` waits up to
   5s while `phase: indexing`; `truncated.candidates: true` means narrow the query.
 
-## Delivery files, browser ladder, visuals and workspace utilities
+## Delivery files, browser, visuals and workspace utilities
 
-- **Diffs/files (view-preserving; omit `--focus` unless asked):**
-  `orca file open-changed --worktree <selector> --mode diff --json`,
-  `orca file diff <path> [--staged] --worktree <selector> --json`,
-  `orca file open <path> --line <n> --worktree <selector> --json`.
-- **Browser (`orca browser ...`, pin `--page <id>`):** `snapshot --interactive` -> `snapshot --interactive --delta`
-  (use action `result.effects` before re-snapshotting) -> `screenshot --annotate`, `console --limit 50`, `network
-  --limit 50` -> `pdf`/`full-screenshot`. Check `orca browser tab annotations [--page <id>] --json` for unsent user
-  notes; `orca browser cookie sources|import|refresh` for site cookies. Full guide: `orca skills get orca-cli
-  --reference browser`.
+- **Diffs/files:** `orca file --help` (`open-changed --mode diff`, `diff`, `open --line`). Omit `--focus` unless asked, so
+  the user's view stays put.
+- **Browser:** `orca skills get orca-cli --reference browser`. Pin `--page <id>`, and check `orca browser tab annotations
+  --json` for notes the user left on a page but has not sent.
 - **Chat visuals (native chat, `$ORCA_CHAT_SCRATCH_DIR` set):** `::orca-visual{file="<name>.html"}` (`<512 KB`,
   `<=8/reply`, allowlisted CDNs only, no runtime network requests, no CDN libs with local images). Use narrowly.
-- **Utilities:** `orca ports [--worktree <selector>] [--all] --json` (`folder:<folderId>` needs `--all`);
-  `orca chat rename [--session <id>] --name "<title>" --json`; `orca workspace cleanup preview|report|rules --json`
-  (never `cleanup run` or `cleanup rules set` unsupervised); `orca host list [--include-wsl] --json` (verify remote
-  before promising `--on`); `orca terminal-daemon status --json`; `orca orchestration request-show --environment local
-  --request <id> --json` (`absent` does not prove nothing ran).
+- **Utilities:** `orca --help` lists `ports`, `chat rename`, `host list` and `terminal-daemon status`. Never run
+  `workspace cleanup run` or `cleanup rules set` unsupervised, verify a remote host before promising `--on`, and read
+  `orchestration request-show` `absent` as unknown: it does not prove that nothing ran.
 
 ## Helper bots
 
-Read first (free, does not wake the bot); leave schedules/memory to the user unless asked:
-
-```sh
-orca bot list --json
-orca bot chats --bot "<bot>" [--all] --json
-orca automations list --json
-orca automations runs --id <automation-id> --limit 5 --json
-orca agent read <chat-id> --environment local --limit 2 --json   # .result.entries[] keyed by kind
-orca bot item list --bot "<bot>" [--link <pr-url>] [--all] --json
-orca bot item show <n> [--after <eventId>] --json               # hidden
-orca bot work list [--bot "<bot>"] --json                       # hidden
-```
+Commands: `orca bot --help`, `orca bot item --help` and `orca automations --help`. Read first (`orca bot chats`, `bot item
+list`, `automations runs`): it is free and does not wake the bot. Leave schedules and memory to the user unless asked.
 
 Mail a bot only when reading leaves a need open (wakes it and spends tokens). A bot acts as the user: hand work off
 only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
 - **Ask:** `orca orchestration send --to "bot:<bot>" --type question --subject '<q>' --body-file '<f>' --json`
-- **Hand off (new chat):** `orca orchestration send --to "bot:<bot>" --type handoff --chat new --subject '<t>' --body-file '<f>' --json` *(read, not run)*
-- **Reply to a waiting bot:** `orca orchestration reply --id <message-id> --body-file '<f>' --json` *(read, not run; `--type status` does not wake)*
-- **Close/reopen idle side chats:** `orca bot chats close <chat-id>... --bot "<bot>" --json` / `orca bot chats open <chat-id> --bot "<bot>" --json` *(read, not run; see [chat close rules](gotchas.md#native-chat-tabs-have-no-cli-close-command))*
-- **Re-route bot:** `orca bot set --bot <name> [--agent <a>] [--model <id|default>] [--effort <lvl|default>] --json` *(read, not run; switching agent/model clears incompatible saved fields)*
+- **Hand off (new chat):** the same with `--type handoff --chat new` *(read, not run)*.
+- **Reply to a waiting bot:** `orca orchestration reply --id <message-id> --body-file '<f>' --json` (`--type status` does
+  not wake it) *(read, not run)*.
+- **Side chats:** `orca bot chats close` takes idle ones only
+  ([chat close rules](gotchas.md#native-chat-tabs-have-no-cli-close-command)).
 
 ## After a reboot
 
@@ -295,18 +263,3 @@ only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
 3. For each active step: if its agent returned, record the new handle, restore its title tag and send your new address;
    else close any leftover shell you launched and resume via `.agents/skills/launch/reference.md` § Resume or adopt.
    Leave adopted sessions to the user.
-
-## Account usage before a launch
-
-Run `adapters/multiplexers/orca/scripts/orca-view accounts --provider <name>` (or `accounts --all`; without it,
-providers whose status is not `"ok"` are only named under `omitted`). Fallback: `orca account list --json` (omit
-`--environment`: `invalid_argument`), reading `.result.rateLimits.<name>` (`claude`, `codex`, `antigravity` when
-Orca's Antigravity usage toggle is on, `copilot`, `opencodeGo`, `deepseek`, `gemini`, `grok`, `kimi`, `minimax`,
-`mistralVibe`, `muse`, `cursor`, `zcode`). Fall back to harness adapters only when absent or status is not `"ok"`.
-
-## Removing a task worktree at finish
-
-In `finish` step 5, run from outside the worktree:
-`orca worktree rm --environment local --worktree <selector> --delete-branch --json` (refuses `current`/`active`, stops
-sessions inside even without `--force`, *(read, not run)*). Check `result.branchDeleted`: if Orca cannot prove a
-squash/rebase merge, run `git branch -D` once `finish` step 5 confirms it landed.

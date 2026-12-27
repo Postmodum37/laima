@@ -31,10 +31,11 @@ runs.
    `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md`, and ending with § The report block.
    Done when a cold reader can start and stop at the right boundary from the brief alone.
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with a
-   brief. Name it `<task-slug>-<slug>`: the task id without its date, then the brief's slug; the adapter's section says
-   which fields carry the two parts. Group a task's sessions in the same space or workspace where the multiplexer
-   supports it. When the harness needs a folder-trust prompt or typed input before it can take a brief:
-   [`reference.md`](reference.md#deferred-brief).
+   brief. For an Orca supervised launch (`worker-start`) do not read the harness adapter for argv or session ids: Orca
+   builds the argv, and `orca-view session-id <dispatchId>` prints the id. Name it `<task-slug>-<slug>`: the task id
+   without its date, then the brief's slug; the adapter's section says which fields carry the two parts. Group a task's
+   sessions in the same space or workspace where the multiplexer supports it. When the harness needs a folder-trust
+   prompt or typed input before it can take a brief: [`reference.md`](reference.md#deferred-brief).
    Done when the session is started under its task name/tag.
 5. **Record it:** add Timeline line `- <time> <slug> launched (<role>, <address>, <harness>, <model>, <effort>,
    <folder>, <report>)`, update `sessions` (use `id pending` if minted at first turn), set `branch` or `worktree` when
@@ -42,9 +43,9 @@ runs.
    `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before moving on.
    Done when record, log and check pass.
 6. **Verify startup:** read the worker's screen (multiplexer adapter § Read a session), surface dialogs per `AGENTS.md`
-   § Authority, confirm directory/flags/brief receipt, resolve any `id pending` via harness adapter § Session id (never
-   a dispatch or terminal address) and re-run step 5's `check-vault`. Log a failed start as `failed`. Done when startup
-   is verified.
+   § Authority, confirm directory/flags/brief receipt, resolve any `id pending` (step 4's `orca-view
+   session-id` for an Orca supervised launch, else harness adapter § Session id; never a dispatch or terminal address)
+   and re-run step 5's `check-vault`. Log a failed start as `failed`. Done when startup is verified.
 7. **Go on and collect:** end your turn or work on other tasks (never poll). On wake, turn start or compaction, check
    task and staging folders for new or updated `report-*.md`, verify arriving reports against live evidence
    (`core/verification.md`), record handoffs on Timeline and today's log, and copy staged reports into the task folder
