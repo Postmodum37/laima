@@ -162,11 +162,30 @@ class CheckCoreTests(unittest.TestCase):
                 "Checks: unittest.\n"
                 "Not run: live harness run (unit fixture).\n",
             )
-            res = _run_check(repo, "--all", "--author", "Sam Example", direct=True)
+            res = _run_check(repo, "--allow-dirty", "--author", "Sam Example", direct=True)
             self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
             self.assertIn("COMMITS 1", res.stdout)
             self.assertIn("Sam Example <sam@example.invalid>", res.stdout)
             self.assertIn("PASS", res.stdout)
+
+    def test_no_helper_script_accepts_an_abbreviated_option(self) -> None:
+        wrap_up = REPO_ROOT / ".agents/skills/wrap-up/scripts"
+        orca_view = REPO_ROOT / "adapters/multiplexers/orca/scripts/orca-view"
+        cases = (
+            (SCRIPT, "--all"),
+            (wrap_up / "check-vault", "--stric"),
+            (wrap_up / "log-event", "2026-12-03-demo", "opened", "x", "--vaul=/nowhere"),
+            (REPO_ROOT / "adapters/multiplexers/herdr/scripts/events-once", "demo", "1", "{}", "--hel"),
+            (orca_view, "--hel"),
+            (orca_view, "sessions", "--al"),
+            (orca_view, "read", "d1", "--lim=1"),
+        )
+        for script, *args in cases:
+            with self.subTest(script=script.name, args=args):
+                res = subprocess.run([sys.executable, str(script), *args], text=True, capture_output=True)
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertRegex(res.stderr, r"unrecognized arguments|the following arguments are required: command")
+                self.assertEqual(res.stdout, "")
 
     def test_dirty_tree_fails_by_default_and_passes_with_flags(self) -> None:
         with tempfile.TemporaryDirectory() as td:

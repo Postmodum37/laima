@@ -69,7 +69,7 @@ def cancel(_signal, _frame):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("task", help="laima.task label")
     parser.add_argument("seconds", type=float, help="maximum wait in seconds")
     parser.add_argument("baselines", type=json.loads, help='last checked turn per address, e.g. {"t12": 4}')

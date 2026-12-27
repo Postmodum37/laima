@@ -491,7 +491,9 @@ def check_commits(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="check-core", description="Check Laima core repository safety invariants.")
+    parser = argparse.ArgumentParser(
+        prog="check-core", description="Check Laima core repository safety invariants.", allow_abbrev=False
+    )
     parser.add_argument("--range", dest="revspec", help="Git commit range to check (default: @{u}..HEAD, origin/main..HEAD, or main..HEAD).")
     parser.add_argument("--files-only", action="store_true", help="Check repository, staged blobs and working tree only (skip commits and clean-tree check).")
     parser.add_argument("--allow-dirty", action="store_true", help="Allow uncommitted changes while still checking commits in range.")

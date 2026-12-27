@@ -541,7 +541,9 @@ def detect_archive_info(path: Path, vault_root: Optional[Path]) -> Tuple[bool, O
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="check-vault", description="Check Laima vault records, staging and logs.")
+    parser = argparse.ArgumentParser(
+        prog="check-vault", description="Check Laima vault records, staging and logs.", allow_abbrev=False
+    )
     parser.add_argument("--vault", help="Vault root directory (default: <repo>/local).")
     parser.add_argument("--record", help="Check a single task record file (skips log and index scan).")
     parser.add_argument("--log-days", type=int, default=2, help="Scan the most recent N daily logs (default: 2).")
