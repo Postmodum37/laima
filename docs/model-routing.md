@@ -2,8 +2,8 @@
 
 Static routing guide for Primary and every session that chooses a route (Leads, workers and other-route helpers;
 leaf helpers staying on their session's own route do not re-route). Read this guide in full alongside
-`local/Laima/setup.md` § Roles, and search the dated snapshot [December 2026 report](model-routing-2026-12.md) for
-eligible candidates rather than loading it whole. `local/Laima/setup.md` owns which routes are eligible and wins
+`local/Laima/setup.md` § Roles, and print only the eligible candidates' blocks from the dated snapshot
+([December 2026 report](model-routing-2026-12.md)) rather than loading it whole. `local/Laima/setup.md` owns which routes are eligible and wins
 wherever it fixes a choice; nothing here grants spend, access or consent.
 
 ## Decision order
@@ -17,13 +17,18 @@ wherever it fixes a choice; nothing here grants spend, access or consent.
    usage), unless `setup.md` exempts that route.
 2. **Respect explicit overrides.** User's pick, unexpired `Today's rule`, or a project pin decides in that order;
    otherwise use the Raised cell when its condition holds, else Usual.
-3. **Choose among remaining routes for this task — not habit.** Search (`grep` or targeted read)
-   [model-routing-2026-12.md](model-routing-2026-12.md) by display name and API ID for each eligible candidate's
-   [Comparison](model-routing-2026-12.md#comparison) rows **at the actual effort it will run** (not its best effort row
-   — some families drop steeply below `high`/`xhigh`, while blind `max` often multiplies cost and latency for small or
-   no score gains, more timeouts, or lower PR-rubric and non-hallucination scores than explicit `medium`/`high`), plus
-   its full bullet in [Role fit and gotchas](model-routing-2026-12.md#role-fit-and-gotchas) and its provider's bullet in
-   [Billing and data terms](model-routing-2026-12.md#billing-and-data-terms).
+3. **Choose among remaining routes for this task — not habit.** Print the snapshot's comparison table and each eligible
+   candidate's block by API ID or alias, and read its provider's and router's bullets in
+   [Provider and router terms](model-routing-2026-12.md#provider-and-router-terms):
+
+   ```sh
+   f=docs/model-routing-2026-12.md; sed -n '/^## Comparison/,/^## Models/p' "$f"
+   for id in <api-id> <api-id>; do awk -v id="$id" '/^##/{p=/^### /&&index($0,"`" id "`")} p' "$f"; done
+   ```
+
+   Judge the row **at the actual effort it will run**, not its best row: some families drop steeply below
+   `high`/`xhigh`, while blind `max` often multiplies cost and latency for small or no score gains, more timeouts, or
+   lower PR-rubric and non-hallucination scores than explicit `medium`/`high`.
    - **Match sub-evals to the job:** terminal test-pass scores do not guarantee maintainer-mergeable PR quality (and
      agent scaffolds shift pass rates by several points), unverified research and review need strong non-hallucination
      at the actual effort separate from parametric recall, advertised context windows do not guarantee long-context
@@ -60,9 +65,9 @@ providers, and omitted defaults vary by harness. Pass effort explicitly on every
 | [FreeHand](../adapters/harnesses/freehand.md#launch-with-a-brief) | `--effort <level>` | `freehand --help`; `freehand check` | Exits 2 on unsupported efforts. |
 
 - **Tier-derived or fallback effort:** cap at the eligible model's maximum supported level.
-- **Explicitly requested effort:** verify the exact harness, host and model actually deliver it (not an alias that
-  silently remaps it, e.g. `deepseek-flash` clamping `xhigh` to `high`, or Z.ai Coding Plan aliasing `medium` to
-  `high`). If unsupported or remapped, hold and ask instead of silently capping.
+- **Explicitly requested effort:** verify the exact harness, host and model actually deliver it. Some models and plans
+  silently run another level; the model's block names those known. If unsupported or remapped, hold and ask instead of
+  silently capping.
 
 ## Capacity, host fidelity and fallback
 
@@ -88,8 +93,7 @@ providers, and omitted defaults vary by harness. Pass effort explicitly on every
 ## Keeping routing guidelines current
 
 Volatile specs, API IDs, prices and benchmark scores live in the dated snapshot
-[model-routing-2026-12.md](model-routing-2026-12.md) ([catalog](model-routing-2026-12.md#model-catalog) ·
-[comparison](model-routing-2026-12.md#comparison) · [role fit](model-routing-2026-12.md#role-fit-and-gotchas) ·
-[billing](model-routing-2026-12.md#billing-and-data-terms)). When refreshing benchmarks or models, verify current
-pricing, terms and harness support firsthand. Within the month, refresh the current snapshot; after it, add a new dated
+[model-routing-2026-12.md](model-routing-2026-12.md): one comparison table, one block per API ID, and one bullet per
+provider or router. When refreshing, verify current pricing, terms and harness support firsthand, keep every fact about
+a model in its block, and leave out one account's own budgets, quotas and trials (`local/Laima/`). Within the month, refresh the current snapshot; after it, add a new dated
 file, leave the old one unchanged, and update the links here and in `README.md` (everything else points to this guide).

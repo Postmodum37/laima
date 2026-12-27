@@ -74,7 +74,7 @@ own-harness subagents for non-review work are allowed." Lead: quote child limits
 <Leaf sessions: use this line only and omit the routing paragraph below: "Helpers use this session's own route."
 Sessions allowed to spawn children or other-route helpers:>
 Model routing (mandatory): before choosing a model or effort for any session, child or helper you start, pick only from
-the routes this brief allows (or your own route if none are given), and read <routing guide> and your candidates' rows
+the routes this brief allows (or your own route if none are given), and read <routing guide> and your candidates' blocks
 in <comparison> first. Pass this routing paragraph, your allowed routes/limits (never wider), and both paths into every
 brief that may spawn children or other-route helpers (copy both files side by side if the recipient cannot read them);
 give leaf briefs only "Helpers use this session's own route."
