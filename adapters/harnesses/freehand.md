@@ -14,8 +14,8 @@ FreeHand-led Orca children and idle Ctrl-D quit are observed in Orca terminals; 
 
 ## Launch with a brief
 
-Orca has no FreeHand agent id, so always launch in a terminal tab (`orca.md` § Terminal tab (fallback)), never as a
-supervised worker:
+Orca has no FreeHand agent id, so always launch in a terminal tab (`adapters/multiplexers/orca.md` § Terminal tab
+(fallback)), never as a supervised worker:
 
 ```sh
 freehand --provider openai-responses --model <id> --effort <level> \
@@ -107,9 +107,9 @@ find "$home/sessions" -maxdepth 2 -name session.json -type f -exec jq -r .cwd {}
 
 ## How a worker reports back
 
-- **As worker:** plain-terminal report block (`orca.md` § How you learn a session finished). FreeHand has no native file
-  tool—instruct literal single-quoted heredoc writes (`cat <<'EOF' > '<path>'`) so the shell never expands report text.
-  Sends run unasked.
+- **As worker:** plain-terminal report block (`adapters/multiplexers/orca.md` § How you learn a session finished).
+  FreeHand has no native file tool—instruct literal single-quoted heredoc writes (`cat <<'EOF' > '<path>'`) so the shell
+  never expands report text. Sends run unasked.
 - **As Lead over Orca supervised children:** check `run-current`, record child Run/task/dispatch ids beside
   `freehand:<id>`, note `--worktree current` picks the Orca workspace rather than FreeHand's cwd, and collect mail
   manually next turn via `check` (`--peek` first)—no auto-wake is established.

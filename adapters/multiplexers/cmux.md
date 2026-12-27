@@ -155,8 +155,8 @@ and sidebar mark. Trust prompts, exits and hookless tools do not notify — use 
 *(read, not run)* On reopen, cmux rebuilds workspaces and (when **Resume Agent Sessions on Reopen** is on) re-runs
 resume commands; refs/UUIDs are new and descriptions may not persist. Once Primary is opened in a cmux terminal: check
 open records, locate needed workspaces by title, record new surface UUIDs, restore descriptions and send your new UUID;
-for missing workspaces or bare shells, close leftovers and resume via `launch` § Resume or adopt in the original
-folder with recorded flags.
+for missing workspaces or bare shells, close leftovers and resume via `.agents/skills/launch/reference.md`
+§ Resume or adopt in the original folder with recorded flags.
 
 ## Gotchas
 

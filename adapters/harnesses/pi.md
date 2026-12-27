@@ -32,7 +32,7 @@ pi -a --session-id <uuid> --model <provider>/<id> --thinking <level> \
   [effort rules](../../docs/model-routing.md#cross-harness-effort-translation)). If the user named an
   effort you have not seen this model take, launch without the prompt, check the footer at `idle`, then `hc send` it.
 - `-p` answers and exits; close its stdin (`</dev/null`) outside a terminal. Unlike interactive pi it reports no
-  status, so under Herdr wrap it with `report-working pi -- pi -p ...`.
+  status, so under Herdr wrap it with `adapters/multiplexers/herdr/scripts/report-working pi -- pi -p ...`.
 - **Claude on the `anthropic` provider needs an API key** *(read, not run)*. With a Claude subscription sign-in pi
   presents itself as Claude Code
   ([source](https://github.com/earendil-works/pi/blob/v1.11.0/packages/ai/src/api/anthropic-messages.ts)), and Anthropic

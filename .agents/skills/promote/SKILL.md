@@ -9,8 +9,9 @@ Sweep the vault for what any Laima user would need, let the user pick, and move 
 goes straight to `authoring`; filing closed-task lessons in the vault is `consolidate`.
 
 The ledger is `local/Laima/design/core-promotions.md`, a design note (`local/Laima/AGENTS.md`) with one more frontmatter
-field, `reviewed: YYYY-MM-DD HH:MM`, and one line per candidate (§ 4). Run as a task with a record. When the user is
-picking from an earlier shortlist, open the report in the task its ledger line links and start at step 5.
+field, `reviewed: YYYY-MM-DD HH:MM`, and one line per candidate (§ 4. Show the shortlist). Run as a task with a record.
+When the user is picking from an earlier shortlist, open the report in the task its ledger line links and start at
+step 5.
 
 ## 1. Collect
 
@@ -42,8 +43,8 @@ Ask of each local rule that differs from core: would a stranger with other taste
 - **Repair** (yes): the core line fails as written. The candidate is the corrected core line.
 - **Choice** (no): it stays local. If core offers no place to record that choice, the place is the candidate, never this
   user's answer.
-- **Stale:** core already says it, no longer says what it corrects, or lost the file, § or skill it points to. Propose
-  the local fix or deletion.
+- **Stale:** core already says it, no longer says what it corrects, or lost the file, heading or skill it points to.
+  Propose the local fix or deletion.
 
 ## 3. Test each candidate
 

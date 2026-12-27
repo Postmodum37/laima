@@ -14,12 +14,13 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Dict, FrozenSet, List, NamedTuple, Optional, Set, Tuple
 
 WHITELISTED_LOCAL = frozenset(
     {
@@ -35,6 +36,13 @@ MACHINE_PATH_RE = re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+")
 SUBJECT_AREA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/ -]*: [^ ]")
 HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 BLOCK_SCALAR_RE = re.compile(r"^([>|])(?:[+-]|\d|[+-]\d|\d[+-])?(?:[ \t]+#.*)?$")
+HEADING_RE = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
+FENCED_RE = re.compile(r"(?ms)^ *(`{3,}|~{3,}).*?(?:^ *\1|\Z)")
+# A file named just before a "§" or earlier in its paragraph: a link, a code span, the README or the root guide.
+FILE_REF = r"\]\((?P<link>[^)#]+)[^)]*\)|`(?P<code>[^`]+)`|\b(?P<name>README|root)\b"
+FILE_REF_RE = re.compile(FILE_REF)
+POINTER_RE = re.compile(rf"(?:(?:{FILE_REF}|\b(?P<kind>multiplexer|harness) +adapter)(?:'s)? +)?(?P<mark>§) +(?=[A-Za-z0-9`])")
+LINK_RE = re.compile(r"\]\((?!https?:|mailto:)([^)\s#]*)(?:#([^)\s]*))?\)")
 YAML_NULL_VALUES = frozenset({"null", "Null", "NULL", "~"})
 SKILL_DESC_LIMIT = 1024
 
@@ -412,6 +420,97 @@ def check_machine_paths(repo: Path, findings: List[Finding]) -> None:
                 findings.append(Finding("ERROR", f"staged:{rel}:{idx}", "machine-path", f'staged index blob contains "{m.group(0)}"'))
 
 
+@lru_cache(maxsize=None)
+def core_paths(repo: Path) -> FrozenSet[Path]:
+    """The core's own files and their folders: the only pointer and link targets, so private files change no verdict."""
+    files = git_paths_z(repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+    core = {repo / rel for rel in files if not rel.startswith("local/") or rel in WHITELISTED_LOCAL}
+    return frozenset(core | {folder for path in core for folder in path.parents if folder.is_relative_to(repo)})
+
+
+def in_core(repo: Path, path: Path) -> bool:
+    """Whether a path is one of the core's own files or folders, itself and where its links lead."""
+    named, real = Path(os.path.normpath(path)), path.resolve()
+    private = named.is_relative_to(repo / "local") and named not in core_paths(repo)
+    return not private and real in core_paths(repo) and real.exists()
+
+
+@lru_cache(maxsize=None)
+def headings(path: Path) -> Tuple[str, ...]:
+    text = FENCED_RE.sub("", path.read_text(encoding="utf-8", errors="replace"))
+    return tuple(m.group(1) for m in map(HEADING_RE.match, text.split("\n")) if m)
+
+
+def has_heading(path: Path, wanted: str) -> bool:
+    # A pointer may leave out a heading's closing "(...)" when no other heading shares the rest.
+    names = list(headings(path))
+    short = [re.sub(r" \([^()]*\)$", "", name) for name in names]
+    names += [name for name in short if short.count(name) == 1]
+    return any(wanted.startswith(name) and not wanted[len(name) : len(name) + 1].isalnum() for name in names)
+
+
+def referenced_file(repo: Path, source: Path, ref: re.Match) -> Optional[Path]:
+    if ref.group("name"):
+        places = [repo / ("AGENTS.md" if ref.group("name") == "root" else "README.md")]
+    elif ref.group("link"):
+        places = [source.parent / ref.group("link")]
+    else:
+        code = ref.group("code")
+        # The user's vault files are private, so their headings are checked against the templates they start from.
+        template = repo / "templates" / re.sub(r"^(local/)?Laima/", "", code)
+        places = [repo / code, source.parent / code, template, repo / ".agents/skills" / code / "SKILL.md"]
+    return next((path for path in places if path.suffix == ".md" and in_core(repo, path) and path.is_file()), None)
+
+
+def pointer_problem(repo: Path, source: Path, para: str, m: re.Match) -> Optional[str]:
+    wanted = re.sub(r" +", " ", para[m.end() : m.end() + 200]).strip()
+    shown = f'"§ {" ".join(wanted.split(" ")[:5])}"'
+    if re.match(r"[^\[\]]*\]\(", wanted) or re.search(r"<| --", m.group("code") or ""):
+        return None  # inside a link's text (its anchor is checked), a placeholder path, or a command's own guide
+    adapters = repo / "adapters"
+    if m.group("kind"):
+        files = adapters.glob("multiplexers/*.md" if m.group("kind") == "multiplexer" else "harnesses/*.md")
+        missing = [path.name for path in sorted(files) if in_core(repo, path) and not has_heading(path, wanted)]
+        return f"{shown} is no heading in {', '.join(missing)}" if missing else None
+    if m.group("link") or m.group("code") or m.group("name"):
+        path = referenced_file(repo, source, m)
+        if path is None:
+            return f"the file named before {shown} is not found from this folder or the repository root"
+        return None if has_heading(path, wanted) else f"{shown} is no heading in {path.relative_to(repo).as_posix()}"
+    before = para[: m.start("mark")]
+    named = [path for path in (referenced_file(repo, source, ref) for ref in FILE_REF_RE.finditer(before)) if path]
+    named += [path for path in sorted(adapters.glob("*/*.md")) if in_core(repo, path)] if "adapter" in before else []
+    if any(has_heading(path, wanted) for path in [source, *named]):
+        return None
+    return f"{shown} is no heading here or in a file named before it"
+
+
+def check_pointers(repo: Path, findings: List[Finding]) -> None:
+    """Every `§` pointer names a heading its target has, and every relative link and anchor exists."""
+    for rel in git_paths_z(repo, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.md"]):
+        source = repo / rel
+        if not (in_core(repo, source) and source.is_file()):
+            continue
+        text = source.read_text(encoding="utf-8", errors="replace")
+        problems: List[Tuple[int, str, Optional[str]]] = []
+        for para in re.finditer(r"(?:[^\n]*\S[^\n]*(?:\n|\Z))+", text):
+            flat = re.sub(r"\s", " ", para.group(0))  # same length, so offsets still find a wrapped pointer's line
+            for m in POINTER_RE.finditer(flat):
+                problems.append((para.start() + m.start("mark"), "pointer", pointer_problem(repo, source, flat, m)))
+        prose = re.sub(rf"{FENCED_RE.pattern}|`[^`\n]*`", lambda c: re.sub(r"[^\n]", " ", c.group(0)), text)
+        for m in LINK_RE.finditer(prose):
+            dest = source.parent / m.group(1) if m.group(1) else source
+            if not in_core(repo, dest):
+                problems.append((m.start(), "link", f"{m.group(1)} does not exist in the core"))
+            elif m.group(2) and dest.suffix == ".md":
+                slugs = {re.sub(r"[^\w\- ]", "", name.lower()).replace(" ", "-") for name in headings(dest)}
+                if m.group(2) not in slugs:
+                    problems.append((m.start(), "link", f"no heading for #{m.group(2)} in {m.group(1) or rel}"))
+        for offset, rule, detail in problems:
+            if detail:
+                findings.append(Finding("ERROR", f"{rel}:{text.count(chr(10), 0, offset) + 1}", rule, detail))
+
+
 def resolve_commit_range(repo: Path, explicit_range: Optional[str]) -> Tuple[Optional[List[str]], Optional[str]]:
     if explicit_range is not None:
         proc = run_git(repo, ["rev-list", "--reverse", "--no-merges", explicit_range])
@@ -534,6 +633,7 @@ def main(argv: List[str]) -> int:
     check_git_diff_check(repo, commits, empty_cache, findings)
     check_structural_invariants(repo, findings)
     check_machine_paths(repo, findings)
+    check_pointers(repo, findings)
 
     if not args.files_only:
         if commit_info is not None:

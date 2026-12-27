@@ -112,11 +112,12 @@ such a worker with `orca orchestration worker-read --dispatch <id>` and close it
 ## A worker's `ask` held for its coordinator
 
 A worker's `ask` that its coordinator relays to a person stays `held` only while the coordinator has sent that dispatch
-mail threaded to the question (the hold in `orca.md` § Message a session); without it, when the coordinator's turn ends
-Orca mails the worker "Decide it yourself and say what you chose when you report" (the same for a withdrawn question or
-a Run with no coordinator; hold added in 1.4.311, #68851). The hold ends on a reply, a coordinator change or the ask's
-own timeout. The hold note is ordinary mail: it wakes the worker, which may end its turn again and set off a "stopped
-without reporting" escalation. A worker told its question went unanswered decides only what its brief leaves to it and
-sends a fresh non-blocking `orchestration ask --question '...' --json` for the rest, then ends its turn: silence
-grants no permission. Never use `orchestration ask --resume <message_id>` to re-ask — `--resume` forces synchronous
-`--wait` and blocks up to 10 minutes without re-waking the coordinator (it only resumes a timed-out `--wait` wait).
+mail threaded to the question (the hold in `adapters/multiplexers/orca.md` § Message a session); without it, when the
+coordinator's turn ends Orca mails the worker "Decide it yourself and say what you chose when you report" (the same for
+a withdrawn question or a Run with no coordinator; hold added in 1.4.311, #68851). The hold ends on a reply, a
+coordinator change or the ask's own timeout. The hold note is ordinary mail: it wakes the worker, which may end its turn
+again and set off a "stopped without reporting" escalation. A worker told its question went unanswered decides only what
+its brief leaves to it and sends a fresh non-blocking `orchestration ask --question '...' --json` for the rest, then
+ends its turn: silence grants no permission. Never use `orchestration ask --resume <message_id>` to re-ask — `--resume`
+forces synchronous `--wait` and blocks up to 10 minutes without re-waking the coordinator (it only resumes a timed-out
+`--wait` wait).

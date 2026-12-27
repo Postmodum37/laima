@@ -17,10 +17,10 @@ Suggestions for a first install or a tool change (`set-up` § Harness setup file
 
 ## Sign in
 
-`pi auth login <provider>` in a terminal, with `--api-key` to save a key, or the provider's key variable
-([plans pi supports](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/subscriptions.md)). The
-check is in `pi.md` § Gotchas, the rule for Claude in its § Launch with a brief. A ChatGPT plan is allowed: OpenAI lists
-pi among [the tools that may use one](https://learn.chatgpt.com/docs/sign-in-with-chatgpt) (2026-12-22).
+`pi auth login <provider>` in a terminal, with `--api-key` to save a key, or the provider's key variable ([plans pi
+supports](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/subscriptions.md)). The check is in
+`adapters/harnesses/pi.md` § Gotchas, the rule for Claude in its § Launch with a brief. A ChatGPT plan is allowed:
+OpenAI lists pi among [the tools that may use one](https://learn.chatgpt.com/docs/sign-in-with-chatgpt) (2026-12-22).
 
 ## Suggested settings
 

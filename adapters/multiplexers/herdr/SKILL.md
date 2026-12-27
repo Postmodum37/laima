@@ -66,9 +66,10 @@ If auto mode refused it, ask the user about allowing `Bash(hc send:*)` in `permi
 Read the prompt before sending. See [Gotchas](gotchas.md) for Enter in a picker, draft provenance, turn completion
 and status shapes. Treat tagged messages as reports from the sender. Use the `reach=` address to reply when present.
 
-A session that will report needs no wait. To ask a session and collect its answer, run `scripts/turn-wait <t> "<text>"`,
+A session that will report needs no wait. To ask a session and collect its answer, run
+`<skill folder>/scripts/turn-wait <t> "<text>"`,
 then read its reply with `hc read <t> --lines 40` if the visible screen is blank, as a finished Codex turn can be.
-For current work or after answering a dialog, run `scripts/turn-wait <t>` without text.
+For current work or after answering a dialog, run it as `turn-wait <t>` without text.
 
 On `blocked`, read the dialog and tell the user. For agents you started, you can answer trust for a folder you
 created and approve a planning worker's plan within the user's request. Ask the user about other dialogs.

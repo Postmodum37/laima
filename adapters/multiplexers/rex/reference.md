@@ -16,16 +16,16 @@ while s=$(rex block call -s <session-id> -b <block-id> program_status 2>/dev/nul
     | . == null or .state == "working" or .updated_at == $since' <<<"$s" >/dev/null; do sleep 15; done
 ```
 
-The earlier `done` stays on the record until the next report, which is why the loop compares `updated_at`. It
-keeps waiting on a session that reports nothing: one at a startup prompt, one whose harness exited, or a Codex
-that stays in its turn (Codex adapter § Gotchas). For an exit, `rex wait -s <session-id> <block-id>` returns when
-the program ends, with the program's exit status as its own; with `--for <duration>` a timeout exits 1 like a
-failure, and a block already gone when it starts exits 3 (`not found`).
+The earlier `done` stays on the record until the next report, which is why the loop compares `updated_at`. It keeps
+waiting on a session that reports nothing: one at a startup prompt, one whose harness exited, or a Codex that stays in
+its turn (`adapters/harnesses/codex.md` § Gotchas). For an exit, `rex wait -s <session-id> <block-id>` returns when the
+program ends, with the program's exit status as its own; with `--for <duration>` a timeout exits 1 like a failure, and a
+block already gone when it starts exits 3 (`not found`).
 
 ## Notify the user yourself
 
-For a prompt that reports no status, or an exit, which the app does not show (`rex.md` § What the user is notified of
-without you), have a short-lived block print a notification, since Rex has no notify command:
+For a prompt that reports no status, or an exit, which the app does not show (`adapters/multiplexers/rex.md` § What the
+user is notified of without you), have a short-lived block print a notification, since Rex has no notify command:
 
 ```sh
 rex run -s "$REX_BLOCK" --focus=false -- printf '\033]777;notify;<title>;<body>\007'
@@ -56,7 +56,8 @@ whose harness left: `process` shows a shell as its program and `program_status` 
 
 Per open task, check each recorded block separately. A Claude Code worker that came back needs no relaunch.
 Message it to carry on if its turn was cut. For an owned worker that came back as a shell and is still needed,
-follow `launch` § Resume or adopt with its original folder and flags and the next brief's report block.
+follow `.agents/skills/launch/reference.md` § Resume or adopt with its original folder and flags and the next brief's
+report block.
 Open and record the replacement tab in the task session before closing the old shell block, so closing the last
 block cannot remove the session during recovery *(read, not run)*. The user restarts any adopted block. When a
 conversation cannot be resumed, launch a fresh worker of that role with a brief built from the record.

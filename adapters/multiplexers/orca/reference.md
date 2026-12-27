@@ -57,8 +57,8 @@ orca orchestration run-list --environment local --limit 10 --json
 orca orchestration run-show --environment local --id <runId> --json
 ```
 
-On sole Primary handover (`wrap-up/reference.md` § Session ownership), rebind the prior Run to restore `worker-list`
-visibility, receive unread Run mail, and avoid `consumer_fenced` on follow-ups *(read, not run)*:
+On sole Primary handover (`.agents/skills/wrap-up/reference.md` § Session ownership), rebind the prior Run to restore
+`worker-list` visibility, receive unread Run mail, and avoid `consumer_fenced` on follow-ups *(read, not run)*:
 
 ```sh
 orca orchestration run-use --environment local --id <runId> --json
@@ -66,7 +66,7 @@ orca orchestration run-use --environment local --id <runId> --json
 
 - `run-use` atomically rebinds `<runId>`, unbinds any previous Run, and reports `previousCoordinator` with its liveness
   (`live`, `exited`, or `unverifiable`) while still moving the Run *(read, not run)*.
-- Re-hold any relayed `ask` immediately after `run-use` (`orca.md` § Message a session).
+- Re-hold any relayed `ask` immediately after `run-use` ([Message a session](../orca.md#message-a-session)).
 - A supervised worker cannot run `run-use` on its own or an ancestor Run (`--takeover-legacy` is refused)
   *(read, not run)*.
 
@@ -100,7 +100,7 @@ ps -eo pid=,ppid=,args= | awk -v r=<processId> '{p[$1]=$2;a[$1]=$0} END{s[r]=1;c
 Only a coordinator seat can attach (refused `invalid_argument` from a Lead). `--model` and `--effort` cannot combine
 with `--terminal`, so put them in harness argv. `--terminal` also resolves a chat-tab UUID or non-split terminal tab
 UUID *(read, not run)*. `worker-release` leaves externally attached tabs open (`state: "retained"`), so close them
-afterwards via `orca.md` § Close a session.
+afterwards ([Close a session](../orca.md#close-a-session)).
 
 ### Direct prompt sends
 
@@ -144,7 +144,7 @@ resend or fall back to `orca terminal send`.
 ### Supervised worker reporting to an Orca terminal
 
 When Laima runs in an Orca terminal, prepend the screen check from § Laima in an Orca terminal (writing '<report file>'
-first) ahead of `orca.md` § How you learn a session finished's supervised block, applying it to `worker_done`, `ask`
+first) ahead of the [supervised block](../orca.md#how-you-learn-a-session-finished), applying it to `worker_done`, `ask`
 and `escalation` *(escalation wake read, not run)*.
 
 ## Lead-launched children
@@ -169,8 +169,8 @@ adapters/multiplexers/orca/scripts/orca-view worker <child>
 - Hold a child's `ask` before escalating to Laima, and before closing check `orca-view workers --run <id> --task
   <task-id>` so only the session you are closing, recorded holds, and other tasks' or already released rows remain
   (`worker-stop` stops child helpers too; `--keep-open` stays `retained` until released).
-- `worker-start --terminal` is refused from a worker seat: use terminal-tab fallback (`orca.md` § Terminal tab) or ask
-  Laima.
+- `worker-start --terminal` is refused from a worker seat: use the [terminal-tab
+  fallback](../orca.md#terminal-tab-fallback) or ask Laima.
 - Passive progress: `orca orchestration task-update --note '<status>'` (500 chars, active workers, no `--id`; wakes no
   one). Unsupervised chat wait: `orca agent send <id> '<text>'` then `orca agent wait <request-id> --timeout 600`
   (exit 0 done, 2 timeout).
@@ -222,7 +222,7 @@ orca terminal rename --terminal <handle> --title "<current-title> [laima task=<t
 
 Orca has no named key verbs. Within `AGENTS.md` § Authority:
 
-1. Read `--screen` (`orca.md` § Read a session).
+1. Read `--screen` ([Read a session](../orca.md#read-a-session)).
 2. Send raw escape bytes without `--enter`: Down `$'\x1b[B'`, Up `$'\x1b[A'`, Escape `$'\x1b'`.
 3. Re-read `--screen` to confirm selection, then send `orca terminal send --terminal <handle> --enter --json`.
 
@@ -291,10 +291,10 @@ only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
 
 1. Start Primary in an Orca terminal or native chat for a fresh address.
 2. Match `orca-view sessions --all`, `orca-view terminals --all` and `orca-view workers --run <runId>` against
-   `open-tasks --summary` and pending reports.
+   `.agents/skills/wrap-up/scripts/open-tasks --orient` and pending reports.
 3. For each active step: if its agent returned, record the new handle, restore its title tag and send your new address;
-   else close any leftover shell you launched and resume via `launch` § Resume or adopt. Leave adopted sessions to the
-   user.
+   else close any leftover shell you launched and resume via `.agents/skills/launch/reference.md` § Resume or adopt.
+   Leave adopted sessions to the user.
 
 ## Account usage before a launch
 

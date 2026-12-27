@@ -24,8 +24,9 @@ omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking 
   `xhigh`, `max`, `persistent`, `auto`, subject to `omp models`; cap on tier/fallback, hold unsupported explicit picks:
   [effort rules](../../docs/model-routing.md#cross-harness-effort-translation)).
 - Pass `<uuid>` (§ Session id); omit `@` before the brief path (`@file` expands inline). Positional prompts run
-  interactively (`-p` exits when done; wrap `-p` under Herdr with `report-working omp -- omp -p ...`). Start in the
-  session folder (starting in `$HOME` moves to temp unless `--allow-home`/`--cwd`).
+  interactively (`-p` exits when done; wrap `-p` under Herdr with
+  `adapters/multiplexers/herdr/scripts/report-working omp -- omp -p ...`). Start in the session folder (starting in
+  `$HOME` moves to temp unless `--allow-home`/`--cwd`).
 - **Helper models:** `--model` sets the main model only; helpers keep `config.yml` / preset `modelRoles`. Pin helper
   roles at launch via `--preset` + per-role flags (or `--config <overlay.yml>`). Subagents never think harder than
   their parent unless their floor is higher or tagged `^model:level` *(read, not run)*.

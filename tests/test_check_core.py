@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import atexit
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -186,6 +187,89 @@ class CheckCoreTests(unittest.TestCase):
                 self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
                 self.assertRegex(res.stderr, r"unrecognized arguments|the following arguments are required: command")
                 self.assertEqual(res.stdout, "")
+
+    def test_section_pointers_and_relative_links(self) -> None:
+        good = (
+            "See `docs/guide.md` § Writing rules, step 2.",
+            "See `docs/guide.md` § Writing rules (keep it lean).",
+            "See [the guide](guide.md) § Checks and\n[anchor](guide.md#writing-rules-keep-it-lean), [web](https://a.b/#c).",
+            "Wrapped: `docs/guide.md`\n§ Checks.",
+            "Skill `demo` § Demo; root `AGENTS.md` § Folder map; root § Folder map.",
+            "Every harness adapter § Launch it, the harness adapter's § Launch it.",
+            "`docs/guide.md` first, later § Checks.",
+            "Own heading: § Here.\n\n## Here",
+            "Vault: `local/Laima/setup.md` § Roles; `<project>.md` § Anything; `tool --help` § Anything.",
+            "The `§` sign, (file and §), and `[x](gone.md)` in code.\n\n```\n[x](gone.md)\n```",
+        )
+        bad = (
+            ("`docs/guide.md` § Writing", '"§ Writing" is no heading in docs/guide.md'),
+            ("x\n\n`docs/guide.md`\n§ Fenced", "docs/bad1.md:4: pointer"),
+            ("`docs/guide.md` § Twice", "is no heading in docs/guide.md"),
+            ("`gone.md` § Checks", "the file named before"),
+            ("`docs/guide.md` first.\n\nThen § Checks.", "is no heading here or in a file named before it"),
+            ("harness adapter § End it", "is no heading in two.md"),
+            ("Vault: `local/Laima/setup.md` § Gone", "is no heading in templates/setup.md"),
+            ("[x](gone.md)", "link — gone.md does not exist"),
+            ("a\n[x](guide.md#gone)", "docs/bad8.md:2: link — no heading for #gone in guide.md"),
+        )
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _init_core_repo(repo)
+            files = {
+                "docs/guide.md": "# Guide\n## Writing rules (keep it lean)\n## Checks\n## Twice (a)\n## Twice (b)\n"
+                "```\n## Fenced\n```\n",
+                "adapters/harnesses/one.md": "# One\n## Launch it\n## End it\n",
+                "adapters/harnesses/two.md": "# Two\n## Launch it\n",
+                "templates/setup.md": "# Setup\n## Roles\n",
+                "local/Laima/private.md": "`gone.md` § Nothing [x](gone.md)\n",
+            }
+            for rel, text in files.items():
+                (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+                (repo / rel).write_text(text, encoding="utf-8")
+            pages = repo / "docs"
+            for n, text in enumerate(good):
+                (pages / f"good{n}.md").write_text(text + "\n", encoding="utf-8")
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+            for n, (text, _) in enumerate(bad):
+                (pages / f"bad{n}.md").write_text(text + "\n", encoding="utf-8")
+            res = _run_check(repo, "--files-only")
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            for n, (text, expected) in enumerate(bad):
+                with self.subTest(bad=text):
+                    found = [ln for ln in res.stdout.splitlines() if ln.startswith(f"ERROR docs/bad{n}.md:")]
+                    self.assertEqual(len(found), 1, res.stdout)
+                    self.assertIn(expected, found[0])
+            self.assertIn(f"FAIL ({len(bad)} error(s)", res.stdout)
+
+    def test_private_and_outside_files_never_change_the_verdict(self) -> None:
+        with tempfile.TemporaryDirectory() as td, tempfile.TemporaryDirectory() as outside:
+            repo = Path(td)
+            _init_core_repo(repo)
+            pages = {
+                "templates/setup.md": "# Setup\n## Roles\n",
+                "docs/good.md": "`local/Laima/setup.md` § Roles\n",
+                "docs/private.md": "`local/Laima/setup.md` § Other\n",
+                "docs/record.md": "[x](../local/work/2026-01-01-x.md#asked)\n",
+                "docs/outside.md": "[x](linked.md#secret)\n",
+            }
+            private = {"local/Laima/setup.md": "# Setup\n## Other\n", "local/work/2026-01-01-x.md": "## Asked\n"}
+            (Path(outside) / "secret.md").write_text("# Secret\n", encoding="utf-8")
+            verdicts = []
+            for files in (pages, private):
+                for name, text in files.items():
+                    (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                    (repo / name).write_text(text, encoding="utf-8")
+                if files is pages:
+                    (repo / "docs" / "linked.md").symlink_to(Path(outside) / "secret.md")
+                verdicts.append(_run_check(repo, "--files-only").stdout)
+            (repo / "local/Laima/setup.md").unlink()
+            (repo / "local/Laima/setup.md").symlink_to("../../docs/good.md")
+            verdicts.append(_run_check(repo, "--files-only").stdout)
+            self.assertEqual(verdicts, [verdicts[0]] * 3)
+            found = re.findall(r"(?m)^ERROR (docs/\w+\.md):1:", verdicts[0])
+            self.assertEqual(sorted(found), ["docs/outside.md", "docs/private.md", "docs/record.md"], verdicts[0])
 
     def test_dirty_tree_fails_by_default_and_passes_with_flags(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -22,8 +22,8 @@ jq -rR 'fromjson? | select(.timestamp > (now-30*86400)*1000 and .type != "slash_
   of the tokens, so a higher effort uses it faster.
 - **Window reset time:** `reset_time` (UTC) is the first use in the window plus the window; on a bucket not used yet
   it is only now plus the window, so it says nothing there.
-- **Per-session spend:** what one session spent is in its transcript (`agy.md` § Transcripts), where each
-  `PLANNER_RESPONSE` line is one model call; this sums them per model:
+- **Per-session spend:** what one session spent is in its transcript (`adapters/harnesses/agy.md` § Transcripts), where
+  each `PLANNER_RESPONSE` line is one model call; this sums them per model:
 
   ```sh
   jq -s -c 'map(select(.type == "PLANNER_RESPONSE")) | group_by(.model)[] | {model: .[0].model, calls: length,

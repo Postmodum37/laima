@@ -56,8 +56,9 @@ codex resume --no-daemon --dangerously-bypass-approvals-and-sandbox -m <model> -
 ```
 
 Pass the original mode/model/effort from Timeline, start in the original folder (recreate deleted worktrees first per
-Claude Code adapter § Resume from a session id), and never pass `--last`. Codex emits OSC 7577 resume only for plain
-local sessions without override flags, so worker launches restore as shells on Herdr reboot *(read, not run)*.
+`adapters/harnesses/claude-code.md` § Resume from a session id), and never pass `--last`. Codex emits OSC 7577 resume
+only for plain local sessions without override flags, so worker launches restore as shells on Herdr reboot *(read, not
+run)*.
 
 ## End a session
 

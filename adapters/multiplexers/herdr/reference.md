@@ -159,6 +159,7 @@ emitted OSC 7577 (Claude Code emits none; Codex emits one only for plain local s
 *(read, not run)*.
 
 1. Check `hc ls --all --json --label laima=1` and open task records.
-2. Close any leftover shell you launched for active steps whose agent is gone, then resume via `launch` § Resume or
-   adopt in its original folder with recorded flags, space and new reply address (fresh brief if resume fails).
+2. Close any leftover shell you launched for active steps whose agent is gone, then resume via
+   `.agents/skills/launch/reference.md` § Resume or adopt in its original folder with recorded flags, space and new
+   reply address (fresh brief if resume fails).
 3. Leave adopted sessions to the user.

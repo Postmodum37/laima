@@ -21,7 +21,7 @@ formats the line, and (with `--timeline`) appends to the task record's `## Timel
 | `launched` | A session starts for a step, or one the user started is adopted |
 | `handed-off` | A session's report is checked and recorded, passing work to the next step or follow-up brief |
 | `asked` | A question is sent to the user (record question and `needs_user` first) |
-| `answered` | The user answers and the task updates, or you answer a session dialog under § Authority |
+| `answered` | The user answers and the task updates, or you answer a session dialog under root `AGENTS.md` § Authority |
 | `failed` | A session or step fails; the task stays open |
 | `finished` | A task closes; start `<detail>` with `delivered:`, `answered:` or `failed:` |
 | `dropped` | A task closes without delivery; say why |

@@ -7,8 +7,8 @@ Cold-path commands and extended internals linked from [`codex.md`](../codex.md).
 When `lsof -p <pid> | grep -o 'rollout-.*\.jsonl'` lists several distinct rollout files, the PID alone cannot identify
 the main session. For a Herdr terminal you own:
 
-1. Read the screen (`Herdr adapter` § Read a session) and confirm the main Codex view is at an idle prompt with empty
-   input and no dialog (`Herdr companion skill` § Agent launch: permissions and plan).
+1. Read the screen (`adapters/multiplexers/herdr.md` § Read a session) and confirm the main Codex view is at an idle
+   prompt with empty input and no dialog (`adapters/multiplexers/herdr/SKILL.md` § Agent launch: permissions and plan).
 2. Enter `/status` as a slash command and record `codex:<id>` from the `Session` UUID in the resulting panel.
 3. If you cannot establish the id safely, leave it pending in the task record and check later.
 
@@ -35,11 +35,11 @@ over the last 30 days:
   moves only a typed, unsent answer into the input (`tui/src/bottom_pane/async_questions/state.rs`,
   `tui/src/chatwidget/input_submission.rs`).
 - An answer given in the picker arrives as `<send_user_message_question_reply>` with the question and choice.
-- Because the picker lasts only as long as the turn it opens in, write the ask into the record, open the picker, then
-  do independent work in the same turn. Report progress in commentary. Include results when the turn ends
-  (adapter § Gotchas, Result delivery); ending early to deliver them closes the picker. Any wait is yours to choose
-  and bound; `clock.sleep` ends early on new input. End the turn once that work finishes (or sooner if the user asks
-  to stop).
+- Because the picker lasts only as long as the turn it opens in, write the ask into the record, open the picker, then do
+  independent work in the same turn. Report progress in commentary. Include results when the turn ends
+  (`adapters/harnesses/codex.md` § Gotchas, Result delivery); ending early to deliver them closes the picker. Any wait
+  is yours to choose and bound; `clock.sleep` ends early on new input. End the turn once that work finishes (or sooner
+  if the user asks to stop).
 - The synchronous `request_user_input` resolves itself with no answer after a countdown in Default mode *(read, not
   run)*, so it holds a decision no better.
 
@@ -85,8 +85,8 @@ prompt and during a turn: Codex reads the fast unmarked input as a paste and tak
 ~1,000 characters as `[Pasted Content <n> chars]`, counting the absorbed Enter; text taller than the input box shows its
 trailing lines under `↑`.
 
-A bracketed paste with its Return after it, in one `rex send`, submits at once: Rex's § Message a session sends that
-way, and so does a brief issued before reports were published as files (`Rex adapter`). One more Enter later also
-submits a stuck text, but a look that decides from the screen whether to press it can miss a long text or press it on
-someone else's draft. Into a working Codex worker, a plain send can sit above `tab to queue message`, where one more
-Enter sends it.
+A bracketed paste with its Return after it, in one `rex send`, submits at once: `adapters/multiplexers/rex.md` § Message
+a session sends that way, and so does a brief issued before reports were published as files (`Rex adapter`). One more
+Enter later also submits a stuck text, but a look that decides from the screen whether to press it can miss a long text
+or press it on someone else's draft. Into a working Codex worker, a plain send can sit above `tab to queue message`,
+where one more Enter sends it.

@@ -18,7 +18,8 @@ a skill, an adapter, a template or a vault guide. Steps live in `.agents/skills/
 - **Normal volume and positive framing.** Plain sentences without caps or intensifiers. State what to do ("write the
   log line before replying"); keep bans only for real recurring hazards, paired with the reason and what to do instead.
 - **Single owner, pointer with trigger.** One rule lives in one file. Point to it with the condition that triggers
-  reading it ("for PR drafts, see `core/verification.md`"), not bare links. Where two sources can disagree, say which
+  reading it ("for PR drafts, see `core/verification.md`"), not bare links. Write a section pointer as the file's path
+  from the repository root (or its own folder), `§` and the heading's words. Where two sources can disagree, say which
   wins.
 - **Record hard-to-reverse structural tradeoffs.** Only when a change alters a durable boundary, would surprise a
   future reader without context, and weighed real alternatives, add a short ADR in `docs/adr/`.
@@ -26,7 +27,8 @@ a skill, an adapter, a template or a vault guide. Steps live in `.agents/skills/
 ## Checklists
 
 Run `.agents/skills/authoring/scripts/check-core --files-only` before committing to verify safety invariants
-(folder-map parity, no `CLAUDE*.md`, skill frontmatter & symlinks, path leaks and vault isolation).
+(folder-map parity, no `CLAUDE*.md`, skill frontmatter & symlinks, `§` pointers and relative links, path leaks and
+vault isolation).
 
 ### Root `AGENTS.md`
 - Owns startup reads, orientation, intake, model-routing pointer, the two authority walls, lean-core rule, folder map
