@@ -18,12 +18,13 @@ wherever it fixes a choice; nothing here grants spend, access or consent.
 2. **Respect explicit overrides.** User's pick, unexpired `Today's rule`, or a project pin decides in that order;
    otherwise use the Raised cell when its condition holds, else Usual.
 3. **Choose among remaining routes for this task — not habit.** Print the snapshot's comparison table and each eligible
-   candidate's block by API ID or alias, and read its provider's and router's bullets in
+   candidate's block by API ID, alias or `<provider>/<id>`, and read its provider's and router's bullets in
    [Provider and router terms](model-routing-2026-12.md#provider-and-router-terms):
 
    ```sh
    f=docs/model-routing-2026-12.md; sed -n '/^## Comparison/,/^## Models/p' "$f"
-   for id in <api-id> <api-id>; do awk -v id="$id" '/^##/{p=/^### /&&index($0,"`" id "`")} p' "$f"; done
+   for id in <api-id> <api-id>; do awk -v id="$id" 'BEGIN{b=id; sub(/.*\//,"",b)}
+     /^##/{p=/^### /&&(index($0,"`" id "`")||index($0,"`" b "`"))} p' "$f"; done
    ```
 
    Judge the row **at the actual effort it will run**, not its best row: some families drop steeply below
