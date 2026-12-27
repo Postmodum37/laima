@@ -602,6 +602,69 @@ class OrcaViewTests(unittest.TestCase):
                     self.assertTrue(proc.stderr.startswith("orca-view: "), proc.stderr)
                     self.assertNotIn("Traceback", proc.stderr)
 
+    def test_wrong_result_shape_is_a_clear_error(self) -> None:
+        env = "--environment local --json"
+        cases = (
+            (("sessions",), f"worktree ps --agent-wait {env}", "worktrees"),
+            (("workers", "--run", "r"), f"orchestration worker-list --run r {env}", "workers"),
+            (("terminals",), f"terminal list --include-visual-layouts {env}", "terminals"),
+            (("models", "--match", "m"), f"agent models {env}", "models"),
+            (("accounts",), "account list --json", "rateLimits"),
+            (("current",), f"worktree current {env}", None),
+            (("worker", "d"), f"orchestration worker-show --dispatch d {env}", None),
+            (("read", "d"), f"orchestration worker-read --dispatch d --limit 5 {env}", None),
+        )
+        for args, key, field in cases:
+            bad = [["x"], "x"] + ([{field: "x"}, {field: ["x"]}] if field else [])
+            for result in bad:
+                with self.subTest(args=args, result=result):
+                    self.write_fixtures({key: {"ok": True, "result": result}})
+                    proc = self.run_view(*args)
+                    self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                    self.assertTrue(proc.stderr.startswith("orca-view: unexpected JSON from "), proc.stderr)
+                    self.assertIn(field if isinstance(result, dict) else "result is not an object", proc.stderr)
+                    self.assertEqual((proc.stdout, proc.stderr.count("\n")), ("", 1))
+
+    def test_models_accepts_a_list_of_catalogs(self) -> None:
+        catalogs = [
+            {"agent": "codex", "models": [{"id": "m-1", "efforts": ["high"]}, {"id": "other"}]},
+            {"agent": "omp", "models": None},
+            {"agent": "agy", "models": [{"id": "m-2"}]},
+        ]
+        self.write_fixtures({"agent models --environment local --json": {"ok": True, "result": catalogs}})
+        proc = self.run_view("models", "--match", "m-")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        found = json.loads(proc.stdout)["models"]
+        self.assertEqual([(row["agent"], row["id"]) for row in found], [("codex", "m-1"), ("agy", "m-2")])
+
+    def test_sessions_takes_several_dispatches_per_flag(self) -> None:
+        fixtures = {"worktree ps --agent-wait --environment local --json": make_large_worktree_ps(1)}
+        for did in ("d1", "d2", "d3"):
+            key = f"orchestration worker-show --dispatch {did} --environment local --json"
+            fixtures[key] = {"ok": True, "result": {"dispatchId": did, "state": "ready"}}
+        self.write_fixtures(fixtures)
+        for flags in (["--dispatch", "d1", "d2", "d3"], ["--dispatch", "d1", "--dispatch", "d2", "d3"]):
+            with self.subTest(flags=flags):
+                proc = self.run_view("sessions", *flags)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual([d["dispatchId"] for d in json.loads(proc.stdout)["dispatches"]], ["d1", "d2", "d3"])
+
+    def test_read_limit_zero_returns_no_rows(self) -> None:
+        # Orca itself refuses --limit 0, so the helper asks for one row and drops it with the cursor past it.
+        for body in ({"terminal": {"tail": ["a", "b", "c"]}}, {"transcript": {"messages": [{"role": "user", "text": "a"}]}}):
+            key = "orchestration worker-read --dispatch d1 --limit 1 --environment local --json"
+            self.write_fixtures({key: {"ok": True, "result": {"dispatchId": "d1", "status": "live", "cursor": "c", **body}}})
+            for limit, rows in (("0", 0), ("1", 1)):
+                with self.subTest(body=body, limit=limit):
+                    proc = self.run_view("read", "d1", "--limit", limit)
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    out = json.loads(proc.stdout)
+                    self.assertEqual(len(out["tail"] if "terminal" in body else out["messages"]), rows)
+                    self.assertEqual((out["status"], "cursor" in out), ("live", rows == 1))
+        calls = len(self.calls())
+        proc = self.run_view("read", "d1", "--limit", "-1")
+        self.assertEqual((proc.returncode, len(self.calls())), (2, calls), proc.stderr)
+
     def test_sessions_terminal_state_needs_a_run(self) -> None:
         proc = self.run_view("sessions", "--terminal-state", "retained")
         self.assertEqual(proc.returncode, 2, proc.stderr)
