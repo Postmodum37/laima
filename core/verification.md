@@ -20,12 +20,15 @@ session — independent of every author who wrote or guided the work (prefer a d
 
 - **Briefing a reviewer:** supply exact base and head (or file identities), requirements, plan, review standards and
   check outputs through that pin — without author reasoning or verdicts so judgment stays independent.
-- **Findings:** severity-ordered with location, consequence, evidence and blocking status. Block on concrete harm or
-  unmet requirements, not polish. Read changed, removed or skipped tests and challenge unnecessary machinery.
-- **Repairs:** the receiving session verifies serious findings against user decisions and scope, labels unsupported
-  or out-of-scope ones, and briefs repairs to the original author. When the head changes after review by anything
-  other than a clean rebase or non-logic edits, the new diff gets reviewed before shipping. If the review after a
-  second repair still blocks, ask the user.
+- **Findings:** severity-ordered with location, consequence, evidence and blocking status. Block only on concrete harm
+  or unmet requirements that ordinary use or the project's real threat model can reach, and only when the harm justifies
+  the fix; not on polish or contrived input. A reproduction shows that a fault is possible, not that it matters, and a
+  finding made by reading needs none. Read changed, removed or skipped tests and challenge unnecessary machinery.
+- **Repairs:** the receiving session checks each blocking finding by the same bar and against user decisions and scope,
+  drops the ones that fail with a reason, and briefs the rest to the original author. When the head changes after review
+  by anything other than a clean rebase or non-logic edits, the new diff gets reviewed before shipping; a recheck covers
+  the repair and any regression it introduces, not a new hunt. If the review after a second repair still blocks, ask the
+  user.
 - **Disputed runs:** compare pin, command, cwd and relevant inputs before overturning an original result; unmatched
   inputs make a replay inconclusive.
 
