@@ -13,10 +13,10 @@ Match proof to consequence. Establish **expected**, **observed** and **how to ch
 
 ## Independent review
 
-Code changes and risky plans get a separate, fresh `reviewer` session — independent of every author who wrote or
-guided the work (prefer a different model family when `local/Laima/setup.md` allows). Report author families (Lead
-included) and the reviewer's; call a same-family review "fresh", never "cross-family". An in-harness pass does not
-substitute.
+Code changes, changes to instruction files (typo-only edits exempt) and risky plans get a separate, fresh `reviewer`
+session — independent of every author who wrote or guided the work (prefer a different model family when
+`local/Laima/setup.md` allows). Report author families (Lead included) and the reviewer's; call a same-family review
+"fresh", never "cross-family". An in-harness pass does not substitute.
 
 - **Briefing a reviewer:** supply exact base and head (or file identities), requirements, plan, review standards and
   check outputs through that pin — without author reasoning or verdicts so judgment stays independent.

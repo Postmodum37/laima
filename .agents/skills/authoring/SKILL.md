@@ -53,6 +53,7 @@ Done when: the line matches what step 4 checked.
 ## 6. Commit locally
 
 Commit core files in the Laima folder using `CONTRIBUTING.md` § The commit message (general terms, no vault paths or
-private names). Keep the commit local until the user approves publishing. Tell the user what changed and why.
+private names). Keep the commit local until its review is done (`core/verification.md` § Independent review) and the
+user approves publishing. Tell the user what changed and why.
 
 Done when: `.agents/skills/authoring/scripts/check-core` exits 0, diff/message are clean, and the user is told.
