@@ -1024,6 +1024,30 @@ class CheckVaultTests(unittest.TestCase):
             arch_res = _run_vault(vault, "--include-archive", "--strict")
             self.assertEqual(arch_res.returncode, 0, msg=arch_res.stdout + arch_res.stderr)
 
+    def test_a_launch_needs_a_usable_session_id(self) -> None:
+        launch, waiting = "- 10:05 work launched (worker, t1)", "- 10:05 work launched (worker, t1, id pending)"
+        cases = [  # sessions, Timeline, rule while open, rule once closed
+            ('["codex:1", "agy:2 (review)"] # both', launch, None, None),
+            ("\n  - codex:1 # work\n  # review follows\n- agy:2\n", launch, None, None),
+            ("[]", "- 10:05 no worker launched", None, None),
+            ('["codex:id pending"]', waiting, None, "pending-id-closed"),
+            ("[]", waiting, None, "missing-session-id"),
+            ('[] # "codex:1"', launch, "missing-session-id", "missing-session-id"),
+            ('["codex:"]', launch, "invalid-session-id", "missing-session-id"),
+            ('["codex:1", "0199"]', launch, "invalid-session-id", "invalid-session-id"),
+            ('["codex:ctx_1"]', launch, "orca-address-in-sessions", "orca-address-in-sessions"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            rec = Path(td) / "2026-12-03-ids.md"
+            for sessions, timeline, *expected in cases:
+                for closed, rule in zip(("closed:", "closed: 2026-12-03 11:00\noutcome: answered"), expected):
+                    with self.subTest(sessions=sessions, timeline=timeline, closed=closed):
+                        head = f"id: {rec.stem}\nopened: 2026-12-03\n{closed}\nsessions: {sessions}"
+                        _write_record(rec, f"---\n{head}\n---\n## Timeline\n{timeline}\n")
+                        res = _run_vault(None, "--record", str(rec))
+                        self.assertEqual(res.returncode, 1 if rule else 0, res.stdout + res.stderr)
+                        self.assertIn(rule or "OK (0 errors", res.stdout)
+
     def test_tasks_dir_flags_stale_closed_task_folders(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
