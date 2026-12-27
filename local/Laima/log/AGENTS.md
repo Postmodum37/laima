@@ -9,8 +9,8 @@ One append-only file per day, `YYYY-MM-DD.md`, starting with `# YYYY-MM-DD` and 
 Write each line in the turn it happens with `.agents/skills/wrap-up/scripts/log-event`, which stamps the clock,
 formats the line, and (with `--timeline`) appends to the task record's `## Timeline`.
 
-- `<detail>` is one short clause (~100 chars): what happened. Keep longer context in the task record. Include
-  worker release/hold or absence in `<detail>` or `--evidence` when relevant.
+- `<detail>` is one short clause: what happened, in 200 characters or fewer (`log-event` warns above that). Keep
+  longer context in the task record. Include worker release/hold or absence in `<detail>` or `--evidence` when relevant.
 - `(<role> <harness:id>)` is optional (omit the id on `launched` if not issued yet; add it to the record once known).
 - `→ <evidence>` is optional (commit, PR, command result, or report path).
 - Vault-level events use `[[laima]]` instead of a task id.

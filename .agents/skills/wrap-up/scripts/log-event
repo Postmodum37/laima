@@ -9,8 +9,9 @@ Usage:
 Writes "- HH:MM [[<task-id>]] <event> — <detail>[ (<session>)][ → <evidence>]"
 to <vault>/Laima/log/YYYY-MM-DD.md (starting new files with "# YYYY-MM-DD" and a blank line), and with
 --timeline also appends "- HH:MM <text>" (dated if opened on an earlier day) to "## Timeline" in the task
-record (<vault>/work/<id>/<id>.md or legacy flat <vault>/work/<id>.md). Prints the log line written, and warns
-on stderr when the task id has no record in work/ or its archive.
+record (<vault>/work/<id>/<id>.md or legacy flat <vault>/work/<id>.md). Both writes happen under one lock, so
+parallel calls lose nothing. Prints the log line written, and warns on stderr when the detail is over 200
+characters or the task id has no record in work/ or its archive.
 
 Exit codes:
   0  written
@@ -21,14 +22,16 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime
+import fcntl
 import os
 import re
 import stat
 import sys
 import tempfile
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Iterator, List, Optional, Tuple
 
 # Keep in step with local/Laima/log/AGENTS.md and check-vault.
 VALID_EVENTS = (
@@ -44,6 +47,7 @@ VALID_EVENTS = (
     "wrap-up",
     "set-up",
 )
+DETAIL_WARN_CHARS = 200
 
 TASK_ID_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+")
 PLACEHOLDER_TIME_RE = re.compile(r"\b[0-9]{2}:[0-9xX][xX]\b")
@@ -189,6 +193,23 @@ def plan_timeline(record: Path, text: str, now: datetime) -> Tuple[str, str, str
     return original, "".join(lines), bullet
 
 
+@contextmanager
+def vault_lock(vault: Path) -> Iterator[None]:
+    """Hold the vault's write lock: a flock on the Laima/ folder itself, so no lock file lands in the vault."""
+    fd = -1
+    try:
+        fd = os.open(vault / "Laima", os.O_RDONLY)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+    except OSError as exc:
+        if fd >= 0:
+            os.close(fd)
+        raise TargetError(f"cannot lock {vault / 'Laima'}, nothing written: {exc}")
+    try:
+        yield
+    finally:
+        os.close(fd)
+
+
 def check_vault_path(vault: Path, *parts: str) -> Path:
     cur = vault
     for part in parts:
@@ -313,9 +334,57 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def write_event(
+    vault: Path,
+    task_id: str,
+    event: str,
+    detail: str,
+    session: Optional[str],
+    evidence: Optional[str],
+    timeline: Optional[str],
+) -> Tuple[str, datetime, str]:
+    """Write the log line and any Timeline line; call with vault_lock held. Returns the previous log time, the clock
+    read under the lock (so waiting writers stay in order) and the line."""
+    now = clock_now()
+    line = f"- {now.strftime('%H:%M')} [[{task_id}]] {event} — {detail}"
+    if session:
+        line += f" ({session})"
+    if evidence:
+        line += f" → {evidence}"
+
+    log_path = check_vault_path(vault, "Laima", "log", f"{now.strftime('%Y-%m-%d')}.md")
+    record: Optional[Path] = None
+    planned: Optional[Tuple[str, str, str]] = None
+    if timeline is not None:
+        record = task_record(vault, task_id)
+        planned = plan_timeline(record, timeline, now)
+
+    previous = last_log_time(log_path)
+    if planned is not None and record is not None:
+        try:
+            replace_file(record, planned[1])
+        except OSError as exc:
+            raise TargetError(f"cannot write {record}, nothing written: {exc}")
+    try:
+        append_line(log_path, line, now.strftime("%Y-%m-%d"))
+    except AppendError as err:
+        left = []
+        if not err.log_restored:
+            left.append(f"{log_path} may end in a partial line")
+        if planned is not None and record is not None:
+            try:
+                replace_file(record, planned[0])
+            except OSError:
+                left.append(f"the Timeline line stays in {record}")
+        if left:
+            raise TargetError(f"cannot write {log_path} ({err.cause}); could not undo: {'; '.join(left)}; compare both files")
+        raise TargetError(f"cannot write {log_path}, nothing written: {err.cause}")
+    return previous, now, line
+
+
 def run(argv: List[str]) -> int:
     args = build_parser().parse_args(argv)
-    now = clock_now()
+    clock_now()  # reject a bad LAIMA_CLOCK_NOW before anything else
 
     task_id = args.task_id
     check_raw("task id", task_id)
@@ -363,40 +432,15 @@ def run(argv: List[str]) -> int:
     if not laima_dir.is_dir():
         raise UsageError(f"not a Laima vault (no Laima/ folder in {raw_vault})")
 
-    line = f"- {now.strftime('%H:%M')} [[{task_id}]] {args.event} — {detail}"
-    if session:
-        line += f" ({session})"
-    if evidence:
-        line += f" → {evidence}"
+    with vault_lock(vault):
+        previous, now, line = write_event(vault, task_id, args.event, detail, session, evidence, timeline)
 
-    log_path = check_vault_path(vault, "Laima", "log", f"{now.strftime('%Y-%m-%d')}.md")
-    record: Optional[Path] = None
-    planned: Optional[Tuple[str, str, str]] = None
-    if timeline is not None:
-        record = task_record(vault, task_id)
-        planned = plan_timeline(record, timeline, now)
-
-    previous = last_log_time(log_path)
-    if planned is not None and record is not None:
-        try:
-            replace_file(record, planned[1])
-        except OSError as exc:
-            raise TargetError(f"cannot write {record}, nothing written: {exc}")
-    try:
-        append_line(log_path, line, now.strftime("%Y-%m-%d"))
-    except AppendError as err:
-        left = []
-        if not err.log_restored:
-            left.append(f"{log_path} may end in a partial line")
-        if planned is not None and record is not None:
-            try:
-                replace_file(record, planned[0])
-            except OSError:
-                left.append(f"the Timeline line stays in {record}")
-        if left:
-            raise TargetError(f"cannot write {log_path} ({err.cause}); could not undo: {'; '.join(left)}; compare both files")
-        raise TargetError(f"cannot write {log_path}, nothing written: {err.cause}")
-
+    if len(detail) > DETAIL_WARN_CHARS:
+        print(
+            f"log-event: warning: detail is {len(detail)} characters (aim for {DETAIL_WARN_CHARS} or fewer); "
+            "keep longer context in the task record",
+            file=sys.stderr,
+        )
     if previous > now.strftime("%H:%M"):
         print(
             f"log-event: warning: wrote {now.strftime('%H:%M')} after a {previous} line; check-vault will report log-order",

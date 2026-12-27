@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import os
 import re
 import shutil
@@ -236,6 +237,47 @@ class LogEventTests(unittest.TestCase):
     def test_ratio_is_not_a_placeholder_time(self) -> None:
         res = self.run_log(TASK, "handed-off", "preview scaled 1:1x, spec at 10:0x1f")
         self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_parallel_calls_lose_no_line(self) -> None:
+        cmd = [sys.executable, str(SCRIPT), "--vault", str(self.vault), TASK, "handed-off"]
+        count = 16
+        procs = [
+            subprocess.Popen([*cmd, f"step {n}", "--timeline", f"line {n}."], env=_env(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            for n in range(count)
+        ]
+        for proc in procs:
+            _, err = proc.communicate()
+            self.assertEqual(proc.returncode, 0, err)
+        record, log = self.record.read_text(encoding="utf-8"), self.log.read_text(encoding="utf-8")
+        for n in range(count):
+            self.assertEqual(record.count(f"- 18:05 line {n}.\n"), 1)
+        self.assertEqual(log.count("# 2026-12-03\n"), 1)
+        self.assertEqual(log.count("] handed-off — step "), count)
+        self.assertEqual([p.name for p in (self.vault / "Laima").iterdir()], ["log"], "no lock file may stay in the vault")
+
+    def test_waits_for_the_vault_lock_before_writing(self) -> None:
+        fd = os.open(self.vault / "Laima", os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            cmd = [sys.executable, str(SCRIPT), "--vault", str(self.vault), TASK, "answered", "x", "--timeline", "y"]
+            proc = subprocess.Popen(cmd, env=_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                proc.wait(timeout=1)
+            self.assertFalse(self.log.exists())
+            self.assertEqual(self.record.read_text(encoding="utf-8"), RECORD)
+        finally:
+            os.close(fd)
+        _, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertTrue(self.log.exists())
+
+    def test_long_detail_warns_but_writes(self) -> None:
+        for length, warned in ((200, False), (201, True)):
+            with self.subTest(length=length):
+                res = self.run_log(TASK, "answered", "x" * length)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual("warning: detail is 201 characters" in res.stderr, warned, res.stderr)
+                self.assertIn("— " + "x" * length + "\n", self.log.read_text(encoding="utf-8"))
 
     def test_unknown_task_id_warns_but_writes(self) -> None:
         typo = "2026-12-03-dmeo"
