@@ -169,7 +169,7 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
 - `--to @worktree:<id>` only for a workspace the Lead created for its own children; never `@all`/`@idle`.
 - Up to ~4 independent `worker-start` calls can run in parallel (`orca skills get orchestration --reference
   parallel-start`). Nesting caps at `nestedWorkerMaxDepth` (default `4`); chat Leads' children inherit
-  chat surface *(read, not run)*. Dependent slices (`>=2`): optional `task-create --deps` / `task-list --ready`.
+  chat surface *(read, not run)*.
 - A Lead running in an Orca terminal includes the draft-guard block in child briefs with its literal handle.
 
 ## Delivery modes and dialog commands
@@ -242,6 +242,9 @@ Free-text: select `Type something.`, send `--text '<answer>'` without `--enter`,
 
 Commands: `orca bot --help`, `orca bot item --help` and `orca automations --help`. Read first (`orca bot chats`, `bot item
 list`, `automations runs`): it is free and does not wake the bot. Leave schedules and memory to the user unless asked.
+Scheduled automations also accept `--precheck <cmd>` and `--precheck-timeout <seconds>` (default `60`; exit `0`
+continues, non-zero or timeout records `skipped_precheck` in `automations runs`; manual `automations run` bypasses it;
+`automations edit --precheck ""` clears it) *(read, not run)*.
 
 Mail a bot only when reading leaves a need open (wakes it and spends tokens). A bot acts as the user: hand work off
 only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):

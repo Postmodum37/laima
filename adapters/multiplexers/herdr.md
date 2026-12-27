@@ -2,7 +2,7 @@
 
 Version checked: herdr-app 0.1.20, hc 0.1.23
 
-Release notes: `CHANGELOG.md` in each repository, https://github.com/herdrdev/herdr-app/blob/main/CHANGELOG.md and https://github.com/herdrdev/herdr-core/blob/main/CHANGELOG.md
+Release notes: `CHANGELOG.md` in each repository, https://github.com/herdrdev/herdr-app/blob/master/CHANGELOG.md and https://github.com/herdrdev/herdr-core/blob/master/CHANGELOG.md
 
 Tool guide: `hc --skill` for the terminals, `herdr-app --skill` and `herdr-app commands` for the window
 

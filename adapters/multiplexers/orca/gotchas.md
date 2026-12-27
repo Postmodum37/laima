@@ -121,3 +121,10 @@ its brief leaves to it and sends a fresh non-blocking `orchestration ask --quest
 ends its turn: silence grants no permission. Never use `orchestration ask --resume <message_id>` to re-ask — `--resume`
 forces synchronous `--wait` and blocks up to 10 minutes without re-waking the coordinator (it only resumes a timed-out
 `--wait` wait).
+
+## Automatic workspace cleanup can remove clean worktrees
+
+Orca can run host-wide automatic workspace cleanup rules (plus project-specific overrides); inspect active rules and
+what would be removed without changing anything via `orca workspace cleanup rules` and `orca workspace cleanup
+preview`. When the `unchanged` rule is enabled, clean worktrees with no local files are removed after its configured
+threshold, so do not expect a clean, unused worktree to persist past that window.

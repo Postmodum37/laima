@@ -46,9 +46,9 @@ Pick one multiplexer first: [Orca](https://github.com/stablyai/orca) and
 [Rex](https://www.superlogical.com/rex/docs/installation) comes second, and
 [cmux](https://github.com/manaflow-ai/cmux) also works. Start Laima inside that
 multiplexer's terminal (or an Orca Chat tab): cmux runs inside its own terminal under its default
-policy, and Rex needs beta access. Install `git`, `jq` and `python3` (on macOS, e.g.
-`brew install git jq python3`): `jq` and `python3` are used by the adapters and core helper scripts,
-not by `git clone` itself.
+policy, and Rex puts `rex` on `PATH` only inside its own terminals. Install `git`, `jq` and `python3`
+(on macOS, e.g. `brew install git jq python3`): `jq` and `python3` are used by the adapters and core
+helper scripts, not by `git clone` itself.
 
 **1. Clone Laima, clear of any ancestor `CLAUDE.md`.** Clone where no folder above it holds a
 `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` (your own `~/.claude/CLAUDE.md` does not count):
@@ -66,11 +66,13 @@ starting Claude Code — such a file shadows Laima's `AGENTS.md` and switches he
 
 **2. Open your harness from the clone, in your multiplexer.** Run `claude`, `codex`, `agy` or `omp` from
 the clone folder. Codex, `agy` and `omp` load `AGENTS.md` directly; Claude Code reads `AGENTS.md` by
-default, but only where none of the three `CLAUDE.md` files above shadows it in that folder. Codex also
-reads `.codex/config.toml` once the clone is trusted (under Herdr, start it with `codex --no-daemon`);
-some harnesses ask you to trust the folder on first launch. A plain answer means `AGENTS.md` did not
-load: in Claude Code, `/context` lists it under Memory files; in Codex, `/status` names it on its
-`Agents.md` line; in OMP, `omp render-system` includes it.
+default, but only where none of the three `CLAUDE.md` files above shadows it in that folder or an
+ancestor. Codex also reads `.codex/config.toml` once the clone is trusted (under Herdr, start it with
+`codex --no-daemon`); some harnesses ask you to trust the folder on first launch. A plain answer means
+`AGENTS.md` did not load: in Claude Code, `/context` lists it under Memory files; in Codex, `/status`
+names it on its `Agents.md` line; in OMP, `omp render-system` includes it; in `agy`, `/skills` lists
+Laima's workspace skills and `/context` shows `Rules` tokens after the first turn (`agy` does not list
+`AGENTS.md` by path).
 
 **3. Say hello; the first turn runs `set-up`.** It is a short, resumable interview — you, your projects,
 and which harness and model runs each role — and it is safe to re-run. Before it writes, know what it

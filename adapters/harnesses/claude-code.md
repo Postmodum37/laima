@@ -33,9 +33,9 @@ claude --dangerously-skip-permissions --session-id <uuid> --model <model> --effo
 Loads user files (`~/.claude/CLAUDE.md`, `~/.claude/rules/`, settings, hooks, `~/.claude/skills/`) plus project files
 walking **up to `/`**: `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/`, `.claude/skills/`,
 settings and auto memory (`~/.claude/projects/<folder>/memory/`, keyed by main checkout). Reads `AGENTS.md` only when
-none of the three `CLAUDE.md` names exists in that folder. Subfolder `CLAUDE.md` loads on Read or shell access (and
-reloads after compaction); subfolder `AGENTS.md`, `.claude/skills/` and `paths:` rules load when Read opens a file
-there. `CLAUDE_CONFIG_DIR` overrides `~/.claude` *(read, not run)*.
+none of the three `CLAUDE.md` names exists in that folder or an ancestor. Subfolder `CLAUDE.md` loads on Read or shell
+access (and reloads after compaction); subfolder `AGENTS.md`, `.claude/skills/` and `paths:` rules load when Read opens
+a file there. `CLAUDE_CONFIG_DIR` overrides `~/.claude` *(read, not run)*.
 
 Keep workspace parent folders free of instruction files, and use external worktrees rather than nested
 `<repo>/.worktrees/` (which inherit the main checkout's branch instructions *(read, not run)*).

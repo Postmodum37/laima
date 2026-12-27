@@ -11,9 +11,11 @@ or core files, and changes a harness only as § Harness setup files allows. Read
 
 ## First run or repair
 
-1. **Detect tools:** check what `local/` holds, installed harnesses and multiplexers with versions (both those with
-   adapters under `adapters/` and common tools without), the current multiplexer, and global instruction files/skill
-   folders by path and size. Done when tools, versions and missing `local/` files are listed.
+1. **Detect tools:** check what `local/` holds, installed harnesses and multiplexers with versions (check
+   `adapters/harnesses/` and `adapters/multiplexers/` rather than guessing — e.g. `agy`, `omp`, `freehand`,
+   `hc`/`herdr-app` for Herdr, and `rex version` instead of `rex --version` — plus common tools without adapters), the
+   current multiplexer, and global instruction files/skill folders by path and size. Done when tools, versions and
+   missing `local/` files are listed.
 2. **Find active folders:** for each supported harness, run its adapter's § Transcripts "Folders worked in" lookup
    (folders and counts only — leave prompts unread). Fold git worktrees/subfolders to their main repo via
    `git -C <dir> rev-parse --path-format=absolute --git-common-dir 2>/dev/null`, dropping Laima, staging, `/tmp` and

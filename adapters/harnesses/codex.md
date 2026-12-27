@@ -104,7 +104,7 @@ experimental—if empty, ask the user.
 
 Codex reports status only inside a turn; read the screen once after launch and on `done`/`idle` with no report.
 
-- **Compaction:** default local and remote-v2 compaction skip rereading `AGENTS.md` (override via `compact_prompt` /
+- **Compaction:** default compaction skips rereading `AGENTS.md` (override via `compact_prompt` /
   `experimental_compact_prompt_file`). Keep images in workers to avoid compaction loops *(read, not run)*.
 - **Result delivery:** commentary can fold; include outstanding results in your final answer even if the topic shifts.
 - **Question picker:** the async picker drops unanswered questions on turn end or incoming messages. Record the ask,
