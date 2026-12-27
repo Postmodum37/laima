@@ -21,7 +21,8 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
 3. **Check vault integrity:** run `.agents/skills/wrap-up/scripts/check-vault --include-archive` (with
    `--tasks-dir <staging parent>`). Verify every finding firsthand without rewriting history; repair authorized record
    or index errors (mark added lines `(added at wrap-up)`), leaving `needs-archive` to step 4, and rerun after repairs.
-   Remove a flagged stale staging folder only by `finish` step 7, after step 5's cross-task check; otherwise list it.
+   Remove a flagged stale staging folder only by `finish` step 7, after the cross-task check in `finish` step 5;
+   otherwise list it.
    Done when repairs are verified and findings are listed.
 4. **Archive** closed records with `.agents/skills/wrap-up/scripts/task archive` (skip if step 3 found none).
    Done when it exits 0, or every record it skipped is in your findings.
