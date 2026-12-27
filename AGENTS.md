@@ -38,8 +38,8 @@ reports even after exit. End turns for reactive wake instead of polling workers.
 
 ## A task, start to finish
 
-1. **Open:** pick a workflow (`core/workflows.md`), create the task folder and record (`local/work/AGENTS.md`), and
-   log `opened`.
+1. **Open:** pick a workflow (`core/workflows.md`) and create the record with
+   `.agents/skills/wrap-up/scripts/task open` (`local/work/AGENTS.md`), which logs `opened`.
 2. **Route and dispatch:** plan sessions and briefs (`core/delegation.md`). Choose every model and effort, previews and
    children included, by `docs/model-routing.md` with `local/Laima/setup.md` (leaf helpers on their session's own route
    do not re-route). Dispatch via `launch` in visible sessions the user can watch (permitted own-harness helpers for
@@ -47,7 +47,7 @@ reports even after exit. End turns for reactive wake instead of polling workers.
 3. **Follow through:** on arrival or compaction, verify evidence firsthand (`core/verification.md`) before advancing or
    relaying choices. Record open questions under the record's `## Questions and answers` with `needs_user` set before
    asking (`local/work/AGENTS.md`), and run `open-tasks --needs-user` before settling or deferring decisions.
-4. **Finish:** run `finish` when delivering, releasing workers or closing; keep the task open through cleanup.
+4. **Finish:** run `finish` to deliver, release workers or close; keep the task open through workspace cleanup.
 
 ## Write it down when it happens
 
@@ -88,7 +88,7 @@ Read each ★ folder's `AGENTS.md` before use or edits. `local/Laima/AGENTS.md` 
 | `core/` | Workflows, delegation, roles, briefing and verification |
 | `.agents/skills/` | Operational procedures and helper scripts |
 | `adapters/` | Harness and multiplexer command sheets and gotchas |
-| `templates/` | Starter files for `set-up` |
+| `templates/` | Starter files for `set-up` and new task records |
 | `docs/` | Authoring guide, model routing guidelines and ADRs |
 | `tests/` | Unit tests for helper scripts |
 | `local/Laima/` ★ | Vault guide, operating context and user additions |

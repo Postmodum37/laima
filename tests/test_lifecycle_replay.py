@@ -1,8 +1,8 @@
 """A task's life replayed through the real scripts, in the order sessions run them.
 
-Each test drives log-event, check-vault and open-tasks on a throwaway vault and checks the whole vault before and
+Each test drives task, log-event, check-vault and open-tasks on a throwaway vault and checks the whole vault before and
 after each step: a reader changes no byte, a writer adds only its own lines and loses, truncates or replaces nothing,
-and nothing open drops out of the listings. Hand edits (a question, a cue, closing) are made as plain text edits.
+and nothing open drops out of the listings. Hand edits (a question, a cue) are made as plain text edits.
 """
 
 from __future__ import annotations
@@ -22,46 +22,11 @@ WRAP_UP = REPO_ROOT / ".agents" / "skills" / "wrap-up"
 LOG_EVENT = WRAP_UP / "scripts" / "log-event"
 CHECK_VAULT = WRAP_UP / "scripts" / "check-vault"
 OPEN_TASKS = WRAP_UP / "scripts" / "open-tasks"
+TASK_SCRIPT = WRAP_UP / "scripts" / "task"
 
 TODAY = date.today().isoformat()
 TOMORROW = (date.today() + timedelta(days=1)).isoformat()
 TASK = f"{TODAY}-tally-docs"
-
-RECORD = f"""---
-id: {TASK}
-project: tallyfile
-workflow: build
-opened: {TODAY} 09:00
-not_before:
-due:
-waiting_on:
-needs_user:
-closed:
-outcome:
-branch: docs-usage
-pr:
-worktree:
-sessions: []
-source: the user
----
-## Asked
-Document the counter's flags.
-## Done when
-The README lists every flag and the tests pass.
-## Timeline
-## Questions and answers
-## Decisions
-## Outcome
-## Follow-ups
-"""
-
-
-def archive_folder_command() -> str:
-    """The folder archive command exactly as wrap-up step 4 gives it."""
-    blocks = re.findall(r"```sh\n\s*(test ! -e .*?mv -- .*?)\n\s*```", (WRAP_UP / "SKILL.md").read_text(encoding="utf-8"), re.S)
-    assert len(blocks) == 1, blocks
-    return 'src="$1"; dst="$2"; ' + blocks[0]
-
 
 def snapshot(root: Path) -> Dict[str, bytes]:
     """Every file under root, dotfiles and unfinished writes included, by relative path."""
@@ -144,10 +109,40 @@ class Vault:
             self.case.assertEqual(timeline_lines[-1], f"- {clock} {timeline}", "the line went elsewhere")
         return done.stdout.strip()
 
-    def open_record(self, text: str = RECORD) -> None:
-        self.folder.mkdir()
-        with open(self.record, "x", encoding="utf-8") as f:
-            f.write(text)
+    def task(self, clock: str, command: str, *args: str, code: int = 0) -> str:
+        done = self._run([sys.executable, str(TASK_SCRIPT), command, "--vault", str(self.vault), *args], clock)
+        self.case.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        return done.stdout + done.stderr
+
+    def open_task(self) -> None:
+        self.task(
+            "09:00", "open", TASK[11:], "--project", "tallyfile", "--workflow", "build", "--source", "user",
+            "--asked", "Document the counter's flags.",
+        )
+        self.case.assertIn(f"- 09:00 [[{TASK}]] opened", self.log.read_text(encoding="utf-8"))
+
+    def close_task(self, clock: str, outcome: str, detail: str, lesson: str, code: int = 0) -> str:
+        """task close: the record gains its lesson line and two field values, the log one line, nothing else changes."""
+        before = snapshot(self.vault)
+        out = self.task(clock, "close", TASK, "--outcome", outcome, "--detail", detail, "--lesson", lesson, code=code)
+        after = snapshot(self.vault)
+        rec, log = str(self.record.relative_to(self.vault)), str(self.log.relative_to(self.vault))
+        changed = {name for name in set(before) | set(after) if before.get(name) != after.get(name)}
+        self.case.assertEqual(changed, set() if code else {rec, log})
+        if not code:
+            rest = b"".join(
+                ln for ln in before[rec].splitlines(keepends=True) if not ln.startswith((b"closed:", b"outcome:"))
+            )
+            self.case.assertTrue(lines_kept_in_order(rest, after[rec]), "the record lost or moved a line")
+            self.case.assertEqual(len(after[rec].splitlines()), len(before[rec].splitlines()) + 1)
+            self.case.assertTrue(after[log].startswith(before[log]))
+        return out
+
+    def set_field(self, key: str, value: str) -> None:
+        text = self.record.read_text(encoding="utf-8")
+        text, count = re.subn(rf"(?m)^{key}:.*$", lambda _: f"{key}: {value}", text, count=1)
+        self.case.assertEqual(count, 1, key)
+        self.record.write_text(text, encoding="utf-8")
 
     def edit_record(self, old: str, new: str) -> None:
         text = self.record.read_text(encoding="utf-8")
@@ -163,8 +158,7 @@ class TaskLifeReplay(unittest.TestCase):
 
     def test_a_task_from_open_to_archive(self) -> None:
         v = self.v
-        v.open_record()
-        v.log_event("09:00", "opened", "document the counter's flags", timeline="opened")
+        v.open_task()
         self.assertEqual(v.check_vault("--record", str(v.record)).returncode, 0)
         self.assertEqual(v.listed(), 1)
 
@@ -178,7 +172,7 @@ class TaskLifeReplay(unittest.TestCase):
             "worker claude:w1",
             timeline=f"work launched (worker, t5, claude:w1, opus, high, {v.folder}, report-work.md)",
         )
-        v.edit_record("sessions: []", 'sessions: ["claude:w1"]')
+        v.set_field("sessions", '["claude:w1"]')
         gate = v.check_vault("--record", str(v.record))
         self.assertEqual(gate.returncode, 0, gate.stdout)
 
@@ -197,7 +191,7 @@ class TaskLifeReplay(unittest.TestCase):
 
         # Ask user a question: question and cue in one edit, then asked event.
         v.edit_record("## Questions and answers\n", "## Questions and answers\n- 10:20 Q: Rename --words to --count?\n")
-        v.edit_record("needs_user:\n", f'needs_user: "{TODAY} 10:20 - rename --words?"\n')
+        v.set_field("needs_user", f'"{TODAY} 10:20 - rename --words?"')
         v.log_event("10:20", "asked", "rename --words to --count?", timeline="question relayed to the user")
         self.assertEqual(v.listed("--needs-user"), 1)
         orient = "\n".join(v.open_tasks("--orient"))
@@ -209,18 +203,18 @@ class TaskLifeReplay(unittest.TestCase):
             "- 10:20 Q: Rename --words to --count?\n",
             '- 10:20 Q: Rename --words to --count?  A (10:40): "yes, keep --words as an alias"\n',
         )
-        v.edit_record(f'needs_user: "{TODAY} 10:20 - rename --words?"\n', "needs_user:\n")
+        v.set_field("needs_user", "")
         v.log_event("10:40", "answered", "rename approved with an alias")
         self.assertEqual(v.listed("--needs-user"), 0)
         self.assertEqual(v.listed(), 1)
 
         # Wait on reviewer until tomorrow with nothing left to ask: listed in open-tasks, not in --needs-user.
-        v.edit_record("waiting_on:\n", "waiting_on: reviewer\n")
-        v.edit_record("not_before:\n", f"not_before: {TOMORROW}\n")
+        v.set_field("waiting_on", "reviewer")
+        v.set_field("not_before", TOMORROW)
         self.assertEqual(v.listed(), 1)
         self.assertEqual(v.listed("--needs-user"), 0)
-        v.edit_record("waiting_on: reviewer\n", "waiting_on:\n")
-        v.edit_record(f"not_before: {TOMORROW}\n", "not_before:\n")
+        v.set_field("waiting_on", "")
+        v.set_field("not_before", "")
 
         # Worker finishes follow-up; release worker and close task.
         v.log_event(
@@ -231,9 +225,7 @@ class TaskLifeReplay(unittest.TestCase):
             "worker claude:w1",
             timeline="review passed; released t5",
         )
-        v.edit_record("closed:\n", f"closed: {TODAY} 11:05\n")
-        v.edit_record("outcome:\n", "outcome: delivered\n")
-        v.log_event("11:05", "finished", "delivered: README documents every flag", timeline="finished: delivered")
+        v.close_task("11:05", "delivered", "README documents every flag", "settle flag names before documenting them")
         self.assertEqual(v.check_vault("--record", str(v.record)).returncode, 0)
         self.assertEqual(v.listed(), 0)
 
@@ -247,12 +239,10 @@ class TaskLifeReplay(unittest.TestCase):
         month.mkdir()
         dst = month / TASK
         (month / f"{TASK}.md").write_text("collision\n", encoding="utf-8")
-        refused = subprocess.run(["/bin/sh", "-c", archive_folder_command(), "x", str(v.folder), str(dst)], text=True, capture_output=True)
-        self.assertNotEqual(refused.returncode, 0)
-        self.assertTrue(v.folder.exists())
+        self.assertIn("already archived", v.task("18:00", "archive", code=1))
+        self.assertEqual(snapshot(v.folder), before)
         (month / f"{TASK}.md").unlink()
-        moved = subprocess.run(["/bin/sh", "-c", archive_folder_command(), "x", str(v.folder), str(dst)], text=True, capture_output=True)
-        self.assertEqual(moved.returncode, 0, moved.stderr)
+        v.task("18:00", "archive")
         self.assertFalse(v.folder.exists())
         self.assertEqual(snapshot(dst), before, "the archive is not the folder as it was")
         final = v.check_vault("--include-archive", "--strict")
@@ -261,8 +251,7 @@ class TaskLifeReplay(unittest.TestCase):
 
     def test_a_worker_that_leaves_an_unfinished_write_is_recovered_before_archive(self) -> None:
         v = self.v
-        v.open_record()
-        v.log_event("09:00", "opened", "document the counter's flags", timeline="opened")
+        v.open_task()
         (v.folder / "brief-work.md").write_text("Brief.\n", encoding="utf-8")
         v.log_event(
             "09:10",
@@ -272,7 +261,7 @@ class TaskLifeReplay(unittest.TestCase):
             "worker claude:w1",
             timeline=f"work launched (worker, t5, claude:w1, report-work.md)",
         )
-        v.edit_record("sessions: []", 'sessions: ["claude:w1"]')
+        v.set_field("sessions", '["claude:w1"]')
         (v.folder / "report-work.md").write_text("# Report\n\nBlocked: the build fails.\n", encoding="utf-8")
         unfinished = v.folder / "report-work.md.tmp"
         unfinished.write_text("Blocked: build fails.\n", encoding="utf-8")
@@ -282,24 +271,18 @@ class TaskLifeReplay(unittest.TestCase):
             "worker exited silently; report read",
             timeline="work exited: silent; report-work.md read, report-work.md.tmp unfinished",
         )
-        v.edit_record("closed:\n", f"closed: {TODAY} 10:05\n")
-        v.edit_record("outcome:\n", "outcome: failed\n")
-        v.log_event("10:05", "finished", "failed: the build fails", timeline="finished: failed")
 
-        # Closed with unfinished write: wrap-up step 3 (check-vault) blocks archiving until settled.
-        held = v.check_vault("--include-archive")
-        self.assertEqual(held.returncode, 1, held.stdout)
-        self.assertIn("report-work.md.tmp", held.stdout)
+        # The unfinished write blocks closing until it is settled.
+        refused = v.close_task("10:05", "failed", "the build fails", "none", code=1)
+        self.assertIn("report-work.md.tmp", refused)
 
-        # Salvage into the record and remove the temp file, then check-vault clears and archive succeeds.
+        # Salvage into the record and remove the temp file, then closing and archiving succeed.
         v.edit_record("## Outcome\n", '## Outcome\nUnfinished report-work.md.tmp held: "Blocked: build fails."\n')
         unfinished.unlink()
-        month = v.work / "archive" / TODAY[:7]
-        month.mkdir()
+        v.close_task("10:05", "failed", "the build fails", "read the report before the exit code")
         before = snapshot(v.folder)
-        moved = subprocess.run(["/bin/sh", "-c", archive_folder_command(), "x", str(v.folder), str(month / TASK)], text=True, capture_output=True)
-        self.assertEqual(moved.returncode, 0, moved.stderr)
-        self.assertEqual(snapshot(month / TASK), before)
+        v.task("18:00", "archive")
+        self.assertEqual(snapshot(v.work / "archive" / TODAY[:7] / TASK), before)
         final = v.check_vault("--include-archive", "--strict")
         self.assertEqual(final.returncode, 0, final.stdout)
 

@@ -53,7 +53,8 @@ vault isolation).
   only.
 
 ### `templates/`
-- Starter headings and `<placeholders>` `set-up` copies once into a new vault. Holds no rules (copied rules rot). Every
+- Starter headings and `<placeholders>`: `set-up` copies each once into a new vault, except `record.md`, which
+  `task open` fills for every task. Holds no rules (copied rules rot). Every
   heading a core file points to with `§` exists under the same words, and core readers tolerate missing sections.
 
 ### Skill (`.agents/skills/<name>/SKILL.md`)

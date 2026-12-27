@@ -21,18 +21,10 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
 3. **Check vault integrity:** run `.agents/skills/wrap-up/scripts/check-vault --include-archive` (with
    `--tasks-dir <staging parent>`). Verify every finding firsthand without rewriting history; repair authorized record
    or index errors (mark added lines `(added at wrap-up)`), leaving `needs-archive` to step 4, and rerun after repairs.
-   Check cross-task brief references before deleting any flagged stale staging folder.
+   Remove a flagged stale staging folder only by `finish` step 7, after step 5's cross-task check; otherwise list it.
    Done when repairs are verified and findings are listed.
-4. **Archive** closed records in `local/work/` outside `archive/` without an ID conflict or unfinished writes (verified
-   in step 3; skip if none). Create `local/work/archive/<closed YYYY-MM>/` and move each closed task folder without
-   overwriting (`src=local/work/<id>`, `dst=local/work/archive/<YYYY-MM>/<id>`):
-
-   ```sh
-   test ! -e "$dst" && test ! -e "$dst.md" && mv -- "$src" "$dst"
-   ```
-
-   For any legacy flat `<id>.md` record, move it into the month folder only when neither `$dst` nor `${dst%.md}`
-   exists. On failure stop for that record, keep both copies and report the paths. Done when moves verify.
+4. **Archive** closed records with `.agents/skills/wrap-up/scripts/task archive` (skip if step 3 found none).
+   Done when it exits 0, or every record it skipped is in your findings.
 5. **Consolidate** (`consolidate` skill) when there are closed/archived records since `consolidated` (or an explicit
    memory request), or an unarchived daily log month > 30 days past; otherwise skip and leave `index.md` untouched.
 6. **Refresh decisions:** re-run `open-tasks --needs-user` if any record changed in steps 2–5; otherwise reuse step 1.
@@ -40,12 +32,12 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
 8. **Log** with `.agents/skills/wrap-up/scripts/log-event laima wrap-up "<counts and dispositions>"` when steps 2–5
    changed anything, recorded a worker disposition, or found new issues (skip logging on a clean no-op pass). Before
    committing after an interrupted run, inspect pending daily logs with
-   `git -C local status --short -uall -- Laima/log/` and `git -C local diff HEAD -- Laima/log/` so no unverified or
-   duplicate `wrap-up` line is committed.
+   `.agents/skills/wrap-up/scripts/task status Laima/log/` so no unverified or duplicate `wrap-up` line is committed.
    Done when today's log is verified or no-op holds.
-9. **Commit the vault:** verify `local/.git` exists (else run `set-up`). When `git -C local status --short` is
-   non-empty, run `git -C local add -A && git -C local commit -qm "wrap-up $(date '+%F %H:%M')"`; otherwise skip.
-   Done when `local/.git` exists and working tree is clean.
+9. **Commit the vault** with `.agents/skills/wrap-up/scripts/task commit "wrap-up $(date '+%F %H:%M')"`. Never commit or
+   stage it with plain `git`, which a missing or redirected `local/.git` sends to the core repository. If it refuses:
+   without `local/.git` run `set-up`, else report it as a finding.
+   Done when it exits 0.
 10. **Tell the user**, in order: **Waiting on you**, pending deliveries, what comes due tomorrow, running sessions,
     archived tasks, consolidation summary, unresolved vault findings, and core git status. Omit unfired parks and
     skipped no-op steps.

@@ -39,7 +39,8 @@ or core files, and changes a harness only as § Harness setup files allows. Read
    `(inferred, not confirmed)`), staging folder outside Laima and project repos (e.g. `~/.local/state/laima/tasks/`),
    staging workspace, and tools found. Then follow § Harness setup files for each harness the user keeps.
 7. **Finish:** if anything changed, update `updated` and `core_rev` (`git rev-parse --short HEAD`) in `setup.md`,
-   update `index.md`, log `set-up`, update `Set-up runs`, and commit `local/` if `local/.git` exists.
+   update `index.md`, log `set-up`, update `Set-up runs`, and commit the vault with
+   `.agents/skills/wrap-up/scripts/task commit set-up`.
 
 Done when `local/.git` and startup files exist, core `git status` shows no private files, and a rerun is a no-op.
 

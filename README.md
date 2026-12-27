@@ -237,7 +237,7 @@ posted without your yes, and any code change or merge follows its own project ru
 - [`.codex/config.toml`](.codex/config.toml): Codex defaults for Laima's own session, loaded once the
   clone is trusted.
 - `templates/`: starter files `set-up` copies into a new vault (`index.md`, `persona.md`, `registry.md`,
-  `setup.md`, `user.md`).
+  `setup.md`, `user.md`), and the task record that `task open` fills (`record.md`).
 - `docs/`: the [authoring guide](docs/authoring.md), [decision records](docs/adr/), and model selection
   ([routing guide](docs/model-routing.md) + [December 2026 snapshot](docs/model-routing-2026-12.md)).
 - `tests/`: unit tests for core helper scripts.

@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""Open, close and archive Laima task records, and commit the vault.
+
+Usage: task open|close|archive|status|commit ... (options: task <command> --help)
+
+open     creates work/<today>-<slug>/<id>.md from templates/record.md and logs "opened". Refuses a slug that any
+         record or archived record already uses.
+close    adds the lesson under "## Follow-ups", sets closed and outcome, checks the record as check-vault does, copies
+         plan.md, brief-*.md and report-*.md from --staging, logs "finished" or "dropped", and with --commit commits the
+         vault. Refuses a set worktree, a missing or pending session id, and empty sessions unless --allow-no-sessions
+         says no session ran. A staged file replaces a different copy only when it is a report that continues it; other
+         staged files are listed, not copied.
+archive  moves closed records into work/archive/<closed YYYY-MM>/ and never overwrites. Skips a record that check-vault
+         would fail there, such as one with an unfinished write.
+status   shows the vault's uncommitted files and changes, all or under the given paths.
+commit   commits everything in the vault; does nothing when there is nothing to commit.
+
+close --commit, status and commit refuse a vault without a .git folder of its own, so nothing lands in the core.
+
+Exit codes:
+  0  done
+  1  refused or failed; stderr says what was left as it was
+  2  invalid arguments
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from types import ModuleType
+from typing import List, Optional, Tuple
+
+SCRIPTS = Path(__file__).resolve().parent
+TEMPLATE = SCRIPTS.parents[3] / "templates" / "record.md"
+WORKFLOWS = ("answer", "investigate", "research", "build", "planned-build", "review", "incident")
+SLUG_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+SLUG_MAX = 18
+STAGED_RE = re.compile(r"plan\.md|(brief|report)-[^/]+\.md")
+
+
+def load(name: str) -> ModuleType:
+    module_name = name.replace("-", "_")
+    loader = importlib.machinery.SourceFileLoader(module_name, str(SCRIPTS / name))
+    spec = importlib.util.spec_from_loader(module_name, loader)
+    assert spec is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    loader.exec_module(module)
+    return module
+
+
+sys.dont_write_bytecode = True
+log = load("log-event")
+checks = load("check-vault")
+Refused = log.TargetError
+
+
+def note(text: str) -> None:
+    print(f"task: {text}", file=sys.stderr)
+
+
+def record_errors(record: Path, rel: str, month: str = "") -> List[str]:
+    findings: List = []
+    checks.check_record(record, rel, bool(month), month or None, findings)
+    for f in findings:
+        if f.level == "WARN" and f.rule != "needs-archive":
+            note(f"warning: {f.loc}: {f.rule} — {f.detail}")
+    return [f"{f.loc}: {f.rule} — {f.detail}" for f in findings if f.level == "ERROR"]
+
+
+def write_file(path: Path, data: bytes) -> None:
+    """Write a whole file: a new one is private to the user, a replaced one keeps its permissions."""
+    mode = path.lstat().st_mode & 0o777 if os.path.lexists(path) else None
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def refuse_slug_in_use(vault: Path, work: Path, slug: str) -> None:
+    same_slug = re.compile(rf"[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}-{re.escape(slug)}(\.md)?")
+    for folder in (work, *checks.archive_months(vault, work, [])):
+        for path in folder.iterdir():
+            if same_slug.fullmatch(path.name):
+                raise Refused(f"slug already used by {path}; pick another")
+
+
+def archived_as(vault: Path, work: Path, task_id: str) -> Optional[Path]:
+    months = checks.archive_months(vault, work, [])
+    places = (month / name for month in months for name in (task_id, f"{task_id}.md"))
+    return next(filter(os.path.lexists, places), None)
+
+
+def check_vault_git(vault: Path) -> None:
+    if not (vault / ".git").is_dir() or (vault / ".git").is_symlink():
+        raise Refused(f"{vault} is no git repository of its own, so nothing was changed")
+
+
+def vault_git(vault: Path, *command: str) -> subprocess.CompletedProcess:
+    # Both paths and a clean environment keep Git from picking the core repository around the vault.
+    keep = ("GIT_AUTHOR_", "GIT_COMMITTER_", "GIT_CONFIG_")
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_") or key.startswith(keep)}
+    git = ["git", f"--git-dir={vault / '.git'}", f"--work-tree={vault}", *command]
+    return subprocess.run(git, cwd=vault, env=env, text=True, errors="replace", stdout=subprocess.PIPE)
+
+
+def commit_all(vault: Path, message: str) -> None:
+    for command in (["add", "-A"], ["commit", "-qm", message]):
+        done = vault_git(vault, *command)
+        if done.returncode:
+            raise Refused(f"git {command[0]} failed, so the vault is not committed\n{done.stdout}".rstrip())
+
+
+def show_status(vault: Path, args: argparse.Namespace) -> int:
+    check_vault_git(vault)
+    base = "HEAD" if vault_git(vault, "rev-parse", "--verify", "--quiet", "HEAD").returncode == 0 else "--cached"
+    for command in (["status", "--short", "-uall"], ["diff", "--no-ext-diff", base]):
+        done = vault_git(vault, "--no-optional-locks", *command, "--", *args.paths)
+        if done.returncode:
+            raise Refused(f"git {command[0]} failed")
+        print(done.stdout, end="")
+    return 0
+
+
+def commit_vault(vault: Path, args: argparse.Namespace) -> int:
+    message = log.clean_text("message", args.message)
+    with log.vault_lock(vault):
+        check_vault_git(vault)
+        pending = vault_git(vault, "status", "--porcelain", "-uall")
+        if pending.returncode:
+            raise Refused("git status failed, so nothing was changed")
+        if pending.stdout:
+            commit_all(vault, message)
+    print(f"committed {message}" if pending.stdout else "nothing to commit")
+    return 0
+
+
+def open_task(vault: Path, args: argparse.Namespace) -> int:
+    if len(args.slug) > SLUG_MAX or not SLUG_RE.fullmatch(args.slug):
+        raise log.UsageError(f'slug "{args.slug}" is not lowercase words joined by "-", at most {SLUG_MAX} characters')
+    values = {key: log.clean_text(f"--{key}", getattr(args, key)) for key in ("project", "workflow", "source")}
+    workflow = values["workflow"]
+    if workflow not in WORKFLOWS:
+        own = SLUG_RE.fullmatch(workflow) and log.check_vault_path(vault, "Laima", "workflows", f"{workflow}.md").is_file()
+        if not own:
+            known = ", ".join(WORKFLOWS)
+            raise log.UsageError(f'workflow "{workflow}" is not one of {known}, or a file in {vault / "Laima/workflows"}')
+    asked = [line.rstrip() for line in (args.asked or "").strip().splitlines()]
+    for line in filter(None, asked):
+        log.check_raw("--asked", line)
+
+    with log.vault_lock(vault):
+        now = log.clock_now()
+        task_id = f"{now:%Y-%m-%d}-{args.slug}"
+        work = log.check_vault_path(vault, "work")
+        refuse_slug_in_use(vault, work, args.slug)
+
+        # The user's words go in as a quote, so a heading or code fence among them cannot end the section.
+        values.update(id=task_id, opened=f"{now:%Y-%m-%d %H:%M}", asked="\n".join(f"> {ln}".rstrip() for ln in asked))
+        fill = re.compile("|".join(f"<{key}>" for key in values))
+        text = fill.sub(lambda m: values[m.group(0)[1:-1]], TEMPLATE.read_text(encoding="utf-8"))
+        folder = work / task_id
+        record = folder / f"{task_id}.md"
+        folder.mkdir()
+        try:
+            write_file(record, text.encode("utf-8"))
+            detail = f"{values['workflow']} for {values['project']}"
+            previous, now, line = log.write_event(vault, task_id, "opened", detail, None, None, "opened")
+        except BaseException:
+            record.unlink(missing_ok=True)
+            folder.rmdir()
+            raise
+    log.warn_line("task", previous, now, detail)
+    print(f"{record}\n{line}")
+    return 0
+
+
+def staged_copies(vault: Path, record: Path, staging: Path) -> List[Tuple[Path, bytes]]:
+    """Plan the copies by the staged-copy rule; raise before anything is written if a file differs."""
+    if record.parent.name != record.stem:
+        raise Refused(f"{record} is a flat record, which keeps its files in staging; close it without --staging")
+    if not staging.is_dir() or staging.is_symlink() or staging.resolve().name != record.stem:
+        raise Refused(f"--staging must be this task's own staging folder, named {record.stem}: {staging}")
+    if checks.overlaps(staging.resolve(), vault) or checks.overlaps(vault, staging.resolve()):
+        raise Refused(f"--staging leads into the vault: {staging}")
+    planned, differ, left = [], [], []
+    for path in sorted(staging.rglob("*")):
+        name = path.relative_to(staging).as_posix()
+        if path.name == ".DS_Store" or (path.is_dir() and not path.is_symlink()):
+            continue
+        if path.is_symlink() or not STAGED_RE.fullmatch(name):
+            left.append(name)
+            continue
+        target = log.check_vault_path(vault, *record.parent.relative_to(vault).parts, name)
+        data = path.read_bytes()
+        if not target.exists():
+            planned.append((target, data))
+        elif not target.is_file():
+            differ.append(name)
+        elif (old := target.read_bytes()) != data:
+            if name.startswith("report-") and data.startswith(old):
+                planned.append((target, data))
+            else:
+                differ.append(name)
+    if differ:
+        raise Refused(f"staged and saved copies differ, nothing changed: {', '.join(differ)}; keep both and ask")
+    if left:
+        note(f"left in staging, not copied: {', '.join(left)}")
+    return planned
+
+
+def set_field(text: str, key: str, value: str) -> str:
+    end = text.index("\n---", 3) + 1
+    head, count = re.subn(rf"(?m)^{key}:[^\r\n]*", f"{key}: {value}", text[:end], count=1)
+    return (head if count else f"{head}{key}: {value}\n") + text[end:]
+
+
+def close_task(vault: Path, args: argparse.Namespace) -> int:
+    if not log.TASK_ID_RE.fullmatch(args.id):
+        raise log.UsageError(f'task id "{args.id}" is not YYYY-MM-DD-slug')
+    detail, lesson, evidence = (log.clean_text(f"--{k}", getattr(args, k)) for k in ("detail", "lesson", "evidence"))
+    dropped = args.outcome == "dropped"
+    if not dropped and not detail.startswith(f"{args.outcome}:"):
+        detail = f"{args.outcome}: {detail}"
+
+    with log.vault_lock(vault):
+        if args.commit:
+            check_vault_git(vault)
+        record = log.task_record(vault, args.id)
+        if not record.is_file():
+            raise Refused(f"no open record at {record}")
+        original = log.read_record(record)
+        fields, has_sessions, _ = checks.parse_frontmatter(original.splitlines())
+        if fields is None:
+            raise Refused(f"{record} has no readable frontmatter")
+        if fields.get("closed"):
+            raise Refused(f"{args.id} is already closed ({fields['closed']})")
+        if fields.get("worktree"):
+            raise Refused(f"worktree is still set to {fields['worktree']}: remove it and clear the field first")
+        if not has_sessions and not args.allow_no_sessions:
+            raise Refused("sessions is empty: record the session ids, or pass --allow-no-sessions if none ran")
+
+        copies = staged_copies(vault, record, Path(args.staging).expanduser()) if args.staging else []
+        text = original
+        if lesson.lower() != "none":
+            text = log.add_to_section(text, "Follow-ups", f"- lesson: {lesson}", record)
+        text = set_field(set_field(text, "closed", f"{log.clock_now():%Y-%m-%d %H:%M}"), "outcome", args.outcome)
+        log.replace_file(record, text)
+        try:
+            errors = record_errors(record, f"work/{record.relative_to(vault / 'work').as_posix()}")
+            if errors:
+                raise Refused("the record would not pass check-vault, so it stays open:\n  " + "\n  ".join(errors))
+            for target, data in copies:
+                write_file(target, data)
+            event = "dropped" if dropped else "finished"
+            previous, now, line = log.write_event(vault, args.id, event, detail, None, evidence, None)
+        except BaseException:
+            log.replace_file(record, original)
+            raise
+        log.warn_line("task", previous, now, detail)
+        for target, _ in copies:
+            print(f"copied {target}")
+        print(f"closed {record}\n{line}", flush=True)
+        if args.commit:
+            try:
+                commit_all(vault, f"{args.id} {args.outcome}")
+            except Refused as exc:
+                raise Refused(f"closed and logged, but {exc}\nfix the cause, then run: task commit '{args.id} {args.outcome}'")
+    return 0
+
+
+def archive(vault: Path, args: argparse.Namespace) -> int:
+    with log.vault_lock(vault):
+        work = log.check_vault_path(vault, "work")
+        log.check_vault_path(vault, "work", "archive")
+        findings: List = []
+        records = checks.task_records(vault, work, findings)
+        skipped = [f"{f.loc}: {f.rule} — {f.detail}" for f in findings if f.rule != "duplicate-id"]
+        for record in records:
+            rel = record.relative_to(vault).as_posix()
+            fields, _, _ = checks.parse_frontmatter(record.read_text(encoding="utf-8", errors="replace").splitlines())
+            if fields is not None and not fields.get("closed"):
+                continue
+            month = (fields or {}).get("closed", "")[:7]
+            errors = record_errors(record, rel, month or "unknown")
+            if errors:
+                skipped.extend(errors)
+                continue
+            try:
+                log.task_record(vault, record.stem)
+                folder = log.check_vault_path(vault, "work", "archive", month)
+            except Refused as exc:
+                skipped.append(str(exc))
+                continue
+            taken = archived_as(vault, work, record.stem)
+            if taken:
+                skipped.append(f"{rel}: already archived at {taken.relative_to(vault).as_posix()}; both copies kept")
+                continue
+            source = record.parent if record.parent.name == record.stem else record
+            if not args.dry_run:
+                folder.mkdir(parents=True, exist_ok=True)
+                os.rename(source, folder / source.name)
+            moved = f"{source.relative_to(vault).as_posix()} -> work/archive/{month}/{source.name}"
+            print(f"{'would move' if args.dry_run else 'moved'} {moved}")
+    for item in skipped:
+        note(f"skipped {item}")
+    return 1 if skipped else 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="task", description="Open, close and archive task records.", allow_abbrev=False)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def command(name: str, run, text: str) -> argparse.ArgumentParser:
+        sub = commands.add_parser(name, help=text, description=text, allow_abbrev=False)
+        sub.set_defaults(run=run)
+        sub.add_argument("--vault", help="vault root (default: <repo>/local)")
+        return sub
+
+    sub = command("open", open_task, "create a task record and log it")
+    sub.add_argument("slug", help=f"short subject, at most {SLUG_MAX} characters")
+    sub.add_argument("--project", required=True, help="registry name, or none")
+    sub.add_argument("--workflow", required=True, help="a core workflow, or one in Laima/workflows/")
+    sub.add_argument("--source", required=True, help="user, issue link, or [[other-id]]")
+    sub.add_argument("--asked", help="the request in the user's words")
+    sub = command("close", close_task, "close a task record and log it")
+    sub.add_argument("id")
+    sub.add_argument("--outcome", required=True, choices=sorted(checks.VALID_OUTCOMES))
+    sub.add_argument("--detail", required=True, help="one short clause for the log")
+    sub.add_argument("--lesson", required=True, help='what this task taught, or "none"')
+    sub.add_argument("--evidence", help="commit, PR, command result or report path")
+    sub.add_argument("--staging", help="this task's staging folder")
+    sub.add_argument("--allow-no-sessions", action="store_true", help="no session ran for this task")
+    sub.add_argument("--commit", action="store_true", help="commit the vault afterwards; needs its own git repository")
+    sub = command("archive", archive, "move closed records into the archive")
+    sub.add_argument("--dry-run", action="store_true", help="show the moves only")
+    sub = command("status", show_status, "show what the vault has not committed")
+    sub.add_argument("paths", nargs="*", help="paths in the vault, such as Laima/log/ (default: all)")
+    sub = command("commit", commit_vault, "commit everything in the vault")
+    sub.add_argument("message")
+    return parser
+
+
+def main(argv: List[str]) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        vault = Path(args.vault or SCRIPTS.parents[3] / "local").resolve()
+        if not ((vault / "Laima").is_dir() and (vault / "work").is_dir()):
+            raise log.UsageError(f"not a Laima vault (expected work/ and Laima/ under {vault})")
+        log.check_vault_path(vault, "Laima")
+        return args.run(vault, args)
+    except log.UsageError as exc:
+        note(str(exc))
+        return 2
+    except (Refused, OSError) as exc:
+        note(str(exc))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

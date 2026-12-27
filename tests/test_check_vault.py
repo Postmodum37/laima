@@ -1173,12 +1173,9 @@ class CheckVaultTests(unittest.TestCase):
     def test_documented_pending_log_inspection_finds_untracked_and_staged_checkpoints(self) -> None:
         wrap_skill = (SCRIPT.parents[1] / "SKILL.md").read_text(encoding="utf-8")
         step8 = wrap_skill.split("8. **Log**", 1)[1].split("9. **Commit", 1)[0]
-        status_match = re.search(r"`(git -C local status [^`]+)`", step8)
-        diff_match = re.search(r"`(git -C local diff [^`]+)`", step8)
-        self.assertIsNotNone(status_match, "Step 8 must document the git status command for pending logs")
-        self.assertIsNotNone(diff_match, "Step 8 must document the git diff command for pending logs")
-        status_args = status_match.group(1).split()[3:]  # drop `git -C local`
-        diff_args = diff_match.group(1).split()[3:]
+        documented = re.search(r"`\.agents/skills/wrap-up/scripts/(task status [^`]+)`", step8)
+        self.assertIsNotNone(documented, "Step 8 must document the command that shows pending logs")
+        script, *status_args = documented.group(1).split()
 
         log_event = SCRIPT.parent / "log-event"
 
@@ -1200,8 +1197,10 @@ class CheckVaultTests(unittest.TestCase):
             )
 
         def inspect_pending(vault: Path) -> tuple[str, list[str]]:
-            st_out = run_git(vault, *status_args).stdout
-            df_out = run_git(vault, *diff_args).stdout
+            command = [sys.executable, str(SCRIPT.parent / script), *status_args, "--vault", str(vault)]
+            shown = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+            split = shown.find("diff --git")
+            st_out, df_out = (shown, "") if split < 0 else (shown[:split], shown[split:])
             lines = [
                 ln[1:] for ln in df_out.splitlines() if ln.startswith("+") and not ln.startswith("+++")
             ]
