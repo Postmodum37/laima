@@ -11,7 +11,7 @@ Read when choosing roles, routing models, previewing a launch, or writing a brie
   watchers). Returns coverage, observed result and exceptions; escalates ambiguity.
 - **Task Lead (`lead`, slug `lead`):** owns multi-step execution, integration, or fan-out. Before parallel or
   multi-wave work, it writes `plan.md` with each slice's files, data, ports and dependencies, and keeps each slice's
-  branch, head, review and merge state there so a fresh Lead can continue from it. Reads core and brief-named
+  session, branch, head, review and merge state there so a fresh Lead can continue from it. Reads core and brief-named
   `local/` pointers cleared for its provider; launches children on the eligible pools quoted in its brief, verifies
   each handoff, cleans up children, and returns the integrated result, child summary and open decisions to Primary.
   Tell parallel children to escalate immediately if a discovery invalidates a sibling's interface or assumption.

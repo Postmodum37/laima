@@ -6,7 +6,9 @@ description: Use when a task needs a worker, Lead or reviewer session started, w
 # Launch
 
 Create the task record first (`local/work/AGENTS.md`). A Lead launching children follows these steps with itself as
-recipient and records them in its report instead of Primary's record.
+recipient and its staging or task folder as the record's place: `plan.md` holds each child's address, session id,
+branch and state, `report-lead.md` summarizes them, and steps 5–7 skip `log-event` and `check-vault`, which only Primary
+runs.
 
 ## Steps
 
