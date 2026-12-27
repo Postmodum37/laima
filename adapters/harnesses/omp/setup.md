@@ -1,6 +1,6 @@
 # OMP setup
 
-Version checked: OMP 19.8.12
+Version checked: OMP 19.8.15
 
 Suggestions for a first install or a tool change (`set-up` § Harness setup files). Launching: [`omp.md`](../omp.md).
 
@@ -39,7 +39,7 @@ Check with `omp config get <key>`, change with `omp config set <key> <value>`, u
 | `recap.enabled` | `true` | `false` | After 4 idle minutes the model is asked for a recap of the whole conversation, in finished worker sessions too. |
 | `compaction.thresholdTokens` | `-1` | `300000` to `400000` | On a model with a 1M-token window the default lets a session grow to as much as 690K tokens, and every call reads all of it again. |
 | `dev.autoqa` | `true` | `false` | The first tool problem the model reports opens a Yes/No question about sending reports to OMP's makers, and an unattended session waits on it *(read, not run)*. |
-| `startup.setupWizard` | `true` | `false` | A new version can add setup screens, which open before the brief is read *(read, not run)*. A new profile still needs `OMP_SKIP_SETUP=1` (`adapters/harnesses/omp.md` § Launch with a brief). |
+| `startup.setupWizard` | `true` | `false` | A new version can add setup screens or setting-default prompts, which open before a TUI brief is read *(read, not run)*. A new profile still needs `OMP_SKIP_SETUP=1` (`adapters/harnesses/omp.md` § Launch with a brief). |
 
 **Global instructions:** OMP does not read other harnesses' global files. If the user keeps their rules in one, suggest
 an `AGENTS.md` in `$(omp config path)` with the line `@<path to that file>`, so there is still one copy. Check with

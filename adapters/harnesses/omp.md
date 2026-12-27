@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.8.12
+Version checked: OMP (oh-my-pi) 19.8.15
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -31,8 +31,11 @@ omp --approval-mode yolo --session-id <uuid> --model <provider>/<id> --thinking 
   roles at launch via `--preset` + per-role flags (or `--config <overlay.yml>`). While `task.capEffortAtParent` is on
   (the default), subagents never think harder than their parent unless their floor is higher or tagged `^model:level`
   *(read, not run)*.
-- **New profile:** its setup screens open before the first prompt and the brief waits unread; start it with
-  `OMP_SKIP_SETUP=1` in the environment.
+- **New profile / upgrade prompts:** setup screens and interactive setting-default prompts *(read, not run)* block a
+  TUI brief before it is sent (default-change prompts also fire on `--resume`); pass `OMP_SKIP_SETUP=1` (or set
+  `startup.setupWizard: false` for existing profiles; `-p` and `omp acp` skip them).
+- **Untrusted repo:** start outside the folder and pass `--untrusted-project --cwd <dir>` to ignore project config,
+  prompts, extensions and LSP *(extensions/LSP read, not run)*; use absolute paths for `--config`/`--extension`.
 - **Single-model local servers:** verify server health, loaded model and context before launch.
 
 Under Orca supervised workers:
@@ -81,7 +84,7 @@ At an idle, empty prompt press Ctrl-D once, or enter `/exit`; it exits 0. Closin
 ## Transcripts
 
 JSONL entries (`title`, `session`, `model_change`, `thinking_level_change`, `message`, `custom`) plus sibling folder
-for attachments/spills. `omp gc` dry-runs unless `--apply` *(read, not run)*.
+for attachments/spills. `omp gc` dry-runs unless `--apply`.
 
 **Folders worked in** (`set-up`), last 30 days:
 
@@ -114,7 +117,7 @@ omp usage --json --redact                # all authenticated accounts
 omp usage --provider <id> --json --redact # one provider
 ```
 
-`omp stats --summary` / `--json` sums recorded tokens/spend *(read, not run)*. Self-hosted servers have no quota—check
+`omp stats --summary` / `--json` sums recorded tokens/spend. Self-hosted servers have no quota—check
 server health and loaded model per `local/Laima/setup.md`.
 
 ## Gotchas
@@ -126,8 +129,8 @@ server health and loaded model per `local/Laima/setup.md`.
   unless listed in `auth.unpausedProviders`), so stale `config.yml` role entries fail at launch rather than config load.
 - **First-turn context:** read the first assistant `message`'s `usage.input` before sizing local model context.
 - **Thinking `off`:** wire behavior depends on `compat.reasoningDisableMode` (`none-effort`,
-  `qwen-enable-thinking-false`, `omit`); `defaultThinkingLevel` maps `off` to `high` unlike `--thinking off` *(read,
-  not run)*.
+  `qwen-enable-thinking-false`, `omit`) *(read, not run)*; `defaultThinkingLevel` maps `off` to `high` unlike
+  `--thinking off`.
 - **Helper routing & offline:** `models.offline` pins helper calls to the session's provider (breaking web search
   without a backend); `retry.modelFallback` and `contextPromotion` can switch models unless disabled in config.
 - **Built-in `ast-grep`, `sg`, `rg` shadowing:** OMP's bash puts built-ins ahead of `PATH`. Verify with `type -a <cmd>`
