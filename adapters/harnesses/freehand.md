@@ -1,13 +1,15 @@
 # FreeHand adapter
 
-Version checked: FreeHand 0.2.0
+Version checked: FreeHand 0.2.1
 
 Release notes: https://github.com/microsoft/FreeHand/releases
 
 Tool guide: `freehand --help`, `freehand <command> --help`, `freehand doctor`, and repo `docs/` (`usage.md`, `config.md`, `security.md`, `acp.md`)
 
 Minimal harness: `bash` tool (plus interactive `request_user_input`, which asks the user: `◆ … F2 to answer` on screen
-when pending; non-blocking by default, blocks the turn with `wait: true` *(blocking screen read, not run)*), short
+when pending; non-blocking by default—undrafted questions expire when the turn ends normally—and blocks the turn with
+`wait: true`; disable via `"request_user_input": false` in global `config.json` for new sessions, or the session's own
+before resuming *(blocking screen, expiry and disable read, not run)*), short
 `prompt.md`, no plan/todo/subagent tools or built-in review. Keep builds paired with a separate `reviewer`
 (`core/verification.md`). Interactive launch, exact-id resume on stock ChatGPT route, file-backed reporting,
 FreeHand-led Orca children and idle Ctrl-D quit are observed in Orca terminals; *(read, not run)* marks unverified facts.
@@ -131,3 +133,6 @@ tokens/API estimates (`.state/meta.json` holds per-session counts). On a shared 
   edit session `config.json` while idle).
 - **MCP:** servers come only from global `freehand mcp add` (final URLs, no redirects; remote OAuth via `freehand mcp
   login`/`logout`, invoked via `freehand mcp tools`/`call` in bash *(read, not run)*).
+- **Snapshots / `/undo`:** `0.2.1+` records Git-ignored paths in new checkpoints so `/undo` keeps files such as `.env`
+  when `.gitignore` changes, but ignored file contents are never backed up and undoing a pre-`0.2.1` checkpoint can
+  still delete them: check the listed files before confirming *(pre-0.2.1 path read, not run)*.
