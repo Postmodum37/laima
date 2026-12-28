@@ -69,8 +69,10 @@ and trust it with the method.
   prefer scoped gates ("ask before deleting X") over stacked `never` bans, and name what needs no approval so literal
   models do not pile up caution (a worker in its own worktree works freely on that branch; a reviewer leaves tracked
   files unchanged; siblings sharing a folder write only their own report). Name the user only for limits they set, and
-  strip private data on uncleared routes. For builds (unless project docs cover it), include the instruction-file and
-  unrelated-issues rule (`core/workflows.md` § Build, step 2).
+  strip private data on uncleared routes. For builds (unless project docs cover it), include the scope rule
+  (`core/workflows.md` § Build, step 2): update instruction files the change makes wrong, allow a small fix the change
+  needs to work or keep existing checks passing (say so in the report; never loosen a test or cross a limit in the
+  brief), and report unrelated problems instead of fixing them.
 - **Return:** `launch` § The report block.
 
 Before sending, trim noise, repeated rules and steps the recipient can work out from the repo — never useful context,
@@ -98,7 +100,9 @@ and the project's checks pass on your branch.
 **Limits**
 - Ask before modifying existing invoices: they are legal records and the owner decides about them.
 - Stop at the local branch, because merging deploys to production.
-- If the change makes `AGENTS.md` wrong, update it too. Report unrelated problems instead of fixing them.
+- If the change makes `AGENTS.md` wrong, update it too. A small fix your change needs to work or keep existing checks
+  passing is in scope (say so in the report; never loosen a test or cross a limit above); report unrelated problems
+  instead of fixing them.
 
 <the report block>
 ```

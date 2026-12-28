@@ -40,7 +40,9 @@ for findings or a plan. User workflows in `local/Laima/setup.md` § Own workflow
   2. One `worker` (or a `lead` for parallel pieces or integration) implements the smallest clean change in the assigned
      workspace, confirms base and delivery limit, runs required checks and exercises the result as a user would. When
      the change alters project structure, commands, conventions or invariants documented in the project's `AGENTS.md`
-     (or instruction file), update that file in the same change; report unrelated project traps as proposed edits.
+     (or instruction file), update that file in the same change. A small fix the change needs to work or to keep
+     existing checks passing is in scope (say so in the report; never loosen a test or cross a limit in the brief for
+     it); report unrelated problems as proposed edits instead of fixing them.
   3. Separate fresh `reviewer` on the pinned head; the author fixes blocking issues, and later changes to the head are
      reviewed as `core/verification.md` § Independent review says.
   4. Primary verifies the diff and checks in place, then delivers within `AGENTS.md` § Authority (project rules and
