@@ -6,10 +6,10 @@ Usage: task open|close|archive|status|commit ... (options: task <command> --help
 open     creates work/<today>-<slug>/<id>.md from templates/record.md and logs "opened". Refuses a slug that any
          record or archived record already uses.
 close    adds the lesson under "## Follow-ups", sets closed and outcome, checks the record as check-vault does, copies
-         plan.md, brief-*.md and report-*.md from --staging, logs "finished" or "dropped", and with --commit commits the
-         vault. Refuses a set worktree, a missing or pending session id, and empty sessions unless --allow-no-sessions
-         says no session ran. A staged file replaces a different copy only when it is a report that continues it; other
-         staged files are listed, not copied.
+         plan.md, brief-*.md, followup-*.md and report-*.md from --staging, logs "finished" or "dropped", and with
+         --commit commits the vault. Refuses a set worktree, a missing or pending session id, and empty sessions unless
+         --allow-no-sessions says no session ran. A staged file replaces a different copy only when it is a report that
+         continues it; other staged files are listed, not copied.
 archive  moves closed records into work/archive/<closed YYYY-MM>/ and never overwrites. Skips a record that check-vault
          would fail there, such as one with an unfinished write.
 status   shows the vault's uncommitted files and changes, all or under the given paths.
@@ -42,7 +42,7 @@ TEMPLATE = SCRIPTS.parents[3] / "templates" / "record.md"
 WORKFLOWS = ("answer", "investigate", "research", "build", "planned-build", "review", "incident")
 SLUG_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 SLUG_MAX = 18
-STAGED_RE = re.compile(r"plan\.md|(brief|report)-[^/]+\.md")
+STAGED_RE = re.compile(r"plan\.md|(brief|followup|report)-[^/]+\.md")
 
 
 def load(name: str) -> ModuleType:

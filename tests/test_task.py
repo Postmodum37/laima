@@ -220,6 +220,12 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(modes, {self.record.name: 0o600, "report-work.md": 0o640, "brief-work.md": 0o600})
         self.assertEqual(len(list(self.staging.iterdir())), 4)
 
+    def test_close_copies_a_staged_followup(self) -> None:
+        self.open_with_session()
+        self.stage(followup_work_r1="Fix the two findings.\n")
+        self.close("--staging", str(self.staging))
+        self.assertEqual((self.record.parent / "followup-work-r1.md").read_text(), "Fix the two findings.\n")
+
     def test_close_refuses_a_wrong_staging_folder(self) -> None:
         self.open_with_session()
         self.stage(plan="plan\n")
