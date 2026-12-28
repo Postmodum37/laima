@@ -118,17 +118,15 @@ authority: [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-au
 
 Via Orca mail (native chat `orca_session_id:$ORCA_AGENT_SESSION_ID` or terminal `$ORCA_TERMINAL_HANDLE`).
 
-- **Supervised workers (`worker-start`):** copy this block (in an Orca terminal, prepend
+- **Supervised workers (`worker-start`):** Orca adds its own instructions for asking, blocking and finishing, so copy only
+  this (in an Orca terminal, prepend
   [`orca/reference.md`](orca/reference.md#supervised-worker-reporting-to-an-orca-terminal)):
 
 ```
-Write your full report to '<report file>' first (opening with the short report format below). Finish with the
-`worker_done` command from your Orca preamble: `--body` is three plain sentences on one line (result, main finding,
-what you need), quoted as your preamble says, without apostrophes, backslashes, `$`, `%` or backticks, plus
-`--report-path '<report file>'` and `--json`. If blocked on a decision, use the preamble's `ask --json` with the
-decision and '<report file>' in `--question`, then end your turn. If Orca says the question went unanswered and to
-decide it yourself, decide only what this brief leaves to you, say what you chose, and send a fresh non-blocking
-`ask` with the remaining decision (never `ask --resume <id>`).
+When done, blocked or needing a decision, write your report to '<report file>' first, then use your Orca preamble's
+`worker_done` (passing that path as `--report-path`) or `ask`/`escalation` (naming that path). If Orca says a question
+went unanswered, silence is not approval: decide only what this brief leaves to you, and send a fresh `ask` for the
+rest (never `ask --resume`).
 ```
 
 - **Plain terminal workers (`terminal create`):** copy the block for your surface from

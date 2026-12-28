@@ -18,8 +18,9 @@ session — independent of every author who wrote or guided the work (prefer a d
 `local/Laima/setup.md` allows). Report author families (Lead included) and the reviewer's; call a same-family review
 "fresh", never "cross-family". An in-harness pass does not substitute.
 
-- **Briefing a reviewer:** supply exact base and head (or file identities), requirements, plan, review standards and
-  check outputs through that pin — without author reasoning or verdicts so judgment stays independent.
+- **Briefing a reviewer:** supply exact base and head (or file identities), author model families, requirements, plan,
+  review standards and check outputs through that pin — without author reasoning or verdicts so judgment stays
+  independent.
 - **Findings:** severity-ordered with location, consequence, evidence and blocking status. Block only on concrete harm
   or unmet requirements that ordinary use or the project's real threat model can reach, and only when the harm justifies
   the fix; not on polish or contrived input. A reproduction shows that a fault is possible, not that it matters, and a

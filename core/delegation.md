@@ -47,26 +47,61 @@ conversation instead, send the full brief.
 
 ## Writing a brief
 
-A recipient loads its project and global rules, not Laima's. Write for a cold start with only what changes the work:
+The recipient starts cold: it has its project's and global rules, not Laima's or this conversation. Start with task id,
+slug and role, then give it high-signal context — the goal, observable checks, what it cannot see and the real limits —
+and trust it with the method.
 
-- **Outcome:** task id, slug, role, wanted result, and observable Done when. Brief the result, not a prescribed step
-  list or mechanism; mark your own guesses or prior findings as *lead* to verify, and directly verified outputs as
-  *checked*.
-- **Inherited limits:** when a limit or an earlier "that won't work" is what makes the work bigger, find where it is set
-  and who owns it before briefing around it (`core/workflows.md` § Build, step 1).
-- **User's words:** quote decisive limits, exclusions or preferences verbatim (strip private data on uncleared routes).
-  Name the user only for what they said; mark your own limits as yours, in private notes too.
-- **Ground:** working directory, branch, base/pin, and shipping rules if project docs omit them. Point to earlier
-  reports or commits by path rather than pasting transcripts; put requirements shared across children in `plan.md`
-  and point to the section.
-- **Boundaries:** keep only real boundaries — grants and authority stops (`AGENTS.md` § Authority), one plain line
-  that a reviewer does not edit tracked repo files, and that parallel siblings in one folder write only their own
-  named report. A worker in its own worktree owns that branch freely; omit defensive boilerplate (read-only
-  lockdowns, `/tmp` bans, "propose only" on authorized single-owner edits, unrelated folder lists). For builds,
-  include the instruction-file and unrelated-issues rule (`core/workflows.md` § Build, step 2).
-- **Proof and skills:** required checks, project skills/gates by name, and non-autoloaded rule files by path.
-- **Routes and return:** `launch` § The report block (eligible routes/limits and `docs/model-routing.md` paths when
-  spawning children or other-route helpers).
+- **Goal:** what the user wants and why, quoting their words where those decide something, and **Done when** as results
+  or checks someone can observe. Omit step-by-step scripts, test lists and wording you would accept another version of
+  unless the procedure itself is the requirement. Skip emphasis and effort hacks (`!`, ALL CAPS, `IMPORTANT`, "think
+  hard", generic self-check reminders): route/effort settings and concrete checks do that job. Keep scope tight without
+  broad ownership framing that invites unrequested refactors; when you catch yourself working out the answer, stop and
+  hand over the question (planning is a Lead's job).
+- **What it can't see:** decisions already made, where the work is (folder, branch, base or pin), what was ruled out,
+  and which non-obvious documents, required checks and project skills matter — calibrated so a cold or weaker recipient
+  is not left guessing. Point to files and docs instead of copying repo overviews or transcripts; put requirements shared
+  across children in `plan.md`. Give reviewers clean context — pin, author families, requirements, standards and checks
+  without author reasoning (`core/verification.md` § Independent review). Mark outputs you ran as *checked* and
+  everything else as *lead*, your own diagnosis included. When a limit or an earlier "that won't work" makes the work
+  bigger, find who set it first (`core/workflows.md` § Build, step 1).
+- **Limits:** only real boundaries this task could run into, each with its reason: approvals (`AGENTS.md` § Authority),
+  secrets or private data within reach, things easily broken, where delivery stops. State each once in plain words;
+  prefer scoped gates ("ask before deleting X") over stacked `never` bans, and name what needs no approval so literal
+  models do not pile up caution (a worker in its own worktree works freely on that branch; a reviewer leaves tracked
+  files unchanged; siblings sharing a folder write only their own report). Name the user only for limits they set, and
+  strip private data on uncleared routes. For builds (unless project docs cover it), include the instruction-file and
+  unrelated-issues rule (`core/workflows.md` § Build, step 2).
+- **Return:** `launch` § The report block.
+
+Before sending, trim noise, repeated rules and steps the recipient can work out from the repo — never useful context,
+a real limit, a required check or a fact a cold recipient would miss.
+
+### Example
+
+```
+# Stop duplicate invoices when a payment event is retried
+
+Task `2026-03-14-dup-invoices`, slug `work`, role `worker`.
+
+The shop's owner says some customers got two invoices for one order: "it's embarrassing, please make sure nobody is
+billed twice". Find the cause in the billing service and fix it.
+
+**Done when** replaying any payment event leaves exactly one invoice, the existing duplicates are listed for the owner,
+and the project's checks pass on your branch.
+
+**What you can't see from here**
+- You have your own worktree cut from `main` at `4e1c2ab`; commit and run checks freely on that branch.
+- *Checked:* 14 orders have two invoices, all since the provider began retrying on 2 March (`report-invest.md` beside
+  this file has the query).
+- *Lead:* the handler may record the event id only after it writes the invoice.
+
+**Limits**
+- Ask before modifying existing invoices: they are legal records and the owner decides about them.
+- Stop at the local branch, because merging deploys to production.
+- If the change makes `AGENTS.md` wrong, update it too. Report unrelated problems instead of fixing them.
+
+<the report block>
+```
 
 ## Handoffs and checkpoints
 

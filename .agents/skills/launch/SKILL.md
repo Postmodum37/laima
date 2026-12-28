@@ -55,30 +55,26 @@ runs.
 
 ## The report block
 
-Fill with task id, slug, absolute report path (`<report file>`), native recipient delivery from the recipient's
-multiplexer adapter § How you learn a session finished, and — for sessions allowed to spawn children or other-route
-helpers — readable absolute paths for `<routing guide>` (`docs/model-routing.md`) and `<comparison>` (the dated
-snapshot linked from `docs/model-routing.md`; copy both whole into staging if the session cannot read core).
+End the brief with these lines, using absolute paths:
+
+1. The recipient multiplexer adapter's return line (§ How you learn a session finished), with `<report file>` filled in
+   and stating that the report is written when done, blocked or needing a decision (if the adapter's line omits that).
+   Add "On a follow-up, append a dated section to the report." When that adapter calls for a short report without giving
+   its form, add "Send one message per handoff and end your turn." and:
 
 ```
-When done, blocked, or needing a decision: write your full report to <report file> (append a new dated section
-for any follow-up handoff).
-<delivery instructions from recipient multiplexer adapter § How you learn a session finished>
-Short report format:
-    [report <task-id> <slug>] done | blocked | question
-    <what you did or found, in at most five lines>
-    Evidence: <commands and results; change location; absolute report path>
-    Needs: <decision or input needed, or "nothing">
-Send one complete message per handoff and end your turn. <Worker/fast-worker/reviewer: "Start no other agent sessions;
-own-harness subagents for non-review work are allowed." Lead: quote child limits and eligible pools.>
-<Leaf sessions: use this line only and omit the routing paragraph below: "Helpers use this session's own route."
-Sessions allowed to spawn children or other-route helpers:>
-Model routing (mandatory): before choosing a model or effort for any session, child or helper you start, pick only from
-the routes this brief allows (or your own route if none are given), and read <routing guide> and your candidates' blocks
-in <comparison> first. Pass this routing paragraph, your allowed routes/limits (never wider), and both paths into every
-brief that may spawn children or other-route helpers (copy both files side by side if the recipient cannot read them);
-give leaf briefs only "Helpers use this session's own route."
+[report <task-id> <slug>] done | blocked | question
+<what you did or found, in at most five lines>
+Evidence: <commands and results; change location; absolute report path>
+Needs: <decision or input needed, or "nothing">
 ```
+
+2. **Leaf session:** "Start no other agent sessions. Helpers use this session's own route and never do the review."
+   **Session that may start children or other-route helpers:** the routes and limits it may use, quoted once, then
+   "Read `<docs/model-routing.md>` and your candidates in `<its dated snapshot>` before choosing a route. Give children
+   the same limits, never wider, pass this routing instruction and both paths (copied to staging if needed) to any child
+   or helper allowed to pick routes, and release children before you report." Copy both files into staging for a session
+   that cannot read core.
 
 ## Resume or adopt
 
