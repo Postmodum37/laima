@@ -34,6 +34,8 @@ ask. A row for one step of a role is optional. A project note may pin a row for 
   provider than the author's, and what happens when that provider is short>
 - **Costliest models / efforts:** <optional: models, efforts or routes that need the user's word outside the cells
   above>
+- **Data limits:** <optional: a provider the user keeps away from private, work or customer data, in their words with
+  the date>
 - **Helpers:** <optional: which models a worker's own subagents may or may not run on>
 - **Running short:** <how to tell from a usage reading that a pool is short: active window threshold, burn rate or
   spend limit>
@@ -47,8 +49,8 @@ One line per file in `local/Laima/workflows/`: its name and when to use it.
   (`local/work/AGENTS.md`). Where a task makes its change is the project's to say: its own instructions, or its
   note's § Workspaces.
 - Staging folders: `<folder>/<task-id>/` (e.g. `~/.local/state/laima/tasks/<task-id>/`), outside Laima, where
-  `project: none` sessions start and sessions without vault paths write (`launch` step 2); `set-up` step 6 says
-  where to place `<folder>`.
+  `project: none` sessions start and sessions that cannot write to the vault keep their files (`launch` step 2);
+  `set-up` step 6 says where to place `<folder>`.
 - Staging workspace: the multiplexer workspace registered over `<folder>` and its selector, or `none`.
 
 ## Tools found

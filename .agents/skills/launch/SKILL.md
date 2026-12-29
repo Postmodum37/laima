@@ -20,10 +20,9 @@ runs.
    Done when the task folder exists, role, route, workspace, skills and gates are settled, and any waiting preview is
    approved.
 2. **Prepare workspace:**
-   - **Task folder:** `local/work/<task-id>/` holds record, plans, briefs and reports. Share its paths only with
-     sessions cleared for vault data (`AGENTS.md` § Authority, wall 2) whose harness can write there.
-   - **Staging folder:** `<staging>/<task-id>/` (`local/Laima/setup.md` § Workspaces) for `project: none` or sessions
-     without vault clearance; copy arriving files into the task folder in step 7.
+   - **Task folder:** `local/work/<task-id>/` holds record, plans, briefs and reports.
+   - **Staging folder:** `<staging>/<task-id>/` (`local/Laima/setup.md` § Workspaces) for `project: none` or a session
+     whose harness cannot write to the task folder; copy arriving files into the task folder in step 7.
    - **Changes:** follow project rules/note § Workspaces (in place, branch or worktree); one task changes a folder at a
      time (cold-path copies: [`reference.md`](reference.md#recovery-and-workspaces)).
    Done when the task (and any staging) folder exists and the workspace location is settled.

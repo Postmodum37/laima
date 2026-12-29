@@ -37,9 +37,10 @@ or core files, and changes a harness only as § Harness setup files allows. Read
    where answered.
 6. **Write `local/Laima/setup.md`:** record multiplexer, harnesses, Roles table (proposing defaults from
    `core/delegation.md` and `docs/model-routing.md` for `Laima`, `lead`, `worker`, `fast-worker`, `reviewer`, plus
-   `Raise when`, `Running short`, review independence and spend guards — mark unconfirmed choices
-   `(inferred, not confirmed)`), staging folder outside Laima and project repos (e.g. `~/.local/state/laima/tasks/`),
-   staging workspace, and tools found. Then follow § Harness setup files for each harness the user keeps.
+   `Raise when`, `Running short`, review independence, spend guards and any data limit the user names, in their words —
+   mark unconfirmed choices `(inferred, not confirmed)`), staging folder outside Laima and project repos (e.g.
+   `~/.local/state/laima/tasks/`), staging workspace, and tools found. Then follow § Harness setup files for each
+   harness the user keeps.
 7. **Finish:** if anything changed, update `updated` and `core_rev` (`git rev-parse --short HEAD`) in `setup.md`,
    update `index.md`, log `set-up`, update `Set-up runs`, and commit the vault with
    `.agents/skills/wrap-up/scripts/task commit set-up`.

@@ -20,6 +20,6 @@ for undo. This lets any harness started in the Laima folder load `AGENTS.md` and
 
 - `check-core` must guard the boundary mechanically (refusing staged/tracked `local/` paths outside the whitelisted
   guides and machine paths in core files).
-- Running tools or searches from the Laima folder can reach `local/`, so privacy clearance (`AGENTS.md` § Authority,
-  wall 2) applies before opening or exposing vault content.
+- Tools and searches run from the Laima folder can reach `local/`, so every provider the user sets up may see the
+  vault, except where the user sets a limit (`AGENTS.md` § Authority).
 - Moving machines requires copying `local/` and re-running `set-up` for skill symlinks; backup is the user's own.

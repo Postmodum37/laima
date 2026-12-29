@@ -14,7 +14,7 @@ Read when choosing roles, routing models, previewing a launch, or writing a brie
   them, and returns one result with a child summary and open decisions to Primary. It sends its approach before it
   builds, so a wrong turn in the brief shows early. Before parallel or multi-wave work, it writes `plan.md` with each
   slice's files, data, ports and dependencies, and keeps each slice's session, branch, head, review and merge state
-  there so a fresh Lead can continue from it. Reads core and brief-named `local/` pointers cleared for its provider.
+  there so a fresh Lead can continue from it. Reads core and brief-named `local/` pointers.
   Tell parallel children to escalate immediately if a discovery invalidates a sibling's interface or assumption.
 - **Reviewer (`reviewer`, slug `review`):** independent judgment of a pinned plan or change (`core/verification.md`).
   Does not edit tracked repo files; writes its report and PR drafts.
@@ -70,11 +70,11 @@ and trust it with the method.
   that proves the path before anything is built on it. When a limit or an earlier "that won't work" makes the work
   bigger, find who set it first (`core/workflows.md` § Build, step 1).
 - **Limits:** only real boundaries this task could run into, each with its reason: approvals (`AGENTS.md` § Authority),
-  secrets or private data within reach, things shared with others (test sites, forms, data, checkouts) and what breaks
+  secrets within reach, things shared with others (test sites, forms, data, checkouts) and what breaks
   for them, where delivery stops. State each once in plain words; prefer scoped gates ("ask before deleting X") over
   stacked `never` bans, and name what needs no approval so literal models do not pile up caution (a worker in its own
   worktree works freely on that branch; a reviewer leaves tracked files unchanged; siblings sharing a folder write only
-  their own report). Name the user only for limits they set, and strip private data on uncleared routes. For builds
+  their own report). Name the user only for limits they set. For builds
   (unless project docs cover it), include the scope rule (`core/workflows.md` § Build, step 2): update instruction
   files the change makes wrong, allow a small fix the change needs to work or keep existing checks passing (say so in
   the report; never loosen a test or cross a limit in the brief), and report unrelated problems instead of fixing them.
@@ -114,8 +114,8 @@ reviewer's findings are settled.
 
 ## Handoffs and checkpoints
 
-Keep `plan.md`, `brief-<slug>.md` and `report-<slug>.md` in the task folder `local/work/<id>/` (or staging folder
-when the session lacks vault clearance). Save a follow-up there as `brief-<slug>-r<n>.md` before sending it. The short
+Keep `plan.md`, `brief-<slug>.md` and `report-<slug>.md` in the task folder `local/work/<id>/` (or the staging folder
+of `launch` step 2). Save a follow-up there as `brief-<slug>-r<n>.md` before sending it. The short
 wake message carries outcome, evidence pointer and what is needed; full detail lives in `report-<slug>.md`.
 
 Bound work to a checkable slice. Before context fills or after a compaction when diagnosis and intended edit are no

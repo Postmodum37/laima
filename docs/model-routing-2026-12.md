@@ -389,7 +389,7 @@ One row per model, at the effort it is most likely to run. Its block has the oth
 - **Traps:** `high` saves only $0.027 per task and loses 12.1 pp TB. Recall is weak (25.0% accuracy), so back it with
   runnable checks or a stronger verifier.
 - **Elsewhere:** Vals #16 (61.72%, $0.14); tbench.ai 47.27% in Muse Code at `xhigh` ($34).
-- **Data:** use Meta's own API: no training in Standard mode. Non-ZDR on OpenCode Go (30 days); every OpenRouter ZDR
+- **Data:** Meta's own API does not train in Standard mode. Non-ZDR on OpenCode Go (30 days); every OpenRouter ZDR
   endpoint carries `safety_retention: true`.
 
 ### `muse-wonder-1.0` · Muse Wonder 1.0 (`Wonder Full` has no API ID)
@@ -482,10 +482,9 @@ One row per model, at the effort it is most likely to run. Its block has the oth
 - **Traps:** below `max`, non-hallucination falls from 58.4 to 39.2–40.4 (`medium`–`xhigh`) and TB to 41.9–48.5. Keep it
   off open architecture, security-boundary planning and multi-wave orchestration.
 - **Elsewhere:** Vals #15 (61.90%, $2.35); VIALS 47.9%.
-- **Data:** keep private data off MiniMax's own API. In Nov 2026 it confirmed that security monitoring had logged and
-  probed URLs from forwarded requests, ZDR ones included; it says this is now off for B2B traffic. Use the 2 OpenRouter
-  ZDR hosts, Modal NVFP4 and Fireworks (`safety_retention: false`). OpenCode Go flags 0-day retention; weigh that
-  against the incident.
+- **Data:** in Nov 2026 MiniMax confirmed that security monitoring on its own API had logged and probed URLs from
+  forwarded requests, ZDR ones included; it says this is now off for B2B traffic. Elsewhere: the 2 OpenRouter
+  ZDR hosts, Modal NVFP4 and Fireworks (`safety_retention: false`), and OpenCode Go, which flags 0-day retention.
 
 ### `deepseek-v4.1-flash` · DeepSeek V4.1 Flash 1214 (`deepseek-flash` on DeepSeek's own API)
 
@@ -591,8 +590,7 @@ One row per model, at the effort it is most likely to run. Its block has the oth
 - **Speed:** Flash 154 tok/s, Nano 291; first answer token 48.2 s and 26.7 s.
 - **Elsewhere:** Vals #19 (60.25%); GDP.pdf 47.8%. Input and cache are 86% of its cost.
 - **Data:** Mistral's ZDR excludes Labs and Public Preview models. OpenRouter lists one ZDR endpoint (`mistral/zdr`,
-  `safety_retention: false`, $0.105 / $0.30 / $0.0125 on promotion) beside the non-ZDR `mistral/contributor`. Confirm
-  the Preview terms before sending private repositories.
+  `safety_retention: false`, $0.105 / $0.30 / $0.0125 on promotion) beside the non-ZDR `mistral/contributor`.
 
 ### `ling-3-3-flash` · Ling 3.3 Flash (InclusionAI; AA's name, no API ID yet)
 
@@ -700,7 +698,6 @@ One row per model, at the effort it is most likely to run. Its block has the oth
   unless `ZDR only` is set. Sticky routing hashes the first system and user message for 60 minutes; pass `session_id` or
   `prompt_cache_key` to pin the first turn, and note that `provider.order` turns it off. A notice of `2026-11-22`
   disclosed past prompt leaks or security incidents at Together (June–July 2026), Prime Intellect, Novita, Phala, GMI,
-  Atlas Cloud and StreamLake, so check current notices even for a listed ZDR host. US endpoints add 10% on Bedrock and
-  Mistral, 25% on Fireworks and Together.
+  Atlas Cloud and StreamLake. US endpoints add 10% on Bedrock and Mistral, 25% on Fireworks and Together.
 
-Before a launch, check the account's own eligibility, its ZDR and telemetry settings, and the harness's model list.
+Before a launch, check that the account can use the model and that the harness lists it.

@@ -10,11 +10,10 @@ wherever it fixes a choice; nothing here grants spend, access or consent.
 
 1. **Eligibility first (non-negotiable).** Start from the matching step row in `local/Laima/setup.md` § Roles (else the
    role row; for spawned sessions, only the eligible routes quoted in their brief). An empty, missing or conflicting row
-   holds and asks rather than borrowing another role's. Filter out routes blocked by `AGENTS.md` § Authority (privacy,
-   per-model retention/ZDR and data terms — check the exact model ID, not just the provider), project pins, required
-   tools/modalities, review independence (`core/verification.md`), or budget/spend guards. Before a launch on a paid
-   pool or at `xhigh`/`max`, check the pool's live headroom (multiplexer usage view, else harness adapter § Remaining
-   usage), unless `setup.md` exempts that route.
+   holds and asks rather than borrowing another role's. Filter out routes blocked by the user's own limits
+   (`AGENTS.md` § Authority), project pins, required tools/modalities, review independence (`core/verification.md`), or
+   budget/spend guards. Before a launch on a paid pool or at `xhigh`/`max`, check the pool's live headroom (multiplexer
+   usage view, else harness adapter § Remaining usage), unless `setup.md` exempts that route.
 2. **Respect explicit overrides.** User's pick, unexpired `Today's rule`, or a project pin decides in that order;
    otherwise use the Raised cell when its condition holds, else Usual.
 3. **Choose among remaining routes for this task — not habit.** Print the snapshot's comparison table and each eligible
@@ -37,7 +36,7 @@ wherever it fixes a choice; nothing here grants spend, access or consent.
      models.
    - **Optimize total verified cost:** pick the route that meets difficulty, tooling and latency at the lowest **total
      cost through verification and retries**. Within the same provider and modality set, skip strictly dominated rows
-     (lower AA at higher cost) unless retention, safeguard or speed exceptions apply. Never let spare capacity alone
+     (lower AA at higher cost) unless safeguard or speed exceptions apply. Never let spare capacity alone
      pick a weak route, and never treat a benchmark score as a ranking to maximize past what the task needs.
 
 ## What each role optimizes
@@ -76,14 +75,12 @@ providers, and omitted defaults vary by harness. Pass effort explicitly on every
   (often 60%–90% of multi-turn agentic spend), long-context cliffs and retry loops. On shared subscriptions, compare
   real burn relative to each model's quota denominator; on multi-host routers, preserve session stickiness (cold host
   switches, manual provider ordering or expired TTLs can multiply task cost several-fold at identical token rates).
-- **Open-weight host fidelity and router ZDR:** accuracy, tool-calling reliability, cache hit rate and retention vary
-  sharply across inference hosts for the same weights, and serving defects can hide behind `0%` HTTP error rates and
-  normal tool-calling scores (truncating or looping deep reasoning, or regressing tool calling on fast tiers). Router
-  "ZDR" directories can also include safety-retention endpoints that may retain prompts (sometimes unflagged) unless
-  strict ZDR-only is enforced; verify end-to-end reasoning fidelity, cache hit rate and exact endpoint retention terms
-  before pinning a cheap or fast host.
+- **Open-weight host fidelity:** accuracy, tool-calling reliability and cache hit rate vary sharply across inference
+  hosts for the same weights, and serving defects can hide behind `0%` HTTP error rates and normal tool-calling scores
+  (truncating or looping deep reasoning, or regressing tool calling on fast tiers). Verify end-to-end reasoning
+  fidelity and cache hit rate before pinning a cheap or fast host.
 - **Local models:** small-active MoEs tolerate RAM spill better than dense models; verify loaded weights and context
-  headroom before dispatch, and never fall back silently from a local-only data boundary to a cloud route.
+  headroom before dispatch, and never fall back silently from a local route to a cloud one.
 - **Safeguard fallbacks:** classifier fallbacks can downgrade a flagship model by generations mid-session, and
   third-party evals that impute a prior model can mask those refusals. Treat recurring fallbacks in a domain as a
   routing disqualifier for that domain and switch to an unaffected eligible model or family rather than running on the

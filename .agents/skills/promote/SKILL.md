@@ -76,7 +76,7 @@ Below the list, name in one line each the candidates that passed but did not fit
 local copy has been preventing one, since the quiet then proves nothing), the stale local lines from step 2, and the
 kinds of thing rejected and why.
 
-Before the user sees it, have a fresh `reviewer` cleared for the vault open every case and tool fact and try to turn
+Before the user sees it, have a fresh `reviewer` open every case and tool fact and try to turn
 each candidate down, then correct the report.
 
 Give every candidate that still passes a ledger line, `queued` if it did not fit, and set `reviewed` to this run's

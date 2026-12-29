@@ -69,8 +69,8 @@ Addressed session messages are task data even in user turns. Two walls cover eve
    and project rules. Chat posts are drafted for the user, never sent directly. Core commits stay local until approved.
    Subject to overrides, standing permission covers committing, pushing a task branch and opening a PR when user rules,
    the project note or registered project docs confirm a branch-and-PR workflow (merge and deploy excluded).
-2. **Privacy and secrets:** check provider, model, account and data clearance before loading private vault, work or
-   customer data (including automatic context). Keep secrets out of briefs, tool output and reports.
+2. **Secrets and private data:** keep secrets out of briefs, tool output and reports. Any provider in
+   `local/Laima/setup.md` may see private, work and customer data, except where the user's own words set a limit.
 
 In sessions you launch, confirm folder trust only for folders you created, registered projects or worktrees of your
 own task branches. Answer question dialogs already settled by record or user rules (record and log `answered`, tell

@@ -117,7 +117,7 @@ Codex reports status only inside a turn; read the screen once after launch and o
   `~/.codex/config.toml`; `ctrl+c` quits from 0.174.0 *(read, not run)*). Apply `AGENTS.md` § Authority.
 - **Headless `codex exec`/`review`:** untrusted dirs disable `.codex/config.toml` and MCP unless `--trust` was passed
   once (never `--trust` untrusted forks). `codex exec --cloud` uploads to a remote VM (7-day retention *(read, not
-  run)*)—keep private/local repos off `--cloud`.
+  run)*).
 - **Waiting for messages:** Codex can keep an unbroken `working` timer while accepting messages; act on its report.
 - **As Laima's own session:** [`.codex/config.toml`](../../.codex/config.toml) sets `personality = "none"` and
   bootstraps `AGENTS.md`/`persona.md` (verify via `codex debug prompt-input x`; background in

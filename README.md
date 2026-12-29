@@ -75,11 +75,11 @@ Laima's workspace skills and `/context` shows `Rules` tokens after the first tur
 `AGENTS.md` by path).
 
 **3. Say hello; the first turn runs `set-up`.** It is a short, resumable interview — you, your projects,
-and which harness and model runs each role — and it is safe to re-run. Before it writes, know what it
-creates: a private `local/` folder (a git repository of its own, never pushed) inside the clone, and a
-staging folder outside the clone for sessions with no project or without vault access. Give Laima's own
-session a capable model: in a fixture, a small model skipped the task record and did the worker's work
-itself.
+and which harness and model runs each role — and it is safe to re-run. Every provider you pick there may
+see your vault, work and customer data; name any that should not. Before it writes, know what it creates: a
+private `local/` folder (a git repository of its own, never pushed) inside the clone, and a staging folder
+outside the clone for sessions that have no project or cannot write to the vault. Give Laima's own session a
+capable model: in a fixture, a small model skipped the task record and did the worker's work itself.
 
 - **Update:** `git pull`. Git ignores your private files in `local/` (except the five core `AGENTS.md`
   guides), so your vault is untouched; then ask her to run `set-up` after a core update. (Upgrading from pre-v0.3.0
@@ -197,10 +197,10 @@ independent review).
 
 Workers run in your project's workspace under its instructions (and nothing of Laima's); the brief carries
 the task context and points to any extra rules a harness does not load on its own. A Lead also reads Laima's
-`core/` files directly, and the vault files its brief points to once its model is cleared for them. Every session
-starts with a one-line card: its role and model, why not the nearest other model, and what it brings back. For new
-multi-session or consequential tasks, Laima shows it and asks first; a single reversible session starts right
-away. Within that scope she creates workspaces and —
+`core/` files directly, and the vault files its brief points to. Every session starts with a one-line card: its
+role and model, why not the nearest other model, and what it brings back. For new multi-session or
+consequential tasks, Laima shows it and asks first; a single reversible session starts right away. Within that
+scope she creates workspaces and —
 where your rules, the project note or a registered project's docs confirm a branch-and-PR workflow — commits,
 pushes a branch and opens a pull request. Live host/DB changes, merges and deploys wait for your word; your rules
 or a project note can widen or narrow that ([`AGENTS.md`](AGENTS.md) § Authority).

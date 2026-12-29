@@ -217,7 +217,7 @@ class LogEventTests(unittest.TestCase):
         )
         leaf, routed = "Start no other agent sessions.", "Read docs/model-routing.md before choosing a route."
         ran, failed = f"- 09:00 [[{TASK}]] launched — x\n", f"- 09:01 [[{TASK}]] failed — x\n"
-        lead, own = "lead on Opus high, not Neon: customer data; brings back a PR", "starts its own reviewer on Neon high"
+        lead, own = "lead on Opus high, not Neon: only Claude has the tools; brings back a PR", "starts its own reviewer on Neon high"
         for brief, log, detail, miss in (
             ({}, "", CARD, ""),
             ({}, "", "fast-worker on Muse Ember 1.1 max, not Claude Sonnet high: a test proves it; brings back a branch", ""),
@@ -231,7 +231,7 @@ class LogEventTests(unittest.TestCase):
             ({}, "", "worker on Opus 5.6 high, not Opus: small; brings back a branch", "are one model"),
             ({"lead": routed}, "", lead, "says what it starts"),
             ({"lead": routed}, "", f"Task {lead}; starts nobody", "says what it starts"),
-            ({"lead": routed}, "", lead.replace("customer data", "fix a start script"), "says what it starts"),
+            ({"lead": routed}, "", lead.replace("only Claude has the tools", "fix a start script"), "says what it starts"),
             ({"lead": routed}, "", f"{lead}; {own}", ""),
             ({"lead": leaf}, "", f"{lead}; {own}", "brief-lead.md lets the lead start nobody"),
             ({"lead": routed, "lead-r2": leaf}, "", f"{lead}; {own}", "brief-lead-r2.md lets the lead start nobody"),
