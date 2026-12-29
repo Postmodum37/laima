@@ -6,8 +6,8 @@ description: Use when a task needs a worker, Lead or reviewer session started, w
 # Launch
 
 Create the task record first (`.agents/skills/wrap-up/scripts/task open`). A Lead launching children follows these steps with itself as
-recipient and its staging or task folder as the record's place: `plan.md` holds each child's address, session id,
-branch and state, `report-lead.md` summarizes them, and steps 5–7 skip `log-event` and `check-vault`, which only Primary
+recipient and its staging or task folder as the record's place: `plan.md` holds each child's card, address, session id,
+branch and state, `report-lead.md` summarizes them, and steps 4–7 skip `log-event` and `check-vault`, which only Primary
 runs.
 
 ## Steps
@@ -30,18 +30,30 @@ runs.
 3. **Write the brief** (`core/delegation.md` § Writing a brief) to `brief-<slug>.md` with a task-unique slug (`work`,
    `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md`, and ending with § The report block.
    Done when it asks for one result and a cold reader can start and stop at the right boundary from it alone.
-4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with a
-   brief (unless the multiplexer adapter says it builds argv or supplies session ids directly). Name it
-   `<task-slug>-<slug>`: the task id without its date, then the brief's slug; the adapter's section says which fields
-   carry the two parts. Group a task's sessions in the same space or workspace where the multiplexer supports it. When
-   the harness needs a folder-trust prompt or typed input before it can take a brief:
-   [`reference.md`](reference.md#deferred-brief).
-   Done when the session is started under its task name/tag.
+4. **Start the session, card first:** log the card and start in one command, so that nothing starts without a card and a
+   failed start does not stay logged as running:
+
+   ```sh
+   set -o pipefail; L=.agents/skills/wrap-up/scripts/log-event
+   $L <task-id> launched '<role> on <model effort>, not <other model>: <why>; <what it brings back and will ask>' \
+     && { <start command> || { $L <task-id> failed 'start: <slug>'; false; }; }
+   ```
+
+   The card is the user's preview, so put it in your next message. `<other model>` is the nearest eligible one, and
+   `<why>` is what rules it out for this job. A Lead's card adds what it starts (`starts its own reviewer on <model>`,
+   or `starts nobody: <why>`); a second session for the same task today adds `again: <why>`.
+
+   The start command is multiplexer adapter § Start a task session with argv from harness adapter § Launch with a brief
+   (unless the multiplexer adapter says it builds argv or supplies session ids directly). Name it `<task-slug>-<slug>`:
+   the task id without its date, then the brief's slug; the adapter's section says which fields carry the two parts.
+   Group a task's sessions in the same space or workspace where the multiplexer supports it. When the harness needs a
+   folder-trust prompt or typed input before it can take a brief: [`reference.md`](reference.md#deferred-brief).
+   Done when the card is shown and the session is started under its task name/tag.
 5. **Record it:** add Timeline line `- <time> <slug> launched (<role>, <address>, <harness>, <model>, <effort>,
-   <folder>, <report>)`, update `sessions` (use `id pending` if minted at first turn), set `branch` or `worktree` when
-   applicable, and log `launched` with model, effort and reason. Run
-   `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before moving on.
-   Done when record, log and check pass.
+   <folder>, <report>)`, update `sessions` (use `id pending` if minted at first turn) and set `branch` or `worktree`
+   when applicable. Run `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before moving
+   on.
+   Done when record and check pass.
 6. **Verify startup:** read the worker's screen (multiplexer adapter § Read a session), surface dialogs per `AGENTS.md`
    § Authority, confirm directory/flags/brief receipt, resolve any `id pending` via the multiplexer adapter if it
    supplies session ids directly, else harness adapter § Session id (never a dispatch or terminal address), and re-run

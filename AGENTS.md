@@ -43,7 +43,8 @@ reports even after exit. End turns for reactive wake instead of polling workers.
 2. **Route and dispatch:** start one session per task, a `lead` when a review, fix or release follows
    (`core/delegation.md`). Choose every model and effort, previews and children included, by `docs/model-routing.md`
    with `local/Laima/setup.md` (leaf helpers on their session's own route do not re-route). Dispatch via `launch` in
-   visible sessions the user can watch (permitted own-harness helpers for non-review work are exempt).
+   visible sessions the user can watch, each only after `log-event <task-id> launched '<card>'` took its card
+   (permitted own-harness helpers for non-review work are exempt).
 3. **Follow through:** on arrival or compaction, verify evidence firsthand (`core/verification.md`) before advancing or
    relaying choices. Before you pass a question on, look in the project note's § Authority and `user.md`: what they
    already allow, do and report instead of asking. Record each open decision on its own line under the record's

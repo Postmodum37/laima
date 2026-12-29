@@ -13,12 +13,14 @@ record (<vault>/work/<id>/<id>.md or legacy flat <vault>/work/<id>.md). Both wri
 parallel calls lose nothing. Prints the log line written, and warns on stderr when the detail is over 200
 characters or the task id has no record in work/ or its archive.
 
-asked needs an open question line from today in the task's record; it and answered print how many wait.
+Two events are checked first, because this is the moment the rules behind them get lost:
+  launched  takes the launch card: a role, a model with its effort, another model and why not that one, the result
+  asked     needs an open question line from today in the task's record; it and answered print how many wait
 
 Exit codes:
   0  written
   1  missing record, "## Timeline" or open question, duplicate task id, symlink in vault path, or IO failure
-  2  invalid arguments
+  2  invalid arguments, or a launch without its card
 """
 
 from __future__ import annotations
@@ -51,6 +53,7 @@ VALID_EVENTS = (
     "set-up",
 )
 DETAIL_WARN_CHARS = 200
+CARD_WARN_CHARS = 300
 
 TASK_ID_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+")
 PLACEHOLDER_TIME_RE = re.compile(r"\b[0-9]{2}:[0-9xX][xX]\b")
@@ -60,6 +63,15 @@ OPENED_DATE_RE = re.compile(r"""^opened:[ \t]*["']?(\d{4}-\d{2}-\d{2})(?![0-9])"
 SECTION_END_RE = re.compile(r"^##?[ \t]+")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 LOG_TIME_RE = re.compile(r"^- (\d{2}:\d{2}) ")
+EFFORT = r"(?:none|minimal|low|medium|high|xhigh|max|persistent|default)"
+CARD_RE = re.compile(
+    rf"(?!(?:work|fast|review) on )[^,;:]+? on (?P<model>[^,;]+?) {EFFORT}, "
+    rf"not (?P<other>[^,;]+?)(?: {EFFORT})?: \S[^;]*; \S",
+    re.IGNORECASE,
+)
+CARD_HELP = """\
+  card:    <role> on <model effort>, not <other model>: <why>; <what it brings back and will ask>
+  example: worker on Sonnet high, not Opus: one file, and a test proves it; brings back a branch, asks before the PR"""
 QUESTION_FORM = "Q: <the decision>? Recommended: <x>. Draft: <file and heading>"
 
 
@@ -263,6 +275,60 @@ def has_record(vault: Path, task_id: str) -> bool:
     return any(real(month, os.path.isdir) and holds(month) for month in months)
 
 
+def role_rows(vault: Path, role: str) -> List[str]:
+    """The role's rows from the user's setup, so that a card is weighed against them instead of memory."""
+    try:
+        setup = (vault / "Laima" / "setup.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    roles = re.search(r"^## Roles\b.*?(?=^## |\Z)", setup, re.MULTILINE | re.DOTALL)
+    if not roles or not role:
+        return []
+    return re.findall(rf"^\|[^|\n]*\b{re.escape(role)}[^|\n]*\|.*", roles[0], re.MULTILINE | re.IGNORECASE)
+
+
+def check_card(vault: Path, task_id: str, detail: str, today: str) -> None:
+    card = CARD_RE.match(detail)
+    named = re.split(r" on |:", detail, maxsplit=1)[0].lower()
+    role = "lead" if re.search(r"\blead\b", named) else re.split(r"\W", named)[0]
+    sides = [card["model"], card["other"]] if card else ["", ""]
+    model, other = ({*re.findall(r"[a-z]+|\d+", side.lower())} - {"claude"} for side in sides)
+    nobody = re.search(r"\bstarts nobody: \S", detail, re.IGNORECASE)
+    starts = nobody or re.search(r"\bstarts (?!nobody)", detail, re.IGNORECASE)
+    # Only the brief written last, and only a lead's: an older or a worker's brief says nothing about this start.
+    briefs = [path for path in (vault / "work" / task_id).glob("brief-*.md") if path.is_file()]
+    brief = max(briefs, key=lambda path: path.stat().st_mtime, default=None)
+    log = vault / "Laima" / "log" / f"{today}.md"
+    lines = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+    events = re.findall(rf"^- \d\d:\d\d \[\[{task_id}\]\] (launched|failed) ", lines, re.MULTILINE)
+    if not card:
+        miss = "a launch needs its card"
+    elif (model <= other or other <= model) and not any(map(str.isalpha, model ^ other)):
+        miss = f'"{card["model"]}" and "{card["other"]}" are one model; weigh it against another'
+    elif role == "lead" and not starts:
+        miss = "a lead's card says what it starts, or `starts nobody: <why>`"
+    elif (
+        role == "lead"
+        and not nobody
+        and brief
+        and brief.name.startswith("brief-lead")
+        and "model-routing" not in brief.read_text(encoding="utf-8", errors="replace")
+    ):
+        miss = (
+            f"{brief.name} lets the lead start nobody; end it with both Lead texts of `launch` § The report block, "
+            "or put `starts nobody: <why>` on the card"
+        )
+    elif events.count("launched") > events.count("failed") and not re.search(r"\bagain: \S", detail, re.IGNORECASE):
+        miss = (
+            "this task had a session today; send it the next step, resume it or let it start this one, "
+            "or put `again: <why>` on the card"
+        )
+    else:
+        return
+    after = "  Log it before the session starts: log-event ... && <start command>"
+    raise UsageError("\n".join([miss, CARD_HELP, *(f"  setup:   {row}" for row in role_rows(vault, role)), after]))
+
+
 def waiting_on_user(vault: Path) -> List[str]:
     script = Path(__file__).resolve().with_name("open-tasks")
     listed = subprocess.run([script, "--needs-user", vault / "work"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -405,10 +471,10 @@ def write_event(
     return previous, now, line
 
 
-def warn_line(prog: str, previous: str, now: datetime, detail: str) -> None:
-    if len(detail) > DETAIL_WARN_CHARS:
+def warn_line(prog: str, previous: str, now: datetime, detail: str, limit: int = DETAIL_WARN_CHARS) -> None:
+    if len(detail) > limit:
         print(
-            f"{prog}: warning: detail is {len(detail)} characters (aim for {DETAIL_WARN_CHARS} or fewer); "
+            f"{prog}: warning: detail is {len(detail)} characters (aim for {limit} or fewer); "
             "keep longer context in the task record",
             file=sys.stderr,
         )
@@ -469,6 +535,9 @@ def run(argv: List[str]) -> int:
     if not laima_dir.is_dir():
         raise UsageError(f"not a Laima vault (no Laima/ folder in {raw_vault})")
 
+    card = args.event == "launched" and not detail.startswith("adopted")
+    if card:
+        check_card(vault, task_id, detail, clock_now().strftime("%Y-%m-%d"))
     waiting = waiting_on_user(vault) if args.event in ("asked", "answered") else []
     if args.event == "asked" and task_id != "laima":
         check_question(vault, task_id, waiting, clock_now().strftime("%Y-%m-%d %H:%M"))
@@ -476,11 +545,13 @@ def run(argv: List[str]) -> int:
     with vault_lock(vault):
         previous, now, line = write_event(vault, task_id, args.event, detail, session, evidence, timeline)
 
-    warn_line("log-event", previous, now, detail)
+    warn_line("log-event", previous, now, detail, CARD_WARN_CHARS if card else DETAIL_WARN_CHARS)
     if task_id != "laima" and not has_record(vault, task_id):
         print(f"log-event: warning: no record for {task_id} in {vault / 'work'}; check the task id", file=sys.stderr)
     sys.stdout.buffer.write((line + "\n").encode("utf-8"))
     sys.stdout.flush()
+    if card:
+        print("log-event: show the user this card in your next message", file=sys.stderr)
     if args.event in ("asked", "answered"):
         print(
             f"log-event: tell the user only what changed, then how many decisions wait in all: {len(waiting)} "

@@ -167,7 +167,7 @@ class TaskLifeReplay(unittest.TestCase):
         v.log_event(
             "09:10",
             "launched",
-            "worker on the build row: opus high",
+            "worker on Opus high, not Sonnet: stored data; brings back a branch",
             "--session",
             "worker claude:w1",
             timeline=f"work launched (worker, t5, claude:w1, opus, high, {v.folder}, report-work.md)",
@@ -256,7 +256,7 @@ class TaskLifeReplay(unittest.TestCase):
         v.log_event(
             "09:10",
             "launched",
-            "worker on the build row: opus high",
+            "worker on Opus high, not Sonnet: stored data; brings back a branch",
             "--session",
             "worker claude:w1",
             timeline=f"work launched (worker, t5, claude:w1, report-work.md)",

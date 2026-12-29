@@ -28,8 +28,8 @@ so nothing watches twice).
 
 ## Preview before launching
 
-Preview every launch concisely (2–3 lines for one small session): outcome, sessions (role, route and why, order —
-plus a solo option for parallel work), deliverables, and any real boundary or approval gate.
+The preview is the launch card (`launch` step 4): role, route, the nearest other model and why not, what comes back,
+what it starts and what it will ask. For parallel work add the order and a solo option.
 
 - **Pause with choices** before a new multi-session or consequential task, when asked how to split work, or when
   `local/Laima/user.md` asks to wait — except during an incident or when the user says to start now or names the

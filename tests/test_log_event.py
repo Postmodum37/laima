@@ -75,6 +75,7 @@ if mode in ("record-undo-fail", "partial-stuck-record"):
 sys.exit(mod.main(argv))
 """
 TASK = "2026-12-03-demo"
+CARD = "worker on Sonnet high, not Opus: one file, and a test proves it; brings back a branch"
 
 RECORD = (
     "---\n"
@@ -203,9 +204,61 @@ class LogEventTests(unittest.TestCase):
         )
 
     def test_launched_session_without_id(self) -> None:
-        res = self.run_log(TASK, "launched", "build step", "--session", "worker claude")
+        res = self.run_log(TASK, "launched", CARD, "--session", "worker claude")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] launched — build step (worker claude)\n")
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] launched — {CARD} (worker claude)\n")
+
+    def test_launch_takes_a_card(self) -> None:
+        folder = self.vault / "work" / TASK
+        folder.mkdir()
+        (folder / "brief-lead-gone.md").symlink_to("nowhere")
+        (self.vault / "Laima" / "setup.md").write_text(
+            "| worker | not this table |\n## Roles\n| worker, fast-worker | small jobs: Muse |\n| lead | Opus |\n"
+        )
+        leaf, routed = "Start no other agent sessions.", "Read docs/model-routing.md before choosing a route."
+        ran, failed = f"- 09:00 [[{TASK}]] launched — x\n", f"- 09:01 [[{TASK}]] failed — x\n"
+        lead, own = "lead on Opus high, not Neon: customer data; brings back a PR", "starts its own reviewer on Neon high"
+        for brief, log, detail, miss in (
+            ({}, "", CARD, ""),
+            ({}, "", "fast-worker on Muse Ember 1.1 max, not Claude Sonnet high: a test proves it; brings back a branch", ""),
+            ({}, "", "worker on GPT-5.4 Mini default, not GPT-5.4: small; brings back a list", ""),
+            ({}, "", "worker on qwen3:32b high, not Opus: offline; brings back a list", ""),
+            ({}, "", "work: opus high, since saves write stored data", "a launch needs its card"),
+            ({}, "", CARD.replace("worker", "work"), "a launch needs its card"),
+            ({}, "", CARD.replace(" high", ""), "a launch needs its card"),
+            ({}, "", CARD.split(";")[0], "a launch needs its card"),
+            ({}, "", "worker on Opus high, not claude-opus-5-6 medium: small; brings back a branch", "are one model"),
+            ({}, "", "worker on Opus 5.6 high, not Opus: small; brings back a branch", "are one model"),
+            ({"lead": routed}, "", lead, "says what it starts"),
+            ({"lead": routed}, "", f"Task {lead}; starts nobody", "says what it starts"),
+            ({"lead": routed}, "", lead.replace("customer data", "fix a start script"), "says what it starts"),
+            ({"lead": routed}, "", f"{lead}; {own}", ""),
+            ({"lead": leaf}, "", f"{lead}; {own}", "brief-lead.md lets the lead start nobody"),
+            ({"lead": routed, "lead-r2": leaf}, "", f"{lead}; {own}", "brief-lead-r2.md lets the lead start nobody"),
+            ({"lead": leaf}, "", f"{lead}; the cold start is slow; starts nobody: one small file", ""),
+            ({"lead": leaf, "review": leaf}, "", f"{lead}; {own}", ""),
+            ({}, ran, CARD, "had a session today"),
+            ({}, ran, f"{CARD}; again: the plan is approved, so a fresh build", ""),
+            ({}, ran + failed, CARD, ""),
+            ({}, ran.replace(TASK, "2026-12-03-other"), CARD, ""),
+            ({}, ran, "adopted: a session the user started", ""),
+        ):
+            with self.subTest(detail=detail, log=log):
+                for age, (name, text) in enumerate(brief.items()):
+                    (folder / f"brief-{name}.md").write_text(text)
+                    os.utime(folder / f"brief-{name}.md", (age, age))
+                self.log.parent.mkdir(exist_ok=True)
+                self.log.write_bytes(f"# 2026-12-03\n\n{log}".encode() + b"- 09:02 [[laima]] set-up \xe2\x80\x94 \xff\n")
+                res = self.run_log(TASK, "launched", detail)
+                self.assertEqual(res.returncode, 2 if miss else 0, res.stderr)
+                self.assertEqual(self.log.read_text(errors="replace").count(detail), 0 if miss else 1)
+                for name in brief:
+                    (folder / f"brief-{name}.md").unlink()
+                self.assertIn(miss or ("" if "adopted" in detail else "show the user this card"), res.stderr)
+                if miss:
+                    self.assertIn("<role> on <model effort>, not <other model>: <why>", res.stderr)
+                    self.assertIn("| lead | Opus |" if "lead" in detail[:9].lower() else "small jobs: Muse", res.stderr)
+                    self.assertNotIn("not this table", res.stderr)
 
     def test_asked_needs_an_open_question_line_and_counts_what_waits(self) -> None:
         for cue, qa, miss in (
@@ -298,12 +351,13 @@ class LogEventTests(unittest.TestCase):
         self.assertTrue(self.log.exists())
 
     def test_long_detail_warns_but_writes(self) -> None:
-        for length, warned in ((200, False), (201, True)):
-            with self.subTest(length=length):
-                res = self.run_log(TASK, "answered", "x" * length)
+        for event, length, warned in (("answered", 200, False), ("answered", 201, True), ("launched", 300, False), ("launched", 301, True)):
+            with self.subTest(event=event, length=length):
+                detail = f"{CARD}; again: ".ljust(length, "x") if event == "launched" else "x" * length
+                res = self.run_log(TASK, event, detail)
                 self.assertEqual(res.returncode, 0, res.stderr)
-                self.assertEqual("warning: detail is 201 characters" in res.stderr, warned, res.stderr)
-                self.assertIn("— " + "x" * length + "\n", self.log.read_text(encoding="utf-8"))
+                self.assertEqual(f"warning: detail is {length} characters" in res.stderr, warned, res.stderr)
+                self.assertIn(f"— {detail}\n", self.log.read_text(encoding="utf-8"))
 
     def test_unknown_task_id_warns_but_writes(self) -> None:
         typo = "2026-12-03-dmeo"
@@ -768,7 +822,7 @@ class LogEventTests(unittest.TestCase):
         calls = [
             (TASK, "handed-off", "worker claude:abc at t1 already absent; verified diff",
              "--evidence", "full listing and abc1234", "--timeline", "claude:abc absent from listing; checked abc1234"),
-            (TASK, "launched", "reviewer", "--session", "reviewer codex:9", "--timeline", "reviewer launched (codex:9)"),
+            (TASK, "launched", "reviewer on Neon high, not Opus: another family; brings back findings", "--session", "reviewer codex:9", "--timeline", "reviewer launched (codex:9)"),
             (TASK, "handed-off", "review clean; held t9 until merge", "--session", "reviewer codex:9", "--evidence", "report"),
             (TASK, "handed-off", "adopted check", "--session", "worker claude:4", "--evidence", "abc1234"),
             (TASK, "answered", "user approved merge; released t9", "--evidence", "PR #12"),
