@@ -1,6 +1,6 @@
 ---
 name: finish
-description: Use when a task's last step has reported, when the user says a task is done or should be dropped, or when a task found at wrap-up should be closed. Use step 4 alone to release an owned worker after its handoff or recheck it when a hold's release event arrives.
+description: Use when a task's last step has reported, when the user says a task is done or should be dropped, or when a task found at wrap-up should be closed. Use step 4 alone to release an owned session after its handoff or recheck it when a hold's release event arrives.
 ---
 
 # Finish
@@ -24,10 +24,11 @@ delivery is verified.
    conclusion rests on into `local/work/<id>/` now. Move named user deliverables to their destination and record their
    path.
    Done when the record stands on its own.
-4. **Release owned workers:** verify handoffs first. Keep a plan/build author while approval or review repairs are
-   pending, a reviewer while PR posting is pending, or any session the user is actively reading/holding (record holds on
-   Timeline and recheck on the release event). Close eligible idle/ended owned sessions (multiplexer adapter § Close a
-   session), confirm absence in the listing, and note released or held workers in Timeline and today's log.
+4. **Release owned sessions** once their report is checked, so that an open session means running work. When a review,
+   an approval or a fix later sends one more work, resume it from its id with its context (`launch` § Resume or adopt).
+   Hold one only while it watches something or the user is reading it (record holds on Timeline and recheck on the
+   release event). Close eligible idle/ended owned sessions (multiplexer adapter § Close a session), confirm absence in
+   the listing, and note released or held sessions in Timeline and today's log.
    Dropped/adopted sessions: [`reference.md`](reference.md#dropped-or-adopted-sessions).
    Done when eligible sessions are closed and holds/releases are recorded.
 5. **Clean task-only workspaces** (after all holds release):

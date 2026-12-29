@@ -50,7 +50,8 @@ reports even after exit. End turns for reactive wake instead of polling workers.
    already allow, do and report instead of asking. Record each open decision on its own line under the record's
    `## Questions and answers` with `needs_user` set before asking (`local/work/AGENTS.md`), and run
    `open-tasks --needs-user` before settling or deferring decisions.
-4. **Finish:** run `finish` to deliver, release workers or close; keep the task open through workspace cleanup.
+4. **Finish:** close a session once its final report is checked (more work later resumes it from its id), and run
+   `finish` to deliver or close; keep the task open through workspace cleanup.
 
 ## Write it down when it happens
 
@@ -106,7 +107,7 @@ Read each ★ folder's `AGENTS.md` before use or edits. `local/Laima/AGENTS.md` 
 |-|-|
 | Install, tools, projects or core update | `set-up` |
 | Start, resume or adopt a session | `launch` |
-| Deliver, release workers, close or drop | `finish` |
+| Deliver, release sessions, close or drop | `finish` |
 | Day end, reconciliation or opt-in retrospective | `wrap-up` |
 | File closed-task lessons or fold old logs | `consolidate` |
 | Find local rules and lessons that belong in core | `promote` |
