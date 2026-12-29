@@ -31,7 +31,11 @@ Fields and sections come from [`templates/record.md`](../../templates/record.md)
 
 - **Asked:** the user's words, deciding clauses verbatim.
 - **Done when:** task-specific criteria and the project's definition of done.
-- **Questions and answers:** `- 15:02 Q: <what you asked>  A (15:40): "<the user's words>"`.
+- **Questions and answers:** one line per decision, answered right below it, so that each can stay open or close alone:
+  `- 2026-12-03 15:02 Q: <the decision>? Recommended: <x>. Draft: <file and heading>`, then
+  `  A (15:40): "<the user's words>"`.
+  The user meets a decision in these words every time, so start with what they decide. "First X" is an answer too:
+  note it, and ask anew once X is done.
 - **Decisions:** `- <decision>, because <reason>`.
 - **Outcome:** what happened, with commands and results, and where the change lives (files, commit, PR).
 - **Status:** empty `closed` means open; check live work in the multiplexer. Use
@@ -43,8 +47,8 @@ Fields and sections come from [`templates/record.md`](../../templates/record.md)
   another stays active, split the deferred choice into a linked open follow-up record.
 - **Waits and parking:** use `waiting_on` + `not_before` for external waits. For an explicit deferral, put an
   unindented `parked: <actor and resumption trigger>` line under `## Follow-ups` (`- parked:` / `* parked:` also
-  recognized) and clear `needs_user`. `open-tasks --needs-user` skips `parked:` records only; a question still
-  open beside a future `not_before` stays listed.
+  recognized) and clear `needs_user`. `open-tasks --needs-user` lists every unanswered question line of a record with
+  `needs_user` set and skips `parked:` records only; a question still open beside a future `not_before` stays listed.
 - **Reading `archive/`:** keep `archive/` unread at startup. When continuing prior project work, follow `[[id]]`
   links from the project note or `source:` first; if needed, find matching archived records with
   `rg -l '^project:.*<project>' local/work/archive/` and read only the 1–3 relevant ones.

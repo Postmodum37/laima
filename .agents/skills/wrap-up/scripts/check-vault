@@ -362,7 +362,8 @@ def check_record(
     in_fence = in_comment = False
     fch, flen = "", 0
     parked = False
-    q_count = abandoned_q = batch_open_q = 0
+    q_count = unanswered_q = 0
+    asked = False
     has_any_launch = has_non_pending_launch = False
 
     for lineno in range(body_start + 1, len(lines) + 1):
@@ -403,13 +404,12 @@ def check_record(
             qm = Q_LINE_RE.match(line)
             if qm:
                 q_count += 1
-                if INLINE_A_RE.search(line[qm.end() :]) is not None:
-                    abandoned_q += batch_open_q
-                    batch_open_q = 0
-                else:
-                    batch_open_q += 1
+                asked = INLINE_A_RE.search(line[qm.end() :]) is None
+                unanswered_q += asked
             elif ANSWER_LINE_RE.match(line):
-                batch_open_q = 0
+                # An answer belongs to the question line above it, so that one answer cannot close two decisions.
+                unanswered_q -= asked
+                asked = False
         elif section == "timeline":
             if TIMELINE_Q_RE.match(line):
                 findings.append(Finding("ERROR", f"{rel}:{lineno}", "misplaced-question", 'Q entry written under "## Timeline" instead of "## Questions and answers"'))
@@ -434,7 +434,6 @@ def check_record(
             detail = '"## Timeline" records a launch but frontmatter sessions lists no session id'
             findings.append(Finding("ERROR", rel, "missing-session-id", detail))
 
-    unanswered_q = abandoned_q + batch_open_q
     if needs_user:
         if closed:
             findings.append(Finding("ERROR", rel, "stale-needs-user", "closed record still has needs_user set"))

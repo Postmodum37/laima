@@ -203,9 +203,35 @@ class LogEventTests(unittest.TestCase):
         )
 
     def test_launched_session_without_id(self) -> None:
-        res = self.run_log(TASK, "launched", "worker", "--session", "worker claude")
+        res = self.run_log(TASK, "launched", "build step", "--session", "worker claude")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] launched — worker (worker claude)\n")
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] launched — build step (worker claude)\n")
+
+    def test_asked_needs_an_open_question_line_and_counts_what_waits(self) -> None:
+        for cue, qa, miss in (
+            ("Ship", "- 10:30 Q: Ship?\n- 10:31 Q: Merge?\n", ""),
+            ("", "- 10:30 Q: Ship?\n", "no open question"),
+            ("2026-12-03 10:30 — Ship", '- 10:30 Q: Ship?\n  A (10:31): "Yes"\n', "no open question"),
+            ("Ship", "- 2026-12-02 10:30 Q: Ship?\n", "no open question from today"),
+            ("Ship", "- 10:30 Q: (1) Ship? (2) Merge?\n", "several decisions in one question"),
+            ("Ship", "- 10:30 Q: Ship (1) with a toggle or (2) without? Recommended: (1).\n", ""),
+        ):
+            with self.subTest(qa=qa, cue=cue):
+                record = RECORD.replace('- 10:30 Q: Approve plan?\n  A (10:35): "Yes"\n', qa)
+                self.record.write_text(record.replace("needs_user:", f"needs_user: {cue}"), encoding="utf-8")
+                before = self.snapshot()
+                res = self.run_log(TASK, "asked", "ship and merge")
+                self.assertEqual(res.returncode, 1 if miss else 0, res.stderr)
+                self.assertIn(miss or f"how many decisions wait in all: {qa.count(' Q: ')} (", res.stderr)
+                self.assertNotIn("Ship?", res.stderr)
+                self.assertEqual(self.snapshot() == before, bool(miss))
+        for task in ("laima", "2026-12-03-no-record"):
+            self.assertEqual(self.run_log(task, "asked", "x").returncode, 0)
+        (self.vault / "work" / "2026-12-03-broken").mkdir()
+        res = self.run_log(TASK, "answered", "x")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("wait in all: 1 (", res.stderr)
+        self.assertRegex(res.stderr, "cannot read .*2026-12-03-broken")
 
     def test_invalid_event_and_task_ids_rejected(self) -> None:
         self.assert_rejected(2, TASK, "closed", "x", message='unknown event "closed" (valid: opened,')
@@ -290,7 +316,7 @@ class LogEventTests(unittest.TestCase):
         (folder / "2026-11-20-old.md").write_text(RECORD, encoding="utf-8")
         for known in ("laima", TASK, "2026-11-20-old"):
             with self.subTest(known=known):
-                res = self.run_log(known, "answered", "demo")
+                res = self.run_log(known, "handed-off", "demo")
                 self.assertEqual((res.returncode, res.stderr), (0, ""))
 
     def test_linked_records_do_not_silence_the_unknown_id_warning(self) -> None:
@@ -378,9 +404,9 @@ class LogEventTests(unittest.TestCase):
         self.assertIn("not a Laima vault", res.stderr)
 
     def test_timeline_same_day_inserts_before_next_section(self) -> None:
-        res = self.run_log(TASK, "asked", "plan approval", "--timeline", "asked for plan approval")
+        res = self.run_log(TASK, "handed-off", "plan approval", "--timeline", "asked for plan approval")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] asked — plan approval\n")
+        self.assertEqual(res.stdout, f"- 18:05 [[{TASK}]] handed-off — plan approval\n")
         self.assertEqual(
             self.record.read_text(encoding="utf-8"),
             RECORD.replace(
@@ -421,7 +447,7 @@ class LogEventTests(unittest.TestCase):
     def test_timeline_crlf_record_keeps_crlf(self) -> None:
         crlf = RECORD.replace("\n", "\r\n").encode("utf-8")
         self.record.write_bytes(crlf)
-        res = self.run_log(TASK, "asked", "x", "--timeline", "asked")
+        res = self.run_log(TASK, "handed-off", "x", "--timeline", "asked")
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(
             self.record.read_bytes(),
@@ -691,7 +717,7 @@ class LogEventTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 self.assert_rejected(
-                    1, TASK, "launched", "x", "--timeline", "y", message=f"runs into an unclosed {block}"
+                    1, TASK, "failed", "x", "--timeline", "y", message=f"runs into an unclosed {block}"
                 )
 
     def test_clock_env_set_but_empty_or_non_ascii_rejected(self) -> None:

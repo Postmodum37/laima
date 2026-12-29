@@ -245,13 +245,38 @@ class OpenTasksTests(unittest.TestCase):
         self.assertEqual(
             proc.stdout.splitlines(),
             [
-                f"2020-02-02-due-soon  due {soon}  {stamp(self.now)}",
-                f"2020-02-01-due-later  due {later}  {stamp(self.now)}",
-                f"2020-02-06-future  {stamp(self.now - timedelta(days=3))} — Pick region",
-                f"2020-02-03-nodue-old  {stamp(self.now - timedelta(days=2))}",
-                f"2020-02-04-nodue-new  {stamp(self.now - timedelta(days=1))}",
+                f"2020-02-02-due-soon  due {soon}  {stamp(self.now)}  (no question line)",
+                f"2020-02-01-due-later  due {later}  {stamp(self.now)}  (no question line)",
+                f"2020-02-06-future  {stamp(self.now - timedelta(days=3))} — Pick region  (no question line)",
+                f"2020-02-03-nodue-old  {stamp(self.now - timedelta(days=2))}  (no question line)",
+                f"2020-02-04-nodue-new  {stamp(self.now - timedelta(days=1))}  (no question line)",
             ],
         )
+
+    def test_needs_user_lists_each_open_question(self) -> None:
+        self.write_record(
+            "2020-02-01-two",
+            {"opened": "2020-02-01 09:00", "due": "2020-02-10", "needs_user": "cue"},
+            body="## Questions and answers\n"
+            "- 10:05 Q (for 2020-02-09): Ship?\n"
+            "  > A quoted draft\n"
+            '- 10:06 Q: Answered below?\n  > Draft\n  A (10:07): "Yes"\n  A (10:08): "Yes, and soon"\n'
+            '- 10:09 Q: Answered in line?  A (10:10): "No"\n'
+            "- 2020-02-02 08:00 Q2: Merge?\n- Q: No time?\n"
+            "## Decisions\n- 11:00 Q: Not a question here?\n",
+        )
+        self.write_record("2020-02-01-cue", {"needs_user": "2020-02-01 07:00 — Only a cue"})
+        rows = [
+            "2020-02-01-two  due 2020-02-10  2020-02-01 09:00 — No time?",
+            "2020-02-01-two  due 2020-02-10  2020-02-01 10:05 — (for 2020-02-09): Ship?",
+            "2020-02-01-two  due 2020-02-10  2020-02-02 08:00 — Merge?",
+            "2020-02-01-cue  2020-02-01 07:00 — Only a cue  (no question line)",
+        ]
+        listed, orient = (self.run_open(view, str(self.work)) for view in ("--needs-user", "--orient"))
+        self.assertEqual(listed.stdout.splitlines(), rows)
+        self.assertIn("## Waiting on you\n" + "\n".join(rows) + "\n", orient.stdout)
+        for proc in (listed, orient):
+            self.assertIn("give the user each waiting row as its own bullet", proc.stderr)
 
     def test_parked_only_under_followups_heading(self) -> None:
         asked = stamp(self.now - timedelta(days=1))
@@ -351,7 +376,7 @@ class OpenTasksTests(unittest.TestCase):
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
         self.assertEqual(
             proc2.stdout.splitlines(),
-            [f"2020-05-03-good  {stamp(self.now)}"],
+            [f"2020-05-03-good  {stamp(self.now)}  (no question line)"],
         )
         self.assertNotIn("unreadable", proc2.stdout)
 
@@ -397,8 +422,9 @@ class OpenTasksTests(unittest.TestCase):
         self.assertIn("sessions [\"claude:s1\"]", proc0.stdout)
         self.assertIn("parked: user resumes later", proc0.stdout)
         self.assertIn(
-            f"## Waiting on you\n2020-06-01-due-wait  due {yesterday}  {asked_late}\n"
-            f"2020-06-02-open-wait  {asked_early}\n2020-06-03-future-wait  {asked_early}\n\n",
+            f"## Waiting on you\n2020-06-01-due-wait  due {yesterday}  {asked_late}  (no question line)\n"
+            f"2020-06-02-open-wait  {asked_early}  (no question line)\n"
+            f"2020-06-03-future-wait  {asked_early}  (no question line)\n\n",
             proc0.stdout,
         )
         self.assertIn(f"## Today's log ({today})\nnone\n", proc0.stdout)

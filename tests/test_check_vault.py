@@ -335,7 +335,7 @@ class CheckVaultTests(unittest.TestCase):
             self.assertEqual(res.returncode, 1)
             self.assertIn("needs-user-no-question", res.stdout)
 
-    def test_unanswered_trailing_q_warns_and_multiline_shared_a_passes(self) -> None:
+    def test_an_answer_closes_only_the_question_above_it(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             vault = Path(td)
             _make_clean_vault(vault)
@@ -356,10 +356,11 @@ class CheckVaultTests(unittest.TestCase):
                 "- 10:10 Q1: Choice A?\n"
                 "- 10:10 Q2: Choice B?\n"
                 '  A (10:15): "A=1, B=2"\n'
+                '  A (10:16): "and nothing else"\n'
                 "## Follow-ups\n",
             )
-            ok = _run_vault(vault, "--strict")
-            self.assertEqual(ok.returncode, 0, msg=ok.stdout + ok.stderr)
+            shared = _run_vault(vault)
+            self.assertIn("WARN  work/2026-12-03-shared.md: unanswered-question — 1 unanswered Q", shared.stdout)
 
             # Now append an unanswered Q with empty needs_user -> WARN.
             rec = vault / "work" / "2026-12-03-shared.md"
@@ -372,7 +373,7 @@ class CheckVaultTests(unittest.TestCase):
             )
             warn = _run_vault(vault)
             self.assertEqual(warn.returncode, 0, msg=warn.stdout + warn.stderr)
-            self.assertIn("WARN  work/2026-12-03-shared.md: unanswered-question", warn.stdout)
+            self.assertIn("WARN  work/2026-12-03-shared.md: unanswered-question — 2 unanswered Q", warn.stdout)
 
             strict = _run_vault(vault, "--strict")
             self.assertEqual(strict.returncode, 1)

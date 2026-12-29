@@ -3,7 +3,8 @@
 # a flat <id>.md or the <id>.md inside a real task folder <id>/; the folder's other files are not records.
 # A task folder that is a symlink (dangling too) or lacks its record, and an id found in both layouts, are errors.
 # Usage: open-tasks [--needs-user|--summary|--orient] [DIR]. --needs-user lists pending decisions as
-# "<id>  due <due>  <needs_user cue>", due first then oldest asked. It skips `parked:` records under
+# "<id>  due <due>  <asked> — <question>", due first then oldest asked: a row for each question line without
+# an answer in or below it, or the marked needs_user cue when there is none. It skips `parked:` records under
 # `## Follow-ups`; a future `not_before` hides nothing, since a task can wait on two things at once.
 # --summary adds byte sizes, session references and park triggers.
 # --orient combines --summary, --needs-user, and the last 20 lines of today's daily log (or, before today's
@@ -78,6 +79,15 @@ if [ "$mode" != default ]; then
 fi
 records=$(printf '%s\n' "$paths" | OPEN_TASKS_DIR="$dir" \
   awk -v mode="$mode" -v needs_user_only="$needs_user_only" -v now="$now" -v today="${now%% *}" '
+# Same question and answer lines as check-vault.
+BEGIN {
+  day = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]+"; clock = "[0-9][0-9]:[0-9][0-9][ \t]+"
+  note = "[ \t]*[(][^)]*[)]"
+  q_line = "^[-*][ \t]+((" day ")?" clock ")?([(][^)]*[)][ \t]+)?Q[0-9]*(" note ")?:"
+  a_line = "^[ \t]*([-*][ \t]+)?A(" note ")?:"
+  a_inline = "[ \t][ \t]+A(" note ")?:|[ \t]+A[ \t]*[(][^)]+[)]:"
+}
+
 function parse_datetime(val) {
   if (val ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]/) {
     return substr(val, 1, 16)
@@ -124,10 +134,19 @@ function fence_close(line, ch, n, s, m) {
   return (substr(s, m + 1) ~ /^[ \t]*$/)
 }
 
-function emit_needs_user(prefix, f, name, due, grp, due_key, ask_key, cue) {
+function emit_needs_user(prefix, f, name, due, grp, due_key, ask_key, cue, i, q) {
   grp = (due != "" ? "1" : "2")
   due_key = parse_date_or_datetime(due)
   if (due_key == "" && due != "") { due_key = due; gsub(/\t/, " ", due_key) }
+  for (i = 1; i <= open_q; i++) {
+    q = question[i]; gsub(/\t/, " ", q); sub(/^[-*] +/, "", q)
+    ask_key = substr(f["opened"], 1, 16)
+    if (q ~ "^" day) { ask_key = substr(q, 1, 10) substr(ask_key, 11); sub("^" day, "", q) }
+    if (q ~ "^" clock) { ask_key = substr(ask_key, 1, 10) " " substr(q, 1, 5); sub("^" clock, "", q) }
+    sub(/Q[0-9]* *:? */, "", q)
+    printf "%s%s\t%s\t%s\t%s%s  %s — %s\n", prefix, grp, due_key, ask_key, name, (due != "" ? "  due " due : ""), ask_key, q
+  }
+  if (open_q) return
   ask_key = parse_datetime(f["needs_user"])
   if (ask_key == "") ask_key = parse_date_or_datetime(f["opened"])
   if (ask_key == "" && name ~ /^[0-9][0-9][0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(-|$)/) {
@@ -135,7 +154,7 @@ function emit_needs_user(prefix, f, name, due, grp, due_key, ask_key, cue) {
   }
   if (ask_key == "") ask_key = "9999-99-99 99:99"
   cue = f["needs_user"]; gsub(/\t/, " ", cue)
-  printf "%s%s\t%s\t%s\t%s%s  %s\n", prefix, grp, due_key, ask_key, name, (due != "" ? "  due " due : ""), cue
+  printf "%s%s\t%s\t%s\t%s%s  %s  (no question line)\n", prefix, grp, due_key, ask_key, name, (due != "" ? "  due " due : ""), cue
 }
 
 function list_record(f, name, parked, nb, due, w, rank, state, detail) {
@@ -174,7 +193,7 @@ function read_error(file) {
   failed = 1
 }
 
-function read_record(path, name, file, rel, line, result, seen, key, val, quoted, f, parked, in_followups, in_fence, in_comment, fch, flen, n, list_key, item) {
+function read_record(path, name, file, rel, line, result, seen, key, val, quoted, f, parked, section, asked, in_fence, in_comment, fch, flen, n, list_key, item) {
   name = path; sub(/^.*\//, "", name)
   rel = path; sub(/^!?\.\//, "", rel)
   file = ENVIRON["OPEN_TASKS_DIR"] "/" rel
@@ -187,7 +206,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
     failed = 1
   }
   seen_file[name] = file
-  parked = 0
+  parked = 0; open_q = 0
   while ((result = (getline line < file)) > 0) {
     sub(/\r$/, "", line)
     if (!seen && line !~ /^---[ \t]*$/) break
@@ -221,7 +240,7 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
   }
   if (seen == 2 && result > 0 && f["closed"] == "" && (mode == "summary" || mode == "orient" ||
       (needs_user_only && f["needs_user"] != ""))) {
-    in_followups = 0; in_fence = 0; in_comment = 0
+    section = ""; asked = 0; in_fence = 0; in_comment = 0
     while ((result = (getline line < file)) > 0) {
       sub(/\r$/, "", line)
       if (in_fence) {
@@ -242,13 +261,16 @@ function read_record(path, name, file, rel, line, result, seen, key, val, quoted
         if (index(line, "-->") == 0) in_comment = 1
         continue
       }
-      if (line ~ /^##[ \t]+Follow-ups([ \t]+#+)?[ \t]*$/) {
-        in_followups = 1
-      } else if (line ~ /^##?[ \t]+/) {
-        in_followups = 0
-      } else if (in_followups && line ~ /^([-*][ \t]+)?parked:/) {
+      if (line ~ /^##?[ \t]+/) {
+        section = line; sub(/^##[ \t]+/, "", section); sub(/([ \t]+#+)?[ \t]*$/, "", section)
+      } else if (section == "Follow-ups" && line ~ /^([-*][ \t]+)?parked:/) {
         trigger = line; parked = 1
         break
+      } else if (section == "Questions and answers" && line ~ q_line) {
+        asked = (line !~ a_inline)
+        if (asked) question[++open_q] = line
+      } else if (section == "Questions and answers" && line ~ a_line) {
+        open_q -= asked; asked = 0
       }
     }
   }
@@ -271,6 +293,8 @@ NF {
 END { exit (failed ? 1 : 0) }
 ') || status=$?
 
+# Said together with the rows, because a rule read earlier is gone by the time they are passed on.
+show_rows='open-tasks: catching up or asked, give the user each waiting row as its own bullet, in this order and these words, after a look whether it is done already; in any other reply say only what changed'
 if [ "$mode" = orient ]; then
   today=${now%% *}
   summary=$(printf '%s\n' "$records" | awk -F '\t' '$1 == "S" { print substr($0, 3) }' | sort | cut -c3-) || exit $?
@@ -284,6 +308,7 @@ if [ "$mode" = orient ]; then
   printf '\n## Waiting on you\n'
   if [ -n "$waiting" ]; then
     printf '%s\n' "$waiting"
+    printf '%s\n' "$show_rows" >&2
   else
     printf 'none\n'
   fi
@@ -336,6 +361,7 @@ fi
 sorted=$(printf '%s\n' "$records" | sort) || exit $?
 if [ "$needs_user_only" = 1 ]; then
   printf '%s\n' "$sorted" | cut -f4- || exit $?
+  printf '%s\n' "$show_rows" >&2
 else
   printf '%s\n' "$sorted" | cut -c3- || exit $?
 fi

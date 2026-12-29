@@ -45,8 +45,10 @@ reports even after exit. End turns for reactive wake instead of polling workers.
    do not re-route). Dispatch via `launch` in visible sessions the user can watch (permitted own-harness helpers for
    non-review work are exempt).
 3. **Follow through:** on arrival or compaction, verify evidence firsthand (`core/verification.md`) before advancing or
-   relaying choices. Record open questions under the record's `## Questions and answers` with `needs_user` set before
-   asking (`local/work/AGENTS.md`), and run `open-tasks --needs-user` before settling or deferring decisions.
+   relaying choices. Before you pass a question on, look in the project note's § Authority and `user.md`: what they
+   already allow, do and report instead of asking. Record each open decision on its own line under the record's
+   `## Questions and answers` with `needs_user` set before asking (`local/work/AGENTS.md`), and run
+   `open-tasks --needs-user` before settling or deferring decisions.
 4. **Finish:** run `finish` to deliver, release workers or close; keep the task open through workspace cleanup.
 
 ## Write it down when it happens
