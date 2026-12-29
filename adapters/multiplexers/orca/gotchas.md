@@ -23,13 +23,16 @@ the new pane, and the title does not stick: `orca terminal show` then omits `pan
 `paneTitle`. `terminal set-pane-title` also requires the desktop app to be running; headless pane title changes are
 unsupported *(read, not run)*.
 
-## `exec` in `--command` drops the tab and loses non-zero exit codes
+## `exec` in `--command` loses the live shell and exit codes
 
-When `--command` replaces the login shell with `exec <program>`, the tab disappears from `orca terminal list` as soon
-as the program exits, `orca terminal read --screen` returns `source: "screen-unavailable"` with an empty tail, and
-`orca terminal wait --for exit` reports `exitCode: null` with `exitCause.reason: "host_status_unavailable"` when the
-host cannot prove an exit code *(read, not run)*. Leave the login shell alive (`cd <dir> && <program>`) so that an
-exited program drops back to the shell prompt and its final output stays readable on screen.
+When `--command` replaces the login shell with `exec <program>`, exiting without having received input leaves a
+retained pane unwritable (`verdict: "exited"` in `orca terminal list`), while a pane that was typed or sent into
+leaves `orca terminal list` on exit. In both cases `orca terminal read --screen` falls back to
+`source: "screen-unavailable"` (stream tail instead of a rendered screen), and `orca terminal wait --for exit`
+reports `exitCode: null` with `exitCause.reason: "host_status_unavailable"` on local macOS (observed for `exit 0`,
+`exit 3`, `SIGTERM`, and `exec cat` driven with `terminal send`). Signaled and closed waits also report
+`exitCode: null` *(read, not run)*. Leave the login shell alive (`cd <dir> && <program>`) so an exited program drops
+back to a live shell prompt where `--screen` stays rendered and exit status remains inspectable.
 
 ## An orchestration wake submits a draft at a terminal prompt
 
@@ -111,16 +114,18 @@ such a worker with `orca orchestration worker-read --dispatch <id>` and close it
 
 ## A worker's `ask` held for its coordinator
 
-A worker's `ask` that its coordinator relays to a person stays `held` only while the coordinator has sent that dispatch
-mail threaded to the question (the hold in `adapters/multiplexers/orca.md` § Message a session); without it, when the
-coordinator's turn ends Orca mails the worker "Decide it yourself and say what you chose when you report" (the same for
-a withdrawn question or a Run with no coordinator; hold added in 1.4.311, #68851). The hold ends on a reply, a
-coordinator change or the ask's own timeout. The hold note is ordinary mail: it wakes the worker, which may end its turn
-again and set off a "stopped without reporting" escalation. A worker told its question went unanswered decides only what
-its brief leaves to it and sends a fresh non-blocking `orchestration ask --question '...' --json` for the rest, then
-ends its turn: silence grants no permission. Never use `orchestration ask --resume <message_id>` to re-ask — `--resume`
-forces synchronous `--wait` and blocks up to 10 minutes without re-waking the coordinator (it only resumes a timed-out
-`--wait` wait).
+Orca holds a worker's `ask` while its coordinator waits on an open user prompt *(read, not run)*; when the coordinator
+asks in plain text and ends its turn instead, the `ask` stays `held` only if the coordinator sent that dispatch mail
+threaded to the question (`adapters/multiplexers/orca.md` § Message a session), else Orca mails the worker "Decide it
+yourself and say what you chose when you report" (the same for a withdrawn question or a Run with no coordinator). A
+threaded hold ends on a reply, a coordinator change or the ask's own timeout; an open-prompt hold also ends if the
+coordinator finishes without answering or its terminal exits *(read, not run)*. Threaded hold mail from the current
+coordinator no longer triggers a "stopped without reporting" escalation when the worker waits again *(read, not run)*.
+Answer with `reply`: a threaded `send` counts as a hold, so Orca stays silent if the worker then stops without
+reporting *(read, not run)*. A worker told its question went unanswered decides only what its brief leaves to it and
+sends a fresh non-blocking `orchestration ask --question '...' --json` for the rest, then ends its turn: silence
+grants no permission. Never use `orchestration ask --resume <message_id>` to re-ask — `--resume` forces synchronous
+`--wait` and blocks up to 10 minutes without re-waking the coordinator (it only resumes a timed-out `--wait` wait).
 
 ## Automatic workspace cleanup can remove clean worktrees
 

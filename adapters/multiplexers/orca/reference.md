@@ -95,9 +95,10 @@ afterwards ([Close a session](../orca.md#close-a-session)).
 ### Direct prompt sends
 
 `orca terminal send --text '<text>' --enter --wait-submit <s>` bracketed-pastes, waits for render quiet, refuses
-`agent_prompt_blocked`, and returns `result.send.prompt.stages` and `requestId`. On ambiguous transport errors, retry
-with `--retry-request <requestId>`. Right after confirming an `agy` trust prompt, `--wait-submit` can report
-`observation: "permission"` even when the turn started: check `--screen` before retrying.
+`agent_prompt_blocked` and readable user-typed drafts *(read, not run)*, and returns `result.send.prompt.stages` and
+`requestId`. On ambiguous transport errors, retry with `--retry-request <requestId>`. Right after confirming an `agy`
+trust prompt, `--wait-submit` can report `observation: "permission"` even when the turn started: check `--screen` before
+retrying.
 
 ## Report blocks for plain terminal workers
 

@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.324
+Version checked: Orca 1.4.326
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -64,8 +64,8 @@ orca terminal create --environment local --worktree <workspace-selector> \
   --title "<name> [laima task=<task-id>]" --command 'cd <session-folder> && <harness argv>' --json
 ```
 
-Omit `exec` so exits leave `--screen` readable
-([`exec` exit](orca/gotchas.md#exec-in---command-drops-the-tab-and-loses-non-zero-exit-codes)), put `<name>` before
+Omit `exec` so exits leave a live shell and rendered `--screen`
+([`exec` exit](orca/gotchas.md#exec-in---command-loses-the-live-shell-and-exit-codes)), put `<name>` before
 `[laima task=<task-id>]`
 ([`paneTitle` loss](orca/gotchas.md#panetitle-can-be-lost-at-creation-or-cleared-by-an-agent-turn)), record
 `result.terminal.{handle, tabId, paneKey, worktreeId, processId}` and check `--screen`. Cold-path details:
@@ -102,7 +102,7 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId> [<dispatchId> .
 | `worker-list` `succeeded` / `failed` | Settled via `worker_done`; check `liveness` and `terminalState` separately |
 | `agentIdentity` absent or `null` | Plain shell or unrecognized program; read screen |
 | `orphaned: true` | Async `--tab` teardown or detached PTY; recheck shortly |
-| Handle absent from `terminal list` | Closed, exited via `exec`, or sleeping *(read, not run)* |
+| Handle absent from `terminal list` | Closed, exited after receiving input, or sleeping *(sleeping read, not run)* |
 
 **Launch headroom:** `orca-view accounts --provider <name>`, where `<name>` is `claude`, `codex`, `antigravity` (while
 Orca's Antigravity usage toggle is on) or another that `--all` lists. Use harness adapter § Remaining usage only when
