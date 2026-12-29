@@ -13,10 +13,10 @@ runs.
 ## Steps
 
 1. **Read ground, pick route and preview:** check the workflow (`core/workflows.md`), record Done when, Decisions and
-   grants, pick solo worker or Lead (`core/delegation.md`), check project registry/note and instructions, and pick
-   route by `docs/model-routing.md` § Decision order, headroom check included (settle review route and delivery
-   authority for builds). Show the preview — pausing with choices when required (`core/delegation.md` § Preview before
-   launching).
+   grants, pick the task's one session, worker or Lead (`core/delegation.md` § Roles), check project registry/note and
+   instructions, and pick route by `docs/model-routing.md` § Decision order, headroom check included (settle review
+   route and delivery authority for builds). Show the preview — pausing with choices when required
+   (`core/delegation.md` § Preview before launching).
    Done when the task folder exists, role, route, workspace, skills and gates are settled, and any waiting preview is
    approved.
 2. **Prepare workspace:**
@@ -29,7 +29,7 @@ runs.
    Done when the task (and any staging) folder exists and the workspace location is settled.
 3. **Write the brief** (`core/delegation.md` § Writing a brief) to `brief-<slug>.md` with a task-unique slug (`work`,
    `lead`, `fast`, `review`, suffixed on repeats), naming `report-<slug>.md`, and ending with § The report block.
-   Done when a cold reader can start and stop at the right boundary from the brief alone.
+   Done when it asks for one result and a cold reader can start and stop at the right boundary from it alone.
 4. **Start the session:** run multiplexer adapter § Start a task session with argv from harness adapter § Launch with a
    brief (unless the multiplexer adapter says it builds argv or supplies session ids directly). Name it
    `<task-slug>-<slug>`: the task id without its date, then the brief's slug; the adapter's section says which fields
@@ -69,12 +69,18 @@ Evidence: <commands and results; change location; absolute report path>
 Needs: <decision or input needed, or "nothing">
 ```
 
-2. **Leaf session:** "Start no other agent sessions. Helpers use this session's own route and never do the review."
-   **Session that may start children or other-route helpers:** the routes and limits it may use, quoted once, then
-   "Read `<docs/model-routing.md>` and your candidates in `<its dated snapshot>` before choosing a route. Give children
-   the same limits, never wider, pass this routing instruction and both paths (copied to staging if needed) to any child
-   or helper allowed to pick routes, and release children before you report." Copy both files into staging for a session
-   that cannot read core.
+2. By the session's role:
+   - **Worker, fast worker, reviewer:** "Start no other agent sessions. Helpers use this session's own route and never
+     do the review."
+   - **Lead:** "Before you build, send your approach in at most ten lines: what you'll do, leave out or do differently
+     from this brief, and which sessions you'll start on which model. Go on without waiting. Do the work yourself, start
+     what has to be separate, such as the independent reviewer, and bring back one result. If you start nobody, say why
+     in one line."
+   - **Lead, and any other session that may pick routes:** the routes and limits it may use, quoted once, then "Read
+     `<docs/model-routing.md>` and your candidates in `<its dated snapshot>` before choosing a route. Give children the
+     same limits, never wider, pass this routing instruction and both paths (copied to staging if needed) to any child
+     or helper allowed to pick routes, and release children before you report." Copy both files into staging for a
+     session that cannot read core.
 
 ## Resume or adopt
 

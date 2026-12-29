@@ -44,9 +44,9 @@ wherever it fixes a choice; nothing here grants spend, access or consent.
 
 | Role | Optimize for | Good reason to raise |
 |-|-|-|
-| Laima / `lead` (`core/delegation.md`) | Accurate records, instruction following, verified handoffs | Conflicting reports leave a consequential integration call open |
-| `worker` (plan) | Sharp challenge and fast turnaround while design can change | Migration, security boundary or public contract with no safe rollback |
-| `worker` (build) | End-to-end time and cost through passing checks and review | Concurrency, schema or cross-service invariant under risk |
+| Laima | Accurate records, instruction following, verified handoffs | Conflicting reports leave a consequential integration call open |
+| `worker` or `lead` (plan) | Sharp challenge and fast turnaround while design can change | Migration, security boundary or public contract with no safe rollback |
+| `lead` or `worker` (build) | End-to-end time and cost through passing checks and review | Concurrency, schema or cross-service invariant under risk |
 | `worker` (investigate / research) | Coverage, traceable citations, required media/doc reach | Disagreement across sources requiring deep causal analysis |
 | `fast-worker` | Low latency and cost on mechanical slices with an objective check | Objective check fails twice or slice turns out to need judgment |
 | `reviewer` (`core/verification.md`) | Independent defect detection, from another model family where available | Missed defect could corrupt data, lose money or leak tenant data |

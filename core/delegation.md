@@ -9,19 +9,22 @@ Read when choosing roles, routing models, previewing a launch, or writing a brie
   open decisions and any held resources.
 - **Fast worker (`fast-worker`, slug `fast`):** mechanical slices or objective checks (inventories, uniform edits,
   watchers). Returns coverage, observed result and exceptions; escalates ambiguity.
-- **Task Lead (`lead`, slug `lead`):** owns multi-step execution, integration, or fan-out. Before parallel or
-  multi-wave work, it writes `plan.md` with each slice's files, data, ports and dependencies, and keeps each slice's
-  session, branch, head, review and merge state there so a fresh Lead can continue from it. Reads core and brief-named
-  `local/` pointers cleared for its provider; launches children on the eligible pools quoted in its brief, verifies
-  each handoff, cleans up children, and returns the integrated result, child summary and open decisions to Primary.
+- **Task Lead (`lead`, slug `lead`):** owns a task to its end. It does the work itself, starts what has to be separate
+  (the independent reviewer, parallel parts) on the eligible pools quoted in its brief, settles their findings, releases
+  them, and returns one result with a child summary and open decisions to Primary. It sends its approach before it
+  builds, so a wrong turn in the brief shows early. Before parallel or multi-wave work, it writes `plan.md` with each
+  slice's files, data, ports and dependencies, and keeps each slice's session, branch, head, review and merge state
+  there so a fresh Lead can continue from it. Reads core and brief-named `local/` pointers cleared for its provider.
   Tell parallel children to escalate immediately if a discovery invalidates a sibling's interface or assumption.
 - **Reviewer (`reviewer`, slug `review`):** independent judgment of a pinned plan or change (`core/verification.md`).
   Does not edit tracked repo files; writes its report and PR drafts.
 
-**Solo vs Lead:** default to one `worker` (or `fast-worker`) for single-track work; a later review gate alone does not
-need a Lead. Use a `lead` for parallel fan-out, cross-boundary integration or co-design. For an external wait (CI,
-deploy) that must wake you before the next orientation, run one `fast-worker` watcher per target instead of polling
-(check listings and open records first so nothing watches twice).
+**One session per task:** Primary starts one session and gets one result back, so its own chat stays free for the user.
+Use a `worker` (or `fast-worker`) when its report ends the task: an answer, a check, a plan. Use a `lead` when more
+follows: a review, a fix round, a release or parallel parts. A second session for the same task needs a reason the first
+cannot cover, such as a fresh build from an approved plan. For an external wait (CI, deploy) that must wake you before
+the next orientation, run one `fast-worker` watcher per target instead of polling (check listings and open records first
+so nothing watches twice).
 
 ## Preview before launching
 
@@ -51,28 +54,30 @@ The recipient starts cold: it has its project's and global rules, not Laima's or
 slug and role, then give it high-signal context — the goal, observable checks, what it cannot see and the real limits —
 and trust it with the method.
 
-- **Goal:** what the user wants and why, quoting their words where those decide something, and **Done when** as results
-  or checks someone can observe. Omit step-by-step scripts, test lists and wording you would accept another version of
-  unless the procedure itself is the requirement. Skip emphasis and effort hacks (`!`, ALL CAPS, `IMPORTANT`, "think
-  hard", generic self-check reminders): route/effort settings and concrete checks do that job. Keep scope tight without
-  broad ownership framing that invites unrequested refactors; when you catch yourself working out the answer, stop and
-  hand over the question (planning is a Lead's job).
+- **Goal:** one result per brief: what the user wants and why, quoting their words where those decide something, and
+  **Done when** as results or checks someone can observe. A second result is its own brief or a follow-up. Omit
+  step-by-step scripts, test lists and wording you would accept another version of unless the procedure itself is the
+  requirement. Skip emphasis and effort hacks (`!`, ALL CAPS, `IMPORTANT`, "think hard", generic self-check reminders):
+  route/effort settings and concrete checks do that job. Keep scope tight without broad ownership framing that invites
+  unrequested refactors; when you catch yourself working out the answer, stop and hand over the question (planning is a
+  Lead's job).
 - **What it can't see:** decisions already made, where the work is (folder, branch, base or pin), what was ruled out,
   and which non-obvious documents, required checks and project skills matter — calibrated so a cold or weaker recipient
-  is not left guessing. Point to files and docs instead of copying repo overviews or transcripts; put requirements shared
-  across children in `plan.md`. Give reviewers clean context — pin, author families, requirements, standards and checks
-  without author reasoning (`core/verification.md` § Independent review). Mark outputs you ran as *checked* and
-  everything else as *lead*, your own diagnosis included. When a limit or an earlier "that won't work" makes the work
+  is not left guessing. Point to files and docs instead of copying repo overviews or transcripts; put requirements
+  shared across children in `plan.md`. Give reviewers clean context — pin, author families, requirements, standards and
+  checks without author reasoning (`core/verification.md` § Independent review). Mark outputs you ran as *checked* and
+  everything else as *lead*, your own diagnosis included; when the work builds on an existing path, ask for one run
+  that proves the path before anything is built on it. When a limit or an earlier "that won't work" makes the work
   bigger, find who set it first (`core/workflows.md` § Build, step 1).
 - **Limits:** only real boundaries this task could run into, each with its reason: approvals (`AGENTS.md` § Authority),
-  secrets or private data within reach, things easily broken, where delivery stops. State each once in plain words;
-  prefer scoped gates ("ask before deleting X") over stacked `never` bans, and name what needs no approval so literal
-  models do not pile up caution (a worker in its own worktree works freely on that branch; a reviewer leaves tracked
-  files unchanged; siblings sharing a folder write only their own report). Name the user only for limits they set, and
-  strip private data on uncleared routes. For builds (unless project docs cover it), include the scope rule
-  (`core/workflows.md` § Build, step 2): update instruction files the change makes wrong, allow a small fix the change
-  needs to work or keep existing checks passing (say so in the report; never loosen a test or cross a limit in the
-  brief), and report unrelated problems instead of fixing them.
+  secrets or private data within reach, things shared with others (test sites, forms, data, checkouts) and what breaks
+  for them, where delivery stops. State each once in plain words; prefer scoped gates ("ask before deleting X") over
+  stacked `never` bans, and name what needs no approval so literal models do not pile up caution (a worker in its own
+  worktree works freely on that branch; a reviewer leaves tracked files unchanged; siblings sharing a folder write only
+  their own report). Name the user only for limits they set, and strip private data on uncleared routes. For builds
+  (unless project docs cover it), include the scope rule (`core/workflows.md` § Build, step 2): update instruction
+  files the change makes wrong, allow a small fix the change needs to work or keep existing checks passing (say so in
+  the report; never loosen a test or cross a limit in the brief), and report unrelated problems instead of fixing them.
 - **Return:** `launch` § The report block.
 
 Before sending, trim noise, repeated rules and steps the recipient can work out from the repo — never useful context,
@@ -83,13 +88,13 @@ a real limit, a required check or a fact a cold recipient would miss.
 ```
 # Stop duplicate invoices when a payment event is retried
 
-Task `2026-03-14-dup-invoices`, slug `work`, role `worker`.
+Task `2026-03-14-dup-invoices`, slug `lead`, role `lead`.
 
 The shop's owner says some customers got two invoices for one order: "it's embarrassing, please make sure nobody is
 billed twice". Find the cause in the billing service and fix it.
 
-**Done when** replaying any payment event leaves exactly one invoice, the existing duplicates are listed for the owner,
-and the project's checks pass on your branch.
+**Done when** replaying any payment event leaves exactly one invoice, the project's checks pass on your branch, and your
+reviewer's findings are settled.
 
 **What you can't see from here**
 - You have your own worktree cut from `main` at `4e1c2ab`; commit and run checks freely on that branch.

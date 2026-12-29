@@ -190,7 +190,7 @@ independent review).
 
 | Role | Purpose |
 |---|---|
-| Lead | Owns a multi-step task end to end: works itself or delegates to child sessions within its brief's bounds, verifies them and releases them. |
+| Lead | Owns a task with more than one step to its end: does the work itself, starts its own reviewer or parallel sessions within its brief's bounds, and returns one result. |
 | Worker | Owns one bounded result: an investigation, research note, plan or change. |
 | Fast worker | Finishes a mechanical slice with an objective check. |
 | Reviewer | Judges work it did not make; finds what is wrong or risky, does not fix. |
