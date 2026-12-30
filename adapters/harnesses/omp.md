@@ -129,9 +129,8 @@ omp usage --json --redact                # all authenticated accounts
 omp usage --provider <id> --json --redact # one provider
 ```
 
-Codex reports include `.credits` (purchased-credit balance and cap flags) alongside `limits`. `omp stats --summary` /
-`--json` sums recorded tokens/spend. Self-hosted servers have no quota—check server health and loaded model per
-`local/Laima/setup.md`.
+`omp stats --summary` / `--json` sums recorded tokens/spend. Self-hosted servers have no quota—check server health and
+loaded model per `local/Laima/setup.md`.
 
 ## Gotchas
 
