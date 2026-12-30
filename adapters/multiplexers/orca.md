@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.326
+Version checked: Orca 1.4.327
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -151,8 +151,9 @@ stalls still require § See all sessions. Untagged tabs are the user's.
 ## Read a session
 
 - **Supervised:** `adapters/multiplexers/orca/scripts/orca-view read <dispatchId> --limit 5` (raw:
-  `orca orchestration worker-read --environment local --dispatch <id> --limit 5 --json`, `--source transcript` for
-  transcript only).
+  `orca orchestration worker-read --environment local --dispatch <id> --limit 5 --json`; default `--source auto`
+  prefers transcript/chat history with terminal fallback; `--source transcript` returns `transcript_required` when
+  unavailable and terminal output must be read before release *(read, not run)*).
 - **Screen:** `orca terminal read --environment local --terminal <handle> --screen --json` (confirm `source: "screen"`).
 - **Transcript:** `orca agent read <orcaSessionId> --environment local --limit 20 --json`.
   History paging and `orca search`:
@@ -227,9 +228,11 @@ rebase merge, run `git branch -D` once `finish` step 5 confirms it landed.
 
 ## What the user is notified of without you
 
-Orca shows sidebar attention state, desktop alerts and mobile pushes on input/finish *(read, not run)*. For silent
-events, mark unread with `orca worktree set --environment local --worktree <selector> --unread --json` (`--read` clears)
-and tell the user.
+Orca shows sidebar working/attention state (under `Show: Workspaces`, each worker's workspace shows live working state;
+under `Show: Threads`, running supervised workers have no row and bubble attention onto their coordinator *(attention
+bubble read, not run)*, while closed ones can still be listed), plus desktop alerts and mobile pushes on input/finish
+*(read, not run)*. For silent events, mark unread with `orca worktree set --environment local --worktree <selector>
+--unread --json` (`--read` clears) and tell the user.
 
 ## After a reboot
 

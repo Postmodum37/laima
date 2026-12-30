@@ -13,8 +13,8 @@ live harness UI) and `activity`. `worker-show --full` exposes `.result.worker.st
 Laima harness adapter (`gemini`, `copilot`, `claude-agent-teams`).
 
 Antigravity `--effort` validates against the execution host's live `agent models` listing (including `xhigh` when
-listed, *(read, not run)*); without a usable listing (such as SSH/WSL, an older remote host, or a non-personal Chat
-login), Orca falls back to `low`/`medium`/`high`.
+listed); without a usable listing (such as SSH/WSL, an older remote host, or a non-personal Chat login), Orca falls
+back to `low`/`medium`/`high` *(read, not run)*.
 
 ## Context efficiency for Primary sessions
 
@@ -169,8 +169,7 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
   (exit 0 done, 2 timeout).
 - `--to @worktree:<id>` only for a workspace the Lead created for its own children; never `@all`/`@idle`.
 - Up to ~4 independent `worker-start` calls can run in parallel (`orca skills get orchestration --reference
-  parallel-start`). Nesting caps at `nestedWorkerMaxDepth` (default `4`); chat Leads' children inherit
-  chat surface *(read, not run)*.
+  parallel-start`). Nesting caps at `nestedWorkerMaxDepth` (default `4`) *(read, not run)*.
 - A Lead running in an Orca terminal includes the draft-guard block in child briefs with its literal handle.
 
 ## Delivery modes and dialog commands
