@@ -260,7 +260,7 @@ class LogEventTests(unittest.TestCase):
                     self.assertIn("| lead | Opus |" if "lead" in detail[:9].lower() else "small jobs: Muse", res.stderr)
                     self.assertNotIn("not this table", res.stderr)
 
-    def test_asked_needs_an_open_question_line_and_counts_what_waits(self) -> None:
+    def test_asked_needs_an_open_question_line(self) -> None:
         for cue, qa, miss in (
             ("Ship", "- 10:30 Q: Ship?\n- 10:31 Q: Merge?\n", ""),
             ("", "- 10:30 Q: Ship?\n", "no open question"),
@@ -275,16 +275,16 @@ class LogEventTests(unittest.TestCase):
                 before = self.snapshot()
                 res = self.run_log(TASK, "asked", "ship and merge")
                 self.assertEqual(res.returncode, 1 if miss else 0, res.stderr)
-                self.assertIn(miss or f"how many decisions wait in all: {qa.count(' Q: ')} (", res.stderr)
+                self.assertIn(miss or "not what else waits", res.stderr)
                 self.assertNotIn("Ship?", res.stderr)
                 self.assertEqual(self.snapshot() == before, bool(miss))
         for task in ("laima", "2026-12-03-no-record"):
             self.assertEqual(self.run_log(task, "asked", "x").returncode, 0)
         (self.vault / "work" / "2026-12-03-broken").mkdir()
-        res = self.run_log(TASK, "answered", "x")
+        res = self.run_log(TASK, "asked", "x")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("wait in all: 1 (", res.stderr)
         self.assertRegex(res.stderr, "cannot read .*2026-12-03-broken")
+        self.assertIn("not what else waits", self.run_log(TASK, "answered", "x").stderr)
 
     def test_invalid_event_and_task_ids_rejected(self) -> None:
         self.assert_rejected(2, TASK, "closed", "x", message='unknown event "closed" (valid: opened,')

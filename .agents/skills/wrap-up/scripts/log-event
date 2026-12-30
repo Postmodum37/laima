@@ -15,7 +15,7 @@ characters or the task id has no record in work/ or its archive.
 
 Two events are checked first, because this is the moment the rules behind them get lost:
   launched  takes the launch card: a role, a model with its effort, another model and why not that one, the result
-  asked     needs an open question line from today in the task's record; it and answered print how many wait
+  asked     needs an open question line from today in the task's record
 
 Exit codes:
   0  written
@@ -538,9 +538,8 @@ def run(argv: List[str]) -> int:
     card = args.event == "launched" and not detail.startswith("adopted")
     if card:
         check_card(vault, task_id, detail, clock_now().strftime("%Y-%m-%d"))
-    waiting = waiting_on_user(vault) if args.event in ("asked", "answered") else []
     if args.event == "asked" and task_id != "laima":
-        check_question(vault, task_id, waiting, clock_now().strftime("%Y-%m-%d %H:%M"))
+        check_question(vault, task_id, waiting_on_user(vault), clock_now().strftime("%Y-%m-%d %H:%M"))
 
     with vault_lock(vault):
         previous, now, line = write_event(vault, task_id, args.event, detail, session, evidence, timeline)
@@ -553,11 +552,7 @@ def run(argv: List[str]) -> int:
     if card:
         print("log-event: show the user this card in your next message", file=sys.stderr)
     if args.event in ("asked", "answered"):
-        print(
-            f"log-event: tell the user only what changed, then how many decisions wait in all: {len(waiting)} "
-            "(`open-tasks --needs-user` lists them for a catch-up)",
-            file=sys.stderr,
-        )
+        print("log-event: tell the user only what changed, not what else waits", file=sys.stderr)
     return 0
 
 

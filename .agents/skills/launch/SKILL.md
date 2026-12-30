@@ -84,8 +84,8 @@ Needs: <decision or input needed, or "nothing">
 ```
 
 2. By the session's role:
-   - **Worker, fast worker, reviewer:** "Start no other agent sessions. Helpers use this session's own route and never
-     do the review."
+   - **Worker, fast worker, reviewer:** "Start no other agent sessions. Helpers stay on this session's own route, at
+     high effort or lower, and never do the review. Say in the report how many ran, on which model and effort."
    - **Lead:** "Before you build, send your approach in at most ten lines: what you'll do, leave out or do differently
      from this brief, and which sessions you'll start on which model. Go on without waiting. Do the work yourself, start
      what has to be separate, such as the independent reviewer, and bring back one result. If you start nobody, say why
