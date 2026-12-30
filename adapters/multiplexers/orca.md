@@ -67,9 +67,10 @@ In a workspace that exists already, `--worktree 'id:<repoId>::<path>'` replaces 
   For a chat that is all of `launch` step 6, because Orca mails you if it stops at a dialog or fails later. Record
   `dispatchId`, `runId` and `workspace`; `orca-view session-id <dispatchId>` has the session id from the first turn on,
   also after the release.
-- **`failedStage`:** fix the cause and add `--retry-of <dispatchId> --task <taskId>`. After three failures Orca closes
-  that task (`task_not_startable`). Stop there and report it, also instead of starting a new task: another try is the
-  user's decision and reopens the same task (`orca skills get orchestration --reference recovery-and-cleanup`).
+- **`failedStage`:** fix the cause, then start again with `--task <taskId> --retry-of <dispatchId>` instead of
+  `--spec-file`, and without the workspace flags unless the workspace is what failed. After three failures Orca refuses
+  that task: tell the user and start no new one. If they want another try, reopen it by `orca skills get orchestration
+  --reference recovery-and-cleanup`.
 - **`--keep-open`** keeps the session for follow-ups until you release it.
 
 ### Terminal tab (fallback)
