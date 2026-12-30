@@ -1,6 +1,6 @@
 # OMP setup
 
-Version checked: OMP 19.8.15
+Version checked: OMP 19.9.0
 
 Suggestions for a first install or a tool change (`set-up` § Harness setup files). Launching: [`omp.md`](../omp.md).
 

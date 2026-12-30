@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.8.15
+Version checked: OMP (oh-my-pi) 19.9.0
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -63,7 +63,8 @@ Verify exact startup load with `omp render-system` (no LLM call).
 
 Generate lowercase UUID (`uuidgen | tr 'A-Z' 'a-z'`), pass `--session-id <uuid>`, and record `omp:<uuid>`. Stored at
 `<agent dir>/sessions/<cwd-slug>/<UTC timestamp>_<session id>.jsonl` (`"type":"session"` line holds `id`, `cwd`,
-`timestamp`). Live-process check: `omp session lease --json -- <id>...` *(read, not run)*.
+`timestamp`). Live-process check: `omp session lease --json -- <id>...` returns `{held, unknown}` (treat `unknown` as
+unverified, not free *(live held/unknown read, not run)*).
 
 Under Orca supervised launch, run `adapters/multiplexers/orca/scripts/orca-view session-id <dispatchId>` after turn 1.
 
@@ -117,8 +118,9 @@ omp usage --json --redact                # all authenticated accounts
 omp usage --provider <id> --json --redact # one provider
 ```
 
-`omp stats --summary` / `--json` sums recorded tokens/spend. Self-hosted servers have no quota—check
-server health and loaded model per `local/Laima/setup.md`.
+Codex reports include `.credits` (purchased-credit balance and cap flags) alongside `limits`. `omp stats --summary` /
+`--json` sums recorded tokens/spend. Self-hosted servers have no quota—check server health and loaded model per
+`local/Laima/setup.md`.
 
 ## Gotchas
 
