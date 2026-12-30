@@ -16,27 +16,6 @@ Antigravity `--effort` validates against the execution host's live `agent models
 listed); without a usable listing (such as SSH/WSL, an older remote host, or a non-personal Chat login), Orca falls
 back to `low`/`medium`/`high` *(read, not run)*.
 
-## Context efficiency for Primary sessions
-
-Prefer `adapters/multiplexers/orca/scripts/orca-view` over raw `--json` dumps (raw `worktree ps`, `worktree list`,
-`worker-list`, `agent models`, `account list`, `worker-show --full` and large `worker-read` calls bloat conversation
-history). `orca-view --help` lists its views.
-
-Fallback filtered CLI pipelines (`--environment local`):
-
-```sh
-orca orchestration worker-show --environment local --dispatch <dispatchId> --json | jq -c '.result
-  | {dispatchId, state, liveness, terminalState, waitingOnHuman, activity, attention, handedOnTo, followedBy, autoReleaseAt, next}'
-orca worktree ps --agent-wait --environment local --json | jq -c '{truncated: .result.truncated,
-  totalCount: .result.totalCount, agents: [.result.worktrees[].agents[]
-  | select((.conversationName // "") | contains("[laima task="))
-  | {a: .address, s: .state, w: (if has("agentWait") then .agentWait else "n/a(chat)" end), n: .conversationName}]}'
-```
-
-For an exact branch name before `worker-start`, create the worktree first with `orca worktree create --environment local
---repo id:<repoId> --name <name> --branch <branch> --base-branch <ref> --no-parent --json`, confirm its branch, and
-pass its selector.
-
 ## Run ownership and Primary handover
 
 A coordinator chat gets its Run with its first `worker-start`. Look at another one without taking it with `orca
