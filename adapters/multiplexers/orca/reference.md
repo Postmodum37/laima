@@ -84,7 +84,7 @@ ps -eo pid=,ppid=,args= | awk -v r=<processId> '{p[$1]=$2;a[$1]=$0} END{s[r]=1;c
 3. Attach:
    ```sh
    orca orchestration worker-start --environment local --terminal <handle> \
-     --task-title "<name>" --spec-file "<brief-file>" --keep-open --json
+     --task-title '<card name> [laima task=<task-id>]' --spec-file <brief-file> --keep-open --json
    ```
 
 Only a coordinator seat can attach (refused `invalid_argument` from a Lead). `--model` and `--effort` cannot combine

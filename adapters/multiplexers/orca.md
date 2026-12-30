@@ -58,17 +58,18 @@ folder`).
 # New workspace: ~/orca/workspaces/<repo>/<name>, branch <prefix>/<name>
 orca orchestration worker-start --environment local --worktree <new-top-level|new-child> --repo id:<repoId> \
   --name <name> --display-name '<card name>' [--base-branch <ref>] --agent <agent> --model <model> --effort <level> \
-  --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
+  --task-title '<card name> [laima task=<task-id>]' --spec-file "<brief-file>" --keep-open --json
 # Existing workspace (.address.worktree from orca-view current / worktree ps):
 orca orchestration worker-start --environment local --worktree 'id:<repoId>::<path>' \
   --agent <agent> --model <model> --effort <level> \
-  --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
+  --task-title '<card name> [laima task=<task-id>]' --spec-file "<brief-file>" --keep-open --json
 ```
 
 - `--agent` (`orca agent installed --json`), `--model` (`orca-view models [--agent <id>] --match <substr>`) and
   `--effort` (requires `--model`) replace harness argv; do not read the harness adapter for argv or session ids. Resolve
   a pending session id after turn 1 with `orca-view session-id <dispatchId>`. `<name>` is `<task-slug>-<slug>` (`launch`
-  step 4). Keep the whole `--task-title` (tag included) within 80 characters so Orca does not truncate the tag.
+  step 4). The user reads the title above your chat, where about 45 characters show, so the card's name comes first.
+  Past 80 characters Orca cuts the tag off.
   Settings/surfaces: [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
 - Folder-kind repos and their cards start at the folder's root; name the task subfolder in the brief (`folder:<repoId>`
   fails `selector_not_found`; native groups use `folder:<folderId>`). Creation flags fail on existing selectors.
@@ -93,11 +94,11 @@ Make its workspace first (§ One card per session), then open a background tab t
 
 ```sh
 orca terminal create --environment local --worktree <selector> \
-  --title "<name> [laima task=<task-id>]" --command 'cd <session-folder> && <harness argv>' --json
+  --title '<card name> [laima task=<task-id>]' --command 'cd <session-folder> && <harness argv>' --json
 ```
 
 Omit `exec` so exits leave a live shell and rendered `--screen`
-([`exec` exit](orca/gotchas.md#exec-in---command-loses-the-live-shell-and-exit-codes)), put `<name>` before
+([`exec` exit](orca/gotchas.md#exec-in---command-loses-the-live-shell-and-exit-codes)), put the card's name before
 `[laima task=<task-id>]`
 ([`paneTitle` loss](orca/gotchas.md#panetitle-can-be-lost-at-creation-or-cleared-by-an-agent-turn)), record
 `result.terminal.{handle, tabId, paneKey, worktreeId, processId}` and check `--screen`. Cold-path details:
