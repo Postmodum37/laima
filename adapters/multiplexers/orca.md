@@ -206,6 +206,8 @@ stalls still require § See all sessions. Untagged tabs are the user's.
   orca orchestration send --environment local --to dispatch:<dispatchId> --thread-id <message_id> \
     --subject "Asking the user" --body-file '<note>' --json
   ```
+  A Lead cannot hold a child's `ask`, because Orca ignores its note. It replies at once that the child finishes the rest
+  and reports this point as open, and sends the answer when it has it.
 - **Direct prompt into a terminal:** check `--screen` first (expected harness, no dialog or draft):
   ```sh
   orca terminal send --environment local --terminal <handle> --text '<text>' --enter --wait-submit 10 --json

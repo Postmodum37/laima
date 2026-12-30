@@ -115,18 +115,18 @@ such a worker with `orca orchestration worker-read --dispatch <id>` and close it
 
 ## A worker's `ask` held for its coordinator
 
-Orca holds a worker's `ask` while its coordinator waits on an open user prompt *(read, not run)*; when the coordinator
-asks in plain text and ends its turn instead, the `ask` stays `held` only if the coordinator sent that dispatch mail
-threaded to the question (`adapters/multiplexers/orca.md` § Message a session), else Orca mails the worker "Decide it
-yourself and say what you chose when you report" (the same for a withdrawn question or a Run with no coordinator). A
-threaded hold ends on a reply, a coordinator change or the ask's own timeout; an open-prompt hold also ends if the
-coordinator finishes without answering or its terminal exits *(read, not run)*. Threaded hold mail from the current
-coordinator no longer triggers a "stopped without reporting" escalation when the worker waits again *(read, not run)*.
-Answer with `reply`: a threaded `send` counts as a hold, so Orca stays silent if the worker then stops without
-reporting *(read, not run)*. A worker told its question went unanswered decides only what its brief leaves to it and
-sends a fresh non-blocking `orchestration ask --question '...' --json` for the rest, then ends its turn: silence
-grants no permission. Never use `orchestration ask --resume <message_id>` to re-ask — `--resume` forces synchronous
-`--wait` and blocks up to 10 minutes without re-waking the coordinator (it only resumes a timed-out `--wait` wait).
+A worker's question waits as long as its coordinator's turn runs or a question card of its own is open. When the
+coordinator ends its turn without an answer, Orca mails the worker "Decide it yourself and say what you chose when you
+report". Mail threaded to the question (`adapters/multiplexers/orca.md` § Message a session) prevents that, until a
+reply, a new coordinator or the question's own timeout. A threaded `send` is never the answer, `reply` is.
+
+Only the Run's coordinator can hold a question that way. A child's question goes to its Lead's dispatch instead of the
+Run, and there Orca does not look for a hold: the child is told to decide as soon as the Lead's turn ends, asks again as
+its brief says, and wakes the Lead for nothing.
+
+A worker told that its question went unanswered decides only what its brief leaves to it and sends a fresh `orchestration
+ask --question '...' --json` for the rest, then ends its turn. `ask --resume <message_id>` instead blocks for up to 10
+minutes and wakes nobody.
 
 ## Automatic workspace cleanup can remove clean worktrees
 

@@ -150,9 +150,9 @@ orca orchestration worker-release --dispatch <dispatchId> --json
 adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
 ```
 
-- Hold a child's `ask` before escalating to Laima, and before closing check `orca-view workers --run <id> --task
-  <Laima task-id>` so only the session you are closing, recorded holds, and other tasks' or already released rows remain
-  (`worker-stop` stops child helpers too; `--keep-open` stays `retained` until released).
+- Before closing check `orca-view workers --run <id> --task <Laima task-id>` so only the session you are closing,
+  recorded holds, and other tasks' or already released rows remain (`worker-stop` stops child helpers too;
+  `--keep-open` stays `retained` until released).
 - `worker-start --terminal` and `task-create` are refused from a worker seat, so a child that needs the [terminal-tab
   fallback](../orca.md#terminal-tab-fallback) cannot be supervised: put the mail block with the Lead's own address in
   its brief.
