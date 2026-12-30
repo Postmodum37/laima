@@ -2,23 +2,6 @@
 
 Cold-path procedures and details linked from [`orca.md`](../orca.md).
 
-## Worker-start settings and surfaces
-
-Surface and permission mode follow Orca's settings for new agent tabs (no flag); a cross-agent worker is capped by its
-own permission setting *(read, not run)*. Under full access: Antigravity runs `agy acp --dangerously-skip-permissions`,
-Codex runs unrestricted (`approval: never`), OMP runs `omp acp`. Concise `worker-show --json` reports
-`.result.settings.configured.{model, effort}`, `.result.settings.runtime` (`source: "admitted"` when present; else read
-live harness UI) and `activity`. `worker-show --full` exposes `.result.worker.startOptions.{mode, launch.effective}`
-(`mode` is an object `{mode, preferred, reason, detail}`, not a string). `agent installed`, `agent launch --agent` and
-`worker-start --agent` cover built-in agents only (including ids without a Laima harness adapter such as `gemini`,
-`copilot`, `claude-agent-teams`); custom ACP and CLI agents configured in `Settings → Agents` do not appear there and
-still need the [terminal-tab fallback](../orca.md#terminal-tab-fallback) using the harness's own terminal CLI for Laima
-workers *(read, not run)*.
-
-Antigravity `--effort` validates against the execution host's live `agent models` listing (including `xhigh` when
-listed); without a usable listing (such as SSH/WSL, an older remote host, or a non-personal Chat login), Orca falls
-back to `low`/`medium`/`high` *(read, not run)*.
-
 ## Run ownership and Primary handover
 
 A coordinator chat gets its Run with its first `worker-start`. Look at another one without taking it with `orca
@@ -96,16 +79,7 @@ into that terminal.
 A Lead launches children as supervised workers in child workspaces ([one card per
 session](../orca.md#one-card-per-session)), so `ask`, `worker_done` and escalations return to the Lead:
 
-```sh
-# Effective brief, release and check:
-orca orchestration brief --dispatch <dispatchId> --json
-orca orchestration worker-release --dispatch <dispatchId> --json
-adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
-```
-
-- Before closing check `orca-view workers --run <id> --task <Laima task-id>` so only the session you are closing,
-  recorded holds, and other tasks' or already released rows remain (`worker-stop` stops child helpers too;
-  `--keep-open` stays `retained` until released).
+- `worker-stop` stops a child's own helpers too.
 - `worker-start --terminal` and `task-create` are refused from a worker seat, so a child that needs the [terminal-tab
   fallback](../orca.md#terminal-tab-fallback) cannot be supervised: put the mail block with the Lead's own address in
   its brief.
@@ -113,15 +87,14 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
   one). A plain `send` to your own coordinator is stored the same way, so ask or escalate what needs an answer.
 - Unsupervised chat wait: `orca agent send <id> '<text>'` then `orca agent wait <request-id> --timeout 600` (exit 0
   done, 2 timeout).
-- `--to @worktree:<id>` only for a workspace the Lead created for its own children; never `@all`/`@idle`.
 - Up to ~4 independent `worker-start` calls can run in parallel (`orca skills get orchestration --reference
   parallel-start`). Nesting stops at four levels.
 
 ## Delivery modes and dialog commands
 
 Queued delivery is default. `--delivery immediate` refuses busy/held/settled local workers; `--interrupt` stops a busy
-turn first. Never use group addresses (`@all`, `@idle`, `@<agent>`, `@worktree:<id>`) from Primary. `orchestration
-deny` refuses a permission prompt once; leave `orchestration approve` unused unless user authority changes.
+turn first. `orchestration deny` refuses a permission prompt once; leave `orchestration approve` unused unless user
+authority changes.
 
 ## Split panes, sidebar cards and adoption
 
@@ -142,9 +115,9 @@ create --split right --url <url> --json`.
 
 Commands: `orca skills get orca-cli` (Workspace card), `orca worktree set --help` and `orca reference --help`. A card
 finds the PR of its own branch by itself. Status and comment stay out of sight under `Show: Workspaces`, so what the
-user has to see goes in the card name. `worktree create --reference` cannot combine with `--pr`/`--issue`. Before
-arming `orca automations watch-pr <owner/repo#n> --bot "<bot>"`, check that no bot already tracks the PR (`orca bot item
-list --bot "<bot>" --link <pr-url> --json`); the watch fires once, so re-arm it after.
+user has to see goes in the card name. Before arming `orca automations watch-pr <owner/repo#n> --bot "<bot>"`, check
+that no bot already tracks the PR (`orca bot item list --bot "<bot>" --link <pr-url> --json`); the watch fires once, so
+re-arm it after.
 
 ### Adopting a user-started session
 
@@ -192,9 +165,6 @@ Free-text: select `Type something else`, send `--text '<answer>'` without `--ent
 
 Commands: `orca bot --help`, `orca bot item --help` and `orca automations --help`. Read first (`orca bot chats`, `bot item
 list`, `automations runs`): it is free and does not wake the bot. Leave schedules and memory to the user unless asked.
-Scheduled automations also accept `--precheck <cmd>` and `--precheck-timeout <seconds>` (default `60`; exit `0`
-continues, non-zero or timeout records `skipped_precheck` in `automations runs --id <id>`; manual `automations run`
-bypasses it; `automations edit --precheck ""` clears it *(read, not run)*).
 
 Mail a bot only when reading leaves a need open (wakes it and spends tokens). A bot acts as the user: hand work off
 only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):

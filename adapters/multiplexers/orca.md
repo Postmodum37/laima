@@ -63,7 +63,8 @@ In a workspace that exists already, `--worktree 'id:<repoId>::<path>'` replaces 
   where about 45 characters show, so the card's name comes first. Past 80 characters Orca cuts the tag off.
 - **Route:** `orca agent installed --json` lists the agents and `orca-view models [--agent <id>] --match <substr>` their
   models and efforts. Orca builds the harness command itself, so skip the harness adapter's argv and session id. A
-  wrong effort is refused before anything starts; a wrong model name is not.
+  wrong effort is refused before anything starts; a wrong model name is not. When in doubt which model runs, see
+  `runtime` in `orca-view worker <dispatchId>`.
 - **Receipt:** `state: "ready"` with the model, effort and workspace you asked for means that the session has its brief.
   For a chat that is all of `launch` step 6, because Orca mails you if it stops at a dialog or fails later. Record
   `dispatchId`, `runId` and `workspace`; `orca-view session-id <dispatchId>` has the session id from the first turn on,
