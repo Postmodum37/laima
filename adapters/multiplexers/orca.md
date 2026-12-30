@@ -240,11 +240,11 @@ released rows may remain. Run with the latest `dispatchId` (including any `follo
 ```sh
 orca orchestration worker-release --environment local --dispatch <dispatchId> --json
 ```
-Stop an unsettled worker first with `worker-stop --environment local --dispatch <dispatchId> --json`. On
-`release_unknown`/`stop_unknown`, inspect `orca-view worker <id>` and retry `worker-release` without `--retry-request`
-*(read, not run)*. Use `worker-abandon` only to detach without stopping the live process (`worker-stop` cannot stop an
-abandoned worker) *(read, not run)*. Never run `workspace cleanup run` unsupervised. External `--terminal` stays open
-(`processAction: none`); close it below.
+It takes no `--from`. Stop an unsettled worker first with `worker-stop --environment local --dispatch <dispatchId>
+--json`. On `release_unknown`/`stop_unknown`, inspect `orca-view worker <id>` and retry `worker-release` without
+`--retry-request` *(read, not run)*. Leave `worker-abandon` alone: the session runs on where neither command reaches it,
+until a message to its `dispatchId` takes it back. Never run `workspace cleanup run` unsupervised. External `--terminal`
+stays open (`processAction: none`); close it below.
 
 ### Terminal tab (`terminal create`)
 
@@ -265,7 +265,7 @@ orca worktree rm --environment local --worktree <selector> --delete-branch --jso
 ```
 
 Run it from outside the worktree, after its sessions are released: it refuses `current`/`active` and stops any session
-still inside, even without `--force` *(read, not run)*. On a staging card only the card goes and the files stay.
+still inside, even without `--force`. On a staging card only the card goes and the files stay.
 `branchDeleted: false` means the branch holds commits Orca cannot find merged: run `git branch -D` once `finish` step 5
 confirms they landed, or at once for a review copy, whose commits are the PR's.
 

@@ -84,9 +84,9 @@ ps -eo pid=,ppid=,args= | awk -v r=<processId> '{p[$1]=$2;a[$1]=$0} END{s[r]=1;c
    ```
 
 Only a coordinator seat can attach (refused `invalid_argument` from a Lead). `--model` and `--effort` cannot combine
-with `--terminal`, so put them in harness argv. `--terminal` also resolves a chat-tab UUID or non-split terminal tab
-UUID *(read, not run)*. `worker-release` leaves externally attached tabs open (`state: "retained"`), so close them
-afterwards ([Close a session](../orca.md#close-a-session)).
+with `--terminal`, so put them in harness argv. Orca then reports its dialogs and its end like any worker's, but
+`worker-release` leaves the tab open (`state: "retained"`), so close it afterwards ([Close a
+session](../orca.md#close-a-session)).
 
 ### Direct prompt sends
 
@@ -133,7 +133,7 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
   done, 2 timeout).
 - `--to @worktree:<id>` only for a workspace the Lead created for its own children; never `@all`/`@idle`.
 - Up to ~4 independent `worker-start` calls can run in parallel (`orca skills get orchestration --reference
-  parallel-start`). Nesting caps at `nestedWorkerMaxDepth` (default `4`) *(read, not run)*.
+  parallel-start`). Nesting stops at four levels.
 
 ## Delivery modes and dialog commands
 
@@ -178,7 +178,7 @@ Orca has no named key verbs. Within `AGENTS.md` § Authority:
 2. Send raw escape bytes without `--enter`: Down `$'\x1b[B'`, Up `$'\x1b[A'`, Escape `$'\x1b'`.
 3. Re-read `--screen` to confirm selection, then send `orca terminal send --terminal <handle> --enter --json`.
 
-Free-text: select `Type something.`, send `--text '<answer>'` without `--enter`, verify on screen, then `--enter`
+Free-text: select `Type something else`, send `--text '<answer>'` without `--enter`, verify on screen, then `--enter`
 *(read, not run)*. Raw sends bypass prompt guards — use only within your authority.
 
 ## Non-reporting wait, history paging and session search
@@ -211,8 +211,8 @@ Free-text: select `Type something.`, send `--text '<answer>'` without `--enter`,
 Commands: `orca bot --help`, `orca bot item --help` and `orca automations --help`. Read first (`orca bot chats`, `bot item
 list`, `automations runs`): it is free and does not wake the bot. Leave schedules and memory to the user unless asked.
 Scheduled automations also accept `--precheck <cmd>` and `--precheck-timeout <seconds>` (default `60`; exit `0`
-continues, non-zero or timeout records `skipped_precheck` in `automations runs`; manual `automations run` bypasses it;
-`automations edit --precheck ""` clears it) *(read, not run)*.
+continues, non-zero or timeout records `skipped_precheck` in `automations runs --id <id>`; manual `automations run`
+bypasses it; `automations edit --precheck ""` clears it *(read, not run)*).
 
 Mail a bot only when reading leaves a need open (wakes it and spends tokens). A bot acts as the user: hand work off
 only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):

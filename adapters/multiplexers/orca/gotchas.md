@@ -76,8 +76,8 @@ Opening Orca installs status hooks for detected harnesses (tracking 23 harnesses
 `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/settings.json` for Gemini CLI,
 `~/.gemini/config/hooks.json` for Antigravity, `~/.copilot/hooks/orca.json`), and Orca's terminal shell integration
 defines `codex` and `claude` shell functions that pass Orca's environment and hook plugin into those harnesses. Each
-hook checks for `$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. Inspect hooks
-with `orca agent hooks status --json` and remove them with `orca agent hooks off` *(removal read, not run)*.
+hook checks for `$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. `orca agent hooks
+status --json` lists them; `orca agent hooks off` removes them all and `on` puts them back.
 
 ## Bot automations with `--runs-in new` do not post into Home Chat
 
