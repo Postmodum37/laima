@@ -99,9 +99,9 @@ orca terminal create --environment local --worktree <selector> \
 ```
 
 Omit `exec` so exits leave a live shell and rendered `--screen`
-([`exec` exit](orca/gotchas.md#exec-in---command-loses-the-live-shell-and-exit-codes)), put the card's name before
+([`exec` exit](orca/gotchas.md#exec-in---command-leaves-no-screen-to-read)), put the card's name before
 `[laima task=<task-id>]`
-([`paneTitle` loss](orca/gotchas.md#panetitle-can-be-lost-at-creation-or-cleared-by-an-agent-turn)), record
+([pane titles](orca/gotchas.md#codex-clears-its-panetitle-after-a-turn)), record
 `result.terminal.{handle, tabId, paneKey, worktreeId, processId}` and check `--screen`. Cold-path details:
 [terminal tabs](orca/reference.md#terminal-tab-details),
 [splits/adoption](orca/reference.md#split-panes-sidebar-cards-and-adoption),

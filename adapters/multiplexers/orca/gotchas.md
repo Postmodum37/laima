@@ -14,25 +14,18 @@ folder` for a plain directory), enable `orca repo set --repo <selector> --extern
 worktrees made outside Orca should appear as workspaces of their own, or create the terminal in an existing workspace
 and `cd` into the target folder inside `--command`.
 
-## `paneTitle` can be lost at creation or cleared by an agent turn
+## Codex clears its `paneTitle` after a turn
 
-`orca terminal set-pane-title` returns `ok: true` even when called before the desktop renderer has finished mounting
-the new pane, and the title does not stick: `orca terminal show` then omits `paneTitle`. In addition, on Codex
-(0.172.0), a `paneTitle` that stuck while idle is cleared back to `null` as soon as a turn finishes. Use the tab title
-(`orca terminal create --title` or `orca terminal rename`, read via `visualLayouts`) for durable labels rather than
-`paneTitle`. `terminal set-pane-title` also requires the desktop app to be running; headless pane title changes are
-unsupported *(read, not run)*.
+A pane title set with `orca terminal set-pane-title` stays, except on Codex (0.172.0), which clears it when a turn
+finishes. Use the tab title (`orca terminal create --title` or `orca terminal rename`) for a lasting label.
 
-## `exec` in `--command` loses the live shell and exit codes
+## `exec` in `--command` leaves no screen to read
 
-When `--command` replaces the login shell with `exec <program>`, exiting without having received input leaves a
-retained pane unwritable (`verdict: "exited"` in `orca terminal list`), while a pane that was typed or sent into
-leaves `orca terminal list` on exit. In both cases `orca terminal read --screen` falls back to
-`source: "screen-unavailable"` (stream tail instead of a rendered screen), and `orca terminal wait --for exit`
-reports `exitCode: null` with `exitCause.reason: "host_status_unavailable"` on local macOS (observed for `exit 0`,
-`exit 3`, `SIGTERM`, and `exec cat` driven with `terminal send`). Signaled and closed waits also report
-`exitCode: null` *(read, not run)*. Leave the login shell alive (`cd <dir> && <program>`) so an exited program drops
-back to a live shell prompt where `--screen` stays rendered and exit status remains inspectable.
+When `--command` replaces the login shell with `exec <program>`, `orca terminal read --screen` falls back to
+`source: "screen-unavailable"` once the program ends. The pane stays unwritable (`verdict: "exited"`) if it never got
+input, and leaves `orca terminal list` if it did. Leave the shell alive (`cd <dir> && <program>`), and print the exit
+status there when you need it (`; echo "exit $?"`): `orca terminal wait --for exit` reports `exitCode: null` for every
+kind of ending on local macOS.
 
 ## Unsent text at a terminal prompt holds back mail and mixes with a typed prompt
 
