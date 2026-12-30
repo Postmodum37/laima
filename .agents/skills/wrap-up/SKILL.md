@@ -28,7 +28,15 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
    Done when it exits 0, or every record it skipped is in your findings.
 5. **Consolidate** (`consolidate` skill) when there are closed/archived records since `consolidated` (or an explicit
    memory request), or an unarchived daily log month > 30 days past; otherwise skip and leave `index.md` untouched.
-6. **Refresh decisions:** re-run `open-tasks --needs-user` if any record changed in steps 2–5; otherwise reuse step 1.
+6. **Look for repeats and refresh decisions:** take today's repairs, failures, corrections and permission questions, and
+   search `local/Laima/log/` for earlier ones of the same kind. Raise at most two in step 10, each as a yes-or-no
+   question, and none that the user turned down before:
+   - **A third return:** offer to look for the cause, with the three dates. Leave out routine checks, waits on others
+     and causes the user has accepted.
+   - **Five plain yeses in a row** in the task records to one narrow question: offer a standing yes with its
+     exceptions, unless a rule says to ask each time.
+
+   Then re-run `open-tasks --needs-user` if any record changed in steps 2–6; otherwise reuse step 1.
 7. **Check the core:** run `git status -sb` in the Laima folder and note uncommitted changes or unpublished commits.
 8. **Log** with `.agents/skills/wrap-up/scripts/log-event laima wrap-up "<counts and dispositions>"` when steps 2–5
    changed anything, recorded a worker disposition, or found new issues (skip logging on a clean no-op pass). Before
