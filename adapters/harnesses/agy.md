@@ -1,6 +1,6 @@
 # Antigravity CLI adapter
 
-Version checked: Antigravity CLI (agy) 1.6.4
+Version checked: Antigravity CLI (agy) 1.6.6
 
 Release notes: `agy changelog` (ahead of https://antigravity.google/docs/changelog)
 

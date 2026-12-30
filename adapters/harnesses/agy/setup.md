@@ -1,6 +1,6 @@
 # Antigravity CLI setup
 
-Version checked: Antigravity CLI (agy) 1.6.4
+Version checked: Antigravity CLI (agy) 1.6.6
 
 Suggestions for a first install or a tool change (`set-up` § Harness setup files). Launching: [`agy.md`](../agy.md).
 
