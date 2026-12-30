@@ -14,12 +14,6 @@ folder` for a plain directory), enable `orca repo set --repo <selector> --extern
 worktrees made outside Orca should appear as workspaces of their own, or create the terminal in an existing workspace
 and `cd` into the target folder inside `--command`.
 
-## Codex clears its `paneTitle` after a turn
-
-A pane title set with `orca terminal set-pane-title` (only with the desktop app running) stays, except on Codex
-(0.172.0), which clears it when a turn finishes. Use the tab title (`orca terminal create --title` or `orca terminal
-rename`) for a lasting label.
-
 ## `exec` in `--command` leaves no screen to read
 
 When `--command` replaces the login shell with `exec <program>`, `orca terminal read --screen` falls back to
@@ -44,27 +38,14 @@ flush the queued wake line into the underlying login shell, where the shell trie
 drain a terminal after ending its agent rather than leaving held mail on an idle shell. Orca 1.4.311 (#61898) stopped
 the flush after a manually started agent's SIGTERM; whether `Ctrl+C` still flushes is unverified.
 
-## `terminal close --tab` tears down the PTY asynchronously
-
-`orca terminal close --terminal <handle> --tab` closes the tab in the UI and returns `ptyKilled: false`; the
-underlying PTY exits asynchronously and can still appear in `orca terminal list --json` with `orphaned: true` for a
-second or two before disappearing. Closing a single pane without `--tab` (`orca terminal close --terminal <handle>`)
-kills the PTY synchronously (`ptyKilled: true`) and removes a single-pane tab immediately with no orphan window.
-
 ## Native chat tabs have no CLI close command
 
 `orca agent launch --surface chat` opens a structured chat tab, which has no terminal handle and no `chat close` or
 `agent close` CLI command, and accepts no arbitrary harness flags (such as `--add-dir`, `--resume` or per-launch
-bypass overrides). Supervised chats started through `orca orchestration worker-start` do close via `orca orchestration
-worker-release --environment local --dispatch <dispatchId>`, with two custody rules: sending a follow-up to
-`dispatch:<old>` (live, settled, or even already closed, which reopens it as `reopened`/`started_fresh` in your Run)
-creates a new `dispatchId` that takes ownership (releasing the old id returns `ownership_transferred`), and
-`worker-release` on an externally created `--terminal` leaves that terminal open (`retained`, `reason:
-"user_requested"`). Idle non-Home bot side chats are the other exception: `orca bot chats close <chat-id>... [--bot
-<name>]` closes up to 100 with history kept (leaving Home Chat and active, item-linked or group chats open, and closing
-only the tab of Slack/chat-app chats as `tab-closed`), and `orca bot chats open <chat-id>` reopens one *(read, not
-run)*. Use `orca terminal create` whenever you need custom harness arguments, an unregistered folder or direct tab/pane
-close.
+bypass overrides). Supervised chats close with `worker-release` (`adapters/multiplexers/orca.md` § Close a session).
+Idle bot side chats close with `orca bot chats close <chat-id>... [--bot <name>]`, up to 100 at once and with their
+history kept (Home Chat and active, item-linked or group chats stay open; of a Slack or chat-app chat only the tab
+closes), and `orca bot chats open <chat-id>` reopens one *(read, not run)*.
 
 ## A subagent inside your harness acts as you
 
@@ -81,14 +62,6 @@ defines `codex` and `claude` shell functions that pass Orca's environment and ho
 hook checks for `$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. `orca agent hooks
 status --json` lists them; `orca agent hooks off` removes them all and `on` puts them back.
 
-## Bot automations with `--runs-in new` do not post into Home Chat
-
-A scheduled bot automation configured with `--runs-in new` and `--results-to chat` starts a separate conversation per
-run under Orca's Automations view and does not copy the output into the bot's Home Chat, leaving the Bots sidebar
-showing the older Home Chat preview. Switch the automation to `--runs-in chat --agent bot` when scheduled output
-should land directly in Home Chat (`--runs-in chat` inherits that chat's agent and model, so any per-automation
-`--agent`/`--model`/`--effort` override must be cleared with `--agent bot`).
-
 ## Central MCP servers inject into native chats and reload their server
 
 Enabling or importing an MCP server in Orca Settings injects its tools directly into Orca native chats (including
@@ -98,12 +71,6 @@ from Claude Code moves it out of `~/.claude.json` top-level `mcpServers`, so sta
 longer load it unless configured separately. Orca bots keep `hostMcpServers: false` unless explicitly granted.
 Verify the live set with `orca mcp list --json`; `enabledWorkspaceCount: 0` is normal for servers injected into
 native chats rather than enabled per workspace.
-
-## A supervised chat worker's terminal handle is not a terminal
-
-Inside a supervised worker running as a chat, `$ORCA_TERMINAL_HANDLE` is `structworker_<uuid>`. It is a valid `--from`
-sender for `orca orchestration` commands, but `orca terminal read`, `send` and `close` have no PTY behind it. Read
-such a worker with `orca orchestration worker-read --dispatch <id>` and close it with `worker-release`.
 
 ## A worker's `ask` held for its coordinator
 
