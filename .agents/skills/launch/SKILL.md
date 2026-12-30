@@ -53,10 +53,12 @@ runs.
    when applicable. Run `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before moving
    on.
    Done when record and check pass.
-6. **Verify startup:** read the worker's screen (multiplexer adapter § Read a session), surface dialogs per `AGENTS.md`
-   § Authority, confirm directory/flags/brief receipt, resolve any `id pending` via the multiplexer adapter if it
-   supplies session ids directly, else harness adapter § Session id (never a dispatch or terminal address), and re-run
-   step 5's `check-vault`. Log a failed start as `failed`. Done when startup is verified.
+6. **Verify startup:** where the multiplexer adapter calls its start receipt enough, check only that, in the start
+   command itself, and leave `id pending` until the report arrives. Else read the worker's screen (multiplexer adapter
+   § Read a session), surface dialogs per `AGENTS.md` § Authority, confirm directory/flags/brief receipt, resolve any
+   `id pending` via the multiplexer adapter if it supplies session ids directly, else harness adapter § Session id
+   (never a dispatch or terminal address), and re-run step 5's `check-vault`. Log a failed start as `failed`. Done when
+   startup is verified.
 7. **Go on and collect:** end your turn or work on other tasks (never poll). On wake, turn start or compaction, check
    task and staging folders for new or updated `report-*.md`, verify arriving reports against live evidence
    (`core/verification.md`), record handoffs on Timeline and today's log, and copy staged reports into the task folder
