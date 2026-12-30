@@ -12,9 +12,10 @@ Orca terminals, else `orca`. Your own address:
 - **Terminal:** `$ORCA_TERMINAL_HANDLE` (`term_…`).
 
 Put `--environment local` on every command that takes it. When a command fails, do what its error says: it names the
-flag and the id for a retry. Leave `worker-abandon` alone, which it offers on `outcome_unknown`: the session would run
-on out of reach. Read with `adapters/multiplexers/orca/scripts/orca-view` (`--help` lists the views), whose output is
-over 90% smaller than Orca's own lists. `*(read, not run)*` marks unverified facts.
+flag and the id for a retry. On `outcome_unknown` it also offers `worker-abandon`, after which the session runs on out of
+reach: use that only when the user asks to give a session up. Read with `adapters/multiplexers/orca/scripts/orca-view`
+(`--help` lists the views), whose output is over 90% smaller than Orca's own lists. `*(read, not run)*` marks unverified
+facts.
 
 ## Start a task session
 
@@ -64,14 +65,15 @@ In a workspace that exists already, `--worktree 'id:<repoId>::<path>'` replaces 
 - **Route:** `orca agent installed --json` lists the agents and `orca-view models [--agent <id>] --match <substr>` their
   models and efforts. Orca builds the harness command itself, so skip the harness adapter's argv and session id. A
   wrong effort is refused before anything starts; a wrong model name is not. When in doubt which model runs, see
-  `runtime` in `orca-view worker <dispatchId>`.
+  `runtime` in `orca-view worker <dispatchId>`, or the session itself when that is missing.
 - **Receipt:** `state: "ready"` with the model, effort and workspace you asked for means that the session has its brief.
   For a chat that is all of `launch` step 6, because Orca mails you if it stops at a dialog or fails later. Record
   `dispatchId`, `runId` and `workspace`; `orca-view session-id <dispatchId>` has the session id from the first turn on,
   also after the release.
-- **`failedStage`:** fix the cause, then start again with `--task <taskId> --retry-of <dispatchId>` instead of
-  `--spec-file`, and without the workspace flags unless the workspace is what failed. After three failures Orca refuses
-  that task: tell the user and start no new one. If they want another try, reopen it by `orca skills get orchestration
+- **`failedStage`:** fix the cause, then run the same command with `--task <taskId> --retry-of <dispatchId>` in place of
+  `--spec-file`. Leave out the flags from `--worktree` to `--base-branch`, so that Orca takes the same workspace, unless
+  the workspace is what failed. After three failures in a row Orca refuses that task: tell the user and start no new one.
+  If they want another try, reopen the same task by the steps "after the breaker" in `orca skills get orchestration
   --reference recovery-and-cleanup`.
 - **`--keep-open`** keeps the session for follow-ups until you release it.
 
@@ -171,6 +173,8 @@ Lost track: `orca orchestration inbox --environment local --terminal run:<runId>
 
 ## Message a session
 
+Write to one address, never to a group (`@…`).
+
 - **A supervised worker,** running, finished or released:
   ```sh
   orca orchestration send --environment local --to dispatch:<dispatchId> --subject '<topic>' \
@@ -189,8 +193,8 @@ Lost track: `orca orchestration inbox --environment local --terminal run:<runId>
   - **A Lead** cannot hold a child's question, because Orca ignores its note. It replies at once that the child finishes
     the rest and reports this point as open, and sends the answer when it has it.
 - **A session you don't supervise:** `orca orchestration send --environment local --to <handle|orca_session_id:id>
-  --subject '<topic>' --body-file '<file>' --json`, to one address and never to a group (`@…`), nor to a terminal whose
-  agent has ended ([its shell would run the mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
+  --subject '<topic>' --body-file '<file>' --json`, but not to a terminal whose agent has ended
+  ([its shell would run the mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
 - **A prompt into a terminal tab of yours:** check `--screen` first (the expected harness, no dialog, no `draft`):
   ```sh
   orca terminal send --environment local --terminal <handle> --text '<text>' --enter --wait-submit 10 --json
@@ -216,7 +220,9 @@ orca orchestration worker-release --environment local --dispatch <dispatchId> --
 ```
 
 It takes no `--from`. If the session has not reported, first read a terminal's output and run `worker-stop` with the same
-flags, which closes the terminal. A tab you attached with `--terminal` stays open, so close it as below.
+flags, which closes the terminal. After `release_unknown` or `stop_unknown`, look at `orca-view worker <dispatchId>`
+before you repeat the command, and repeat it without `--retry-request`, which only returns the old answer *(read, not
+run)*. A tab you attached with `--terminal` stays open, so close it as below.
 
 ### Terminal tab (`terminal create`)
 

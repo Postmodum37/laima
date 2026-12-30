@@ -73,7 +73,7 @@ and trust it with the method.
   stacked `never` bans, and name what needs no approval so literal models do not pile up caution (a worker in its own
   worktree works freely on that branch; a reviewer leaves tracked files unchanged; siblings sharing a folder write only
   their own report). Name the user only for limits they set. For builds
-  (unless project docs cover it), include the scope rule: the example's last limit, in full.
+  (unless project docs cover it), include the scope rule in full: `core/workflows.md` § Build, step 2.
 - **Return:** `launch` § The report block.
 
 Before sending, trim noise, repeated rules and steps the recipient can work out from the repo — never useful context,

@@ -38,16 +38,17 @@ runs.
      && { <start command> || { $L <task-id> failed 'start: <slug>'; false; }; }
    ```
 
-   This launch card is the user's preview: Primary shows it in its next message. `<other model>` is the nearest eligible
-   one, and `<why>` is what rules it out for this job. A Lead's card adds what it starts (`starts its own reviewer on
-   <model>`, or `starts nobody: <why>`); a second session for the same task today adds `again: <why>`.
+   This launch card is the user's preview: Primary shows it in its next message, a Lead keeps its children's in
+   `plan.md`. `<other model>` is the nearest eligible one, and `<why>` is what rules it out for this job. A Lead's card
+   adds what it starts (`starts its own reviewer on <model>`, or `starts nobody: <why>`); a second session for the same
+   task today adds `again: <why>`.
 
    The start command is multiplexer adapter § Start a task session with argv from harness adapter § Launch with a brief
    (unless the multiplexer adapter says it builds argv or supplies session ids directly). Name it `<task-slug>-<slug>`:
    the task id without its date, then the brief's slug; the adapter's section says which fields carry the two parts.
    Place it as that section says, so that the user sees it, and whose child it is, without searching. When the harness
    needs a folder-trust prompt or typed input before it can take a brief: [`reference.md`](reference.md#deferred-brief).
-   Done when the session is started under its task name/tag and Primary has shown the launch card.
+   Done when the session is started under its task name/tag and its card is shown, or in the Lead's `plan.md`.
 5. **Record it:** add Timeline line `- <time> <slug> launched (<role>, <address>, <harness>, <model>, <effort>,
    <folder>, <report>)`, update `sessions` (use `id pending` if minted at first turn) and set `branch` or `worktree`
    when applicable. Run `.agents/skills/wrap-up/scripts/check-vault --record <record file>` and fix errors before moving

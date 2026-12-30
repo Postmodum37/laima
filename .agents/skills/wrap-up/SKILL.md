@@ -30,7 +30,8 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
    memory request), or an unarchived daily log month > 30 days past; otherwise skip and leave `index.md` untouched.
 6. **Look for repeats and refresh decisions:** take today's repairs, failures, corrections and permission questions, and
    search `local/Laima/log/` for earlier ones of the same kind. Raise at most two in step 10, each as a yes-or-no
-   question, and none that the user turned down before:
+   question, and none that the user turned down before. Log each as `asked` and the answer as `answered`, where the next
+   look finds them:
    - **A third return:** offer to look for the cause, with the three dates. Leave out routine checks, waits on others
      and causes the user has accepted.
    - **Five plain yeses in a row** in the task records to one narrow question: offer a standing yes with its
@@ -38,7 +39,7 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
 
    Then re-run `open-tasks --needs-user` if any record changed in steps 2–6; otherwise reuse step 1.
 7. **Check the core:** run `git status -sb` in the Laima folder and note uncommitted changes or unpublished commits.
-8. **Log** with `.agents/skills/wrap-up/scripts/log-event laima wrap-up "<counts and dispositions>"` when steps 2–5
+8. **Log** with `.agents/skills/wrap-up/scripts/log-event laima wrap-up "<counts and dispositions>"` when steps 2–6
    changed anything, recorded a worker disposition, or found new issues (skip logging on a clean no-op pass). Before
    committing after an interrupted run, inspect pending daily logs with
    `.agents/skills/wrap-up/scripts/task status Laima/log/` so no unverified or duplicate `wrap-up` line is committed.
@@ -47,6 +48,6 @@ On a combined request, run steps 1–10 and apply that reference to listed conve
    stage it with plain `git`, which a missing or redirected `local/.git` sends to the core repository. If it refuses:
    without `local/.git` run `set-up`, else report it as a finding.
    Done when it exits 0.
-10. **Tell the user**, in order: **Waiting on you**, pending deliveries, what comes due tomorrow, running sessions,
-    archived tasks, consolidation summary, unresolved vault findings, and core git status. Omit unfired parks and
-    skipped no-op steps.
+10. **Tell the user**, in order: **Waiting on you** (step 6's questions too), pending deliveries, what comes due
+    tomorrow, running sessions, archived tasks, consolidation summary, unresolved vault findings, and core git status.
+    Omit unfired parks and skipped no-op steps.
