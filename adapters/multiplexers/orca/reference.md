@@ -96,43 +96,18 @@ afterwards ([Close a session](../orca.md#close-a-session)).
 trust prompt, `--wait-submit` can report `observation: "permission"` even when the turn started: check `--screen` before
 retrying.
 
-## Report blocks for plain terminal workers
+## Report block for a terminal tab
 
-For a plain terminal worker (`terminal create`), copy the block for the recipient's surface with its literal address.
-
-### Laima in an Orca terminal
-
-Handle from `echo "$ORCA_TERMINAL_HANDLE"`:
+Fill in your own address (top of [`orca.md`](../orca.md)). Orca holds the mail while unsent text or a dialog is in the
+way at your prompt, so the worker does not have to look first.
 
 ```
-Write '<report file>' first, then check Laima's prompt once:
-    orca terminal read --terminal <Laima's handle> --screen --json
-Send only if her agent is at an empty main prompt (no user draft, picker, dialog, or shell prompt). Otherwise leave
-'<report file>' and stop.
-The send (keep `--body` to one plain line — result, main finding, what you need, incl. report path — without
-apostrophes, backslashes, `$`, `%` or backticks):
-    orca orchestration send --to <Laima's handle> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line>' --report-path '<report file>' --json
-Confirm `"ok": true` in JSON (the terminal-only mailbox warning is expected). If delivery fails or is queued/held,
-leave '<report file>' and stop — do not resend or fall back to `orca terminal send`.
+Write '<report file>' first, then send this once, with `--body` on one plain line (result, main finding, what you need)
+without apostrophes, backslashes, `$`, `%` or backticks:
+    orca orchestration send --to <your address> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line>' --report-path '<report file>' --json
+`"ok": true` is enough, also with a warning. If it fails, leave '<report file>' and stop: do not send it again or type
+into that terminal.
 ```
-
-### Laima in an Orca native chat
-
-Address `orca_session_id:<$ORCA_AGENT_SESSION_ID>`:
-
-```
-Write '<report file>' first, then send (keep `--body` to one plain line — result, main finding, what you need, incl.
-report path — without apostrophes, backslashes, `$`, `%` or backticks):
-    orca orchestration send --to orca_session_id:<Laima's session id> --subject "[report <task-id> <slug>]" --body '<three plain sentences on one line>' --report-path '<report file>' --json
-Confirm `"ok": true` in JSON. If the send fails or warns delivery is held, leave '<report file>' and stop — do not
-resend or fall back to `orca terminal send`.
-```
-
-### Supervised worker reporting to an Orca terminal
-
-When Laima runs in an Orca terminal, prepend the screen check from § Laima in an Orca terminal (writing '<report file>'
-first) ahead of the [supervised block](../orca.md#how-you-learn-a-session-finished), applying it to `worker_done`, `ask`
-and `escalation` *(escalation wake read, not run)*.
 
 ## Lead-launched children
 
@@ -159,7 +134,6 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
 - `--to @worktree:<id>` only for a workspace the Lead created for its own children; never `@all`/`@idle`.
 - Up to ~4 independent `worker-start` calls can run in parallel (`orca skills get orchestration --reference
   parallel-start`). Nesting caps at `nestedWorkerMaxDepth` (default `4`) *(read, not run)*.
-- A Lead running in an Orca terminal includes the draft-guard block in child briefs with its literal handle.
 
 ## Delivery modes and dialog commands
 

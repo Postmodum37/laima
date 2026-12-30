@@ -154,8 +154,7 @@ a terminal within your authority (`AGENTS.md` § Authority):
 Via Orca mail (native chat `orca_session_id:$ORCA_AGENT_SESSION_ID` or terminal `$ORCA_TERMINAL_HANDLE`).
 
 - **Supervised workers (`worker-start`):** Orca adds its own instructions for asking, blocking and finishing, so copy only
-  this (in an Orca terminal, prepend
-  [`orca/reference.md`](orca/reference.md#supervised-worker-reporting-to-an-orca-terminal)):
+  this:
 
 ```
 When done, blocked or needing a decision, write your report to '<report file>' first, then use your Orca preamble's
@@ -164,12 +163,11 @@ went unanswered, silence is not approval: decide only what this brief leaves to 
 rest (never `ask --resume`).
 ```
 
-- **Plain terminal workers (`terminal create`):** copy the block for your surface from
-  [`orca/reference.md`](orca/reference.md#report-blocks-for-plain-terminal-workers).
+- **Plain terminal workers (`terminal create`):** copy the block from
+  [`orca/reference.md`](orca/reference.md#report-block-for-a-terminal-tab).
 
 In an Orca terminal, wake arrives as `Run orca orchestration check --terminal <handle>.` Run `check --environment local`
-and read body + report file (return any user draft ahead of the wake:
-[draft gotcha](orca/gotchas.md#an-orchestration-wake-submits-a-draft-at-a-terminal-prompt)). In native chat, mail
+and read body + report file. In native chat, mail
 delivers inline (`check --environment local --json` consumes unread mail anytime). End the turn for reactive wake; never
 poll. Missing report: `check --environment local --peek --json`, report file, and `orca-view read` / `--screen`
 ([non-reporting wait](orca/reference.md#non-reporting-wait-history-paging-and-session-search)). Lost-track recovery:
@@ -192,7 +190,8 @@ for unanswered worker questions even after `check` handled them).
   `orca orchestration worker-read --environment local --dispatch <id> --limit 5 --json`; default `--source auto`
   prefers transcript/chat history with terminal fallback; `--source transcript` returns `transcript_required` when
   unavailable and terminal output must be read before release *(read, not run)*).
-- **Screen:** `orca terminal read --environment local --terminal <handle> --screen --json` (confirm `source: "screen"`).
+- **Screen:** `orca terminal read --environment local --terminal <handle> --screen --json` (confirm `source: "screen"`;
+  `draft` is text that somebody typed and has not sent).
 - **Transcript:** `orca agent read <orcaSessionId> --environment local --limit 20 --json`.
   History paging and `orca search`:
   [`orca/reference.md`](orca/reference.md#non-reporting-wait-history-paging-and-session-search).

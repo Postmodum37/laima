@@ -34,15 +34,12 @@ reports `exitCode: null` with `exitCause.reason: "host_status_unavailable"` on l
 `exitCode: null` *(read, not run)*. Leave the login shell alive (`cd <dir> && <program>`) so an exited program drops
 back to a live shell prompt where `--screen` stays rendered and exit status remains inspectable.
 
-## An orchestration wake submits a draft at a terminal prompt
+## Unsent text at a terminal prompt holds back mail and mixes with a typed prompt
 
-When `orca orchestration send` wakes a terminal agent, Orca pastes a wake line (`You have 1 orchestration message. Run
-orca orchestration check --terminal <handle>.`) into the PTY and presses Enter. Any unsent text sitting at the agent's
-prompt is submitted in front of that wake line as one turn, and `orca terminal read --screen --json` still reports
-`draft: null` for TUI prompt text (the `draft` field tracks Orca's own UI composer only). Orca checks OMP's and Pi's
-terminal composers and holds user-typed drafts in readable input boxes without a timeout *(read, not run)*, while a
-harness whose composer Orca cannot read still carries this risk. Read the target's rendered screen first and send only
-when its prompt is empty; if user text still lands ahead of a wake line, return that text to the user.
+Orca holds mail to a terminal agent while its prompt has text that somebody typed and has not sent, and delivers it once
+that text is sent or cleared. This ran with Claude Code *(Codex, OMP and Antigravity read, not run)*. `orca terminal
+read --screen --json` shows the text in `draft`. Your own `orca terminal send --text ... --enter` goes in behind it as
+one prompt, so look at `--screen` first and leave the user's text alone.
 
 ## Held orchestration mail flushes into the shell if the agent exits
 
