@@ -45,8 +45,8 @@ runs.
    The start command is multiplexer adapter § Start a task session with argv from harness adapter § Launch with a brief
    (unless the multiplexer adapter says it builds argv or supplies session ids directly). Name it `<task-slug>-<slug>`:
    the task id without its date, then the brief's slug; the adapter's section says which fields carry the two parts.
-   Group a task's sessions in the same space or workspace where the multiplexer supports it. When the harness needs a
-   folder-trust prompt or typed input before it can take a brief: [`reference.md`](reference.md#deferred-brief).
+   Place it as that section says, so that the user sees it, and whose child it is, without searching. When the harness
+   needs a folder-trust prompt or typed input before it can take a brief: [`reference.md`](reference.md#deferred-brief).
    Done when the card is shown and the session is started under its task name/tag.
 5. **Record it:** add Timeline line `- <time> <slug> launched (<role>, <address>, <harness>, <model>, <effort>,
    <folder>, <report>)`, update `sessions` (use `id pending` if minted at first turn) and set `branch` or `worktree`
@@ -90,8 +90,8 @@ Needs: <decision or input needed, or "nothing">
    - **Lead, and any other session that may pick routes:** the routes and limits it may use, quoted once, then "Read
      `<docs/model-routing.md>` and your candidates in `<its dated snapshot>` before choosing a route. Give children the
      same limits, never wider, pass this routing instruction and both paths (copied to staging if needed) to any child
-     or helper allowed to pick routes, and release children before you report." Copy both files into staging for a
-     session that cannot read core.
+     or helper allowed to pick routes, and release children and remove their workspaces before you report." Copy both
+     files into staging for a session that cannot read core.
 
 ## Resume or adopt
 

@@ -140,30 +140,22 @@ and `escalation` *(escalation wake read, not run)*.
 
 ## Lead-launched children
 
-A Lead launches children as supervised workers so `ask`, `worker_done` and escalations return to the Lead:
+A Lead launches children as supervised workers in child workspaces ([one card per
+session](../orca.md#one-card-per-session)), so `ask`, `worker_done` and escalations return to the Lead:
 
 ```sh
-# Read-only child (Lead's workspace or registered folder):
-orca orchestration worker-start --environment local --worktree '<id:<repoId>::<path>>' \
-  --agent <agent> --model <model> --effort <level> \
-  --task-title "<name> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
-# Writing child (own worktree cut from Lead's base):
-orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <name> \
-  --base-branch <base> --agent <agent> --model <model> --effort <level> \
-  --task-title "<name> [laima task=<task-id>]" --spec-file '<child brief>' --keep-open --json
 # Effective brief, release and check:
 orca orchestration brief --dispatch <dispatchId> --json
 orca orchestration worker-release --dispatch <dispatchId> --json
 adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
 ```
 
-`<name>` is `<task-slug>-<slug>` as in `launch` step 4, and `<dispatchId>` is what `worker-start` returned.
-
 - Hold a child's `ask` before escalating to Laima, and before closing check `orca-view workers --run <id> --task
-  <task-id>` so only the session you are closing, recorded holds, and other tasks' or already released rows remain
+  <Laima task-id>` so only the session you are closing, recorded holds, and other tasks' or already released rows remain
   (`worker-stop` stops child helpers too; `--keep-open` stays `retained` until released).
-- `worker-start --terminal` is refused from a worker seat: use the [terminal-tab
-  fallback](../orca.md#terminal-tab-fallback) or ask Laima.
+- `worker-start --terminal` and `task-create` are refused from a worker seat, so a child that needs the [terminal-tab
+  fallback](../orca.md#terminal-tab-fallback) cannot be supervised: put the mail block with the Lead's own address in
+  its brief.
 - Passive progress: `orca orchestration task-update --note '<status>'` (500 chars, active workers, no `--id`; wakes no
   one). Unsupervised chat wait: `orca agent send <id> '<text>'` then `orca agent wait <request-id> --timeout 600`
   (exit 0 done, 2 timeout).
@@ -191,10 +183,11 @@ record its handle and close with its worker. On timeout, retry with `--retry-spl
 
 ### Sidebar status cards and PR/issue references
 
-Commands: `orca skills get orca-cli` (Workspace card), `orca worktree set --help` and `orca reference --help`. When a PR
-opens, set `--pr <n> --workspace-status in-review` on its workspace. `worktree create --reference` cannot combine with
-`--pr`/`--issue`. Before arming `orca automations watch-pr <owner/repo#n> --bot "<bot>"`, check that no bot already
-tracks the PR (`orca bot item list --bot "<bot>" --link <pr-url> --json`); the watch fires once, so re-arm it after.
+Commands: `orca skills get orca-cli` (Workspace card), `orca worktree set --help` and `orca reference --help`. A card
+finds the PR of its own branch by itself. Status and comment stay out of sight under `Show: Workspaces`, so what the
+user has to see goes in the card name. `worktree create --reference` cannot combine with `--pr`/`--issue`. Before
+arming `orca automations watch-pr <owner/repo#n> --bot "<bot>"`, check that no bot already tracks the PR (`orca bot item
+list --bot "<bot>" --link <pr-url> --json`); the watch fires once, so re-arm it after.
 
 ### Adopting a user-started session
 

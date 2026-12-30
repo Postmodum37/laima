@@ -44,6 +44,17 @@ Under Orca supervised workers:
 orca orchestration worker-start ... --agent omp --model <provider>/<id> --effort <level> ...
 ```
 
+`worker-start` cannot pass `--config`. For an overlay, make the workspace before its session (Orca adapter § One card
+per session) and link the file in as project settings, which load the same way; the `.gitignore` hides it from Git:
+
+```sh
+mkdir <workspace>/.omp && ln -s </absolute/overlay.yml> <workspace>/.omp/config.yml &&
+  printf '*\n' > <workspace>/.omp/.gitignore
+```
+
+Link it only into a worktree made for the task: anywhere else the user's own OMP would load it too. A staging card (it
+starts at the shared root) or a repository that tracks its own `.omp/` takes a terminal tab with `--config` instead.
+
 Orca Chat runs `omp acp` and applies effort after start; default ACP downgrades schema-default `yolo` to `always-ask`,
 which Orca full access approves allow-once (without full access, the worker prompts in its tab).
 

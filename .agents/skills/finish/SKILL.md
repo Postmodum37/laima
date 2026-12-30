@@ -37,7 +37,8 @@ delivery is verified.
      [`reference.md`](reference.md#standalone-review-copy-cleanup)). Stop and ask if anything is uncommitted or unpushed.
    - Check other open tasks' briefs for references to this workspace or staging folder before removing either
      ([`reference.md`](reference.md#cross-task-workspace-references)).
-   - Remove the task worktree and merged local branch, and clear `worktree:`. Never remove a project's main checkout.
+   - Remove the task worktree and merged local branch, or the multiplexer workspace of a task without one, and clear
+     `worktree:`. Never remove a project's main checkout.
    Done when the worktree and branch are gone and `worktree:` is empty.
 6. **Record follow-ups and close:** open linked records for accepted unresolved obligations (moving any still-open user
    decision with its `needs_user` cue there and clearing the parent cue). Then close, log and commit in one call:

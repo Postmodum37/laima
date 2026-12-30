@@ -12,9 +12,10 @@ live check passes:
 
 ## Standalone review copy cleanup
 
-A detached worktree made only for reviewing an existing PR/branch has no push target of its own. Remove it with
-`git worktree remove <path>` (without `--force`) once `git status --short --untracked-files=all` is empty, `HEAD`
-matches the recorded review pin, and no other open brief references it.
+A worktree made only for reviewing an existing PR/branch has nothing of its own to push. Remove it with its throwaway
+branch (multiplexer adapter § Close a session, else `git worktree remove <path>` without `--force`, then `git branch
+-D <branch>`) once `git status --short --untracked-files=all` is empty, `HEAD` matches the recorded review pin, and no
+other open brief references it.
 
 ## Cross-task workspace references
 

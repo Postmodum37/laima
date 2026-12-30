@@ -22,14 +22,44 @@ facts.
 
 ## Start a task session
 
+### One card per session
+
+The sidebar shows a card per workspace and folds the names of the sessions inside it until the user clicks. So every
+session, a Lead's reviewer included, gets its own workspace from Orca, on a branch (the user's view may hide a detached
+HEAD), with a short card name that says in the user's words what it does; about 20 characters of a child's show.
+
+- **Whose it is:** Primary's session is `new-top-level`. A Lead's child is `new-child`, which nests its card under the
+  Lead's, also when `--repo` names another repository.
+- **What it starts from:** the default branch, unless `--base-branch` names something else:
+  - The Lead's work: commit it, then `<Lead's branch>`.
+  - A PR to review: `git -C <repo> fetch origin pull/<n>/head`, then `<head sha>`. Once started, `orca worktree set
+    --environment local --worktree <selector> --pr <n>` puts the PR on the card.
+- **A checkout the project's own script made:** its selector, after naming its card as below. If it has no card, the
+  project hides checkouts made outside Orca: ask the user before changing
+  [that setting](orca/gotchas.md#every-terminal-belongs-to-a-registered-workspace).
+- **No repository:** a card on the staging folder's project (`--name '<card name>' --no-parent`). It cannot nest, so a
+  child's card name starts with its Lead's.
+
+`<selector>` is `id:` plus the receipt's `workspace` (or `result.worktree.id`). An OMP overlay, a terminal tab, a
+staging card and a branch named by the project's own rule need the workspace made before the session:
+
+```sh
+orca worktree create --environment local --repo id:<repoId> --name <name> [--base-branch <ref>] [--branch <branch>] \
+  <--no-parent | --parent-worktree active (a Lead's child, run in the Lead's workspace)> --json
+orca worktree set --environment local --worktree <selector> --display-name '<card name>' --json
+```
+
+Add a repository missing from `orca repo list` with `orca repo add --path <dir>` first (a plain folder: `--kind
+folder`).
+
 ### Supervised worker (default)
 
 ```sh
-# New task worktree (from repo default base unless --base-branch): ~/orca/workspaces/<repo>/<name>, branch <prefix>/<name>
-orca orchestration worker-start --environment local --worktree new-top-level --repo id:<repoId> --name <name> \
-  [--base-branch <ref>] --agent <agent> --model <model> --effort <level> \
+# New workspace: ~/orca/workspaces/<repo>/<name>, branch <prefix>/<name>
+orca orchestration worker-start --environment local --worktree <new-top-level|new-child> --repo id:<repoId> \
+  --name <name> --display-name '<card name>' [--base-branch <ref>] --agent <agent> --model <model> --effort <level> \
   --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
-# Registered checkout, worktree or folder-kind repo (.address.worktree from orca-view current / worktree ps):
+# Existing workspace (.address.worktree from orca-view current / worktree ps):
 orca orchestration worker-start --environment local --worktree 'id:<repoId>::<path>' \
   --agent <agent> --model <model> --effort <level> \
   --task-title "<name> [laima task=<task-id>]" --spec-file "<brief-file>" --keep-open --json
@@ -40,8 +70,8 @@ orca orchestration worker-start --environment local --worktree 'id:<repoId>::<pa
   a pending session id after turn 1 with `orca-view session-id <dispatchId>`. `<name>` is `<task-slug>-<slug>` (`launch`
   step 4). Keep the whole `--task-title` (tag included) within 80 characters so Orca does not truncate the tag.
   Settings/surfaces: [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
-- Folder-kind repos (`id:<repoId>::<path>`) start at root; name the task subfolder in the brief (`folder:<repoId>` fails
-  `selector_not_found`; native groups use `folder:<folderId>`). Creation flags fail on existing selectors.
+- Folder-kind repos and their cards start at the folder's root; name the task subfolder in the brief (`folder:<repoId>`
+  fails `selector_not_found`; native groups use `folder:<folderId>`). Creation flags fail on existing selectors.
 - `worker-start` does not pre-check CLI/model. On `failedStage`, recover via `worker-start --environment local
   --retry-of <dispatchId> --task <taskId>` (three failed starts trip `circuit_broken`; `worker_done --outcome failed`
   does not). Record every failed `dispatchId` (`--keep-open` starts stay `retained` until stopped and released).
@@ -51,16 +81,16 @@ orca orchestration worker-start --environment local --worktree 'id:<repoId>::<pa
 
 ### Terminal tab (fallback)
 
-Use `terminal create` only for: unregistered folders or conflicting workspace rules; harness flags `worker-start` lacks
-(`--add-dir`, `--resume`, MCP disables, custom sandbox/env); split helper panes or typed-only first commands; detached
-worktrees absent from `worktree list`; workers reporting elsewhere *(read, not run)*; or harnesses absent from `agent
-installed`.
+Use `terminal create` only for: harness flags `worker-start` lacks (`--add-dir`, `--resume`, MCP disables, custom
+sandbox/env; an OMP `--config` overlay seldom needs a tab: `adapters/harnesses/omp.md` § Launch with a brief); split
+helper panes or typed-only first commands; workers reporting elsewhere *(read, not run)*; or harnesses absent from
+`agent installed`. Orca does not track such a session: it reports by the mail block in its brief, and a crash stays
+silent.
 
-Open a background tab in a registered workspace
-([registered workspace](orca/gotchas.md#every-terminal-belongs-to-a-registered-workspace)):
+Make its workspace first (§ One card per session), then open a background tab there:
 
 ```sh
-orca terminal create --environment local --worktree <workspace-selector> \
+orca terminal create --environment local --worktree <selector> \
   --title "<name> [laima task=<task-id>]" --command 'cd <session-folder> && <harness argv>' --json
 ```
 
@@ -195,7 +225,7 @@ it. Leave unrecorded tagged tabs and tell the user; close `adopted` only on requ
 
 ### Supervised worker (`worker-start`)
 
-Before closing a Lead or task, check `orca-view workers --run <id> --task <task-id>` and account for every
+Before closing a Lead or task, check `orca-view workers --run <id> --task <Laima task-id>` and account for every
 `unreleased` and `unowned` row: only the session you are closing, recorded holds, and other tasks' or already
 released rows may remain. Run with the latest `dispatchId` (including any `follow_up`/`reopened` id):
 ```sh
@@ -216,23 +246,27 @@ abandoned worker) *(read, not run)*. Never run `workspace cleanup run` unsupervi
    ([async `--tab` close](orca/gotchas.md#terminal-close---tab-tears-down-the-pty-asynchronously)).
 3. Confirm absence in `orca-view terminals --all`.
 
-### Task worktree (`finish` step 5)
+### Its workspace (`finish` step 5)
+
+A released session's card stays until its workspace is removed. A Lead takes a child's commits into its own branch and
+removes the workspace once no further round will use it, because a follow-up needs it.
 
 ```sh
-orca worktree rm --environment local --worktree <selector> --delete-branch --json
+orca worktree rm --environment local --worktree <selector> --delete-branch --json   # staging card: no --delete-branch
 ```
 
 Run it from outside the worktree, after its sessions are released: it refuses `current`/`active` and stops any session
-still inside, even without `--force` *(read, not run)*. Check `result.branchDeleted`: if Orca cannot prove a squash or
-rebase merge, run `git branch -D` once `finish` step 5 confirms it landed.
+still inside, even without `--force` *(read, not run)*. On a staging card only the card goes and the files stay.
+`branchDeleted: false` means the branch holds commits Orca cannot find merged: run `git branch -D` once `finish` step 5
+confirms they landed, or at once for a review copy, whose commits are the PR's.
 
 ## What the user is notified of without you
 
-Orca shows sidebar working/attention state (under `Show: Workspaces`, each worker's workspace shows live working state;
-under `Show: Threads`, running supervised workers have no row and bubble attention onto their coordinator *(attention
-bubble read, not run)*, while closed ones can still be listed), plus desktop alerts and mobile pushes on input/finish
-*(read, not run)*. For silent events, mark unread with `orca worktree set --environment local --worktree <selector>
---unread --json` (`--read` clears) and tell the user.
+Orca shows sidebar working/attention state (under `Show: Workspaces`, on each card, with child cards unfolded under
+their parent; under `Show: Threads`, running supervised workers have no row and bubble attention onto their coordinator
+*(attention bubble read, not run)*, while closed ones can still be listed), plus desktop alerts and mobile pushes on
+input/finish *(read, not run)*. For silent events, mark unread with `orca worktree set --environment local --worktree
+<selector> --unread --json` (`--read` clears) and tell the user.
 
 ## After a reboot
 

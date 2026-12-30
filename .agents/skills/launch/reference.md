@@ -12,9 +12,9 @@ for idle prompt, send the brief prompt, and clear `"brief pending"` once startup
   check for unfinished writes (`*.tmp`). For a mid-flight correction, message the live session with the exact change
   and verify receipt.
 - **The builder's place:** when a project repo has no separate worktree rule and its checkout is busy, create a task
-  worktree or ask the user. For standalone reviews of un-checked-out branches/PRs, create a detached worktree and record
-  its path and pin; a head from an outside contributor gets none (`core/verification.md` § Pull request reviews and
-  two-provider reviews).
+  worktree or ask the user. For standalone reviews of un-checked-out branches/PRs, create a worktree on a throwaway
+  branch at the pinned head (multiplexer adapter § Start a task session) and record its path and pin; a head from an
+  outside contributor gets none (`core/verification.md` § Pull request reviews and two-provider reviews).
 - **Checkpoint restart:** when a worker hands off a checkpoint (`core/delegation.md` § Handoffs and checkpoints), verify
   the checkpoint payload on disk, stop the old session, and launch a fresh brief pointing to the checkpoint and
   remaining scope.
