@@ -16,7 +16,7 @@ Runs on explicit request or when `wrap-up` step 5 finds unprocessed closures or 
 2. **Filter ruthlessly:** keep a candidate only if a later task would actually go differently for knowing it. Drop the
    rest; most do not survive.
 3. **Route each survivor to its one home** (updating existing entries before creating new ones):
-   - Cross-project user rule or preference → `local/Laima/user.md` (with date).
+   - Cross-project user rule or preference → `local/Laima/user.md` (with date and their words).
    - Shared project convention, architecture rule, command or recurring gotcha every session in that repo needs →
      propose updating the project's own instruction file (`AGENTS.md` / `CLAUDE.md`) as a Build follow-up rather than
      hiding it in `local/Laima/projects/<project>.md`.
