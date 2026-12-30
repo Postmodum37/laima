@@ -157,8 +157,9 @@ adapters/multiplexers/orca/scripts/orca-view worker <dispatchId>
   fallback](../orca.md#terminal-tab-fallback) cannot be supervised: put the mail block with the Lead's own address in
   its brief.
 - Passive progress: `orca orchestration task-update --note '<status>'` (500 chars, active workers, no `--id`; wakes no
-  one). Unsupervised chat wait: `orca agent send <id> '<text>'` then `orca agent wait <request-id> --timeout 600`
-  (exit 0 done, 2 timeout).
+  one). A plain `send` to your own coordinator is stored the same way, so ask or escalate what needs an answer.
+- Unsupervised chat wait: `orca agent send <id> '<text>'` then `orca agent wait <request-id> --timeout 600` (exit 0
+  done, 2 timeout).
 - `--to @worktree:<id>` only for a workspace the Lead created for its own children; never `@all`/`@idle`.
 - Up to ~4 independent `worker-start` calls can run in parallel (`orca skills get orchestration --reference
   parallel-start`). Nesting caps at `nestedWorkerMaxDepth` (default `4`) *(read, not run)*.

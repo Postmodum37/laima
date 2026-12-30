@@ -143,10 +143,10 @@ the provider is absent or its status is not `"ok"`.
 
 ## Waiting on the user
 
-Check `orca-view sessions --all` (`s`, `programState`, `w`) and `orca-view worker <id>` (`waitingOnHuman`: omitted =
-clear, reason string = proven wait, `"unknown"` = unchecked, including all chat workers). A waiting worker is healthy.
-`terminal send` refuses `agent_prompt_blocked`; `orchestration send` queues. Apply `AGENTS.md` § Authority; answering in
-authority: [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
+Orca mails you when a supervised session stops at a dialog or a question card, and the mail says where the user answers
+it. Look at terminal tabs yourself (`orca-view sessions --all`: `s`, `w`). A waiting session is healthy. For a dialog in
+a terminal within your authority (`AGENTS.md` § Authority):
+[`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
 
 ## How you learn a session finished
 
@@ -177,9 +177,13 @@ for unanswered worker questions even after `check` handled them).
 
 ## What you are not told
 
-Plain terminal workers report only via mail (dialogs, exits, crashes, hangs are silent). Supervised workers escalate
-exits, failed turns and unreported turns (silent chat workers escalate at 10m and 2h *(read, not run)*). Dialogs and
-stalls still require § See all sessions. Untagged tabs are the user's.
+- **Supervised worker:** its progress. A Lead's approach and other notes to you wait as `progress` in `orca-view worker
+  <dispatchId>`. Orca mails you the rest: dialogs, failed starts, errors, exits, a turn that ended without a report, and
+  ten minutes without a sign from the model *(the ten minutes read, not run)*.
+- **"Worker stopped without reporting"** also comes when a session ends its turn to wait for something Orca does not
+  see, such as a reviewer in a terminal tab. Read its last lines once (§ Read a session); if they say what it waits for,
+  leave it alone, because its report still comes.
+- **Terminal tab:** everything except its own mail. Untagged tabs are the user's.
 
 ## Read a session
 
