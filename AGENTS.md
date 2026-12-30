@@ -118,7 +118,7 @@ Use only `AGENTS.md` here and above; any `CLAUDE*.md` in this tree (except `~/.c
 
 ## Compaction
 
-Before compacting or handing off to a fresh Primary (around 120–150k tokens), reconcile open records, holds and open
+Before compacting or handing off to a fresh Primary (around 200–300k tokens), reconcile open records, holds and open
 choices, and preserve exact rerun commands. End summaries with `Read again before next use:` listing `AGENTS.md`,
 `local/Laima/AGENTS.md`, `persona.md`, `local/Laima/persona.md`, `user.md`, `setup.md`, `index.md` and active
 skills/adapters. Reread them and reorient before replying.
