@@ -207,11 +207,14 @@ only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
 
 ## After a reboot
 
-A restart of Orca alone changes nothing: terminals keep running with the same handles. After a reboot of the Mac:
+A restart of Orca alone changes nothing: terminals keep running with the same handles. After a reboot of the Mac *(seen
+when all of Orca stopped and started again; a real reboot not run)*:
 
 1. A chat Primary keeps its address and its Run. In a terminal, start Primary anew and take the Run over (§ Run
    ownership and Primary handover).
 2. Compare `orca-view sessions --all`, `orca-view terminals --all` and `orca-view workers --run <runId>` with
-   `.agents/skills/wrap-up/scripts/open-tasks --orient` and pending reports. Leave chats that went on by themselves.
+   `.agents/skills/wrap-up/scripts/open-tasks --orient` and pending reports. A chat keeps its dispatch id and goes on
+   with a turn that was cut off, so wait for its mail. An idle one can be missing from `sessions --all` until it gets
+   mail.
 3. A terminal tab is back with its title, a new handle and `verdict: "exited"`. Close each one that you launched, and
    resume its session by `.agents/skills/launch/reference.md` § Resume or adopt. Leave adopted sessions to the user.

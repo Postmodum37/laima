@@ -12,8 +12,9 @@ Orca terminals, else `orca`. Your own address:
 - **Terminal:** `$ORCA_TERMINAL_HANDLE` (`term_…`).
 
 Put `--environment local` on every command that takes it. When a command fails, do what its error says: it names the
-flag and the id for a retry. Read with `adapters/multiplexers/orca/scripts/orca-view` (`--help` lists the views), whose
-output is over 90% smaller than Orca's own lists. `*(read, not run)*` marks unverified facts.
+flag and the id for a retry. Leave `worker-abandon` alone, which it offers on `outcome_unknown`: the session would run
+on out of reach. Read with `adapters/multiplexers/orca/scripts/orca-view` (`--help` lists the views), whose output is
+over 90% smaller than Orca's own lists. `*(read, not run)*` marks unverified facts.
 
 ## Start a task session
 
@@ -123,11 +124,10 @@ the provider is absent or its status is not `"ok"`.
 
 ## Waiting on the user
 
-Orca mails you when a supervised session stops at a dialog or a question card, and the mail says where the user answers
-it *(Claude Code; Codex, Antigravity and OMP read, not run)*. Look at terminal tabs yourself (`orca-view sessions
---all`: `s`, `w`), and at a session of those three that stays silent. A waiting session is healthy. For a dialog in a
-terminal within your authority (`AGENTS.md` § Authority):
-[`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
+Orca mails you when a supervised session stops at a dialog or a question card, and says where the user answers it. This
+ran with Claude Code only, so look yourself (`orca-view sessions --all`: `s`, `w`) when a Codex, Antigravity or OMP
+session stays silent, and always at terminal tabs. A waiting session is healthy. For a dialog in a terminal within your
+authority (`AGENTS.md` § Authority): [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
 
 ## How you learn a session finished
 
@@ -153,8 +153,7 @@ Lost track: `orca orchestration inbox --environment local --terminal run:<runId>
 ## What you are not told
 
 - **Supervised worker:** its progress. A Lead's approach and other notes to you wait as `progress` in `orca-view worker
-  <dispatchId>`. Orca mails you the rest: dialogs, failed starts, errors, exits, a turn that ended without a report, and
-  ten minutes without a sign from the model *(the ten minutes read, not run)*.
+  <dispatchId>`. Orca mails you the rest, from a failed start to ten minutes of silence *(the silence read, not run)*.
 - **"Worker stopped without reporting"** also comes when a session ends its turn to wait for something Orca does not
   see, such as a reviewer in a terminal tab. Read its last lines once (§ Read a session); if they say what it waits for,
   leave it alone, because its report still comes.
@@ -215,11 +214,8 @@ released rows may remain. Then, with its latest `dispatchId`:
 orca orchestration worker-release --environment local --dispatch <dispatchId> --json
 ```
 
-It takes no `--from`. If the session has not reported, read a terminal's output first, because the release can take it
-away, and run `worker-stop` with the same flags. After `release_unknown` or `stop_unknown`, look at `orca-view worker
-<id>` and run the release again without `--retry-request`, which would only repeat the old answer *(read, not run)*.
-Leave `worker-abandon` alone: the session runs on where neither command reaches it, until a message to its `dispatchId`
-takes it back. A tab you attached with `--terminal` stays open, so close it as below.
+It takes no `--from`. If the session has not reported, first read a terminal's output and run `worker-stop` with the same
+flags, which closes the terminal. A tab you attached with `--terminal` stays open, so close it as below.
 
 ### Terminal tab (`terminal create`)
 
@@ -251,10 +247,8 @@ the phone *(read, not run)*. For anything else, mark the card with `orca worktre
 
 ## After a reboot
 
-Chats come back by themselves: Orca goes on with a turn that was cut off, and addresses, Runs and dispatch ids still
-hold. So read `orca-view workers --run <runId>` and wait for their mail. An idle chat, an earlier Primary's included, can
-be missing from `sessions --all` until it gets mail. A terminal tab comes back with its title, a new handle and an ended
-program: [`orca/reference.md`](orca/reference.md#after-a-reboot).
+Chats come back and go on by themselves, terminal tabs with an ended program. Follow
+[`orca/reference.md`](orca/reference.md#after-a-reboot) before you start or resume anything.
 
 ## Gotchas
 
