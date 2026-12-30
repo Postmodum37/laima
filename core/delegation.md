@@ -42,11 +42,9 @@ what it starts and what it will ask. For parallel work add the order and a solo 
 ## Model routing (mandatory for Primary and every spawned session)
 
 Before choosing any harness, model or effort — for a launch, a preview, or children and other-route helpers a Lead
-or worker spawns — follow `docs/model-routing.md` § Decision order (leaf helpers staying on their session's own
-route do not re-route). Pass that guide and the dated snapshot linked from it by readable path in the brief of
-**every new session** allowed to pick routes (`launch` § The report block), with eligible routes and limits quoted.
-A follow-up that resumes the same conversation carries only the change, pin and report path; if it starts a fresh
-conversation instead, send the full brief.
+or worker spawns — follow `docs/model-routing.md` § Decision order. What the brief of a session that may pick routes
+passes on stands in `launch` § The report block. A follow-up that resumes the same conversation carries only the
+change, pin and report path; if it starts a fresh conversation instead, send the full brief.
 
 ## Writing a brief
 
@@ -75,9 +73,7 @@ and trust it with the method.
   stacked `never` bans, and name what needs no approval so literal models do not pile up caution (a worker in its own
   worktree works freely on that branch; a reviewer leaves tracked files unchanged; siblings sharing a folder write only
   their own report). Name the user only for limits they set. For builds
-  (unless project docs cover it), include the scope rule (`core/workflows.md` § Build, step 2): update instruction
-  files the change makes wrong, allow a small fix the change needs to work or keep existing checks passing (say so in
-  the report; never loosen a test or cross a limit in the brief), and report unrelated problems instead of fixing them.
+  (unless project docs cover it), include the scope rule: the example's last limit, in full.
 - **Return:** `launch` § The report block.
 
 Before sending, trim noise, repeated rules and steps the recipient can work out from the repo — never useful context,
