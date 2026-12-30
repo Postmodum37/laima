@@ -9,8 +9,11 @@ own permission setting *(read, not run)*. Under full access: Antigravity runs `a
 Codex runs unrestricted (`approval: never`), OMP runs `omp acp`. Concise `worker-show --json` reports
 `.result.settings.configured.{model, effort}`, `.result.settings.runtime` (`source: "admitted"` when present; else read
 live harness UI) and `activity`. `worker-show --full` exposes `.result.worker.startOptions.{mode, launch.effective}`
-(`mode` is an object `{mode, preferred, reason, detail}`, not a string). `agent installed` can include ids without a
-Laima harness adapter (`gemini`, `copilot`, `claude-agent-teams`).
+(`mode` is an object `{mode, preferred, reason, detail}`, not a string). `agent installed`, `agent launch --agent` and
+`worker-start --agent` cover built-in agents only (including ids without a Laima harness adapter such as `gemini`,
+`copilot`, `claude-agent-teams`); custom ACP and CLI agents configured in `Settings → Agents` do not appear there and
+still need the [terminal-tab fallback](../orca.md#terminal-tab-fallback) using the harness's own terminal CLI for Laima
+workers *(read, not run)*.
 
 Antigravity `--effort` validates against the execution host's live `agent models` listing (including `xhigh` when
 listed); without a usable listing (such as SSH/WSL, an older remote host, or a non-personal Chat login), Orca falls

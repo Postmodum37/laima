@@ -30,10 +30,11 @@ kind of ending on local macOS.
 
 ## Unsent text at a terminal prompt holds back mail and mixes with a typed prompt
 
-Orca holds mail to a terminal agent while its prompt has text that somebody typed and has not sent, and delivers it once
-that text is sent or cleared. This ran with Claude Code *(Codex, OMP and Antigravity read, not run)*. `orca terminal
-read --screen --json` shows the text in `draft`. Your own `orca terminal send --text ... --enter` goes in behind it as
-one prompt, so look at `--screen` first and leave the user's text alone.
+Orca holds mail to a terminal agent while its prompt has text that somebody typed and has not sent (or while Claude
+Code shows a menu or `!` shell mode, or Codex shows a side view *(read, not run)*), and delivers it once that clears.
+Unsent-text holds ran with Claude Code *(Codex, OMP and Antigravity read, not run)*. `orca terminal read --screen
+--json` shows the text in `draft` and omits it from `tail`. Your own `orca terminal send --text ... --enter` goes in
+behind it as one prompt, so check `draft` and `--screen` first and leave the user's text alone.
 
 ## Held orchestration mail flushes into the shell if the agent exits
 
