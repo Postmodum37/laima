@@ -16,8 +16,9 @@ and `cd` into the target folder inside `--command`.
 
 ## Codex clears its `paneTitle` after a turn
 
-A pane title set with `orca terminal set-pane-title` stays, except on Codex (0.172.0), which clears it when a turn
-finishes. Use the tab title (`orca terminal create --title` or `orca terminal rename`) for a lasting label.
+A pane title set with `orca terminal set-pane-title` (only with the desktop app running) stays, except on Codex
+(0.172.0), which clears it when a turn finishes. Use the tab title (`orca terminal create --title` or `orca terminal
+rename`) for a lasting label.
 
 ## `exec` in `--command` leaves no screen to read
 

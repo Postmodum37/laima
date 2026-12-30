@@ -62,13 +62,14 @@ In a workspace that exists already, `--worktree 'id:<repoId>::<path>'` replaces 
   where about 45 characters show, so the card's name comes first. Past 80 characters Orca cuts the tag off.
 - **Route:** `orca agent installed --json` lists the agents and `orca-view models [--agent <id>] --match <substr>` their
   models and efforts. Orca builds the harness command itself, so skip the harness adapter's argv and session id. A
-  missing program or a wrong effort is refused before anything starts; a wrong model name is not.
+  wrong effort is refused before anything starts; a wrong model name is not.
 - **Receipt:** `state: "ready"` with the model, effort and workspace you asked for means that the session has its brief.
   For a chat that is all of `launch` step 6, because Orca mails you if it stops at a dialog or fails later. Record
   `dispatchId`, `runId` and `workspace`; `orca-view session-id <dispatchId>` has the session id from the first turn on,
   also after the release.
 - **`failedStage`:** fix the cause and add `--retry-of <dispatchId> --task <taskId>`. After three failures Orca closes
-  that task (`task_not_startable`), so start again without those two.
+  that task (`task_not_startable`). Stop there and report it, also instead of starting a new task: another try is the
+  user's decision and reopens the same task (`orca skills get orchestration --reference recovery-and-cleanup`).
 - **`--keep-open`** keeps the session for follow-ups until you release it.
 
 ### Terminal tab (fallback)
@@ -113,7 +114,7 @@ adapters/multiplexers/orca/scripts/orca-view terminals [--all]
 | `state: done` or `idle` | Turn ended or at the prompt; check the result separately |
 | `succeeded` / `failed` | Settled by `worker_done`; the session may still be open (`liveness`, `terminalState`) |
 | `agentIdentity: null` | Plain shell or a program Orca does not know; read the screen |
-| Handle absent from `terminals --all` | Closed, or its program ended after it got input |
+| Handle absent from `terminals --all` | Closed, asleep *(read, not run)*, or its program ended after it got input |
 
 **Launch headroom:** `orca-view accounts --provider <name>`, where `<name>` is `claude`, `codex`, `antigravity` (while
 Orca's Antigravity usage toggle is on) or another that `--all` lists. Use harness adapter § Remaining usage only when
@@ -122,8 +123,9 @@ the provider is absent or its status is not `"ok"`.
 ## Waiting on the user
 
 Orca mails you when a supervised session stops at a dialog or a question card, and the mail says where the user answers
-it. Look at terminal tabs yourself (`orca-view sessions --all`: `s`, `w`). A waiting session is healthy. For a dialog in
-a terminal within your authority (`AGENTS.md` § Authority):
+it *(Claude Code; Codex, Antigravity and OMP read, not run)*. Look at terminal tabs yourself (`orca-view sessions
+--all`: `s`, `w`), and at a session of those three that stays silent. A waiting session is healthy. For a dialog in a
+terminal within your authority (`AGENTS.md` § Authority):
 [`orca/reference.md`](orca/reference.md#answering-a-dialog-in-your-authority).
 
 ## How you learn a session finished
@@ -186,7 +188,8 @@ Lost track: `orca orchestration inbox --environment local --terminal run:<runId>
   - **A Lead** cannot hold a child's question, because Orca ignores its note. It replies at once that the child finishes
     the rest and reports this point as open, and sends the answer when it has it.
 - **A session you don't supervise:** `orca orchestration send --environment local --to <handle|orca_session_id:id>
-  --subject '<topic>' --body-file '<file>' --json`, to one address and never to a group (`@…`).
+  --subject '<topic>' --body-file '<file>' --json`, to one address and never to a group (`@…`), nor to a terminal whose
+  agent has ended ([its shell would run the mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).
 - **A prompt into a terminal tab of yours:** check `--screen` first (the expected harness, no dialog, no `draft`):
   ```sh
   orca terminal send --environment local --terminal <handle> --text '<text>' --enter --wait-submit 10 --json
@@ -211,10 +214,11 @@ released rows may remain. Then, with its latest `dispatchId`:
 orca orchestration worker-release --environment local --dispatch <dispatchId> --json
 ```
 
-It takes no `--from`. If the session has not reported, run `worker-stop` with the same flags first. After
-`release_unknown` or `stop_unknown`, look at `orca-view worker <id>` and run the release again *(read, not run)*. Leave
-`worker-abandon` alone: the session runs on where neither command reaches it, until a message to its `dispatchId` takes
-it back. A tab you attached with `--terminal` stays open, so close it as below.
+It takes no `--from`. If the session has not reported, read a terminal's output first, because the release can take it
+away, and run `worker-stop` with the same flags. After `release_unknown` or `stop_unknown`, look at `orca-view worker
+<id>` and run the release again without `--retry-request`, which would only repeat the old answer *(read, not run)*.
+Leave `worker-abandon` alone: the session runs on where neither command reaches it, until a message to its `dispatchId`
+takes it back. A tab you attached with `--terminal` stays open, so close it as below.
 
 ### Terminal tab (`terminal create`)
 

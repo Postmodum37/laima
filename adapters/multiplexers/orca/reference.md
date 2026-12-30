@@ -132,8 +132,8 @@ Returns `.result.split.{handle, tabId, paneRuntimeId, leafId}` (no `processId`).
 record its handle and close with its worker. On timeout, retry with `--retry-split <leafId>`.
 
 A chat has no pane to split, and no command moves a tab beside it. Open the tab in the background and tell the user:
-right-click it, `Move Tab to Split`, `Right`. A web page can open there at once: `orca browser tab create --split right
---url <url> --json`.
+right-click it, `Move Tab to Split`, `Right` *(read, not run)*. A web page can open there at once: `orca browser tab
+create --split right --url <url> --json`.
 
 ### Sidebar status cards and PR/issue references
 
