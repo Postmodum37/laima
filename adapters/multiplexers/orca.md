@@ -280,8 +280,10 @@ input/finish *(read, not run)*. For silent events, mark unread with `orca worktr
 
 ## After a reboot
 
-*(read, not run)* Daemon preserves workspaces/resume state; terminal handles (`term_…`) go stale
-(`terminal_handle_stale`). Start a fresh lead and follow [`orca/reference.md`](orca/reference.md#after-a-reboot).
+Chats come back by themselves: Orca goes on with a turn that was cut off, and addresses, Runs and dispatch ids still
+hold. So read `orca-view workers --run <runId>` and wait for their mail. An idle chat, an earlier Primary's included, can
+be missing from `sessions --all` until it gets mail. A terminal tab comes back with its title, a new handle and an ended
+program: [`orca/reference.md`](orca/reference.md#after-a-reboot).
 
 ## Gotchas
 

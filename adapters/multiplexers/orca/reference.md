@@ -39,26 +39,22 @@ pass its selector.
 
 ## Run ownership and Primary handover
 
-Each Orca coordinator chat starts unbound and creates a Run on its first `worker-start`. Inspect prior Runs without
-taking ownership:
+A coordinator chat gets its Run with its first `worker-start`. Look at another one without taking it with `orca
+orchestration run-list --environment local --limit 10 --json` and `run-show --id <runId>`.
 
-```sh
-orca orchestration run-list --environment local --limit 10 --json
-orca orchestration run-show --environment local --id <runId> --json
-```
-
-On sole Primary handover (`.agents/skills/wrap-up/reference.md` § Session ownership), rebind the prior Run to restore
-`worker-list` visibility, receive unread Run mail, and avoid `consumer_fenced` on follow-ups *(read, not run)*:
+On sole Primary handover (`.agents/skills/wrap-up/reference.md` § Session ownership), take the old Primary's Run over:
 
 ```sh
 orca orchestration run-use --environment local --id <runId> --json
 ```
 
-- `run-use` atomically rebinds `<runId>`, unbinds any previous Run, and reports `previousCoordinator` with its liveness
-  (`live`, `exited`, or `unverifiable`) while still moving the Run *(read, not run)*.
-- Re-hold any relayed `ask` immediately after `run-use` ([Message a session](../orca.md#message-a-session)).
-- A supervised worker cannot run `run-use` on its own or an ancestor Run (`--takeover-legacy` is refused)
-  *(read, not run)*.
+- It moves the Run even from a coordinator that is alive (`previousCoordinator` names it and its `liveness`), and brings
+  you the questions and reports that wait in it. You leave your own earlier Run.
+- Hold a question it brings you again ([Message a session](../orca.md#message-a-session)), because the old coordinator's
+  hold has ended.
+- From then on your message to a finished worker starts its next round, and the old coordinator's is refused
+  (`consumer_fenced`).
+- A supervised worker cannot take its coordinator's Run (`worker_cannot_coordinate_own_run`).
 
 ## Terminal tab details
 
@@ -251,12 +247,11 @@ only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
 
 ## After a reboot
 
-*(read, not run)* Daemon keeps workspaces and resume state; terminal handles (`term_…`) go stale
-(`terminal_handle_stale`). Sleeping workspaces reopen when activated.
+A restart of Orca alone changes nothing: terminals keep running with the same handles. After a reboot of the Mac:
 
-1. Start Primary in an Orca terminal or native chat for a fresh address.
-2. Match `orca-view sessions --all`, `orca-view terminals --all` and `orca-view workers --run <runId>` against
-   `.agents/skills/wrap-up/scripts/open-tasks --orient` and pending reports.
-3. For each active step: if its agent returned, record the new handle, restore its title tag and send your new address;
-   else close any leftover shell you launched and resume via `.agents/skills/launch/reference.md` § Resume or adopt.
-   Leave adopted sessions to the user.
+1. A chat Primary keeps its address and its Run. In a terminal, start Primary anew and take the Run over (§ Run
+   ownership and Primary handover).
+2. Compare `orca-view sessions --all`, `orca-view terminals --all` and `orca-view workers --run <runId>` with
+   `.agents/skills/wrap-up/scripts/open-tasks --orient` and pending reports. Leave chats that went on by themselves.
+3. A terminal tab is back with its title, a new handle and `verdict: "exited"`. Close each one that you launched, and
+   resume its session by `.agents/skills/launch/reference.md` § Resume or adopt. Leave adopted sessions to the user.
