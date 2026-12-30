@@ -73,9 +73,10 @@ orca orchestration worker-start --environment local --worktree 'id:<repoId>::<pa
   Settings/surfaces: [`orca/reference.md`](orca/reference.md#worker-start-settings-and-surfaces).
 - Folder-kind repos and their cards start at the folder's root; name the task subfolder in the brief (`folder:<repoId>`
   fails `selector_not_found`; native groups use `folder:<folderId>`). Creation flags fail on existing selectors.
-- `worker-start` does not pre-check CLI/model. On `failedStage`, recover via `worker-start --environment local
-  --retry-of <dispatchId> --task <taskId>` (three failed starts trip `circuit_broken`; `worker_done --outcome failed`
-  does not). Record every failed `dispatchId` (`--keep-open` starts stay `retained` until stopped and released).
+- A missing program or a wrong effort is refused before anything starts; a wrong model name is not. On `failedStage`,
+  fix the cause and add `--retry-of <dispatchId> --task <taskId>`. After three failures Orca closes that task
+  (`task_not_startable`), so start again without those two. Record every failed `dispatchId` (`--keep-open` starts stay
+  `retained` until stopped and released).
 - `--keep-open` (or `worker-keep-open --environment local --dispatch <id>`) cancels ~2m auto-release. Ready on exit `0`
   with `result.state: "ready"` and the model, effort and workspace you asked for: the session has its brief. For a chat
   that is all of `launch` step 6, because Orca mails you if it stops at a dialog or fails later. Record `runId`,
