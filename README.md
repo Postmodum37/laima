@@ -231,8 +231,9 @@ posted without your yes, and any code change or merge follows its own project ru
   (file what closed tasks taught and fold old logs), `finish` (close a task when its last step reports),
   `hygiene` (audit context bloat, startup pruning and tool drift), `launch` (start, resume or adopt a
   session), `promote` (find local rules and lessons that belong in the core), `set-up` (first run and
-  repairs) and `wrap-up` (end the day, check nothing is dropped, opt-in retrospective) — plus their helper
-  `scripts/`. `.claude/skills/` holds a relative symlink to each skill folder for harnesses that look there.
+  repairs) and `wrap-up` (end the day, check nothing is dropped, offer to stop asking or doing by hand what
+  keeps repeating, opt-in retrospective) — plus their helper `scripts/`. `.claude/skills/` holds a relative
+  symlink to each skill folder for harnesses that look there.
 - `adapters/harnesses/` and `adapters/multiplexers/`: one file per supported tool, with optional
   `reference.md` detail; harnesses also carry a `setup.md` (install, sign-in and suggested settings);
   multiplexers also carry `gotchas.md`, helper `scripts/` where needed, for Herdr and cmux a companion
