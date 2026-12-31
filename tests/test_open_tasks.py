@@ -453,6 +453,17 @@ class OpenTasksTests(unittest.TestCase):
         self.assertIn("entry 5\n", proc1.stdout)
         self.assertIn("entry 24\n", proc1.stdout)
 
+    def test_orient_lists_messages_left_by_bots(self) -> None:
+        self.assertNotIn("Left for you", self.run_open("--orient", str(self.work)).stdout)
+        inbox = self.work.parent / "inbox"
+        inbox.mkdir()
+        (inbox / "2020-01-01-083000-morning.md").write_text("x\n", encoding="utf-8")
+        (inbox / "half-written.tmp").write_text("x\n", encoding="utf-8")
+        proc = self.run_open("--orient", str(self.work))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("inbox/2020-01-01-083000-morning.md\n\n## Today's log", proc.stdout)
+        self.assertNotIn("half-written", proc.stdout)
+
     def test_orient_quiet_vault_still_shows_today_log_and_refuses_symlink(self) -> None:
         today = self.now.strftime("%Y-%m-%d")
         log_dir = self.work.parent / "Laima" / "log"

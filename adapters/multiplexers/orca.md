@@ -203,7 +203,7 @@ Write to one address, never to a group (`@…`).
   `["input_accepted", "turn_started"]` proves the start ([retries](orca/reference.md#direct-prompt-sends)).
 
 Rare cases: [delivery modes](orca/reference.md#delivery-modes-and-dialog-commands),
-[helper bots](orca/reference.md#helper-bots).
+[bots](orca/reference.md#bots).
 
 ## Close a session
 

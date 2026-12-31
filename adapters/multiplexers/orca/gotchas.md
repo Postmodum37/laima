@@ -3,8 +3,8 @@
 Facts about Orca that both Laima's task steps and a session working with Orca on its own have to know. Each has its
 own heading, so that the Orca adapter can point to it where it applies. Orca's own guides (`orca skills get orca-cli`,
 `orca skills get orchestration` and `orca agent-context --json`) hold the general use, and this file only what they
-leave out or what behaves otherwise in practice. Orca has no companion skill in Laima, since it bundles and installs
-its own skills (`orca skills list`).
+leave out or what behaves otherwise in practice. For working with Orca there is no companion skill in Laima, since it
+bundles and installs its own skills (`orca skills list`); `laima/SKILL.md` is for the user's bots, to reach Laima.
 
 ## Every terminal belongs to a registered workspace
 

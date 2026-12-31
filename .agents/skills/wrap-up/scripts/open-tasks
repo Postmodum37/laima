@@ -7,8 +7,8 @@
 # an answer in or below it, or the marked needs_user cue when there is none. It skips `parked:` records under
 # `## Follow-ups`; a future `not_before` hides nothing, since a task can wait on two things at once.
 # --summary adds byte sizes, session references and park triggers.
-# --orient combines --summary, --needs-user, and the last 20 lines of today's daily log (or, before today's
-# first line, of the newest one) in one call.
+# --orient combines --summary, --needs-user, the files left in local/inbox/ (only when there are any), and the last 20
+# lines of today's daily log (or, before today's first line, of the newest one) in one call.
 # All modes identify records by filename, without .md.
 # A record is open while `closed` is empty. Nothing is stored: each state is worked out from
 # `not_before`, `due` and `waiting_on` against the clock. A `due` or `not_before` that is not a real
@@ -317,6 +317,14 @@ if [ "$mode" = orient ]; then
   linked=
   if abs_dir=$(CDPATH= cd "$scan_dir" 2>/dev/null && pwd); then
     laima_dir=$(dirname "$abs_dir")/Laima
+    inbox=
+    for left in "$(dirname "$abs_dir")"/inbox/*.md; do
+      [ ! -f "$left" ] || inbox="$inbox$left
+"
+    done
+    if [ -n "$inbox" ]; then
+      printf '\n## Left for you by bots (adapters/multiplexers/orca/reference.md § Bots)\n%s' "$inbox"
+    fi
     log_dir=$laima_dir/log
     log_file=$log_dir/$today.md
     # Settle the folders first: a lookup through a linked one would already read names outside the vault.

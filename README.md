@@ -235,8 +235,8 @@ posted without your yes, and any code change or merge follows its own project ru
   `scripts/`. `.claude/skills/` holds a relative symlink to each skill folder for harnesses that look there.
 - `adapters/harnesses/` and `adapters/multiplexers/`: one file per supported tool, with optional
   `reference.md` detail; harnesses also carry a `setup.md` (install, sign-in and suggested settings);
-  multiplexers also carry `gotchas.md`, helper `scripts/` where needed, and for Herdr and cmux a
-  companion skill beside the adapter.
+  multiplexers also carry `gotchas.md`, helper `scripts/` where needed, for Herdr and cmux a companion
+  skill beside the adapter, and for Orca a skill that brings the user's bots to Laima.
 - [`.codex/config.toml`](.codex/config.toml): Codex defaults for Laima's own session, loaded once the
   clone is trusted.
 - `templates/`: starter files `set-up` copies into a new vault (`index.md`, `persona.md`, `registry.md`,
@@ -280,6 +280,10 @@ ls tests/test_*.py | xargs -P 10 -n 1 python3 -B -m unittest       # unit tests 
   `adapters/multiplexers/<multiplexer>/` into `~/.claude/skills/<multiplexer>` and
   `~/.agents/skills/<multiplexer>` (Rex and Orca ship their own skills). Those sessions then read the core
   folder as it stands: a `git pull`, or an uncommitted edit, changes what they read.
+- Orca bots that know Laima and can reach her: link `adapters/multiplexers/orca/laima/` as `laima` into
+  `~/.claude/skills/` and `~/.agents/skills/`. Every bot on Claude then knows it, one made later too; a Codex bot
+  may see only its name, so say in that bot's `SOUL.md` when to use it. What a bot says while no Primary runs waits
+  in `local/inbox/`.
 
 ## Contributing
 

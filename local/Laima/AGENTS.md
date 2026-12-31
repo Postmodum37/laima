@@ -11,6 +11,7 @@ core. Its own git repo (`local/.git`, created by `set-up`), committed by `set-up
 | `Laima/setup.md` | Multiplexer, harness/model per role, workspace, tools | `set-up` |
 | `Laima/user.md` | User profile, rules, pointers to global instructions | `set-up`, standing preference |
 | `Laima/persona.md` | User additions to `persona.md` | On user request |
+| `inbox/` | Messages from bots, one file each, until a Primary has dealt with them | `tell-laima`; Primary deletes |
 
 ## Where each kind of document goes
 
