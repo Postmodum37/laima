@@ -84,8 +84,11 @@ Needs: <decision or input needed, or "nothing">
 ```
 
 2. By the session's role:
-   - **Worker, fast worker, reviewer:** "Start no other agent sessions. Helpers stay on this session's own route, at
-     high effort or lower, and never do the review. Say in the report how many ran, on which model and effort."
+   - **Every session:** "Helpers stay on this session's own route unless this brief gives them another, at high effort
+     or lower, and never stand in for the independent review. An agent file can set a higher effort: pass yours in the
+     call or, in Codex, where the file wins, take an agent that sets none. Say in the report how many ran, on which
+     model and effort."
+   - **Worker, fast worker, reviewer:** "Start no other agent sessions."
    - **Lead:** "Before you build, send your approach in at most ten lines: what you'll do, leave out or do differently
      from this brief, and which sessions you'll start on which model. Go on without waiting. Do the work yourself, start
      what has to be separate, such as the independent reviewer, and bring back one result. If you start nobody, say why
