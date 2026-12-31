@@ -1,6 +1,6 @@
 # OMP adapter
 
-Version checked: OMP (oh-my-pi) 19.9.0
+Version checked: OMP (oh-my-pi) 19.9.1
 
 Release notes: https://github.com/can1357/oh-my-pi/releases
 
@@ -54,6 +54,11 @@ mkdir <workspace>/.omp && ln -s </absolute/overlay.yml> <workspace>/.omp/config.
 
 Link it only into a worktree made for the task: anywhere else the user's own OMP would load it too. A staging card (it
 starts at the shared root) or a repository that tracks its own `.omp/` takes a terminal tab with `--config` instead.
+
+A worktree Orca makes lacks the main checkout's untracked files. Link what the job needs into `<workspace>/.omp/` the
+same way: `mcp.json` for its MCP servers and `skills` for a skills folder. Orca starts `omp acp`, which loads only the
+servers that `mcp.acpServers` names (none by default), so name them in the overlay too. A terminal start needs no such
+list; there `--skill <folder>` loads a skills folder, and `--add-dir <dir>` loads instructions but no skills.
 
 Orca Chat runs `omp acp` and applies effort after start; default ACP downgrades schema-default `yolo` to `always-ask`,
 which Orca full access approves allow-once (without full access, the worker prompts in its tab).
@@ -147,5 +152,11 @@ loaded model per `local/Laima/setup.md`.
   without a backend); `retry.modelFallback` and `contextPromotion` can switch models unless disabled in config.
 - **Built-in `ast-grep`, `sg`, `rg` shadowing:** OMP's bash puts built-ins ahead of `PATH`. Verify with `type -a <cmd>`
   and call the absolute binary path when exact installed versions matter.
+- **`--no-tools`:** also switches off MCP servers, extensions, memory and auto-learn.
+- **Checks before a command:** an extension's `tool_call` handler sees `bash`, not calls made inside `eval`; OMP's
+  commit helper runs there, so set `commit.enabled: false` where commits must be checked. When a handler
+  takes longer than `extensionHandlers.toolCallTimeoutMs` (30 s by default), OMP refuses the command.
+- **`CI` in bash:** OMP sets it, and some test presets then expect a build server. `PI_BASH_NO_CI=1` in
+  `<agent dir>/.env` stops that; found in the 19.9.1 program, not in its docs.
 - **Compaction / import:** `soft` ignores in-chat format prompts; `handoff` uses the live prompt. `--from-agy` drops
   subagent transcripts and running background tools.
