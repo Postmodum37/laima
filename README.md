@@ -269,9 +269,9 @@ ls tests/test_*.py | xargs -P 10 -n 1 python3 -B -m unittest       # unit tests 
   for each role: your setup file (see the [model routing reference](docs/model-routing.md) when choosing
   models and efforts across available providers). Rules for one project: a note in your projects folder.
   All live under `local/Laima/`; the persona, user and setup files are seeded by `set-up` from `templates/`.
-- A workflow or skill of your own lives in the vault too, so it survives core updates: custom workflows in
-  `local/Laima/workflows/` and skills in `local/Laima/skills/my-*` (adjust core rules in `user.md` or a
-  project note). Where each goes is in [Core or local](docs/authoring.md#core-or-local).
+- A workflow, skill or tool of your own lives in the vault too, so it survives core updates: custom workflows in
+  `local/Laima/workflows/`, skills in `local/Laima/skills/my-*` and programs in `local/Laima/tools/` (adjust core
+  rules in `user.md` or a project note). Where each goes is in [Core or local](docs/authoring.md#core-or-local).
 - Notes of your own beside hers: keep the folder in `local/` as a plain folder, list it in your user
   file with who writes there and how, and she reads it and writes there only as that line says.
 - The core changes through her `authoring` skill, for a miss that happened or because you ask. `promote` goes

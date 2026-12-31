@@ -93,8 +93,8 @@ vault isolation).
 Everything tracked is core (everything outside `local/`, plus the five `local/**/AGENTS.md` guides). Before saving:
 - Names no person, employer, project, repository or machine-only path; uses invented examples.
 - True for any stranger cloning the repo; personal choices live in `local/Laima/`.
-- Local user extensions live under `local/Laima/` (`workflows/`, `skills/my-*` linked from `.agents/skills/my-*` and
-  `.claude/skills/my-*`, both git-ignored).
+- Local user extensions live under `local/Laima/` (`workflows/`, `tools/`, `skills/my-*` linked from
+  `.agents/skills/my-*` and `.claude/skills/my-*`, both git-ignored).
 - Update `README.md` in the same commit when changing requirements, folder layout or user-visible behaviour.
 
 ## Checks

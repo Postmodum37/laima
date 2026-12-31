@@ -28,7 +28,7 @@ which never leaves your machine. A change belongs in the core only when it passe
 
 - **A stranger would hit the same miss.** If a line in your `local/Laima/user.md`, a note in `local/Laima/projects/`,
   or a workflow or skill of your own would settle it, it is local, and `local/Laima/AGENTS.md`
-  § Local workflows and skills says where it goes. A core change you need only for
+  § Local workflows, skills and tools says where it goes. A core change you need only for
   your own setup is a cost to everyone else.
 - **Every line is true for a stranger who cloned the repository.** It names no person, employer, project or path
   that exists on one machine (`docs/authoring.md` § Core or local; verified by `check-core`).

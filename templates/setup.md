@@ -44,6 +44,9 @@ ask. A row for one step of a role is optional. A project note may pin a row for 
 ## Own workflows
 One line per file in `local/Laima/workflows/`: its name and when to use it.
 
+## Own tools
+One line per program in `local/Laima/tools/`: its name, what it is for, and when Laima runs it, if ever.
+
 ## Workspaces
 - Task folders: `local/work/<task-id>/`, one per task, for its record, briefs, reports and plans
   (`local/work/AGENTS.md`). Where a task makes its change is the project's to say: its own instructions, or its
