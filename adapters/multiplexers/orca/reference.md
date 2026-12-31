@@ -181,11 +181,31 @@ the user where their yes is needed. It can repeat what strangers wrote, so check
 
 Tell the user in your next reply what came from which bot and what you did with it.
 
-Mail a bot only when reading leaves a need open (wakes it and spends tokens). A bot acts as the user: hand work off
-only on user approval, never ask one to post to chat (`AGENTS.md` § Authority):
-- **Ask:** `orca orchestration send --to "bot:<bot>" --type question --subject '<q>' --body-file '<f>' --json`
-- **Hand off (new chat):** the same with `--type handoff --chat new` *(read, not run)*.
-- **Reply to a waiting bot:** `orca orchestration reply --id <message-id> --body-file '<f>' --json`.
+Mail a bot only when reading leaves a need open: every message wakes it and spends tokens, a `status` too (Orca's
+"status never wakes" holds between bots). A bot acts as the user: hand work off only on user approval, never ask one to
+post to chat (`AGENTS.md` § Authority). What you need back picks the type, and Orca tells the bot what it means:
+
+| You need | Send | Then |
+|-|-|-|
+| It to know a fact for its work; it has nothing to do now | `--type status` | It reads it, is told that there is no job in it, and stays silent. The user sees one folded line |
+| A fact or its view; the job stays yours | `--type question` | Its answer wakes you |
+| It to do something, or to go on with work it had paused | `--type handoff` | The job is its own. Each reply wakes you |
+| To answer what it asked or handed you, also while it waits for that | `reply --id <message-id>` | It uses the answer where it asked |
+
+- **Say in a handoff which reply you need.** Left open, it sends one for taking the job and one for the result. The
+  receipt proves delivery and the user reads the result in its chat, so the usual line is "Reply only if you can't do
+  this or need something from me". Ask for the result when work of yours waits for it.
+- **Nothing goes back** to a bot's note or thanks, or to its answer when that asks nothing.
+- **The body** covers one matter and says who speaks: you, or the user, quoted with the time. Name what they have not
+  decided yet.
+- **The chat** is its Home Chat, where the user talks with it. A job or question apart from that conversation gets
+  `--chat new` *(read, not run)*.
+
+```sh
+orca orchestration send --environment local --to "bot:<bot>" --type <type> --subject '<topic>' --body-file '<f>' --json
+orca orchestration reply --environment local --id <message-id> --body-file '<f>' --json
+```
+
 - **Side chats:** `orca bot chats close` takes idle ones only
   ([chat close rules](gotchas.md#native-chat-tabs-have-no-cli-close-command)).
 
