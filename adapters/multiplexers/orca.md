@@ -8,7 +8,9 @@ Tool guide: `orca skills get orchestration`, `orca skills get orca-cli` and `orc
 
 `orca` below is `$ORCA_CLI_COMMAND`, else `orca-dev` when `$ORCA_DEV_REPO_ROOT` is set, else `orca-ide` on Linux outside
 Orca terminals, else `orca`. Your own address:
-- **Chat** (`$ORCA_STRUCTURED_SESSION=1`): `orca_session_id:$ORCA_AGENT_SESSION_ID`.
+- **Chat** (`$ORCA_STRUCTURED_SESSION=1`): `orca_session_id:$ORCA_AGENT_SESSION_ID`. Orca can link a bare `#123` in a
+  chat to the repository the chat runs in, which for Primary is Laima's own. Give another repository's pull request or
+  issue as a full link; the user can turn the linking off in Orca's Settings (`Link #123 to GitHub in chat`).
 - **Terminal:** `$ORCA_TERMINAL_HANDLE` (`term_…`).
 
 Put `--environment local` on every command that takes it. When a command fails, do what its error says: it names the
