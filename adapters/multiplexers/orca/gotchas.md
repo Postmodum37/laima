@@ -60,7 +60,9 @@ Opening Orca installs status hooks for detected harnesses (tracking 23 harnesses
 `~/.gemini/config/hooks.json` for Antigravity, `~/.copilot/hooks/orca.json`), and Orca's terminal shell integration
 defines `codex` and `claude` shell functions that pass Orca's environment and hook plugin into those harnesses. Each
 hook checks for `$ORCA_PANE_KEY` or `$ORCA_AGENT_PANE` and exits as a no-op outside Orca terminals. `orca agent hooks
-status --json` lists them; `orca agent hooks off` removes them all and `on` puts them back.
+status --json` lists those 23 harnesses; `orca agent hooks off` removes them and Orca's managed status plugin files for
+Pi, OMP, Prime Agent, OpenCode and OpenCode 2 outside WSL (keeping user plugins; Pi/OMP terminals still preserve unsent
+drafts via a private `--extension` reader), and `on` restores them *(plugin cleanup and drafts read, not run)*.
 
 ## Central MCP servers inject into native chats and reload their server
 
@@ -74,14 +76,18 @@ native chats rather than enabled per workspace.
 
 ## A worker's `ask` held for its coordinator
 
-A worker's question waits as long as its coordinator's turn runs or a question card of its own is open. When the
-coordinator ends its turn without an answer, Orca mails the worker "Decide it yourself and say what you chose when you
-report". Mail threaded to the question (`adapters/multiplexers/orca.md` § Message a session) prevents that, until a
-reply, a new coordinator or the question's own timeout. A threaded `send` is never the answer, `reply` is.
+A worker's question waits as long as its coordinator's turn runs or a question card of its own is open (async cards
+too, unless the turn failed *(read, not run)*). When the coordinator ends its turn without an answer, Orca tells the
+worker its coordinator may be asking the user — and to end its turn if only the user can decide — when the last turn
+succeeded and the mailbox stays live (Codex and Claude chats, local or paired), and otherwise (including Claude Code
+and Codex terminals, whose hooks do not report turn success) mails "Decide it yourself and say what you chose when you
+report" *(read, not run)*. Mail threaded to the question (`adapters/multiplexers/orca.md` § Message a session) prevents
+that on local and paired workers *(paired read, not run)*, until a reply, a new coordinator or the question's own
+timeout. A threaded `send` is never the answer, `reply` is.
 
 Only the Run's coordinator can hold a question that way. A child's question goes to its Lead's dispatch instead of the
-Run, and there Orca does not look for a hold: the child is told to decide as soon as the Lead's turn ends, asks again as
-its brief says, and wakes the Lead for nothing.
+Run, and there Orca does not look for a hold: the child gets the unanswered notice as soon as the Lead's turn ends,
+asks again as its brief says, and wakes the Lead for nothing.
 
 A worker told that its question went unanswered decides only what its brief leaves to it and sends a fresh `orchestration
 ask --question '...' --json` for the rest, then ends its turn. `ask --resume <message_id>` instead blocks for up to 10

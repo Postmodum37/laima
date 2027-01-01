@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.328
+Version checked: Orca 1.4.329
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -186,8 +186,8 @@ Write to one address, never to a group (`@…`).
   After its report, this starts a new round in the same conversation and returns a new `result.dispatchId`; from then
   on, release that one.
 - **Its question:** `orca orchestration reply --environment local --id <message_id> --body-file '<file>' --json`. When
-  the answer has to come from somebody else and you end your turn without one, Orca tells the worker to decide alone
-  ([held questions](orca/gotchas.md#a-workers-ask-held-for-its-coordinator)). So before you ask:
+  the answer has to come from somebody else and you end your turn without one, Orca wakes the worker with an unanswered
+  notice ([held questions](orca/gotchas.md#a-workers-ask-held-for-its-coordinator)). So before you ask:
   - **Primary** holds the question:
     ```sh
     orca orchestration send --environment local --to dispatch:<dispatchId> --thread-id <message_id> \
