@@ -1,6 +1,6 @@
 # Orca adapter
 
-Version checked: Orca 1.4.329
+Version checked: Orca 1.4.330
 
 Release notes: https://github.com/stablyai/orca/releases
 
@@ -64,8 +64,11 @@ In a workspace that exists already, `--worktree 'id:<repoId>::<path>'` replaces 
 
 - **Names:** `<name>` (`launch` step 4) becomes the folder and the branch. The user reads the title above your chat,
   where about 45 characters show, so the card's name comes first. Past 80 characters Orca cuts the tag off.
-- **Route:** `orca agent installed --json` lists the agents and `orca-view models [--agent <id>] --match <substr>` their
-  models and efforts. A custom agent from Orca's settings is not listed and needs a terminal tab *(read, not run)*. Orca
+- **Route:** `orca agent installed --json` lists built-in, custom CLI and custom ACP agents, and `orca-view models
+  [--agent <id>] --match <substr>` their models and efforts (custom ACP only with `--agent <id>` on the local host,
+  omitted without it). A custom ACP ID (not display name) works with `worker-start` in an existing workspace without
+  `--on`, `--model` or `--effort` (always a chat using its configured settings); a custom CLI agent still needs a
+  terminal tab or `orca agent launch` *(custom-agent runs read, not run)*. Orca
   builds the harness command itself, so skip the harness adapter's argv and session id. A wrong effort is refused before
   anything starts; a wrong model name is not. When in doubt which model runs, see
   `runtime` in `orca-view worker <dispatchId>`, or the session itself when that is missing.
@@ -83,8 +86,9 @@ In a workspace that exists already, `--worktree 'id:<repoId>::<path>'` replaces 
 ### Terminal tab (fallback)
 
 For what `worker-start` cannot do: harness flags (`--add-dir`, `--resume`, custom sandbox or environment; an OMP overlay
-seldom needs it: `adapters/harnesses/omp.md` § Launch with a brief), a first command typed by hand, or a harness missing
-from `agent installed`. Orca does not supervise it, so only the mail its brief asks for reaches you.
+seldom needs it: `adapters/harnesses/omp.md` § Launch with a brief), a first command typed by hand, a custom CLI agent,
+or a harness missing from `agent installed`. Orca does not supervise it, so only the mail its brief asks for reaches
+you.
 
 Make its workspace first (§ One card per session), then open a background tab there:
 
@@ -193,8 +197,10 @@ Write to one address, never to a group (`@…`).
     orca orchestration send --environment local --to dispatch:<dispatchId> --thread-id <message_id> \
       --subject "Asking the user" --body-file '<note>' --json
     ```
-  - **A Lead** cannot hold a child's question, because Orca ignores its note. It replies at once that the child finishes
-    the rest and reports this point as open, and sends the answer when it has it.
+  - **A Lead** holds a child's question only while an upstream `ask` it sent *after* the child's question stays open
+    *(read, not run)*: send the same threaded hold to `dispatch:<child>`, pass the question up with `ask`, then end your
+    turn. Without that newer open `ask`, Orca still sends the unanswered notice, so reply instead that the child finishes
+    the rest and reports this point as open.
 - **A session you don't supervise:** `orca orchestration send --environment local --to <handle|orca_session_id:id>
   --subject '<topic>' --body-file '<file>' --json`, but not to a terminal whose agent has ended
   ([its shell would run the mail](orca/gotchas.md#held-orchestration-mail-flushes-into-the-shell-if-the-agent-exits)).

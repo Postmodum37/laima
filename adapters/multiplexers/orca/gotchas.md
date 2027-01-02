@@ -28,7 +28,9 @@ Orca holds mail to a terminal agent while its prompt has text that somebody type
 Code shows a menu or `!` shell mode, or Codex shows a side view *(read, not run)*), and delivers it once that clears.
 Unsent-text holds ran with Claude Code *(Codex, OMP and Antigravity read, not run)*. `orca terminal read --screen
 --json` shows the text in `draft` and omits it from `tail`. Your own `orca terminal send --text ... --enter` goes in
-behind it as one prompt, so check `draft` and `--screen` first and leave the user's text alone.
+behind it as one prompt, so check `draft` and `--screen` first and leave the user's text alone. Lines starting with `❯`,
+long Claude drafts, an editor opened from Claude or Codex (`Ctrl+G`, `/memory`), and drafts left before a clean Orca
+restart also hold mail *(read, not run)*.
 
 ## Held orchestration mail flushes into the shell if the agent exits
 
@@ -76,18 +78,20 @@ native chats rather than enabled per workspace.
 
 ## A worker's `ask` held for its coordinator
 
-A worker's question waits as long as its coordinator's turn runs or a question card of its own is open (async cards
-too, unless the turn failed *(read, not run)*). When the coordinator ends its turn without an answer, Orca tells the
-worker its coordinator may be asking the user — and to end its turn if only the user can decide — when the last turn
+A worker's question waits as long as its coordinator's turn runs or a question card of its own is open — and also for
+async cards or a Claude chat's recent background work (up to 30 minutes, unless the turn failed), or an Orca restart
+*(read, not run)*. When the coordinator ends its turn without an answer, Orca tells the worker (waiting paired workers
+included) its coordinator may be asking the user — and to end its turn if only the user can decide — when the last turn
 succeeded and the mailbox stays live (Codex and Claude chats, local or paired), and otherwise (including Claude Code
 and Codex terminals, whose hooks do not report turn success) mails "Decide it yourself and say what you chose when you
 report" *(read, not run)*. Mail threaded to the question (`adapters/multiplexers/orca.md` § Message a session) prevents
 that on local and paired workers *(paired read, not run)*, until a reply, a new coordinator or the question's own
 timeout. A threaded `send` is never the answer, `reply` is.
 
-Only the Run's coordinator can hold a question that way. A child's question goes to its Lead's dispatch instead of the
-Run, and there Orca does not look for a hold: the child gets the unanswered notice as soon as the Lead's turn ends,
-asks again as its brief says, and wakes the Lead for nothing.
+A Lead can hold a child's question (addressed to `dispatch:<parent>`) only when the Lead sent a threaded hold and has
+an open, untold upstream `ask` asked *after* the child's question *(read, not run)*. Without that newer open `ask`,
+Orca still sends the unanswered notice (avoiding deadlock); a hold from anyone else does not count while the parent is
+open. If the parent finishes or stops without replying after its upstream answer, Orca wakes the child once.
 
 A worker told that its question went unanswered decides only what its brief leaves to it and sends a fresh `orchestration
 ask --question '...' --json` for the rest, then ends its turn. `ask --resume <message_id>` instead blocks for up to 10
